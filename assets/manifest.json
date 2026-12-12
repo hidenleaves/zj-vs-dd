@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "dimensional_slash",
+      "path": "assets/vfx/dimensional_slash_sheet.png",
+      "role": "preview-only-vfx",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/AlanUncommon/anormal-vfx-pix/blob/6ad3f58496fb6773433fb064c257a8c3a9756dbf/docs/assets/dimensional_slash.gif",
+        "commit": "6ad3f58496fb6773433fb064c257a8c3a9756dbf"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/anormal/LICENSE",
+        "third_party/anormal/NOTICE.md"
+      ],
+      "modifications": "Transparent GIF expanded into PNG sheet; exact 4x pixel enlargement removed using nearest sampling; original 40 ms timing retained.",
+      "frame_size": [
+        128,
+        128
+      ],
+      "frame_count": 35,
+      "columns": 7,
+      "fps": 25,
+      "expected_size": [
+        896,
+        640
+      ],
+      "anchor": "frame-centre",
+      "sha256": "155ae467a0a8d849b1deedd9000dd6db5052efb676d16e471cfa97d85aa35309",
+      "technical_checks_passed": true,
+      "technical_checks_evidence": "tools/verify_assets.py + tests/test_foundation.gd + docs/screenshots (2026-12-12)",
+      "approval_scope": "placeholder preview only; not approved as final combat art"
+    },
+    {
+      "id": "black_hole",
+      "path": "assets/vfx/black_hole_sheet.png",
+      "role": "preview-only-vfx",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/AlanUncommon/anormal-vfx-pix/blob/6ad3f58496fb6773433fb064c257a8c3a9756dbf/docs/assets/black_hole.gif",
+        "commit": "6ad3f58496fb6773433fb064c257a8c3a9756dbf"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/anormal/LICENSE",
+        "third_party/anormal/NOTICE.md"
+      ],
+      "modifications": "Transparent GIF expanded into PNG sheet; exact 4x pixel enlargement removed using nearest sampling; original 40 ms timing retained.",
+      "frame_size": [
+        128,
+        128
+      ],
+      "frame_count": 46,
+      "columns": 8,
+      "fps": 25,
+      "expected_size": [
+        1024,
+        768
+      ],
+      "anchor": "frame-centre",
+      "sha256": "1930a6f6d5b839d12e6a569e4327d60c7d94facaa85f81d93c713aab60be766f",
+      "technical_checks_passed": true,
+      "technical_checks_evidence": "tools/verify_assets.py + tests/test_foundation.gd + docs/screenshots (2026-12-12)",
+      "approval_scope": "placeholder preview only; not approved as final combat art"
+    },
+    {
+      "id": "placeholder-character",
+      "path": "assets/characters/placeholder.png",
+      "role": "static-placeholder-only",
+      "source": {
+        "kind": "licensed-asset",
+        "url": "https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/dodge_the_creeps/art/playerGrey_walk1.png",
+        "commit": "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+      },
+      "author": "Kenney, Abstract Platformer (2016)",
+      "license": "CC0-1.0",
+      "license_files": [
+        "third_party/kenney/SOURCE-README.md"
+      ],
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modifications": "Nearest-neighbour resize from 108x135 to 24x30. Runtime tint and mirror are visual-only.",
+      "frame_size": [
+        24,
+        30
+      ],
+      "frame_count": 1,
+      "columns": 1,
+      "fps": 1,
+      "expected_size": [
+        24,
+        30
+      ],
+      "anchor": "bottom-centre",
+      "sha256": "1955b02791166dbda40b8615c6b21dcd4c31b57ea265fd2faffe67ae751bbfbf",
+      "technical_checks_passed": true,
+      "technical_checks_evidence": "tools/verify_assets.py + tests/test_foundation.gd + docs/screenshots (2026-12-12)",
+      "approval_scope": "placeholder preview only; not approved as final combat art"
+    }
+  ]
+}

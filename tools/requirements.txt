@@ -1,0 +1,2 @@
+# Optional asset QA and Windows screenshot tools only; not needed to run Godot.
+Pillow>=10,<14

@@ -1,0 +1,18 @@
+[gd_resource type="SpriteFrames" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/placeholder.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="frame_0"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 24, 30)
+
+[resource]
+resource_name = "Kenney static placeholder / CC0"
+animations = [{
+"frames": [
+{"duration": 1.0, "texture": SubResource("frame_0")}
+],
+"loop": true,
+"name": &"idle",
+"speed": 1.0
+}]

@@ -1,0 +1,37 @@
+# 第三方素材与许可
+
+本仓库只纳入下列可再分发占位图片及许可文本；没有引入上游运行时、字体、音频、服务器或模型。以下内容是来源记录，不是执行第三方代码或发布其他资产的授权。
+
+## 1. Anormal VFX Pix — MIT
+
+- 来源：<https://github.com/AlanUncommon/anormal-vfx-pix>
+- 固定提交：`6ad3f58496fb6773433fb064c257a8c3a9756dbf`
+- Copyright (c) 2026 anormalmath。
+- 原始许可：[LICENSE](third_party/anormal/LICENSE)。
+- 原始上游声明：[NOTICE.md](third_party/anormal/NOTICE.md)。
+- 使用文件：原仓库 `docs/assets/dimensional_slash.gif` 与 `docs/assets/black_hole.gif`，转换为本仓库 `assets/vfx/*_sheet.png`。
+- 转换：将透明 GIF 拆成 PNG 图集；去除精确4倍像素放大；保留每帧40ms的原始时序，不使用尾部空白格。次元斩35帧，黑洞46帧，每帧128×128。
+- 使用范围：只作特效预览，不承担攻击或伤害判定。
+
+上游声明包含 PixelFX / Sprite Fusion 的 MIT 版权与许可（Patch、Hugo Duprez）。已随素材保留。分发时不要删掉这些许可文件。
+
+## 2. Kenney Abstract Platformer — CC0 1.0
+
+- 作者与来源：Kenney，Abstract Platformer（2016）。
+- 取自 Godot 官方示例仓库固定提交 `64e8cd6dd1495acf1dfa1461d632b9b18abeab0e`。
+- 原图：<https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/dodge_the_creeps/art/playerGrey_walk1.png>。
+- 原仓库对图片的 CC0 声明：[SOURCE-README.md](third_party/kenney/SOURCE-README.md) 的 License 章节。
+- CC0 文本：<https://creativecommons.org/publicdomain/zero/1.0/>。
+- 本仓库改动：108×135 最近邻缩小为24×30，运行时使用不同颜色与镜像显示。
+- 注意：这是单帧静态占位，不是战斗角色动作集；未复制示例的音频或字体，不能把示例全部内容都视为CC0。
+- 原示例代码 MIT 文本另存 [DEMO-CODE-LICENSE](third_party/kenney/DEMO-CODE-LICENSE)，这里只保留来源上下文，不表示角色图片受该代码许可替代。
+
+## 3. PixelFX 核查与排除项
+
+- 来源：<https://github.com/patch-gg/pixelfx>。
+- 核查提交：`5294518ce7c72e48b6100a744596e0acf57f2826`。
+- 其代码/效果许可为 MIT，但 `gallery/fonts/PatchPixel-Regular.woff2` 属单独版权，不在 MIT 范围。
+- 当前没有直接复制 PixelFX 的程序或字体；其上游贡献通过 Anormal 的原始 NOTICE 保留。
+- UI 使用 Windows 系统字体查询，不在仓库中打包 Microsoft 或 PatchPixel 字体。
+
+所有实际纳入资产的文件哈希、图集切分、帧数、来源链接和检查记录见 [assets/manifest.json](assets/manifest.json)。

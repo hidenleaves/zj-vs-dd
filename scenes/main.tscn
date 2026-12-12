@@ -1,0 +1,48 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/fighter_visual.tscn" id="2"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/placeholder_idle.tres" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/fx_preview.tscn" id="4"]
+[ext_resource type="SpriteFrames" path="res://assets/vfx/dimensional_slash.tres" id="5"]
+[ext_resource type="SpriteFrames" path="res://assets/vfx/black_hole.tres" id="6"]
+
+[sub_resource type="SystemFont" id="Font"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Microsoft YaHei", "sans-serif")
+
+[node name="Foundation" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1")
+
+[node name="Stage" type="Node2D" parent="."]
+
+[node name="LeftPreview" parent="Stage" instance=ExtResource("2")]
+position = Vector2(160, 278)
+frames = ExtResource("3")
+tint = Color(0.6, 0.96, 0.9, 1)
+
+[node name="RightPreview" parent="Stage" instance=ExtResource("2")]
+position = Vector2(480, 278)
+frames = ExtResource("3")
+facing_left = true
+tint = Color(1, 0.73, 0.57, 1)
+
+[node name="FxPreview" parent="Stage" instance=ExtResource("4")]
+position = Vector2(320, 207)
+pixel_scale = 1
+effects = Array[SpriteFrames]([ExtResource("5"), ExtResource("6")])
+
+[node name="PreviewTimer" type="Timer" parent="."]
+wait_time = 2.0
+autostart = true
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Root" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
