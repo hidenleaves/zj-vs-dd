@@ -1,0 +1,48 @@
+# Godot generated cache and exports
+.godot/
+.import/
+/export.cfg
+/export_credentials.cfg
+/build/
+/builds/
+/dist/
+/exports/
+
+# Local credentials and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+.claude/settings.local.json
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+*.log
+
+# Tool environments / caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+.gam/
+.gam-dev/
+
+# Large AI model weights (not runtime game assets)
+*.safetensors
+*.gguf
+*.ckpt
+*.pt
+*.pth
+
+# Keep Godot .uid files, export_presets.cfg, game art and audio tracked.
+# Exclude export credentials separately below.
+**/export_credentials.cfg
