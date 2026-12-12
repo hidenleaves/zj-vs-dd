@@ -97,6 +97,151 @@
       "technical_checks_passed": true,
       "technical_checks_evidence": "tools/verify_assets.py + tests/test_foundation.gd + docs/screenshots (2026-12-12)",
       "approval_scope": "placeholder preview only; not approved as final combat art"
+    },
+    {
+      "id": "arena-cloud_1",
+      "path": "assets/arena/cloud_1.webp",
+      "role": "background",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer/level/background/cloud_1.webp",
+        "commit": "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/godot-demo/LICENSE.md"
+      ],
+      "sha256": "4492b3fdc9ddc394089266dd49fe55fb5593298b8062f5b418bfe51a8da2a9f7",
+      "expected_size": [
+        128,
+        128
+      ],
+      "frame_size": [
+        128,
+        128
+      ],
+      "columns": 1,
+      "frame_count": 1
+    },
+    {
+      "id": "arena-distant_platforms_1",
+      "path": "assets/arena/distant_platforms_1.webp",
+      "role": "background",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer/level/background/distant_platforms_1.webp",
+        "commit": "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/godot-demo/LICENSE.md"
+      ],
+      "sha256": "257721d65a4b7f56db0154437a8a99e8cbe944579a480b3e11ca06d89a5d8325",
+      "expected_size": [
+        784,
+        256
+      ],
+      "frame_size": [
+        784,
+        256
+      ],
+      "columns": 1,
+      "frame_count": 1
+    },
+    {
+      "id": "arena-distant_platforms_2",
+      "path": "assets/arena/distant_platforms_2.webp",
+      "role": "background",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer/level/background/distant_platforms_2.webp",
+        "commit": "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/godot-demo/LICENSE.md"
+      ],
+      "sha256": "ba2cb030ebccb03872b4d8733e8006b1da6291f2e92a8596df26d2a565714713",
+      "expected_size": [
+        762,
+        256
+      ],
+      "frame_size": [
+        762,
+        256
+      ],
+      "columns": 1,
+      "frame_count": 1
+    },
+    {
+      "id": "arena-robot",
+      "path": "assets/arena/robot.webp",
+      "role": "fighter",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer/player/robot.webp",
+        "commit": "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/godot-demo/LICENSE.md"
+      ],
+      "sha256": "8b542410d2487dbfd0576a3422aa0030e6ae3189946121ff2c75448f74960549",
+      "expected_size": [
+        512,
+        512
+      ],
+      "frame_size": [
+        64,
+        64
+      ],
+      "columns": 8,
+      "frame_count": 64
+    },
+    {
+      "id": "arena-sky",
+      "path": "assets/arena/sky.webp",
+      "role": "background",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer/level/background/sky.webp",
+        "commit": "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/godot-demo/LICENSE.md"
+      ],
+      "sha256": "a252e8ab08e1457c5e59955849ac63f0e7339ab947d5f13a144399c56821729d",
+      "expected_size": [
+        2048,
+        512
+      ],
+      "frame_size": [
+        2048,
+        512
+      ],
+      "columns": 1,
+      "frame_count": 1
+    },
+    {
+      "id": "fray-hitbox",
+      "path": "assets/arena/hitbox_2d.svg",
+      "role": "debug-icon",
+      "source": {
+        "kind": "open-source",
+        "url": "https://github.com/Pyxus/fray/blob/ab186b335f1fc42837092d16971dca8f4e580b18/assets/icons/hitbox_2d.svg",
+        "commit": "ab186b335f1fc42837092d16971dca8f4e580b18"
+      },
+      "license": "MIT",
+      "license_files": [
+        "third_party/fray/LICENSE"
+      ],
+      "sha256": "4ccd1088513c08e33b6239547537a4d3505ebb523c9c1db2d29b78e7524ba93c",
+      "expected_size": [
+        14,
+        14
+      ],
+      "frame_count": 1
     }
   ]
 }

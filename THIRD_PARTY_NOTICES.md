@@ -35,3 +35,12 @@
 - UI 使用 Windows 系统字体查询，不在仓库中打包 Microsoft 或 PatchPixel 字体。
 
 所有实际纳入资产的文件哈希、图集切分、帧数、来源链接和检查记录见 [assets/manifest.json](assets/manifest.json)。
+
+## Arena
+
+assets/arena/*.webp — Godot Engine contributors, MIT. [Godot 2D Platformer](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/2d/platformer). See third_party/godot-demo/LICENSE.md and assets/manifest.json.
+
+## Fray debug icon
+
+assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
+[Original](https://github.com/Pyxus/fray/blob/ab186b335f1fc42837092d16971dca8f4e580b18/assets/icons/hitbox_2d.svg) · [license](third_party/fray/LICENSE).
