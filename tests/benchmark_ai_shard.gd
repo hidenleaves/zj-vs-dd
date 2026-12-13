@@ -2,6 +2,13 @@ extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
 const AI = preload("res://scripts/combat/ai_controller.gd")
+const CROSS_PAIRS := [
+	[0, 1], [0, 2], [0, 3], [0, 4],
+	[1, 0], [1, 2], [1, 3], [1, 4],
+	[2, 0], [2, 1], [2, 3], [2, 4],
+	[3, 0], [3, 1], [3, 2], [3, 4],
+	[4, 0], [4, 1], [4, 2], [4, 3],
+]
 
 var left_level := 0
 var right_level := 1
@@ -10,6 +17,9 @@ var shard_count := 1
 var matches := 1000
 var output_path := ""
 var max_frames := 7200
+var fixed_character := -1
+var advanced_master := true
+var matchup_mode := "mirror"
 
 
 func _initialize() -> void:
@@ -33,6 +43,12 @@ func _initialize() -> void:
 				output_path = pair[1]
 			"max-frames":
 				max_frames = maxi(600, int(pair[1]))
+			"character":
+				fixed_character = clampi(int(pair[1]), 0, 4)
+			"advanced-master":
+				advanced_master = int(pair[1]) != 0
+			"mode":
+				matchup_mode = String(pair[1])
 	var started := Time.get_ticks_msec()
 	var left_wins := 0
 	var right_wins := 0
@@ -40,37 +56,101 @@ func _initialize() -> void:
 	var timeouts := 0
 	var played := 0
 	var total_frames := 0
+	var left_actions: Dictionary = {}
+	var right_actions: Dictionary = {}
+	var left_reasons: Dictionary = {}
+	var right_reasons: Dictionary = {}
+	var left_char_wins := [0, 0, 0, 0, 0]
+	var right_char_wins := [0, 0, 0, 0, 0]
+	var char_draws := [0, 0, 0, 0, 0]
+	var left_char_matches := [0, 0, 0, 0, 0]
+	var right_char_matches := [0, 0, 0, 0, 0]
+	var role_pairs: Dictionary = {}
+	var left_damage := 0
+	var right_damage := 0
 	for match_index in range(shard_index, matches, shard_count):
 		var left_seat := 0 if match_index % 2 == 0 else 1
 		var right_seat := 1 - left_seat
 		var levels := [0, 0]
 		levels[left_seat] = left_level
 		levels[right_seat] = right_level
-		var character := match_index % 5
-		var kind: int = [0, 1, 0, 2, 3][character]
-		var spirit := character == 2
+		var left_character := fixed_character if fixed_character >= 0 else match_index % 5
+		var right_character := left_character
+		if matchup_mode == "cross":
+			var cross: Array = CROSS_PAIRS[match_index % CROSS_PAIRS.size()]
+			left_character = int(cross[0])
+			right_character = int(cross[1])
+		elif matchup_mode == "all":
+			left_character = match_index % 5
+			right_character = int(match_index / 5) % 5
+		var left_kind: int = [0, 1, 0, 2, 3][left_character]
+		var right_kind: int = [0, 1, 0, 2, 3][right_character]
+		var left_spirit := left_character == 2
+		var right_spirit := right_character == 2
 		var duel := Duel.new()
-		duel.players[0].select(kind, spirit)
-		duel.players[1].select(kind, spirit)
+		duel.players[left_seat].select(left_kind, left_spirit)
+		duel.players[right_seat].select(right_kind, right_spirit)
+		var role_key := "%d-%d" % [left_character, right_character]
+		if not role_pairs.has(role_key):
+			role_pairs[role_key] = {
+				"matches": 0,
+				"left_wins": 0,
+				"right_wins": 0,
+				"draws": 0,
+				"timeouts": 0,
+			}
+		var role_result: Dictionary = role_pairs[role_key]
+		role_result["matches"] = int(role_result["matches"]) + 1
+		left_char_matches[left_character] += 1
+		right_char_matches[right_character] += 1
 		var ais := [
 			AI.new(0, int(levels[0]), 1000000 + (left_level * 10 + right_level) * 100000 + match_index * 43 + 7),
 			AI.new(1, int(levels[1]), 1000000 + (left_level * 10 + right_level) * 100000 + match_index * 43 + 19),
 		]
+		for ai in ais:
+			ai.advanced_master = advanced_master
 		var frames := 0
 		while duel.result == "" and frames < max_frames:
+			var before_health := [duel.players[0].health, duel.players[1].health]
 			duel.advance([ais[0].think(duel), ais[1].think(duel)])
+			var seat_damage := [
+				maxi(0, int(before_health[1]) - duel.players[1].health),
+				maxi(0, int(before_health[0]) - duel.players[0].health),
+			]
+			if left_seat == 0:
+				left_damage += int(seat_damage[0])
+				right_damage += int(seat_damage[1])
+			else:
+				left_damage += int(seat_damage[1])
+				right_damage += int(seat_damage[0])
 			frames += 1
+		for side in 2:
+			var side_is_left := int(levels[side]) == left_level
+			var action_target := left_actions if side_is_left else right_actions
+			var reason_target := left_reasons if side_is_left else right_reasons
+			for action: Variant in ais[side].decision_counts:
+				action_target[action] = int(action_target.get(action, 0)) + int(ais[side].decision_counts[action])
+			for reason: Variant in ais[side].trace_counts:
+				reason_target[reason] = int(reason_target.get(reason, 0)) + int(ais[side].trace_counts[reason])
 		played += 1
 		total_frames += frames
 		if duel.result == "":
 			timeouts += 1
+			role_result["timeouts"] = int(role_result["timeouts"]) + 1
 		elif duel.result == "DRAW":
 			draws += 1
+			role_result["draws"] = int(role_result["draws"]) + 1
+			if left_character == right_character:
+				char_draws[left_character] += 1
 		elif (duel.result == "P1 WINS" and left_seat == 0) \
 				or (duel.result == "P2 WINS" and left_seat == 1):
 			left_wins += 1
+			left_char_wins[left_character] += 1
+			role_result["left_wins"] = int(role_result["left_wins"]) + 1
 		else:
 			right_wins += 1
+			right_char_wins[right_character] += 1
+			role_result["right_wins"] = int(role_result["right_wins"]) + 1
 		if played % 50 == 0:
 			print("AI_PROGRESS pair=%d-%d shard=%d/%d played=%d" % [
 				left_level,
@@ -92,6 +172,19 @@ func _initialize() -> void:
 		"total_frames": total_frames,
 		"elapsed_ms": Time.get_ticks_msec() - started,
 		"max_frames": max_frames,
+		"mode": matchup_mode,
+		"left_actions": left_actions,
+		"right_actions": right_actions,
+		"left_reasons": left_reasons,
+		"right_reasons": right_reasons,
+		"left_char_wins": left_char_wins,
+		"right_char_wins": right_char_wins,
+		"char_draws": char_draws,
+		"left_char_matches": left_char_matches,
+		"right_char_matches": right_char_matches,
+		"role_pairs": role_pairs,
+		"left_damage": left_damage,
+		"right_damage": right_damage,
 	}
 	var encoded := JSON.stringify(result)
 	if output_path.is_empty():

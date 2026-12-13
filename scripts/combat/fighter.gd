@@ -197,7 +197,7 @@ func advance(input: Dictionary, toward: int) -> void:
 			var earliest := 14 if move==2 else 17
 			if (confirmed or not contact) and command==1 and age>=earliest and age<=earliest+5:
 				begin(spec.link)
-		elif (kind != 3 or confirmed) and (not spirit or confirmed or not contact) and spec.link \
+		elif (not spirit or confirmed or not contact) and spec.link \
 				and age >= int(spec.get("link_start",spec.start+spec.active)) \
 				and age <= int(spec.get("link_end",spec.start+7)):
 			if command == 1:

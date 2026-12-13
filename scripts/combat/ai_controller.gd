@@ -54,8 +54,8 @@ const PROFILE := [
 	{
 		"name": "大师",
 		"reaction": 6,
-		"decision_min": 4,
-		"decision_max": 6,
+		"decision_min": 5,
+		"decision_max": 7,
 		"defense": 0.90,
 		"combo": 0.98,
 		"punish": 0.90,
@@ -67,6 +67,7 @@ const PROFILE := [
 
 var seat := 1
 var difficulty := 1
+var advanced_master := true
 var rng := RandomNumberGenerator.new()
 var _queue: Array[Dictionary] = []
 var _last_tick := -1
@@ -82,6 +83,15 @@ var _observed_guards := 0
 var _observed_gap := 320.0
 var _common_move_counts: Dictionary = {}
 var _last_learned_attack_tick := -1
+var _habit_by_bucket: Dictionary = {}
+var _last_observed_x := 0
+var _last_observed_gap := 0
+var _last_observed_state := -1
+var _last_observed_move := -1
+var _last_observed_y := 0
+var last_trace: Dictionary = {}
+var decision_counts: Dictionary = {}
+var trace_counts: Dictionary = {}
 
 
 func _init(p_seat := 1, p_difficulty := 1, seed_value := 1) -> void:
@@ -106,6 +116,15 @@ func reset(seed_value := 1) -> void:
 	_observed_gap = 320.0
 	_common_move_counts.clear()
 	_last_learned_attack_tick = -1
+	_habit_by_bucket.clear()
+	_last_observed_x = 0
+	_last_observed_gap = 0
+	_last_observed_state = -1
+	_last_observed_move = -1
+	_last_observed_y = 0
+	last_trace.clear()
+	decision_counts.clear()
+	trace_counts.clear()
 
 
 func profile() -> Dictionary:
@@ -137,11 +156,11 @@ func think(duel) -> Dictionary:
 	if now < _next_decision_tick:
 		return _current_input(now, false, observed)
 
-	_next_decision_tick = now + rng.randi_range(
-		int(profile()["decision_min"]),
-		int(profile()["decision_max"])
-	)
-	var action := _choose_action(observed)
+	_next_decision_tick = now + _decision_interval(observed)
+	var action := _choose_action(observed, now)
+	decision_counts[action] = int(decision_counts.get(action, 0)) + 1
+	var trace_reason := StringName(last_trace.get("reason", "unknown"))
+	trace_counts[trace_reason] = int(trace_counts.get(trace_reason, 0)) + 1
 	_last_action = action
 	_intent_until = now + _intent_duration(action)
 	return _current_input(now, true, observed)
@@ -158,6 +177,12 @@ func _capture(duel) -> Dictionary:
 	}
 
 
+func _decision_interval(snapshot: Dictionary) -> int:
+	var low := int(profile()["decision_min"])
+	var high := int(profile()["decision_max"])
+	return rng.randi_range(low, high)
+
+
 func _fighter_snapshot(p: Fighter) -> Dictionary:
 	var current: Dictionary = p.moves.get(p.move, {})
 	return {
@@ -171,14 +196,22 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 		"health": p.health,
 		"energy": p.energy,
 		"confirmed": p.confirmed,
+		"contact": p.contact,
 		"hits": p.hits,
+		"air_used": p.air_used,
+		"lock": p.lock,
+		"vy": p.vy,
 		"guard_window": p.guard_window,
 		"ink_cooldown": p.ink_cooldown,
 		"ink": p.ink.duplicate(true),
 		"can_ranged": p.can_ranged(),
 		"attack_reach": int(p.moves.get(1, {}).get("reach", 50)),
+		"attack_start": int(p.moves.get(1, {}).get("start", 4)),
 		"skill_reach": int(p.moves.get(4, {}).get("reach", 50)),
+		"skill_start": int(p.moves.get(4, {}).get("start", 10)),
 		"ultimate_reach": int(p.moves.get(5, {}).get("reach", 120)),
+		"ultimate_start": int(p.moves.get(5, {}).get("start", 13)),
+		"ranged_start": int(p.moves.get(8, {}).get("start", 7)),
 		"current": current.duplicate(true),
 	}
 
@@ -200,29 +233,143 @@ func _learn(snapshot: Dictionary) -> void:
 		_last_learned_attack_tick = int(snapshot["tick"])
 		var move := int(opponent["move"])
 		_common_move_counts[move] = int(_common_move_counts.get(move, 0)) + 1
+	_record_observed_habit(snapshot)
 
 
-func _choose_action(snapshot: Dictionary) -> StringName:
+func _record_observed_habit(snapshot: Dictionary) -> void:
+	var opponent: Dictionary = snapshot["opponent"]
+	var state := int(opponent["state"])
+	var move := int(opponent["move"])
+	var y := int(opponent["y"])
+	var x := int(opponent["x"])
+	var gap := int(snapshot["gap"])
+	var event: StringName = &""
+	if state == Fighter.State.ATTACK and int(opponent["age"]) == 1:
+		if move == 5:
+			event = &"ultimate"
+		elif move == 4:
+			event = &"skill"
+		elif move == 8:
+			event = &"ranged"
+		else:
+			event = &"attack"
+	elif state in [Fighter.State.GUARD, Fighter.State.BLOCK] \
+			and _last_observed_state not in [Fighter.State.GUARD, Fighter.State.BLOCK]:
+		event = &"guard"
+	elif state == Fighter.State.DASH and _last_observed_state != Fighter.State.DASH:
+		event = &"dash"
+	elif y < 0 and _last_observed_y >= 0:
+		event = &"jump"
+	elif state == Fighter.State.FREE and absi(x - _last_observed_x) >= 2 \
+			and _observed_frames % 8 == 0:
+		var toward := signi(_last_observed_gap)
+		if signi(x - _last_observed_x) == toward:
+			event = &"approach"
+		elif toward != 0:
+			event = &"retreat"
+	if event != &"":
+		_record_habit_event(snapshot, event)
+	_last_observed_x = x
+	_last_observed_gap = gap
+	_last_observed_state = state
+	_last_observed_move = move
+	_last_observed_y = y
+
+
+func _record_habit_event(snapshot: Dictionary, event: StringName) -> void:
+	var opponent: Dictionary = snapshot["opponent"]
+	var bucket := _distance_bucket(absf(float(snapshot["gap"])))
+	var key := "%d:%d:%d" % [int(opponent["kind"]), int(bool(opponent["spirit"])), bucket]
+	if not _habit_by_bucket.has(key):
+		_habit_by_bucket[key] = {}
+	var counts: Dictionary = _habit_by_bucket[key]
+	counts[event] = int(counts.get(event, 0)) + 1
+
+
+func _distance_bucket(gap: float) -> int:
+	if gap <= 55.0:
+		return 0
+	if gap <= 90.0:
+		return 1
+	if gap <= 130.0:
+		return 2
+	if gap <= 220.0:
+		return 3
+	return 4
+
+
+func _opponent_probabilities(snapshot: Dictionary) -> Dictionary:
+	var opponent: Dictionary = snapshot["opponent"]
+	var bucket := _distance_bucket(absf(float(snapshot["gap"])))
+	var key := "%d:%d:%d" % [int(opponent["kind"]), int(bool(opponent["spirit"])), bucket]
+	var counts: Dictionary = _habit_by_bucket.get(key, {})
+	var priors := {
+		&"attack": 1.35,
+		&"skill": 0.85,
+		&"ultimate": 0.18,
+		&"ranged": 0.75,
+		&"guard": 1.00,
+		&"jump": 0.55,
+		&"dash": 0.55,
+		&"approach": 1.00,
+		&"retreat": 0.60,
+	}
+	var total := 0.0
+	var observed := 0
+	for action: StringName in priors:
+		var count := int(counts.get(action, 0))
+		observed += count
+		total += float(count) + float(priors[action])
+	var probabilities: Dictionary = {}
+	var top_action: StringName = &"attack"
+	var top_probability := 0.0
+	for action: StringName in priors:
+		var value := (float(counts.get(action, 0)) + float(priors[action])) / maxf(total, 0.001)
+		probabilities[action] = value
+		if value > top_probability:
+			top_probability = value
+			top_action = action
+	probabilities[&"confidence"] = clampf(float(observed) / 12.0, 0.0, 1.0)
+	probabilities[&"top"] = top_action
+	return probabilities
+
+
+func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 	var me: Dictionary = snapshot["self"]
 	var opponent: Dictionary = snapshot["opponent"]
 	if int(me["state"]) != Fighter.State.FREE:
+		last_trace = {"action": &"wait", "reason": "not_free"}
 		return &"wait"
 
 	var gap := absf(float(snapshot["gap"]))
 	var attack_reach := float(me["attack_reach"])
-	var threat := _threat_strength(snapshot)
-	var vulnerable := _vulnerability(snapshot)
+	var master_mode := difficulty >= 4 and advanced_master
+	var threat := _threat_strength(snapshot, now_tick if master_mode else -1)
+	var vulnerable := _vulnerability(snapshot, now_tick if master_mode else -1)
 	var hp01 := clampf(float(me["health"]) / 100.0, 0.0, 1.0)
 	var profile_data := profile()
+	var role := _role_strategy(me)
+	var prediction := _opponent_probabilities(snapshot) if master_mode else {}
+	if master_mode:
+		var tactical := _master_tactical_action(snapshot, now_tick, gap, threat)
+		if tactical != &"":
+			last_trace = {
+				"action": tactical,
+				"reason": "master_tactical",
+				"forecast": _forecast_attack(snapshot, now_tick),
+				"prediction": prediction,
+			}
+			return tactical
 	var scores: Dictionary = {}
 
 	var approach := 0.42
-	if gap > attack_reach - 8.0:
+	if gap > float(role["ideal_max"]):
 		approach += clampf(gap / 420.0, 0.0, 0.30)
 	else:
 		approach -= 0.16
 	if threat > 0.0:
 		approach -= threat * 0.20
+	approach += float(role["approach_bias"])
 	scores[&"approach"] = approach
 
 	if gap < 210.0:
@@ -231,8 +378,12 @@ func _choose_action(snapshot: Dictionary) -> StringName:
 			0.0,
 			0.78
 		)
+		if gap < float(role["ideal_min"]):
+			scores[&"retreat"] = float(scores[&"retreat"]) + float(role["retreat_bias"])
 	if gap > 145.0:
 		scores[&"dash"] = 0.38 + clampf(gap / 500.0, 0.0, 0.32)
+	elif gap > float(role["ideal_max"]):
+		scores[&"dash"] = 0.38 + float(role["dash_bias"])
 
 	if gap <= attack_reach + 28.0:
 		var attack_score := 0.48 + float(profile_data["aggression"]) * 0.34
@@ -247,15 +398,20 @@ func _choose_action(snapshot: Dictionary) -> StringName:
 			]
 			if _roll_once(punish_key, float(profile_data["punish"])):
 				attack_score += 0.22 + vulnerable * 0.18
+		attack_score += float(role["attack_bias"])
 		scores[&"attack"] = attack_score
 
+	var skill_range := float(me["skill_reach"]) + 42.0
+	if String(role["id"]) == "xuanling":
+		skill_range = 150.0
 	if int(me["energy"]) >= 50 \
-			and gap <= float(me["skill_reach"]) + 42.0:
+			and gap <= skill_range:
 		var skill_score := 0.40
 		if int(me["kind"]) == 3 or bool(me["spirit"]):
 			skill_score += 0.08
 		if vulnerable > 0.0:
 			skill_score += vulnerable * 0.08
+		skill_score += float(role["skill_bias"])
 		scores[&"skill"] = skill_score
 
 	if int(me["energy"]) >= 100 \
@@ -267,7 +423,7 @@ func _choose_action(snapshot: Dictionary) -> StringName:
 
 	var ranged_score := _ranged_score(snapshot, gap)
 	if ranged_score > 0.0:
-		scores[&"ranged"] = ranged_score
+		scores[&"ranged"] = ranged_score + float(role["ranged_bias"])
 
 	if threat > 0.0:
 		var defense_chance := clampf(
@@ -287,6 +443,8 @@ func _choose_action(snapshot: Dictionary) -> StringName:
 			scores[&"guard"] = 0.36
 
 	scores[&"wait"] = 0.08
+	if master_mode:
+		_apply_habit_scores(scores, prediction, role)
 	if scores.is_empty():
 		return &"approach"
 
@@ -303,15 +461,271 @@ func _choose_action(snapshot: Dictionary) -> StringName:
 		if score > best_score:
 			best_score = score
 			best_action = action
+	last_trace = {
+		"action": best_action,
+		"reason": "utility",
+		"scores": scores,
+		"prediction": prediction,
+		"role": String(role["id"]),
+	}
 	return best_action
 
 
-func _threat_strength(snapshot: Dictionary) -> float:
+func _role_strategy(me: Dictionary) -> Dictionary:
+	if bool(me["spirit"]):
+		return {
+			"id": "xuanling",
+			"ideal_min": 92.0,
+			"ideal_max": 210.0,
+			"approach_bias": 0.02,
+			"retreat_bias": 0.08,
+			"dash_bias": 0.03,
+			"attack_bias": -0.04,
+			"skill_bias": 0.12,
+			"ranged_bias": 0.08,
+		}
+	match int(me["kind"]):
+		1:
+			return {
+				"id": "boxer",
+				"ideal_min": 28.0,
+				"ideal_max": 82.0,
+				"approach_bias": 0.09,
+				"retreat_bias": -0.03,
+				"dash_bias": 0.07,
+				"attack_bias": 0.16,
+				"skill_bias": 0.03,
+				"ranged_bias": 0.0,
+			}
+		2:
+			return {
+				"id": "naruto",
+				"ideal_min": 105.0,
+				"ideal_max": 350.0,
+				"approach_bias": -0.02,
+				"retreat_bias": 0.04,
+				"dash_bias": 0.02,
+				"attack_bias": 0.02,
+				"skill_bias": 0.04,
+				"ranged_bias": 0.14,
+			}
+		3:
+			return {
+				"id": "yanqiu",
+				"ideal_min": 55.0,
+				"ideal_max": 150.0,
+				"approach_bias": 0.03,
+				"retreat_bias": 0.05,
+				"dash_bias": 0.04,
+				"attack_bias": 0.03,
+				"skill_bias": 0.07,
+				"ranged_bias": 0.11,
+			}
+		_:
+			return {
+				"id": "zj",
+				"ideal_min": 45.0,
+				"ideal_max": 118.0,
+				"approach_bias": 0.0,
+				"retreat_bias": 0.0,
+				"dash_bias": 0.0,
+				"attack_bias": 0.0,
+				"skill_bias": 0.0,
+				"ranged_bias": 0.0,
+			}
+
+
+func _master_tactical_action(
+	snapshot: Dictionary,
+	now_tick: int,
+	gap: float,
+	threat: float
+) -> StringName:
+	var forecast := _forecast_attack(snapshot, now_tick)
+	var me: Dictionary = snapshot["self"]
+	var role_id := String(_role_strategy(me)["id"])
+	if forecast.is_empty():
+		var immediate_punish := _master_punish_action(snapshot, now_tick, gap)
+		if immediate_punish != &"":
+			return immediate_punish
+	if not forecast.is_empty():
+		var active_in := int(forecast["active_in"])
+		var active_left := int(forecast["active_left"])
+		var move := int(forecast["move"])
+		var in_range := bool(forecast["in_range"])
+		if in_range and active_in <= 3 and active_left > 0:
+			var spec: Dictionary = forecast["spec"]
+			if role_id == "boxer":
+				if _roll_once(
+					"master_boxer_guard:%d" % (now_tick / 4),
+					0.88
+				):
+					return &"guard"
+				return &"attack" if gap <= float(me["attack_reach"]) + 18.0 else &"approach"
+			if move == 8 and gap > 76.0:
+				return &"jump"
+			if bool(spec.get("pierce", false)):
+				return &"jump" if absf(float(snapshot["gap"])) > 48.0 else &"retreat"
+			var defense_key := "master_defense:%d:%d:%d" % [
+				move,
+				now_tick / 4,
+				_now_distance_bucket(snapshot),
+			]
+			if _roll_once(defense_key, 0.92):
+				return &"guard"
+			return &"retreat"
+		if in_range and active_in < 0 and active_left <= 0:
+			return _master_punish_action(snapshot, now_tick, gap)
+	if threat >= 0.72 and gap < 92.0:
+		if role_id == "boxer":
+			return &""
+		var prediction := _opponent_probabilities(snapshot)
+		if float(prediction.get(&"attack", 0.0)) > 0.28:
+			if _roll_once("master_anticipate:%d" % (now_tick / 6), 0.78):
+				return &"guard"
+	return &""
+
+
+func _master_punish_action(
+	snapshot: Dictionary,
+	now_tick: int,
+	gap: float
+) -> StringName:
+	var me: Dictionary = snapshot["self"]
+	var opponent: Dictionary = snapshot["opponent"]
+	var available := _punish_window(snapshot, now_tick)
+	if available <= 0:
+		return &""
+	if not _roll_once("master_punish:%d:%d" % [now_tick / 3, available], 0.94):
+		return &""
+	var candidates: Array[Dictionary] = []
+	var energy := int(me["energy"])
+	var role_id := String(_role_strategy(me)["id"])
+	if gap <= float(me["attack_reach"]) + 28.0 \
+			and int(me["attack_start"]) <= available + 1:
+		candidates.append({
+			"action": &"attack",
+			"score": (1.42 if role_id == "boxer" else 1.0) \
+				+ minf(float(available), 12.0) * 0.015,
+		})
+	if energy >= 50 and gap <= float(me["skill_reach"]) + 42.0 \
+			and int(me["skill_start"]) <= available + 1:
+		candidates.append({
+			"action": &"skill",
+			"score": (1.08 if role_id == "boxer" else 1.35) \
+				+ minf(float(available), 18.0) * 0.02,
+		})
+	if energy >= 100 and gap <= float(me["ultimate_reach"]) + 48.0 \
+			and int(me["ultimate_start"]) + 3 <= available:
+		candidates.append({
+			"action": &"ultimate",
+			"score": 1.85 + minf(float(available), 28.0) * 0.025,
+		})
+	if int(me["kind"]) == 2 and not bool(me["spirit"]) \
+			and gap >= 90.0 and gap <= 360.0 \
+			and int(me["ranged_start"]) <= available + 2:
+		candidates.append({
+			"action": &"ranged",
+			"score": 1.10 + minf(float(available), 20.0) * 0.012,
+		})
+	if candidates.is_empty():
+		return &""
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["score"]) > float(b["score"])
+	)
+	return StringName(candidates[0]["action"])
+
+
+func _punish_window(snapshot: Dictionary, now_tick: int) -> int:
+	var opponent: Dictionary = snapshot["opponent"]
+	var state := int(opponent["state"])
+	if state in [Fighter.State.STUN, Fighter.State.BLOCK]:
+		return maxi(0, int(opponent["lock"]))
+	if state != Fighter.State.ATTACK:
+		return 0
+	if bool(opponent["contact"]) and bool(opponent["confirmed"]):
+		return 0
+	var age := _project_age(snapshot, now_tick)
+	var spec: Dictionary = opponent["current"]
+	var active_end := int(spec.get("start", 1)) + int(spec.get("active", 1))
+	if age < active_end:
+		return 0
+	return maxi(0, int(spec.get("end", active_end)) - age)
+
+
+func _forecast_attack(snapshot: Dictionary, now_tick: int) -> Dictionary:
+	var opponent: Dictionary = snapshot["opponent"]
+	if int(opponent["state"]) != Fighter.State.ATTACK:
+		return {}
+	var spec: Dictionary = opponent["current"]
+	var age := _project_age(snapshot, now_tick)
+	var start := int(spec.get("start", 1))
+	var active := int(spec.get("active", 1))
+	var active_end := start + active
+	var reach := float(spec.get("reach", 58))
+	var gap := absf(float(snapshot["gap"]))
+	return {
+		"move": int(opponent["move"]),
+		"age": age,
+		"active_in": start - age,
+		"active_left": active_end - age,
+		"in_range": gap <= reach + 38.0,
+		"spec": spec,
+	}
+
+
+func _project_age(snapshot: Dictionary, now_tick: int) -> int:
+	var opponent: Dictionary = snapshot["opponent"]
+	var elapsed := maxi(0, now_tick - int(snapshot["tick"]))
+	return int(opponent["age"]) + elapsed
+
+
+func _now_distance_bucket(snapshot: Dictionary) -> int:
+	return _distance_bucket(absf(float(snapshot["gap"])))
+
+
+func _apply_habit_scores(
+	scores: Dictionary,
+	prediction: Dictionary,
+	role: Dictionary
+) -> void:
+	if prediction.is_empty():
+		return
+	var confidence := float(prediction.get(&"confidence", 0.0))
+	if confidence <= 0.0:
+		return
+	var attack_habit := float(prediction.get(&"attack", 0.0))
+	var guard_habit := float(prediction.get(&"guard", 0.0))
+	var retreat_habit := float(prediction.get(&"retreat", 0.0))
+	var ranged_habit := float(prediction.get(&"ranged", 0.0))
+	var jump_habit := float(prediction.get(&"jump", 0.0))
+	scores[&"approach"] = float(scores.get(&"approach", 0.0)) \
+		+ (retreat_habit - attack_habit * 0.45) * confidence * 0.12
+	scores[&"guard"] = float(scores.get(&"guard", 0.0)) \
+		+ attack_habit * confidence * 0.18
+	scores[&"attack"] = float(scores.get(&"attack", 0.0)) \
+		+ (retreat_habit + jump_habit - guard_habit) * confidence * 0.10
+	scores[&"ranged"] = float(scores.get(&"ranged", 0.0)) \
+		+ attack_habit * confidence * 0.08
+	if String(role["id"]) == "boxer":
+		scores[&"attack"] = float(scores.get(&"attack", 0.0)) + 0.08 * confidence
+		scores[&"guard"] = maxf(
+			0.0,
+			float(scores.get(&"guard", 0.0)) - 0.04 * confidence
+		)
+	if ranged_habit > 0.20:
+		scores[&"jump"] = maxf(
+			float(scores.get(&"jump", 0.0)),
+			0.34 + ranged_habit * confidence * 0.35
+		)
+
+
+func _threat_strength(snapshot: Dictionary, now_tick := -1) -> float:
 	var opponent: Dictionary = snapshot["opponent"]
 	if int(opponent["state"]) != Fighter.State.ATTACK:
 		return 0.0
 	var spec: Dictionary = opponent["current"]
-	var age := int(opponent["age"])
+	var age := _project_age(snapshot, now_tick) if now_tick >= 0 else int(opponent["age"])
 	var start := int(spec.get("start", 1))
 	var active := int(spec.get("active", 1))
 	if age < start - 3 or age > start + active + 2:
@@ -325,7 +739,7 @@ func _threat_strength(snapshot: Dictionary) -> float:
 	return clampf(1.0 - float(age - start) / float(maxi(1, active + 3)), 0.45, 1.0)
 
 
-func _vulnerability(snapshot: Dictionary) -> float:
+func _vulnerability(snapshot: Dictionary, now_tick := -1) -> float:
 	var opponent: Dictionary = snapshot["opponent"]
 	var state := int(opponent["state"])
 	if state in [Fighter.State.STUN, Fighter.State.BLOCK]:
@@ -334,7 +748,7 @@ func _vulnerability(snapshot: Dictionary) -> float:
 		return 0.65
 	if state == Fighter.State.ATTACK:
 		var spec: Dictionary = opponent["current"]
-		var age := int(opponent["age"])
+		var age := _project_age(snapshot, now_tick) if now_tick >= 0 else int(opponent["age"])
 		var end := int(spec.get("end", 24))
 		if age > int(spec.get("start", 1)) + int(spec.get("active", 1)):
 			return clampf(float(age - end + 12) / 12.0, 0.35, 0.9)

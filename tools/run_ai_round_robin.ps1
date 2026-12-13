@@ -3,6 +3,9 @@ param(
     [int]$Matches = 1000,
     [int]$Workers = 0,
     [int]$MaxFrames = 7200,
+    [ValidateSet('mirror','cross','all')]
+    [string]$Mode = 'mirror',
+    [switch]$DisableAdvancedMaster,
     [string]$OutputRoot = ''
 )
 
@@ -43,7 +46,7 @@ for ($pairIndex = 0; $pairIndex -lt $pairs.Count; $pairIndex++) {
     $lanesForPair[$pairIndex] = [math]::Max(1, $lanes)
 }
 
-Write-Output "AI_ROUND_ROBIN_START workers=$Workers logical=$logical matches_per_pair=$Matches total_matches=$($Matches * 10)"
+Write-Output "AI_ROUND_ROBIN_START workers=$Workers logical=$logical matches_per_pair=$Matches mode=$Mode total_matches=$($Matches * 10)"
 $started = Get-Date
 $processes = @()
 for ($worker = 0; $worker -lt $Workers; $worker++) {
@@ -66,6 +69,8 @@ for ($worker = 0; $worker -lt $Workers; $worker++) {
         "--shards=$laneCount",
         "--matches=$Matches",
         "--max-frames=$MaxFrames",
+        "--mode=$Mode",
+        "--advanced-master=$([int](-not $DisableAdvancedMaster))",
         "--out=$shard"
     )
     $processes += Start-Process -FilePath $GodotBin `
@@ -103,6 +108,7 @@ foreach ($file in Get-ChildItem -LiteralPath $shardDir -Filter '*.json') {
             timeouts = 0
             total_frames = 0
             elapsed_ms = 0
+            role_pairs = @{}
         }
     }
     $entry = $pairResults[$key]
@@ -113,6 +119,25 @@ foreach ($file in Get-ChildItem -LiteralPath $shardDir -Filter '*.json') {
     $entry.timeouts += [int]$data.timeouts
     $entry.total_frames += [int]$data.total_frames
     $entry.elapsed_ms = [math]::Max([int]$entry.elapsed_ms,[int]$data.elapsed_ms)
+    foreach ($roleProperty in $data.role_pairs.PSObject.Properties) {
+        $roleKey = $roleProperty.Name
+        if (-not $entry.role_pairs.ContainsKey($roleKey)) {
+            $entry.role_pairs[$roleKey] = [ordered]@{
+                matches = 0
+                left_wins = 0
+                right_wins = 0
+                draws = 0
+                timeouts = 0
+            }
+        }
+        $roleEntry = $entry.role_pairs[$roleKey]
+        $roleData = $roleProperty.Value
+        $roleEntry.matches += [int]$roleData.matches
+        $roleEntry.left_wins += [int]$roleData.left_wins
+        $roleEntry.right_wins += [int]$roleData.right_wins
+        $roleEntry.draws += [int]$roleData.draws
+        $roleEntry.timeouts += [int]$roleData.timeouts
+    }
 }
 
 $levels = 5
@@ -153,6 +178,7 @@ $summary = [ordered]@{
     generated_at = (Get-Date).ToString('o')
     workers = $Workers
     logical_processors = $logical
+    mode = $Mode
     matches_per_pair = $Matches
     total_matches = $Matches * 10
     wall_seconds = [math]::Round($elapsed.TotalSeconds, 2)
@@ -176,7 +202,7 @@ $jsonPath = Join-Path $runDir 'ai_round_robin.json'
 $summary | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $jsonPath -Encoding utf8
 
 $lines = [System.Collections.Generic.List[string]]::new()
-$lines.Add("AI round robin: $Matches matches per pair, $($Matches * 10) total")
+$lines.Add("AI round robin: $Matches matches per pair, $($Matches * 10) total, mode $Mode")
 $lines.Add("Workers: $Workers / logical processors: $logical")
 $lines.Add("Wall time: $([math]::Round($elapsed.TotalSeconds,2)) seconds")
 $lines.Add('')

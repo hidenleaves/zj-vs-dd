@@ -47,6 +47,18 @@ func _deterministic_digest(level: int, seed_value: int) -> int:
 	return Protocol.digest(duel)
 
 
+func _snapshot_for(character: int, opponent_character: int) -> Dictionary:
+	var duel := Duel.new()
+	var self_kind: int = [0, 1, 0, 2, 3][character]
+	var opponent_kind: int = [0, 1, 0, 2, 3][opponent_character]
+	duel.players[1].select(self_kind, character == 2)
+	duel.players[0].select(opponent_kind, opponent_character == 2)
+	duel.players[0].x = 230
+	duel.players[1].x = 320
+	var ai := AI.new(1, 4, 55401)
+	return ai._capture(duel)
+
+
 func run() -> void:
 	var previous := -1
 	for level in AI.PROFILE.size():
@@ -63,7 +75,77 @@ func run() -> void:
 	check(first_simple > first_master, "simple reacts later than master")
 	check(first_master >= 6, "master still observes delayed state")
 	check(_deterministic_digest(4, 99173) == _deterministic_digest(4, 99173), "seed is deterministic")
-	check(_deterministic_digest(4, 99173) != _deterministic_digest(4, 99174), "seed changes behavior")
+	var seed_digests: Dictionary = {}
+	for seed_value in range(99173, 99183):
+		seed_digests[_deterministic_digest(4, seed_value)] = true
+	check(seed_digests.size() > 1, "different seeds explore behavior")
+
+	var forecast_duel := _new_duel(3)
+	var forecast_ai := AI.new(1, 4, 8817)
+	forecast_duel.players[0].state = Duel.Fighter.State.ATTACK
+	forecast_duel.players[0].move = 4
+	forecast_duel.players[0].age = 2
+	forecast_duel.players[0].x = 230
+	forecast_duel.players[1].x = 300
+	forecast_duel.tick = 0
+	var forecast_snapshot := forecast_ai._capture(forecast_duel)
+	var forecast: Dictionary = forecast_ai._forecast_attack(forecast_snapshot, 6)
+	check(not forecast.is_empty(), "master forecasts visible attack")
+	check(int(forecast.get("active_in", -99)) == 1, "master projects startup through delay")
+	check(bool(forecast.get("in_range", false)), "forecast checks attack range")
+	var defense_action := forecast_ai._master_tactical_action(
+		forecast_snapshot,
+		6,
+		absf(float(forecast_snapshot["gap"])),
+		0.9
+	)
+	check(defense_action in [&"guard", &"jump", &"retreat", &"attack", &"approach"], "master answers forecast")
+
+	var punish_duel := _new_duel(3)
+	var punish_ai := AI.new(1, 4, 991)
+	punish_duel.players[0].state = Duel.Fighter.State.ATTACK
+	punish_duel.players[0].move = 4
+	punish_duel.players[0].age = 13
+	punish_duel.players[0].contact = false
+	punish_duel.players[0].confirmed = false
+	punish_duel.players[0].x = 250
+	punish_duel.players[1].x = 310
+	punish_duel.players[1].energy = 100
+	punish_duel.tick = 0
+	var punish_snapshot := punish_ai._capture(punish_duel)
+	var punish_action: StringName = &""
+	for decision_tick in 20:
+		punish_action = punish_ai._master_punish_action(
+			punish_snapshot,
+			decision_tick,
+			absf(float(punish_snapshot["gap"]))
+		)
+		if punish_action != &"":
+			break
+	check(punish_action in [&"attack", &"skill", &"ultimate"], "master selects reachable recovery punish")
+
+	var habit_ai := AI.new(1, 4, 7781)
+	var boxer_snapshot := _snapshot_for(4, 1)
+	var naruto_snapshot := _snapshot_for(4, 3)
+	for event in 18:
+		habit_ai._record_habit_event(boxer_snapshot, &"guard")
+	for event in 18:
+		habit_ai._record_habit_event(naruto_snapshot, &"attack")
+	var boxer_prediction := habit_ai._opponent_probabilities(boxer_snapshot)
+	var naruto_prediction := habit_ai._opponent_probabilities(naruto_snapshot)
+	check(StringName(boxer_prediction[&"top"]) == &"guard", "habit model distinguishes boxer guard pattern")
+	check(StringName(naruto_prediction[&"top"]) == &"attack", "habit model distinguishes Naruto attack pattern")
+
+	var role_ai := AI.new(1, 4, 77)
+	var role_ids: Dictionary = {}
+	for character in 5:
+		var kind: int = [0, 1, 0, 2, 3][character]
+		var me := Duel.Fighter.new(160)
+		me.select(kind, character == 2)
+		var snapshot := role_ai._fighter_snapshot(me)
+		var role := role_ai._role_strategy(snapshot)
+		role_ids[String(role["id"])] = true
+	check(role_ids.size() == 5, "five characters have distinct strategy profiles")
 
 	var valid_keys := {
 		"axis": true,

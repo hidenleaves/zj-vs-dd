@@ -168,6 +168,7 @@ func run():
 	ordinary.players[1].select(1)
 	ordinary.advance([{ranged=true},{ranged=true}])
 	for p in ordinary.players: check(p.state==p.State.FREE,"other profiles")
+	ordinary = null
 	arena._open_menu("controls")
 	await shot("keys")
 	print("SPIRIT_COMBO failures=",failures)

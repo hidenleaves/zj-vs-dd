@@ -1,0 +1,35 @@
+{
+  "task_id": "359ace390b46437c98067d2598d36298",
+  "selected_seed": 51823,
+  "selected_file": "assets/audio/music/battle_bgm_128.wav",
+  "prompt": "Seamless 128 BPM instrumental battle music loop for a 2D anime fighting game. Dark cinematic electro-ink fusion, driving taiko and industrial percussion, tense low string ostinato, restrained guqin plucked motif, distorted bass pulse, short koto accents, minor key, forward motion, no vocals, no final cadence, stable loopable groove, clean high-energy game mix with headroom.",
+  "seconds": 10,
+  "model": "medium",
+  "bits": 24,
+  "loop": true,
+  "trim": false,
+  "normalize": true,
+  "fade": false,
+  "measurements": {
+    "bpm_estimate": 127,
+    "integrated_lufs": -23.1,
+    "true_peak_dbfs": -3.6,
+    "loop_boundary_sample_delta": 0,
+    "rhythm_clarity": 0.2173,
+    "sha256": "d56c24787bcae233e811ae026f454f75be4567c9659bc475b1bd57dea2f313e0"
+  },
+  "rejected_takes": [
+    {
+      "seed": 51820,
+      "sha256": "499c384f899f9863b3bff59a8c4a720dbb61604c6fdf639eb2e83cae9c7aacfb"
+    },
+    {
+      "seed": 51821,
+      "sha256": "1260b1a52f983d240a72f4bd84593f6dbfaa5651121eb05b35b2d088ab6fb262"
+    },
+    {
+      "seed": 51822,
+      "sha256": "48aab52f190fd732d6834ca95443f750d346af3b9cbca917b70312a421d97b81"
+    }
+  ]
+}

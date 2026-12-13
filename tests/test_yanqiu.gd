@@ -87,6 +87,32 @@ func run():
 		d.players[i].x=370 if i==0 else 270
 		run_ticks(d,i,6,{}, {guard=true})
 		check(d.players[1-i].health==100 and d.players[1-i].state==Duel.Fighter.State.BLOCK,"crossup perfect block")
+		d=match_up(i,90)
+		a=d.players[i]
+		run_ticks(d,i,1,{jump=true})
+		run_ticks(d,i,4)
+		run_ticks(d,i,1,{attack=true})
+		check(a.y<0 and a.state==Duel.Fighter.State.ATTACK and a.move==6,"Yanqiu air A starts")
+		for n in a.moves[6].end+30:
+			if a.state != Duel.Fighter.State.ATTACK:
+				break
+			run_ticks(d,i,1)
+		check(a.state==Duel.Fighter.State.FREE,"Yanqiu air A recovers")
+		d=match_up(i,360)
+		a=d.players[i]
+		var max_whiff_move := 0
+		run_ticks(d,i,1,{attack=true})
+		for n in 70:
+			var current:int = a.move if a.state==Duel.Fighter.State.ATTACK else 0
+			max_whiff_move=maxi(max_whiff_move,current)
+			var spec:Dictionary = a.moves.get(current,{})
+			var key:Dictionary={}
+			var link_start:=int(spec.get("link_start",int(spec.get("start",0))+int(spec.get("active",0))))
+			var link_end:=int(spec.get("link_end",int(spec.get("start",0))+7))
+			if current in [1,2,3] and a.age >= link_start and a.age <= link_end:
+				key.attack=true
+			run_ticks(d,i,1,key)
+		check(max_whiff_move>=3 and d.players[1-i].health==100,"Yanqiu chains A while whiffing")
 		d=match_up(i)
 		run_ticks(d,i,1,{ranged=true})
 		run_ticks(d,i,24)
@@ -112,6 +138,18 @@ func run():
 	var arena=current_scene
 	arena.set_physics_process(false)
 	check(arena.players[0].kind==3 and arena.players[1].kind==3,"both selected")
+	arena.players[0].x=270
+	arena.players[1].x=410
+	arena._advance_match([{jump=true},{}])
+	for j in 4: arena._advance_match([{},{}])
+	arena._advance_match([{attack=true},{}])
+	check(arena.players[0].y<0 and arena.players[0].state==Duel.Fighter.State.ATTACK \
+		and arena.players[0].move==6,"Yanqiu Arena air A starts")
+	for j in 3: arena._advance_match([{},{}])
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://artifacts/yanqiu-air-a.png")
+	arena._restart()
 	arena.players[0].x=290
 	arena.players[1].x=350
 	arena._advance_match([{ranged=true},{ranged=true}])

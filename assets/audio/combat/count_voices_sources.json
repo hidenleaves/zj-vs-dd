@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "purpose": "Battle intro countdown 3, 2, 1",
+  "status": "reviewed; user authorized release on 2026-12-14",
+  "source": {
+    "type": "local text-to-speech",
+    "engine": "Windows System.Speech",
+    "voice": "Microsoft Zira Desktop",
+    "language": "en-US",
+    "raw_takes": {
+      "three": "three_rate-2.wav",
+      "two": "two_rate-1.wav",
+      "one": "one_rate0.wav"
+    }
+  },
+  "processing": {
+    "pitch_factor": {
+      "three": 0.94,
+      "two": 0.82,
+      "one": 0.9
+    },
+    "steps": [
+      "pitch shift with sample-rate conversion and tempo compensation",
+      "trim leading and trailing silence",
+      "high-pass and presence filtering",
+      "short metallic transient",
+      "0.34 second stereo reverb",
+      "soft limiting and loudness normalization"
+    ],
+    "secondary_gain": {
+      "two": 0.79
+    }
+  },
+  "validation": {
+    "model": "openai/whisper-tiny.en",
+    "transcripts": {
+      "count_3.wav": "three!",
+      "count_2.wav": "two!",
+      "count_1.wav": "one!"
+    }
+  },
+  "files": [
+    {
+      "path": "count_3.wav",
+      "duration_seconds": 1.366,
+      "sample_rate": 44100,
+      "channels": 2,
+      "bits_per_sample": 16,
+      "true_peak_dbfs": -1.0,
+      "sha256": "A7FA623A4EAC3BB48882A4908B718263AB18B8F9B2FEEB5ED70935CD1C8B48A1"
+    },
+    {
+      "path": "count_2.wav",
+      "duration_seconds": 1.129,
+      "sample_rate": 44100,
+      "channels": 2,
+      "bits_per_sample": 16,
+      "true_peak_dbfs": -1.6,
+      "sha256": "6648F8DF5ECCBB2397C573B28F726D9A46423939580764E40089ADFDA398FE87"
+    },
+    {
+      "path": "count_1.wav",
+      "duration_seconds": 1.759,
+      "sample_rate": 44100,
+      "channels": 2,
+      "bits_per_sample": 16,
+      "true_peak_dbfs": -1.0,
+      "sha256": "62FE4670A6C84D2BCE650693432225C3293945E705AF19A3FF22BE064A4444D9"
+    }
+  ],
+  "release_note": "User explicitly authorized this reviewed build for publication on 2026-12-14."
+}

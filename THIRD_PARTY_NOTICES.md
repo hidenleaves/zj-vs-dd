@@ -60,3 +60,9 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 ## 系统与战斗音效
 
 战斗命中、大招提示、开战和 KO 音效来自用户提供的本地音频包，文件映射见 [音效说明](assets/audio/README.md)。未核实公开再分发许可，项目代码许可不涵盖这些音频。
+
+## 生成音乐与倒计时人声
+
+- 战斗 BGM 由本地 GAM Stable Audio 3 Medium 工作流生成，固定任务、seed、提示词、哈希和响度记录见 [battle_bgm_sources.json](assets/audio/music/battle_bgm_sources.json)。
+- 倒计时 `3`、`2`、`1` 使用本机 Windows `System.Speech` 的 `Microsoft Zira Desktop` 语音生成，再经过降调、瞬态、短混响和响度处理。原始 take、处理参数、ASR 校验和成品哈希见 [count_voices_sources.json](assets/audio/combat/count_voices_sources.json)。
+- 用户在 2026-12-14 明确授权将本轮审阅后的角色、音效、BGM 和倒计时人声随客户端发布；项目代码许可不替代这些素材各自的来源记录。

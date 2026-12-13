@@ -8,10 +8,15 @@ const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
 const AIController = preload("res://scripts/combat/ai_controller.gd")
+const BattleIntro = preload("res://scripts/presentation/battle_intro.gd")
 var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
 const ULTIMATE_CUE = preload("res://assets/audio/combat/ultimate_cue.wav")
 const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
+const COUNT_3 = preload("res://assets/audio/combat/count_3.wav")
+const COUNT_2 = preload("res://assets/audio/combat/count_2.wav")
+const COUNT_1 = preload("res://assets/audio/combat/count_1.wav")
 const KO_SOUND = preload("res://assets/audio/combat/ko.wav")
+const BATTLE_BGM = preload("res://assets/audio/music/battle_bgm_128.wav")
 const State = Duel.Fighter.State
 const COLORS = HUD.COLORS
 const BOT = HUD.BOT
@@ -30,6 +35,9 @@ var camera_x := 0.0
 var camera_y := 0.0
 var camera_zoom := 1.0
 var combat_ai = null
+var battle_intro: Control
+var intro_active := false
+var force_intro_for_test := false
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
@@ -37,7 +45,6 @@ func _ready() -> void:
 	NetRoom.arena_loaded()
 	configure()
 	_setup_audio()
-	_play_round_start()
 	for offset in [-640,0,640]:
 		var stage := Stage.new()
 		stage.position.x = offset
@@ -55,6 +62,8 @@ func _ready() -> void:
 	menu.resume.connect(_close_menu)
 	menu.restart.connect(_restart)
 	menu.quit.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	_setup_battle_intro()
+	_start_round()
 
 func _physics_process(_dt: float) -> void:
 	if NetRoom.phase>=NetRoom.LOADING:
@@ -62,6 +71,9 @@ func _physics_process(_dt: float) -> void:
 		return
 	if NetDuel.phase>=NetDuel.LOADING:
 		NetDuel.step(self,Controls.read(0))
+		return
+	if intro_active:
+		battle_intro.tick()
 		return
 	if paused:
 		return
@@ -124,6 +136,8 @@ func _input(event: InputEvent) -> void:
 			if event.button_index==JOY_BUTTON_START: NetDuel.rematch()
 			elif event.button_index==JOY_BUTTON_BACK: NetDuel.leave()
 		return
+	if intro_active:
+		return
 	# Menu keys run before GUI focus handling, so Esc and Tab cannot be swallowed.
 	var key := event as InputEventKey
 	if key != null:
@@ -175,7 +189,14 @@ func _close_menu() -> void:
 
 
 func stop_audio() -> void:
-	for player in hit_voices + [ultimate_sound,system_sound]:
+	for player in hit_voices + [
+		ultimate_sound,
+		system_sound,
+		count_3_sound,
+		count_2_sound,
+		count_1_sound,
+		battle_music,
+	]:
 		player.stop()
 	next_voice = 0
 
@@ -198,7 +219,7 @@ func _restart() -> void:
 	hud.clear_hits()
 	sparks.clear()
 	_close_menu()
-	_play_round_start()
+	_start_round()
 
 func _draw() -> void:
 	var tick := duel.tick
@@ -348,6 +369,11 @@ var hit_sound: AudioStreamPlayer
 var next_voice := 0
 var ultimate_sound := AudioStreamPlayer.new()
 var system_sound := AudioStreamPlayer.new()
+var count_3_sound := AudioStreamPlayer.new()
+var count_2_sound := AudioStreamPlayer.new()
+var count_1_sound := AudioStreamPlayer.new()
+var battle_music := AudioStreamPlayer.new()
+var battle_bgm_stream: AudioStreamWAV
 
 func configure():
 	for i in 2:
@@ -371,14 +397,74 @@ func _setup_audio() -> void:
 	for i in 4:
 		hit_voices.append(AudioStreamPlayer.new())
 	hit_sound = hit_voices[0]
-	for player in hit_voices + [ultimate_sound,system_sound]:
+	for player in hit_voices + [
+		ultimate_sound,
+		system_sound,
+		count_3_sound,
+		count_2_sound,
+		count_1_sound,
+	]:
 		add_child(player)
 		if AudioServer.get_bus_index("SFX") >= 0:
 			player.bus = "SFX"
 	ultimate_sound.max_polyphony = 1
 	system_sound.max_polyphony = 2
+	count_3_sound.stream = COUNT_3
+	count_2_sound.stream = COUNT_2
+	count_1_sound.stream = COUNT_1
+	for player in [count_3_sound,count_2_sound,count_1_sound]:
+		player.max_polyphony = 1
+		player.volume_db = -5.0
+	add_child(battle_music)
+	battle_bgm_stream = BATTLE_BGM.duplicate() as AudioStreamWAV
+	battle_bgm_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	battle_bgm_stream.loop_begin = 0
+	battle_bgm_stream.loop_end = roundi(battle_bgm_stream.get_length() * battle_bgm_stream.mix_rate)
+	battle_music.stream = battle_bgm_stream
+	battle_music.bus = "Music"
+	battle_music.volume_db = 0.0
+	battle_music.max_polyphony = 1
+
+func _setup_battle_intro() -> void:
+	var intro_layer := CanvasLayer.new()
+	intro_layer.layer = 20
+	add_child(intro_layer)
+	battle_intro = BattleIntro.new()
+	intro_layer.add_child(battle_intro)
+	battle_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	battle_intro.finished.connect(_on_battle_intro_finished)
+	battle_intro.countdown_changed.connect(_on_intro_countdown_changed)
+
+func _start_round() -> void:
+	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
+	if local_match and (DisplayServer.get_name()!="headless" or force_intro_for_test):
+		intro_active = true
+		battle_intro.reduced = hud.reduced
+		battle_intro.start()
+		return
+	intro_active = false
+	if battle_intro != null:
+		battle_intro.visible = false
+	_play_round_start()
+
+func _on_battle_intro_finished() -> void:
+	intro_active = false
+	_play_round_start()
+
+func _on_intro_countdown_changed(value: String) -> void:
+	match value:
+		"3":
+			count_3_sound.play()
+		"2":
+			count_2_sound.play()
+		"1":
+			count_1_sound.play()
 
 func _play_round_start() -> void:
+	if not battle_music.playing:
+		battle_music.volume_db = -15.0
+		battle_music.play()
+		create_tween().tween_property(battle_music,"volume_db",0.0,0.28)
 	_play_system_sound(ROUND_START,-4.0)
 
 func _play_system_sound(stream: AudioStream, volume_db: float) -> void:
