@@ -36,13 +36,22 @@ func advance(inputs: Array) -> void:
 		if not a.contact and box.has_area() and box.intersects(b.hurt()):
 			var guard := b.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and b.face == -a.face
 			impacts.append({source=i, pos=box.intersection(b.hurt()).get_center(), blocked=guard,
-				spec=Fighter.Moves.TABLE[a.move], side=a.face})
+				spec=a.moves[a.move], side=a.face})
 	for event in impacts:
 		var a: Fighter = players[event.source]
 		a.contact = true
-		if a.move != 4:
+		a.hits += 1
+		a.last_hit = a.age
+		if a.move not in [4,5]:
 			a.energy = mini(100,a.energy+10)
-		players[1-event.source].receive(event.spec,event.side,event.blocked)
+		var spec: Dictionary = event.spec
+		if a.hits < spec.get("hits",1):
+			spec = spec.duplicate()
+			spec.push = 0
+		players[1-event.source].receive(spec,event.side,event.blocked)
 		freeze = maxi(freeze,event.spec.pause)
 	if not players[0].health or not players[1].health:
+		for p in players:
+			p.command = 0
+			p.ttl = 0
 		result = "DRAW" if players[0].health == players[1].health else ("P1 WINS" if players[0].health else "P2 WINS")

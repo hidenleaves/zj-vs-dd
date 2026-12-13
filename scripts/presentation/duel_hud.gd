@@ -1,0 +1,88 @@
+extends Control
+
+const BOT = preload("res://assets/arena/robot.webp")
+const HERO_PORTRAITS := [
+	preload("res://assets/characters/xuanling/hd/idle.png"),
+	preload("res://assets/characters/xuanling/left/hd/idle.png")
+]
+var xuanling := [false,false]
+const COLORS := [Color("54f5de"), Color("ff955e")]
+const INK := Color("111328")
+const PAPER := Color("fff5df")
+var keys := [[],[]]
+
+func _ready():
+	for i in 2:
+		for suffix in ["left","right","jump","dash","attack","guard","skill"]:
+			keys[i].append(GameInput.binding_text("p%d_"%(i+1)+suffix))
+
+const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能"]
+var duel
+var reduced := false
+var trail := [100.0,100.0]
+
+func label(s: String,x: float,y: float,size_px: int,c: Color=PAPER,span: int=-1) -> void:
+	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER if span>0 else HORIZONTAL_ALIGNMENT_LEFT,span,size_px,c)
+
+func bar(x: float,y: float,w: float,h: float,slant: float,c: Color) -> void:
+	if w<=0:
+		return
+	draw_colored_polygon(PackedVector2Array([Vector2(x,y),Vector2(x+w,y),
+		Vector2(x+w+slant,y+h),Vector2(x+slant,y+h)]),c)
+
+func _process(delta: float) -> void:
+	for i in 2:
+		trail[i] = move_toward(trail[i],duel.players[i].health,delta*27)
+	queue_redraw()
+
+func _draw() -> void:
+	for i in 2:
+		var p = duel.players[i]
+		var hue: Color = COLORS[i]
+		draw_set_transform(Vector2(i*640,0),0,Vector2(1-2*i,1))
+		bar(14,12,282,34,-8,INK)
+		bar(11,45,205,11,-4,INK)
+		bar(62,30,223,12,-4,Color("3c3550"))
+		bar(62,30,2.23*(p.health if duel.result else trail[i]),12,-4,Color("fff3bf"))
+		bar(62,30,2.23*p.health,12,-4,hue)
+		bar(62,30,2.23*p.health,3,-1,Color("ffffff70"))
+		for j in range(1,10):
+			bar(62+22.3*j,30,1,12,-4,Color("17142f70"))
+		for j in 2:
+			bar(56+j*79,48,76,5,-2,Color("39334f"))
+			bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
+		bar(17,15,43,38,-9,hue)
+		bar(20,18,36,32,-8,INK.lightened(0.1))
+		if xuanling[i]:
+			draw_set_transform(Vector2.ZERO)
+			draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
+				Rect2(130 if i==0 else 114,31,76,72))
+		else:
+			draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
+			draw_set_transform(Vector2.ZERO)
+		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "DD")
+		label(title,65 if i==0 else 537,26,15,hue,38)
+		label("P1" if i==0 else ("CPU" if GameInput.solo else "P2"),108 if i==0 else 503,25,10,PAPER,30)
+		label("%3d HP"%p.health,241 if i==0 else 354,26,11)
+		if p.energy>=50 and not duel.result:
+			label("MAX" if p.energy==100 else "READY",220 if i==0 else 381,55,9,Color("ffea91"))
+	draw_colored_polygon(PackedVector2Array([Vector2(320,5),Vector2(349,30),Vector2(320,58),Vector2(291,30)]),Color("ffda91"))
+	draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
+	label("VS",290,37,17,PAPER,60)
+	for i in 2:
+		for j in 7:
+			var x := 15+i*429+j*26+(9 if j>=4 else 0)
+			bar(x,324,21,20,-3,Color("2a2943"))
+			bar(x-3,344,21,1,0,Color(COLORS[i],0.6))
+			label(keys[i][j],x-2,339,13,COLORS[i],21)
+			if ACTIONS[j] != "":
+				label(ACTIONS[j],(15+i*429+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
+	label("Tab 帮助    /    满能量  防御 + 技能",218,339,11,PAPER,204)
+	if duel.result:
+		draw_rect(Rect2(0,0,640,360),Color("0a0a204d"))
+		var hue: Color = PAPER if duel.result=="DRAW" else COLORS[0 if duel.players[0].health else 1]
+		bar(138,111,404,110,-44,hue)
+		bar(125,115,434,102,-40,INK)
+		label("MATCH   /   END",0,139,12,hue,640)
+		label(duel.result,0,177,36,PAPER,640)
+		label("R   REMATCH      •      ESC   MENU",0,202,11,hue,640)

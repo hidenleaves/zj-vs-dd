@@ -1,0 +1,960 @@
+extends Control
+
+const CAROUSEL_SCRIPT := preload("res://scripts/menu/mode_carousel.gd")
+const MENU_BACKGROUND := preload("res://shaders/menu_backdrop.gdshader")
+const GAME_SCENE := "res://scenes/select.tscn"
+const SETTINGS_PATH := "user://menu_settings.cfg"
+
+const INK := Color("f4eee2")
+const MUTED := Color("92a2b4")
+const DIM := Color("526278")
+const GOLD := Color("e8b86d")
+const GOLD_BRIGHT := Color("ffd995")
+const PANEL := Color(0.035, 0.055, 0.090, 0.96)
+const BORDER := Color(0.30, 0.39, 0.47, 0.78)
+
+const MODES := [
+	{
+		"id": "single",
+		"title": "单人模式",
+		"english": "SOLO",
+		"meta": "单人 · 对战电脑",
+		"description": "选择机体挑战电脑。满能量时按住防御再按技能释放大招。",
+		"action": "选择角色",
+	},
+	{
+		"id": "local",
+		"title": "双人模式",
+		"english": "LOCAL VERSUS",
+		"meta": "本地双人 · 同屏对决",
+		"description": "支持同角色对战。按 Tab 查看操作。",
+		"action": "选择角色",
+	},
+	{
+		"id": "online",
+		"title": "联网模式",
+		"english": "NETWORK",
+		"meta": "联机 · 规划中",
+		"description": "房间、延迟显示与回滚同步架构预留。首版不会把普通同步误称为稳定联网。",
+		"action": "查看联网计划",
+	},
+	{
+		"id": "training",
+		"title": "训练模式",
+		"english": "TRAINING",
+		"meta": "训练场 · 界面已就绪",
+		"description": "用于练习距离、出招与连段。后续将提供无限资源、判定框、帧数显示和状态复现。",
+		"action": "查看训练场状态",
+	},
+	{
+		"id": "challenge",
+		"title": "挑战模式",
+		"english": "CHALLENGE",
+		"meta": "连续战斗 · 规划中",
+		"description": "连续迎战不同规则与条件的对手，记录连胜、最佳表现和战斗评分。",
+		"action": "查看挑战规则",
+	},
+	{
+		"id": "adventure",
+		"title": "冒险模式",
+		"english": "ADVENTURE",
+		"meta": "灵兽旅途 · 规划中",
+		"description": "沿灵兽世界推进关卡，在战斗之间解锁角色、召唤契约与新战场。",
+		"action": "查看冒险章节",
+	},
+	{
+		"id": "controls",
+		"title": "键位设置",
+		"english": "CONTROLS",
+		"meta": "键盘 / 手柄 · 本地保存",
+		"description": "查看并重新绑定双人操作。键位使用物理位置记录，冲突输入会被拒绝。",
+		"action": "打开键位设置",
+	},
+]
+
+const BINDING_ROWS := [
+	{"section": "PLAYER 1", "action": &"p1_left", "label": "左移"},
+	{"section": "PLAYER 1", "action": &"p1_right", "label": "右移"},
+	{"section": "PLAYER 1", "action": &"p1_jump", "label": "跳跃"},
+	{"section": "PLAYER 1", "action": &"p1_attack", "label": "攻击"},
+	{"section": "PLAYER 1", "action": &"p1_guard", "label": "防御"},
+	{"section": "PLAYER 1", "action": &"p1_dash", "label": "冲刺"},
+	{"section": "PLAYER 1", "action": &"p1_skill", "label": "技能"},
+	{"section": "PLAYER 2", "action": &"p2_left", "label": "左移"},
+	{"section": "PLAYER 2", "action": &"p2_right", "label": "右移"},
+	{"section": "PLAYER 2", "action": &"p2_jump", "label": "跳跃"},
+	{"section": "PLAYER 2", "action": &"p2_attack", "label": "攻击"},
+	{"section": "PLAYER 2", "action": &"p2_guard", "label": "防御"},
+	{"section": "PLAYER 2", "action": &"p2_dash", "label": "冲刺"},
+	{"section": "PLAYER 2", "action": &"p2_skill", "label": "技能"},
+]
+
+var _font: SystemFont
+var _carousel: Control
+var _mode_meta: Label
+var _mode_description: Label
+var _enter_button: Button
+var _sound_button: Button
+var _video_button: Button
+var _settings_overlay: Control
+var _settings_panel: PanelContainer
+var _settings_kicker: Label
+var _settings_title: Label
+var _settings_content: VBoxContainer
+var _settings_scroll: ScrollContainer
+var _settings_notice: Label
+var _settings_close: Button
+var _toast_panel: PanelContainer
+var _toast_label: Label
+var _toast_tween: Tween
+var _binding_buttons: Dictionary = {}
+var _waiting_action: StringName = &""
+var _waiting_button: Button
+var _settings_kind := ""
+
+var _settings := {
+	"master_volume": 0.82,
+	"music_volume": 0.68,
+	"sfx_volume": 0.84,
+	"fullscreen": false,
+	"shake_enabled": true,
+	"flash_enabled": true,
+}
+
+
+func _ready() -> void:
+	_font = SystemFont.new()
+	_font.font_names = PackedStringArray([
+		"Microsoft YaHei UI",
+		"Microsoft YaHei",
+		"Noto Sans CJK SC",
+		"sans-serif",
+	])
+	_install_theme()
+	_load_settings()
+	_ensure_audio_buses()
+	_apply_audio_settings()
+	_build_background()
+	_build_decorative_type()
+	_build_header()
+	_build_carousel()
+	_build_footer()
+	_build_toast()
+	_build_settings_overlay()
+	_wire_focus()
+	_on_mode_changed(_carousel.selected_index)
+	call_deferred(&"_focus_default")
+	print("MENU_READY modes=%d" % MODES.size())
+
+
+func _input(event: InputEvent) -> void:
+	if _waiting_action == &"":
+		return
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and key_event.physical_keycode == KEY_ESCAPE:
+			_cancel_binding_capture()
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventKey or event is InputEventMouseButton \
+			or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		if not _event_is_pressed(event):
+			return
+		_apply_captured_binding(event)
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"ui_cancel"):
+		return
+	if _settings_overlay.visible:
+		_close_settings()
+		get_viewport().set_input_as_handled()
+	elif _waiting_action != &"":
+		_cancel_binding_capture()
+		get_viewport().set_input_as_handled()
+	else:
+		get_tree().quit()
+
+
+func _focus_default() -> void:
+	_carousel.grab_focus()
+
+
+func _on_mode_changed(index: int) -> void:
+	if index < 0 or index >= MODES.size():
+		return
+	var mode: Dictionary = MODES[index]
+	_mode_meta.text = "%02d  /  %s  ·  %s" % [
+		index + 1,
+		String(mode["english"]),
+		String(mode["meta"]),
+	]
+	_mode_description.text = String(mode["description"])
+	_enter_button.text = String(mode["action"])
+
+
+func _on_mode_activated(index: int) -> void:
+	if index < 0 or index >= MODES.size():
+		return
+	var mode: Dictionary = MODES[index]
+	match String(mode["id"]):
+		"local", "single":
+			GameInput.solo = mode.id == "single"
+			GameInput.shake = _settings.shake_enabled
+			GameInput.flash = _settings.flash_enabled
+			get_tree().change_scene_to_file(GAME_SCENE)
+		"controls":
+			_open_settings("controls")
+		"training":
+			_show_toast("训练场已登记，将在战斗灰盒阶段接入判定框与帧数显示")
+		"online":
+			_show_toast("联网协议处于规划阶段，当前不会连接外部服务器")
+		"challenge":
+			_show_toast("挑战模式入口已预留，连续战斗规则尚未接入")
+		"adventure":
+			_show_toast("冒险模式入口已预留，章节内容尚未接入")
+		_:
+			_show_toast("单人模式界面已就绪，AI 对局将在战斗灰盒之后接入")
+
+
+func _build_background() -> void:
+	var backdrop := ColorRect.new()
+	backdrop.name = "Backdrop"
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var backdrop_material := ShaderMaterial.new()
+	backdrop_material.shader = MENU_BACKGROUND
+	backdrop.material = backdrop_material
+
+	var top_shade := ColorRect.new()
+	top_shade.color = Color(0.01, 0.015, 0.03, 0.42)
+	top_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_shade)
+	top_shade.anchor_left = 0.0
+	top_shade.anchor_right = 1.0
+	top_shade.anchor_top = 0.0
+	top_shade.anchor_bottom = 0.0
+	top_shade.offset_top = 0.0
+	top_shade.offset_bottom = 64.0
+
+	var bottom_shade := ColorRect.new()
+	bottom_shade.color = Color(0.01, 0.012, 0.024, 0.66)
+	bottom_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bottom_shade)
+	bottom_shade.anchor_left = 0.0
+	bottom_shade.anchor_right = 1.0
+	bottom_shade.anchor_top = 1.0
+	bottom_shade.anchor_bottom = 1.0
+	bottom_shade.offset_top = -102.0
+	bottom_shade.offset_bottom = 0.0
+
+
+func _build_decorative_type() -> void:
+	var left_glyph := _make_label("战", 88, Color(0.73, 0.83, 0.88, 0.045))
+	left_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	left_glyph.anchor_top = 0.5
+	left_glyph.anchor_bottom = 0.5
+	left_glyph.offset_left = 6.0
+	left_glyph.offset_right = 124.0
+	left_glyph.offset_top = -95.0
+	left_glyph.offset_bottom = 85.0
+
+	var right_glyph := _make_label("灵", 88, Color(0.73, 0.83, 0.88, 0.045))
+	right_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	right_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	right_glyph.anchor_left = 1.0
+	right_glyph.anchor_right = 1.0
+	right_glyph.anchor_top = 0.5
+	right_glyph.anchor_bottom = 0.5
+	right_glyph.offset_left = -124.0
+	right_glyph.offset_right = -6.0
+	right_glyph.offset_top = -95.0
+	right_glyph.offset_bottom = 85.0
+
+	for x_ratio in [0.28, 0.72]:
+		var rule := ColorRect.new()
+		rule.color = Color(0.42, 0.53, 0.60, 0.12)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(rule)
+		rule.anchor_left = x_ratio
+		rule.anchor_right = x_ratio
+		rule.anchor_top = 0.27
+		rule.anchor_bottom = 0.73
+		rule.offset_left = 0.0
+		rule.offset_right = 1.0
+
+
+func _build_header() -> void:
+	var title := _make_label("ZJ  /  VS  /  DD", 23, INK)
+	title.anchor_left = 0.0
+	title.anchor_top = 0.0
+	title.offset_left = 25.0
+	title.offset_top = 17.0
+	title.offset_right = 330.0
+	title.offset_bottom = 45.0
+
+	var subtitle := _make_label("SPIRIT DUEL PROTOCOL", 8, GOLD)
+	subtitle.anchor_left = 0.0
+	subtitle.anchor_top = 0.0
+	subtitle.offset_left = 27.0
+	subtitle.offset_top = 48.0
+	subtitle.offset_right = 260.0
+	subtitle.offset_bottom = 60.0
+
+	var build := _make_label("ARCADE  ·  VOL. 02", 8, MUTED)
+	build.anchor_left = 0.0
+	build.anchor_top = 0.0
+	build.offset_left = 27.0
+	build.offset_top = 61.0
+	build.offset_right = 250.0
+	build.offset_bottom = 73.0
+
+	var settings_bar := HBoxContainer.new()
+	settings_bar.name = "TopSettings"
+	settings_bar.add_theme_constant_override(&"separation", 7)
+	add_child(settings_bar)
+	settings_bar.anchor_left = 1.0
+	settings_bar.anchor_right = 1.0
+	settings_bar.anchor_top = 0.0
+	settings_bar.anchor_bottom = 0.0
+	settings_bar.offset_left = -183.0
+	settings_bar.offset_right = -24.0
+	settings_bar.offset_top = 21.0
+	settings_bar.offset_bottom = 51.0
+
+	_sound_button = _make_compact_button("♪  声音", settings_bar)
+	_sound_button.name = "SoundSettingsButton"
+	_sound_button.tooltip_text = "主音量、音乐与技能音效"
+	_sound_button.pressed.connect(_open_settings.bind("audio"))
+	_video_button = _make_compact_button("▣  画面", settings_bar)
+	_video_button.name = "VideoSettingsButton"
+	_video_button.tooltip_text = "全屏、画面震动与强闪光"
+	_video_button.pressed.connect(_open_settings.bind("video"))
+
+	var separator := ColorRect.new()
+	separator.color = Color(0.42, 0.52, 0.61, 0.28)
+	separator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(separator)
+	separator.anchor_left = 0.0
+	separator.anchor_right = 1.0
+	separator.offset_top = 77.0
+	separator.offset_bottom = 78.0
+
+
+func _build_carousel() -> void:
+	_carousel = CAROUSEL_SCRIPT.new()
+	_carousel.name = "ModeCarousel"
+	_carousel.font = _font
+	_carousel.set_modes(MODES)
+	add_child(_carousel)
+	_carousel.anchor_left = 0.5
+	_carousel.anchor_right = 0.5
+	_carousel.anchor_top = 0.5
+	_carousel.anchor_bottom = 0.5
+	_carousel.offset_left = -194.0
+	_carousel.offset_right = 194.0
+	_carousel.offset_top = -128.0
+	_carousel.offset_bottom = 100.0
+	_carousel.selection_changed.connect(_on_mode_changed)
+	_carousel.mode_activated.connect(_on_mode_activated)
+
+
+func _build_footer() -> void:
+	_mode_meta = _make_label("", 9, GOLD)
+	_mode_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mode_meta.anchor_left = 0.5
+	_mode_meta.anchor_right = 0.5
+	_mode_meta.anchor_top = 1.0
+	_mode_meta.anchor_bottom = 1.0
+	_mode_meta.offset_left = -230.0
+	_mode_meta.offset_right = 230.0
+	_mode_meta.offset_top = -95.0
+	_mode_meta.offset_bottom = -79.0
+
+	_mode_description = _make_label("", 10, MUTED)
+	_mode_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mode_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mode_description.anchor_left = 0.5
+	_mode_description.anchor_right = 0.5
+	_mode_description.anchor_top = 1.0
+	_mode_description.anchor_bottom = 1.0
+	_mode_description.offset_left = -236.0
+	_mode_description.offset_right = 236.0
+	_mode_description.offset_top = -76.0
+	_mode_description.offset_bottom = -55.0
+
+	_enter_button = _make_button("进入模式", Vector2(132, 28), "EnterModeButton")
+	_enter_button.anchor_left = 0.5
+	_enter_button.anchor_right = 0.5
+	_enter_button.anchor_top = 1.0
+	_enter_button.anchor_bottom = 1.0
+	_enter_button.offset_left = -66.0
+	_enter_button.offset_right = 66.0
+	_enter_button.offset_top = -50.0
+	_enter_button.offset_bottom = -22.0
+	_enter_button.pressed.connect(_activate_selected_mode)
+	add_child(_enter_button)
+
+	var hint := _make_label("↑ ↓ / 滚轮切换   ·   ENTER / 点击进入   ·   ESC 退出", 8, DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.anchor_left = 0.5
+	hint.anchor_right = 0.5
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = -210.0
+	hint.offset_right = 210.0
+	hint.offset_top = -15.0
+	hint.offset_bottom = -3.0
+
+	var left_footer := _make_label("P1   /   P2    ·    LOCAL", 7, Color(0.45, 0.53, 0.62, 0.72))
+	left_footer.anchor_left = 0.0
+	left_footer.anchor_top = 1.0
+	left_footer.anchor_bottom = 1.0
+	left_footer.offset_left = 25.0
+	left_footer.offset_top = -19.0
+	left_footer.offset_right = 220.0
+	left_footer.offset_bottom = -6.0
+
+	var right_footer := _make_label("60 HZ   /   VS", 7, Color(0.45, 0.53, 0.62, 0.72))
+	right_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right_footer.anchor_left = 1.0
+	right_footer.anchor_right = 1.0
+	right_footer.anchor_top = 1.0
+	right_footer.anchor_bottom = 1.0
+	right_footer.offset_left = -220.0
+	right_footer.offset_top = -19.0
+	right_footer.offset_right = -25.0
+	right_footer.offset_bottom = -6.0
+
+
+func _build_toast() -> void:
+	_toast_panel = PanelContainer.new()
+	_toast_panel.name = "Toast"
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_theme_stylebox_override(
+		&"panel",
+		_panel_style(Color(0.035, 0.060, 0.095, 0.98), Color(GOLD, 0.72), 1, 5)
+	)
+	add_child(_toast_panel)
+	_toast_panel.anchor_left = 0.5
+	_toast_panel.anchor_right = 0.5
+	_toast_panel.anchor_top = 0.0
+	_toast_panel.anchor_bottom = 0.0
+	_toast_panel.offset_left = -205.0
+	_toast_panel.offset_right = 205.0
+	_toast_panel.offset_top = 86.0
+	_toast_panel.offset_bottom = 112.0
+	_toast_panel.modulate.a = 0.0
+	_toast_panel.visible = false
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override(&"margin_left", 12)
+	margin.add_theme_constant_override(&"margin_right", 12)
+	margin.add_theme_constant_override(&"margin_top", 5)
+	margin.add_theme_constant_override(&"margin_bottom", 5)
+	_toast_panel.add_child(margin)
+	_toast_label = _make_label("", 9, INK, margin)
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+func _build_settings_overlay() -> void:
+	_settings_overlay = Control.new()
+	_settings_overlay.name = "SettingsOverlay"
+	_settings_overlay.visible = false
+	_settings_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_settings_overlay)
+	_settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var scrim := ColorRect.new()
+	scrim.name = "Scrim"
+	scrim.color = Color(0.005, 0.008, 0.015, 0.64)
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_settings_overlay.add_child(scrim)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_settings_panel = PanelContainer.new()
+	_settings_panel.name = "SettingsPanel"
+	_settings_panel.add_theme_stylebox_override(
+		&"panel",
+		_panel_style(PANEL, Color(GOLD, 0.46), 1, 7)
+	)
+	_settings_overlay.add_child(_settings_panel)
+	_settings_panel.anchor_left = 1.0
+	_settings_panel.anchor_right = 1.0
+	_settings_panel.anchor_top = 0.0
+	_settings_panel.anchor_bottom = 0.0
+	_settings_panel.offset_left = -332.0
+	_settings_panel.offset_right = -24.0
+	_settings_panel.offset_top = 64.0
+	_settings_panel.offset_bottom = 333.0
+
+	var panel_margin := MarginContainer.new()
+	panel_margin.add_theme_constant_override(&"margin_left", 17)
+	panel_margin.add_theme_constant_override(&"margin_right", 17)
+	panel_margin.add_theme_constant_override(&"margin_top", 15)
+	panel_margin.add_theme_constant_override(&"margin_bottom", 14)
+	_settings_panel.add_child(panel_margin)
+
+	var panel_box := VBoxContainer.new()
+	panel_box.add_theme_constant_override(&"separation", 8)
+	panel_margin.add_child(panel_box)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override(&"separation", 10)
+	panel_box.add_child(header)
+
+	var heading_box := VBoxContainer.new()
+	heading_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading_box.add_theme_constant_override(&"separation", 0)
+	header.add_child(heading_box)
+	_settings_kicker = _make_label("SYSTEM", 7, GOLD, heading_box)
+	_settings_title = _make_label("设置", 17, INK, heading_box)
+
+	_settings_close = _make_button("×", Vector2(28, 28), "CloseSettingsButton")
+	_settings_close.add_theme_font_size_override(&"font_size", 17)
+	_settings_close.pressed.connect(_close_settings)
+	header.add_child(_settings_close)
+
+	var line := HSeparator.new()
+	line.modulate = Color(1, 1, 1, 0.35)
+	panel_box.add_child(line)
+
+	_settings_scroll = ScrollContainer.new()
+	_settings_scroll.name = "SettingsScroll"
+	_settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel_box.add_child(_settings_scroll)
+	_settings_content = VBoxContainer.new()
+	_settings_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_content.add_theme_constant_override(&"separation", 8)
+	_settings_scroll.add_child(_settings_content)
+
+	_settings_notice = _make_label("", 8, MUTED, panel_box)
+	_settings_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_settings_notice.custom_minimum_size = Vector2(0, 24)
+
+	_settings_notice.text = "设置会立即生效，并在下次启动时保留。ESC 返回。"
+
+
+func _open_settings(kind: String) -> void:
+	_settings_kind = kind
+	_waiting_action = &""
+	_waiting_button = null
+	_settings_overlay.visible = true
+	_set_background_interactive(false)
+	_rebuild_settings_content()
+	call_deferred(&"_focus_first_setting")
+
+
+func _close_settings() -> void:
+	if _waiting_action != &"":
+		_cancel_binding_capture()
+	_settings_overlay.visible = false
+	_settings_kind = ""
+	_set_background_interactive(true)
+	_carousel.grab_focus()
+
+
+func _rebuild_settings_content() -> void:
+	for child in _settings_content.get_children():
+		_settings_content.remove_child(child)
+		child.queue_free()
+	_binding_buttons.clear()
+	_settings_scroll.scroll_vertical = 0
+
+	match _settings_kind:
+		"audio":
+			_settings_kicker.text = "AUDIO MIX"
+			_settings_title.text = "声音设置"
+			_build_audio_settings()
+		"video":
+			_settings_kicker.text = "DISPLAY & COMFORT"
+			_settings_title.text = "画面设置"
+			_build_video_settings()
+		"controls":
+			_settings_kicker.text = "INPUT MAP"
+			_settings_title.text = "键位设置"
+			_build_control_settings()
+		_:
+			_settings_kicker.text = "SYSTEM"
+			_settings_title.text = "设置"
+
+
+func _build_audio_settings() -> void:
+	_add_section_label("MASTER OUTPUT", "调整游戏整体输出。")
+	_add_audio_slider("主音量", "master_volume")
+	_add_audio_slider("音乐", "music_volume")
+	_add_audio_slider("战斗音效", "sfx_volume")
+	_settings_notice.text = "三个音量会立即应用。当前没有正式音乐素材，但音频总线已建立。"
+
+
+func _build_video_settings() -> void:
+	_add_section_label("DISPLAY", "当前为 640×360 像素逻辑画布，整数倍缩放。")
+	_add_video_toggle("全屏显示", "fullscreen", "在窗口与全屏之间切换。")
+	_add_section_label("COMFORT", "为后续命中特效预留的舒适性开关。")
+	_add_video_toggle("保留镜头震动", "shake_enabled", "关闭后不播放战斗镜头震动。")
+	_add_video_toggle("保留强闪光", "flash_enabled", "关闭后弱化或替换强白闪。")
+	_settings_notice.text = "画面设置会保存到用户目录。像素美术始终使用最近邻过滤。"
+
+
+func _build_control_settings() -> void:
+	_add_section_label(
+		"PLAYER INPUT",
+		"点击右侧键位后按下新按键。Esc 取消，冲突输入会被拒绝。"
+	)
+	var last_section := ""
+	for row: Dictionary in BINDING_ROWS:
+		var section := String(row["section"])
+		if section != last_section:
+			_add_section_label(section, "支持同一动作同时保留键盘与手柄绑定。")
+			last_section = section
+		_add_binding_row(StringName(row["action"]), String(row["label"]))
+
+	var reset_button := _make_button("恢复默认键位", Vector2(0, 28), "ResetBindingsButton")
+	reset_button.pressed.connect(_reset_bindings)
+	_settings_content.add_child(reset_button)
+	_settings_notice.text = "键位按物理位置保存。菜单返回键 Esc 不参与重绑定。"
+
+
+func _add_section_label(title: String, description: String) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", 1)
+	_settings_content.add_child(box)
+	_make_label(title, 8, GOLD, box)
+	var note := _make_label(description, 8, MUTED, box)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _add_audio_slider(title: String, key: String) -> void:
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override(&"separation", 3)
+	_settings_content.add_child(block)
+
+	var header := HBoxContainer.new()
+	block.add_child(header)
+	_make_label(title, 10, INK, header)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	var value_label := _make_label("", 9, GOLD, header)
+
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 100.0
+	slider.step = 1.0
+	slider.value = float(_settings[key]) * 100.0
+	slider.custom_minimum_size = Vector2(0, 18)
+	value_label.text = "%d%%" % int(slider.value)
+	slider.value_changed.connect(_on_audio_changed.bind(key, value_label))
+	block.add_child(slider)
+
+
+func _add_video_toggle(title: String, key: String, description: String) -> void:
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override(&"separation", 0)
+	_settings_content.add_child(block)
+	var toggle := CheckButton.new()
+	toggle.text = title
+	toggle.button_pressed = bool(_settings[key])
+	toggle.add_theme_font_size_override(&"font_size", 10)
+	toggle.toggled.connect(_on_video_toggled.bind(key))
+	block.add_child(toggle)
+	var note := _make_label(description, 8, MUTED, block)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _add_binding_row(action: StringName, label: String) -> void:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size = Vector2(0, 28)
+	row.add_theme_constant_override(&"separation", 8)
+	_settings_content.add_child(row)
+	var action_label := _make_label(label, 9, INK, row)
+	action_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var binding_button := _make_button(GameInput.binding_text(action), Vector2(112, 26), "Binding_%s" % action)
+	binding_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	binding_button.pressed.connect(_begin_binding_capture.bind(action, binding_button))
+	row.add_child(binding_button)
+	_binding_buttons[action] = binding_button
+
+
+func _begin_binding_capture(action: StringName, button: Button) -> void:
+	if _waiting_action != &"":
+		_cancel_binding_capture()
+	_waiting_action = action
+	_waiting_button = button
+	button.text = "请按新输入..."
+	_settings_notice.text = "正在绑定 %s。按 Esc 取消。" % GameInput.action_label(action)
+
+
+func _cancel_binding_capture() -> void:
+	if _waiting_button != null and is_instance_valid(_waiting_button):
+		_waiting_button.text = GameInput.binding_text(_waiting_action)
+	_waiting_action = &""
+	_waiting_button = null
+	_settings_notice.text = "已取消绑定。点击右侧键位可再次修改。"
+
+
+func _apply_captured_binding(event: InputEvent) -> void:
+	if _waiting_action == &"":
+		return
+	var action := _waiting_action
+	var result := GameInput.rebind(action, event)
+	if bool(result.get("ok", false)):
+		if _waiting_button != null and is_instance_valid(_waiting_button):
+			_waiting_button.text = GameInput.binding_text(action)
+		_waiting_action = &""
+		_waiting_button = null
+		_settings_notice.text = String(result.get("message", "绑定成功"))
+	else:
+		if _waiting_button != null and is_instance_valid(_waiting_button):
+			_waiting_button.text = "冲突，请重按"
+		_settings_notice.text = String(result.get("message", "无法绑定该输入"))
+
+
+func _reset_bindings() -> void:
+	GameInput.reset_defaults()
+	for action: StringName in _binding_buttons:
+		var button := _binding_buttons[action] as Button
+		if button != null:
+			button.text = GameInput.binding_text(action)
+	_settings_notice.text = "已恢复默认键位。"
+
+
+func _on_audio_changed(value: float, key: String, value_label: Label) -> void:
+	_settings[key] = clampf(value / 100.0, 0.0, 1.0)
+	value_label.text = "%d%%" % int(round(value))
+	_apply_audio_settings()
+	_save_settings()
+
+
+func _on_video_toggled(enabled: bool, key: String) -> void:
+	_settings[key] = enabled
+	if key == "fullscreen":
+		_apply_window_mode()
+	_save_settings()
+
+
+func _ensure_audio_buses() -> void:
+	for bus_name in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) != -1:
+			continue
+		AudioServer.add_bus()
+		var index := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, bus_name)
+		AudioServer.set_bus_send(index, "Master")
+
+
+func _apply_audio_settings() -> void:
+	_set_bus_volume("Master", float(_settings["master_volume"]))
+	_set_bus_volume("Music", float(_settings["music_volume"]))
+	_set_bus_volume("SFX", float(_settings["sfx_volume"]))
+
+
+func _set_bus_volume(bus_name: String, linear_value: float) -> void:
+	var index := AudioServer.get_bus_index(bus_name)
+	if index < 0:
+		return
+	AudioServer.set_bus_mute(index, linear_value <= 0.001)
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(linear_value, 0.001)))
+
+
+func _apply_window_mode() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN \
+		if bool(_settings["fullscreen"]) \
+		else DisplayServer.WINDOW_MODE_WINDOWED
+	DisplayServer.window_set_mode(mode)
+
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	for key: String in _settings.keys():
+		var fallback: Variant = _settings[key]
+		_settings[key] = config.get_value("menu", key, fallback)
+
+
+func _save_settings() -> void:
+	var config := ConfigFile.new()
+	for key: String in _settings.keys():
+		config.set_value("menu", key, _settings[key])
+	config.save(SETTINGS_PATH)
+
+
+func _set_background_interactive(enabled: bool) -> void:
+	_carousel.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+	_carousel.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+	for button in [_sound_button, _video_button, _enter_button]:
+		var typed_button := button as Button
+		typed_button.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+		typed_button.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+
+
+func _focus_first_setting() -> void:
+	var focusables := _settings_content.find_children("*", "Control", true, false)
+	for node in focusables:
+		var control := node as Control
+		if control != null and control.is_visible_in_tree() and control.focus_mode != Control.FOCUS_NONE:
+			control.grab_focus()
+			return
+	_settings_close.grab_focus()
+
+
+func _wire_focus() -> void:
+	_carousel.focus_neighbor_left = _sound_button.get_path()
+	_carousel.focus_neighbor_right = _video_button.get_path()
+	_sound_button.focus_neighbor_bottom = _enter_button.get_path()
+	_video_button.focus_neighbor_bottom = _enter_button.get_path()
+	_enter_button.focus_neighbor_top = _sound_button.get_path()
+
+
+func _activate_selected_mode() -> void:
+	_carousel.activate_selected()
+
+
+func _show_toast(message: String) -> void:
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_label.text = message
+	_toast_panel.visible = true
+	_toast_panel.modulate.a = 0.0
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 1.0, 0.14)
+	_toast_tween.tween_interval(1.65)
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.32)
+	_toast_tween.finished.connect(_hide_toast)
+
+
+func _hide_toast() -> void:
+	_toast_panel.visible = false
+
+
+func _event_is_pressed(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		return key.pressed and not key.echo
+	if event is InputEventMouseButton:
+		return (event as InputEventMouseButton).pressed
+	if event is InputEventJoypadButton:
+		return (event as InputEventJoypadButton).pressed
+	if event is InputEventJoypadMotion:
+		return absf((event as InputEventJoypadMotion).axis_value) > 0.65
+	return false
+
+
+func _install_theme() -> void:
+	var menu_theme := Theme.new()
+	menu_theme.default_font = _font
+	menu_theme.default_font_size = 11
+	menu_theme.set_color(&"font_color", &"Label", INK)
+	menu_theme.set_color(&"font_color", &"Button", INK)
+	menu_theme.set_color(&"font_hover_color", &"Button", GOLD_BRIGHT)
+	menu_theme.set_color(&"font_focus_color", &"Button", GOLD_BRIGHT)
+	menu_theme.set_color(&"font_pressed_color", &"Button", INK)
+	menu_theme.set_color(&"font_color", &"CheckButton", INK)
+	menu_theme.set_color(&"font_hover_color", &"CheckButton", GOLD_BRIGHT)
+	menu_theme.set_stylebox(
+		&"normal",
+		&"Button",
+		_button_style(Color(0.045, 0.070, 0.108, 0.92), Color(0.24, 0.33, 0.41, 0.92), 1)
+	)
+	menu_theme.set_stylebox(
+		&"hover",
+		&"Button",
+		_button_style(Color(0.080, 0.100, 0.140, 0.98), Color(GOLD, 0.76), 1)
+	)
+	menu_theme.set_stylebox(
+		&"pressed",
+		&"Button",
+		_button_style(Color(0.105, 0.088, 0.065, 0.98), GOLD, 1)
+	)
+	menu_theme.set_stylebox(
+		&"focus",
+		&"Button",
+		_focus_style()
+	)
+	theme = menu_theme
+
+
+func _make_label(
+	text: String,
+	font_size: int,
+	color: Color,
+	parent: Node = null
+) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_color_override(&"font_color", color)
+	(parent if parent != null else self).add_child(label)
+	return label
+
+
+func _make_button(text: String, minimum_size: Vector2, node_name: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.custom_minimum_size = minimum_size
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return button
+
+
+func _make_compact_button(text: String, parent: HBoxContainer) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(76, 29)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_size_override(&"font_size", 9)
+	parent.add_child(button)
+	return button
+
+
+func _button_style(background: Color, border: Color, border_width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(7)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	return style
+
+
+func _focus_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0, 0, 0, 0)
+	style.border_color = Color(GOLD_BRIGHT, 0.92)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(5)
+	style.expand_margin_left = 2.0
+	style.expand_margin_top = 2.0
+	style.expand_margin_right = 2.0
+	style.expand_margin_bottom = 2.0
+	return style
+
+
+func _panel_style(
+	background: Color,
+	border: Color,
+	border_width: int,
+	radius: int
+) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.shadow_color = Color(0, 0, 0, 0.42)
+	style.shadow_size = 8
+	style.shadow_offset = Vector2(0, 3)
+	return style

@@ -9,13 +9,13 @@ func run():
 	arena.set_physics_process(false)
 	var a = arena.players[0]
 	var b = arena.players[1]
-	Input.action_press("arena_0_1")
-	Input.action_press("arena_1_0")
+	Input.action_press("p1_right")
+	Input.action_press("p2_left")
 	for i in 60:
 		arena._physics_process(0)
 	assert(a.x == 300 and b.x == 340)
-	Input.action_release("arena_0_1")
-	Input.action_release("arena_1_0")
+	Input.action_release("p1_right")
+	Input.action_release("p2_left")
 	a.step(0,true,false,1)
 	assert(a.y < 0)
 	for i in 30:

@@ -1,10 +1,8 @@
-; zj vs dd — foundation scene, not a combat prototype yet.
 config_version=5
-
 [application]
 config/name="zj vs dd"
-config/version="0.1.0-foundation"
-run/main_scene="res://scenes/main.tscn"
+config/version="0.2.0"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]
@@ -13,7 +11,12 @@ window/size/viewport_height=360
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
 window/stretch/scale_mode="integer"
+
+[autoload]
+
+GameInput="*res://scripts/autoload/game_input.gd"
 
 [physics]
 common/physics_ticks_per_second=60
