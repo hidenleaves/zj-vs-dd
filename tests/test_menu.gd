@@ -60,6 +60,7 @@ func _run() -> void:
 		var carousel := menu.get("_carousel") as Control
 		var sound_button := menu.get("_sound_button") as Button
 		var video_button := menu.get("_video_button") as Button
+		var ai_button := menu.get("_ai_button") as Button
 		var enter_button := menu.get("_enter_button") as Button
 		var mode_meta := menu.get("_mode_meta") as Label
 		var mode_description := menu.get("_mode_description") as Label
@@ -71,6 +72,7 @@ func _run() -> void:
 			carousel,
 			sound_button,
 			video_button,
+			ai_button,
 			enter_button,
 			mode_meta,
 			mode_description,
@@ -106,6 +108,21 @@ func _run() -> void:
 				(menu.get("_settings_title") as Label).text == "画面设置",
 				"video settings content is selected"
 			)
+			menu.call("_close_settings")
+
+			menu.call("_open_settings", "ai")
+			await process_frame
+			_check(
+				(menu.get("_settings_title") as Label).text == "电脑难度",
+				"AI settings content is selected"
+			)
+			var ai_selector := content.find_child("AILevelSelector", true, false) as OptionButton
+			_check(ai_selector != null and ai_selector.item_count == 5, "five CPU levels are exposed")
+			var prefs := root.get_node("GameInput")
+			var original_ai := int(prefs.ai_level)
+			menu.call("_on_ai_level_changed", 4)
+			_check(int(prefs.ai_level) == 4, "AI level selection applies immediately")
+			menu.call("_on_ai_level_changed", original_ai)
 			menu.call("_close_settings")
 
 			menu.call("_open_settings", "controls")

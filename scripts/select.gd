@@ -181,12 +181,15 @@ func _draw() -> void:
 	draw_line(Vector2(22,329),Vector2(618,329),Color("343754"))
 	_text("A / D   选择 P1",15,349,11,Hud.COLORS[0],139)
 	_text("点击头像选择角色     ·     双方可选同一角色",144,349,11,Color("c3c7dd"),352)
-	_text("← / →   选择 CPU" if GameInput.solo else "← / →   选择 P2",486,349,11,Hud.COLORS[1],139)
+	var opponent_label := "CPU %s" % GameInput.ai_level_name() if GameInput.solo else "← / →   选择 P2"
+	_text(opponent_label,486,349,10,Hud.COLORS[1],139)
 
 
 func _side(i: int) -> void:
 	var hue: Color = Hud.COLORS[i]
-	var side := "P1" if i==0 else ("CPU" if GameInput.solo else "P2")
+	var side := "P1" if i==0 else (
+		"CPU·%s" % GameInput.ai_level_name() if GameInput.solo else "P2"
+	)
 	var id := selected(i)
 	var x := _x(i)
 	var tx := 8 if i==0 else 520

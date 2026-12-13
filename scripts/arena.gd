@@ -7,6 +7,7 @@ const Stage = preload("res://scripts/presentation/skyline.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
+const AIController = preload("res://scripts/combat/ai_controller.gd")
 var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
 const ULTIMATE_CUE = preload("res://assets/audio/combat/ultimate_cue.wav")
 const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
@@ -28,6 +29,7 @@ var last_ultimate_event := 0
 var camera_x := 0.0
 var camera_y := 0.0
 var camera_zoom := 1.0
+var combat_ai = null
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
@@ -63,7 +65,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	if paused:
 		return
-	_advance_match([Controls.read(0),Controls.cpu(duel) if GameInput.solo else Controls.read(1)])
+	_advance_match([Controls.read(0),combat_ai.think(duel) if GameInput.solo else Controls.read(1)])
 
 func _advance_match(inputs: Array) -> void:
 	var before := duel.tick
@@ -358,6 +360,11 @@ func configure():
 		duel.poses[i] = costumes[i]
 		if costumes[i]!=null:
 			costumes[i].advance(players[i])
+	combat_ai = AIController.new(
+		1,
+		GameInput.ai_level,
+		int(Time.get_ticks_usec() % 2147483647)
+	) if GameInput.solo else null
 
 func _setup_audio() -> void:
 	# Independent voices keep simultaneous hits from replacing each other's streams.

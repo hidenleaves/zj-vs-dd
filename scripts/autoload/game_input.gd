@@ -375,3 +375,17 @@ var roster := [0,1]
 var xuanling := [false,false]
 var shake := true
 var flash := true
+var ai_level := 1
+
+const AI_LEVEL_NAMES := ["简单", "普通", "困难", "专家", "大师"]
+const AI_LEVEL_CODES := ["SIMPLE", "NORMAL", "HARD", "EXPERT", "MASTER"]
+const AI_LEVEL_DESCRIPTIONS := [
+	"观察较慢，防御和连招经常漏掉。",
+	"接近旧版电脑，会使用各角色基础战术。",
+	"更快读招，能抓收招并完成主要连段。",
+	"主动管理距离、能量、投射物和角色战术。",
+	"最短反应，会针对习惯诱导防御并惩罚空招。",
+]
+
+func ai_level_name(level: int = -1) -> String:
+	return AI_LEVEL_NAMES[clampi(ai_level if level < 0 else level, 0, 4)]

@@ -98,6 +98,7 @@ var _mode_description: Label
 var _enter_button: Button
 var _sound_button: Button
 var _video_button: Button
+var _ai_button: Button
 var _settings_overlay: Control
 var _settings_panel: PanelContainer
 var _settings_kicker: Label
@@ -121,6 +122,7 @@ var _settings := {
 	"fullscreen": false,
 	"shake_enabled": true,
 	"flash_enabled": true,
+	"ai_level": 1,
 }
 
 
@@ -139,6 +141,7 @@ func _ready() -> void:
 	_load_settings()
 	_ensure_audio_buses()
 	_apply_audio_settings()
+	GameInput.ai_level = clampi(int(_settings["ai_level"]), 0, GameInput.AI_LEVEL_NAMES.size() - 1)
 	_build_background()
 	_build_decorative_type()
 	_build_header()
@@ -206,6 +209,8 @@ func _on_mode_changed(index: int) -> void:
 		String(mode["meta"]),
 	]
 	_mode_description.text = String(mode["description"])
+	if String(mode["id"]) == "single":
+		_mode_description.text += "\n当前电脑难度：%s。可在右上角 AI 设置中调整。" % GameInput.ai_level_name()
 	_enter_button.text = String(mode["action"])
 
 
@@ -337,7 +342,7 @@ func _build_header() -> void:
 	settings_bar.anchor_right = 1.0
 	settings_bar.anchor_top = 0.0
 	settings_bar.anchor_bottom = 0.0
-	settings_bar.offset_left = -183.0
+	settings_bar.offset_left = -267.0
 	settings_bar.offset_right = -24.0
 	settings_bar.offset_top = 21.0
 	settings_bar.offset_bottom = 51.0
@@ -350,6 +355,10 @@ func _build_header() -> void:
 	_video_button.name = "VideoSettingsButton"
 	_video_button.tooltip_text = "全屏、画面震动与强闪光"
 	_video_button.pressed.connect(_open_settings.bind("video"))
+	_ai_button = _make_compact_button("AI  难度", settings_bar)
+	_ai_button.name = "AISettingsButton"
+	_ai_button.tooltip_text = "五档电脑观察延迟、防御、连招和惩罚能力"
+	_ai_button.pressed.connect(_open_settings.bind("ai"))
 
 	var separator := ColorRect.new()
 	separator.color = Color(0.42, 0.52, 0.61, 0.28)
@@ -592,6 +601,10 @@ func _rebuild_settings_content() -> void:
 			_settings_kicker.text = "DISPLAY & COMFORT"
 			_settings_title.text = "画面设置"
 			_build_video_settings()
+		"ai":
+			_settings_kicker.text = "CPU BEHAVIOR"
+			_settings_title.text = "电脑难度"
+			_build_ai_settings()
 		"controls":
 			_settings_kicker.text = "INPUT MAP"
 			_settings_title.text = "键位设置"
@@ -616,6 +629,35 @@ func _build_video_settings() -> void:
 	_add_video_toggle("保留镜头震动", "shake_enabled", "关闭后不播放战斗镜头震动。")
 	_add_video_toggle("保留强闪光", "flash_enabled", "关闭后弱化或替换强白闪。")
 	_settings_notice.text = "画面设置会保存到用户目录。像素美术始终使用最近邻过滤。"
+
+
+func _build_ai_settings() -> void:
+	_add_section_label(
+		"FIVE LEVELS",
+		"电脑只使用可见状态和延迟后的信息，读取位置、起手、受击、能量与墨影。"
+	)
+	var selector := OptionButton.new()
+	selector.name = "AILevelSelector"
+	selector.custom_minimum_size = Vector2(0, 32)
+	for i in GameInput.AI_LEVEL_NAMES.size():
+		selector.add_item("%s  /  %s" % [
+			GameInput.AI_LEVEL_NAMES[i],
+			GameInput.AI_LEVEL_CODES[i],
+		], i)
+	selector.select(GameInput.ai_level)
+	selector.item_selected.connect(_on_ai_level_changed)
+	_settings_content.add_child(selector)
+
+	var detail := _make_label(
+		GameInput.AI_LEVEL_DESCRIPTIONS[GameInput.ai_level],
+		9,
+		MUTED,
+		_settings_content
+	)
+	detail.name = "AILevelDescription"
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.custom_minimum_size = Vector2(0, 34)
+	_settings_notice.text = "难度会立即写入设置。单人模式下一局生效。"
 
 
 func _build_control_settings() -> void:
@@ -755,6 +797,17 @@ func _on_video_toggled(enabled: bool, key: String) -> void:
 	_save_settings()
 
 
+func _on_ai_level_changed(index: int) -> void:
+	GameInput.ai_level = clampi(index, 0, GameInput.AI_LEVEL_NAMES.size() - 1)
+	_settings["ai_level"] = GameInput.ai_level
+	var detail := _settings_content.get_node_or_null("AILevelDescription") as Label
+	if detail != null:
+		detail.text = GameInput.AI_LEVEL_DESCRIPTIONS[GameInput.ai_level]
+	_settings_notice.text = "电脑难度已设为 %s。" % GameInput.ai_level_name()
+	_on_mode_changed(_carousel.selected_index)
+	_save_settings()
+
+
 func _ensure_audio_buses() -> void:
 	for bus_name in ["Music", "SFX"]:
 		if AudioServer.get_bus_index(bus_name) != -1:
@@ -807,7 +860,7 @@ func _save_settings() -> void:
 func _set_background_interactive(enabled: bool) -> void:
 	_carousel.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 	_carousel.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
-	for button in [_sound_button, _video_button, _enter_button]:
+	for button in [_sound_button, _video_button, _ai_button, _enter_button]:
 		var typed_button := button as Button
 		typed_button.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 		typed_button.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
@@ -827,7 +880,12 @@ func _wire_focus() -> void:
 	_carousel.focus_neighbor_left = _sound_button.get_path()
 	_carousel.focus_neighbor_right = _video_button.get_path()
 	_sound_button.focus_neighbor_bottom = _enter_button.get_path()
+	_sound_button.focus_neighbor_right = _video_button.get_path()
+	_video_button.focus_neighbor_left = _sound_button.get_path()
+	_video_button.focus_neighbor_right = _ai_button.get_path()
 	_video_button.focus_neighbor_bottom = _enter_button.get_path()
+	_ai_button.focus_neighbor_left = _video_button.get_path()
+	_ai_button.focus_neighbor_bottom = _enter_button.get_path()
 	_enter_button.focus_neighbor_top = _sound_button.get_path()
 
 

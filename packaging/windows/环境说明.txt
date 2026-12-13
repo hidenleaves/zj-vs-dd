@@ -1,4 +1,4 @@
-zj vs dd 0.4.2 Windows 启动说明
+zj vs dd 0.5.0 Windows 启动说明
 
 1. 优先双击“启动游戏.cmd”，不要直接双击 versus.exe。
 2. 启动器会先尝试 OpenGL，失败后自动切换到 ANGLE。成功模式会保存在本机，下一次直接使用。
