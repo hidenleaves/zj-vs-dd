@@ -19,11 +19,15 @@ func run():
 	b.x = 205
 	a.energy = 100
 	d.advance([{skill=true,ultimate=true},{}])
-	for n in 13:
+	for n in 120:
 		d.advance([{},{}])
+		if a.hits >= 1:
+			break
 	assert(a.hits==1 and b.health==84)
-	for n in 14:
+	for n in 40:
 		d.advance([{},{}])
+		if a.hits >= 2:
+			break
 	assert(a.hits==2 and a.energy==0 and b.health==68)
 	var down := false
 	var rise := false
@@ -75,4 +79,7 @@ func run():
 		await capture("help")
 		arena._close_menu()
 	print("SAMPLE_OK")
+	if current_scene != null:
+		current_scene.queue_free()
+	await create_timer(0.15).timeout
 	quit()

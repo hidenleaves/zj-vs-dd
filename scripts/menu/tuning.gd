@@ -12,11 +12,16 @@ var boxes=[]
 var status=Label.new()
 var energy=SpinBox.new()
 var enabled=CheckBox.new()
+var dirty:=false
 
 static func apply_local(p):
 	var file=ConfigFile.new()
-	if file.load(SAVE)!=OK or not file.get_value("global","enabled",false): return
-	var h:=2 if p.spirit else (3 if p.kind==2 else int(p.kind))
+	if file.load(SAVE)!=OK: return
+	apply_config(p,file)
+
+static func apply_config(p,file:ConfigFile):
+	if not file.get_value("global","enabled",false): return
+	var h:=2 if p.spirit else (int(p.kind)+1 if p.kind>=2 else int(p.kind))
 	p.energy=clampi(int(file.get_value(str(h),"energy",50)),0,100)
 	for id in p.moves:
 		var spec:Dictionary=p.moves[id]
@@ -42,7 +47,8 @@ func _ready():
 	enabled.text="启用自定义数值"
 	enabled.button_pressed=cfg.get_value("global","enabled",false)
 	put(enabled,430,14,185)
-	for n in ["ZJ","拳术师","玄铃","鸣人"]: hero.add_item(n)
+	enabled.toggled.connect(_toggle_enabled)
+	for n in ["ZJ","拳术师","玄铃","鸣人","砚秋"]: hero.add_item(n)
 	put(hero,38,61,155)
 	put(move,214,61,178)
 	caption("初始能量",421,61,88)
@@ -54,8 +60,8 @@ func _ready():
 		box.max_value=LIMITS[j]
 		put(box,x,148,124)
 		boxes.append(box)
-		box.value_changed.connect(_save_field.bind(j))
-	energy.value_changed.connect(func(v): cfg.set_value(str(hero.selected),"energy",int(v)))
+		box.value_changed.connect(_field_changed.bind(j))
+	energy.value_changed.connect(_energy_changed)
 	hero.item_selected.connect(_hero)
 	move.item_selected.connect(_move)
 	put(status,38,199,570)
@@ -71,7 +77,7 @@ func _ready():
 
 func _hero(i):
 	move.clear()
-	var profile=Moves.profile(2 if i==3 else int(i==1),i==2)
+	var profile=Moves.profile(i-1 if i>=3 else int(i==1),i==2)
 	for id in [1,2,3,7,4,9,5,6,8]:
 		if profile.has(id): move.add_item(TITLES[id]+" ×"+str(profile[id].get("hits",1)),id)
 	energy.set_value_no_signal(cfg.get_value(str(i),"energy",50))
@@ -80,7 +86,7 @@ func _hero(i):
 
 func _move(_i):
 	var id=move.get_selected_id()
-	var v=Moves.profile(2 if hero.selected==3 else int(hero.selected==1),hero.selected==2)[id]
+	var v=Moves.profile(hero.selected-1 if hero.selected>=3 else int(hero.selected==1),hero.selected==2)[id]
 	for j in 4:
 		boxes[j].set_value_no_signal(cfg.get_value(_section(),FIELDS[j],v[FIELDS[j]]))
 	status.text="默认值    %d 伤害   /   %d 帧硬直   /   %d 击退   /   %d 帧停顿"%[v.damage,v.stun,v.push,v.pause]
@@ -91,11 +97,32 @@ func _section():
 func _save_field(v,j):
 	cfg.set_value(_section(),FIELDS[j],int(v))
 
+func _field_changed(v,j):
+	_save_field(v,j)
+	_mark_dirty()
+
+func _energy_changed(v):
+	cfg.set_value(str(hero.selected),"energy",int(v))
+	_mark_dirty()
+
+func _mark_dirty():
+	dirty=true
+	if not enabled.button_pressed:
+		enabled.set_pressed_no_signal(true)
+	status.text="有未保存的修改 · 保存后下一局生效"
+
+func _toggle_enabled(on:bool):
+	status.text="自定义数值已启用" if on else "自定义数值已关闭，当前使用默认值"
+
 func _click(i):
 	if i==0:
 		cfg.set_value("global","enabled",enabled.button_pressed)
 		var ok=cfg.save(SAVE)==OK
-		status.text=("保存成功 · 下局生效" if enabled.button_pressed else "已保存，当前使用默认值") if ok else "保存失败"
+		if ok:
+			dirty=false
+			status.text="保存成功 · 自定义数值已启用，下局生效" if enabled.button_pressed else "已保存，当前使用默认值"
+		else:
+			status.text="保存失败"
 	elif i==1:
 		for section in cfg.get_sections():
 			if section==str(hero.selected) or section.begins_with(str(hero.selected)+"_"): cfg.erase_section(section)

@@ -28,9 +28,13 @@ func run():
 		await process_frame
 		var ui=current_scene
 		for side in 2:
-			for id in [1,0,3,2]:
+			for id in [1,0,3,4,2]:
 				await click_at(ui.portraits[side][id].get_global_rect().get_center())
 				assert(ui.selected(side)==id)
+		var idle_before=ui.naruto_motions[0].elapsed
+		await create_timer(0.25).timeout
+		assert(ui.naruto_motions[0].animation==&"idle")
+		assert(ui.naruto_motions[0].elapsed>idle_before)
 		await tap(KEY_D)
 		await tap(KEY_RIGHT)
 		assert(ui.selected(0)==0 and ui.selected(1)==0)
@@ -42,4 +46,7 @@ func run():
 		assert(current_scene.scene_file_path=="res://scenes/arena.tscn")
 		assert(current_scene.hud.xuanling==[true,true])
 	print("SELECT_INPUT_OK")
+	if current_scene != null:
+		current_scene.queue_free()
+	await create_timer(0.15).timeout
 	quit()

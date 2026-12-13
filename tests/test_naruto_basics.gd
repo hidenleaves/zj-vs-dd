@@ -2,6 +2,7 @@ extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
 const NarutoMotion = preload("res://scripts/presentation/naruto.gd")
+const Fighter = preload("res://scripts/combat/fighter.gd")
 
 var checks := 0
 var failures := 0
@@ -25,6 +26,24 @@ func damage_at(move: int, gap: int) -> int:
 		duel.advance([{},{}])
 	return 100-target.health
 
+func combo_sequence() -> Array:
+	var duel=Duel.new()
+	var attacker=duel.players[0]
+	var target=duel.players[1]
+	attacker.select(2)
+	target.select(2)
+	attacker.x=170
+	target.x=440
+	var seen:Array=[]
+	var counts:={}
+	for tick in 130:
+		duel.advance([{attack=tick%5==0},{}])
+		if attacker.state==attacker.State.ATTACK:
+			if seen.is_empty() or seen.back()!=attacker.move:
+				seen.append(attacker.move)
+			counts[attacker.move]=int(counts.get(attacker.move,0))+1
+	return [seen,counts]
+
 func _initialize() -> void:
 	check(damage_at(1,75)==6, "first punch reaches 75 px")
 	check(damage_at(1,80)==0, "first punch stops outside extended range")
@@ -36,8 +55,8 @@ func _initialize() -> void:
 	var probe = Duel.new().players[0]
 	probe.select(2)
 	var motion = NarutoMotion.new()
-	var starts := [0,18,39]
-	var ends := [17,38,69]
+	var starts := [0,9,30]
+	var ends := [8,29,40]
 	for index in 3:
 		probe.begin(index+1)
 		probe.age = 1
@@ -52,8 +71,20 @@ func _initialize() -> void:
 	motion.advance(probe)
 	check(motion.animation==&"hurt" and motion.frame>=72, "hurt still uses hurt frames")
 	for tex in NarutoMotion.COMBO:
-		check(tex.get_size()==Vector2(1920,1008), "combo atlas dimensions")
+		check(tex.get_size()==Vector2(1920,768), "combo atlas dimensions")
 		check(tex.get_image().detect_alpha()!=Image.ALPHA_NONE, "combo atlas transparency")
+
+	var combo:=combo_sequence()
+	check(combo[0].slice(0,3)==[1,2,3], "three normal attacks chain in order")
+	check(int(combo[1].get(1,0))>=15 and int(combo[1].get(2,0))>=23 and int(combo[1].get(3,0))>=23, "chain keeps balanced unique-frame pacing")
+
+	var armored=Fighter.new(180)
+	armored.select(2)
+	armored.begin(2)
+	armored.hits=1
+	var armor_state=armored.state
+	armored.receive({damage=9,stun=40,push=24,pause=3},1,false)
+	check(armored.health==91 and armored.state==armor_state and armored.move==2, "naruto combo has damage armor")
 
 	var ranged = Duel.new().players[0]
 	ranged.select(2)

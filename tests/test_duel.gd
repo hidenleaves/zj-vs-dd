@@ -28,6 +28,46 @@ func check(ok: bool, title: String):
 
 func _initialize():
 	reset()
+	a.select(2)
+	b.select(2)
+	run_frames(1,HIT,HIT)
+	run_frames(3)
+	check(a.health==94 and b.health==94 and a.state==a.State.ATTACK and b.state==b.State.ATTACK,"same-frame first contacts activate both armor checks equally")
+	reset()
+	a.energy=100
+	b.energy=100
+	var ult := {skill=true,ultimate=true}
+	run_frames(1,ult,ult)
+	check(d.cinematic.is_empty() and d.ultimate_event==1,"simultaneous ultimates use one cue without advancing one player")
+	run_frames(12)
+	check(a.health==84 and b.health==84,"simultaneous ultimates trade")
+	reset()
+	a.energy=100
+	run_frames(1,ult,HIT)
+	run_frames(9)
+	check(a.state==a.State.STUN and d.cinematic.is_empty(),"interrupted ultimate cancels slow motion")
+	reset()
+	d.freeze=3
+	run_frames(4,{},GUARD)
+	check(b.guard_window==b.PERFECT_GUARD_FRAMES,"held guard begins on first playable frame")
+	reset()
+	a.energy=100
+	b.x=550
+	run_frames(1,ult)
+	run_frames(1,{},HIT)
+	run_frames(2)
+	check(b.state==b.State.ATTACK,"slow motion retains a one-frame attack")
+	reset()
+	a.health=6
+	b.health=6
+	a.y=-120
+	a.vy=-9
+	a.health=0
+	b.health=0
+	run_frames(240)
+	check(d.result=="DRAW" and a.state==a.State.DOWN and b.state==b.State.DOWN,"earlier KO stays down during a staggered landing")
+
+	reset()
 	run_frames(1,HIT,HIT)
 	run_frames(3)
 	check(a.health == 94 and b.health == 94,"trade")
@@ -36,10 +76,15 @@ func _initialize():
 	reset()
 	run_frames(1,HIT,GUARD)
 	run_frames(3,{},GUARD)
-	check(b.health == 100 and b.state == b.State.BLOCK,"guard")
+	check(b.health == 100 and b.state == b.State.BLOCK,"perfect guard")
 	run_frames(1,HIT)
 	run_frames(5)
 	check(a.move == 2,"guard link")
+	reset()
+	run_frames(8,{},GUARD)
+	run_frames(1,HIT,GUARD)
+	run_frames(4,{},GUARD)
+	check(b.health == 99 and b.state == b.State.BLOCK,"normal guard takes ten percent")
 	reset()
 	b.x = 500
 	run_frames(1,HIT)
@@ -80,13 +125,33 @@ func _initialize():
 	b.health = 6
 	run_frames(1,HIT,HIT)
 	run_frames(3)
-	check(d.result == "DRAW","double KO")
+	check(d.result == "" and d.pending_result == "DRAW","double KO waits for both fighters to fall")
+	check(a.state == a.State.KO and b.state == b.State.KO,"double KO enters fall state")
+	run_frames(140)
+	check(d.result == "DRAW","double KO settles after both fighters are down")
 	reset()
 	b.health = 6
+	d.wolves[1]={x=320,face=-1,hp=30,age=10,count=0,hit=-1,attack=6,spec=b.moves[1]}
 	run_frames(1,HIT)
 	run_frames(3)
-	run_frames(20,{axis=-1})
-	check(d.result == "P1 WINS" and a.x == 290,"KO lock")
+	check(d.wolves[1].is_empty(),"KO clears surviving summons before slow motion")
+	check(d.result == "" and d.pending_result == "P1 WINS","KO waits before the result")
+	check(b.state == b.State.KO and not b.hurt().has_area(),"KO victim cannot be hit again")
+	run_frames(6)
+	run_frames(3)
+	var slow_tick: int = d.tick
+	run_frames(2)
+	check(d.tick == slow_tick,"KO simulation advances at one third speed")
+	run_frames(1)
+	check(d.tick == slow_tick + 1,"KO slow clock releases every third real frame tick %d -> %d clock %d" % [slow_tick,d.tick,d.ko_slow_clock])
+	var settled_on_down := false
+	for frame in 140:
+		d.advance([{axis=-1},{}])
+		if d.result != "":
+			settled_on_down = b.state == b.State.DOWN
+			break
+		check(d.pending_result == "P1 WINS","KO result remains pending while falling")
+	check(settled_on_down and d.result == "P1 WINS" and a.x == 290,"KO result waits for knockdown and locks input")
 	reset()
 	run_frames(1,{},HIT)
 	run_frames(3)

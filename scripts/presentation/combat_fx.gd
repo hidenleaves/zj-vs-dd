@@ -175,7 +175,7 @@ static func impact(c: CanvasItem, event: Dictionary,age:int,reduced:bool) -> voi
 		c.draw_set_transform(q, age*0.58*side, Vector2.ONE)
 		c.draw_texture_rect(tex,Rect2(-size/2,size),false,Color(1,1,1,1-u))
 		c.draw_set_transform(Vector2.ZERO)
-		if age<5:
+		if age<5 and not reduced:
 			c.draw_circle(q,7-age*1.2,Color(WHITE,0.85*(1-u)))
 		return
 	if event.spirit and not event.blocked and not reduced:
@@ -184,13 +184,20 @@ static func impact(c: CanvasItem, event: Dictionary,age:int,reduced:bool) -> voi
 		cell(c,MAGIC if event.move in [3,8] else SPARK,age,Vector2(136,80),Vector2(44,64),q,Vector2(side,1)*factor,1-u*0.6,angle)
 		return
 	if event.blocked:
+		if event.get("perfect",false):
+			for ring in (1 if reduced else 3):
+				c.draw_arc(q,10+ring*5+u*14,0,TAU,24,Color(WHITE if ring==0 else ICE,1-u),2)
+			if not reduced:
+				c.draw_circle(q,5+u*8,Color(WHITE,0.92*(1-u)))
+			c.draw_string(ThemeDB.fallback_font,q+Vector2(-29,-17-age*0.3),"PERFECT",0,-1,10,Color(WHITE,1-u))
+			return
 		var angle:=PI if side>0 else 0.0
 		c.draw_arc(q+Vector2(side*8,0),10+u*13,angle-1.0,angle+1.0,14,Color(ICE,1-u),2)
 	else:
 		var spin:float= -0.8*side if event.move==2 else 0.14*side
 		if not reduced:
 			stamp(c,SLASH,clampi(11+age*2,0,34),q,Vector2(57,48),0.68*(1-u),spin)
-		if age<4:
+		if age<4 and not reduced:
 			c.draw_circle(q,5-age,WHITE)
 	for k in (5 if reduced else 10):
 		var dir:=Vector2(side,0).rotated(k*2.399+0.21)
@@ -308,26 +315,57 @@ static func spirit(c: CanvasItem,p,motion, reduced: bool) -> void:
 	var rect:=Rect2((point-extent/2).round(),extent.round())
 	c.draw_texture_rect_region(sheet,rect,Rect2(f%5*80+24,f/5*64+33,32,26))
 
-static func wolf(c:CanvasItem,w:Dictionary):
-	var leap:=sin(PI*clampf(w.attack/21.0,0,1))
-	var center:=Vector2(w.x,264-roundi(leap*12))
-	var red:=Color("ee2847")
-	var dark:=Color("781831")
-	var fire:=Color("ff8965")
-	c.draw_set_transform(center,0,Vector2(w.face,1))
-	for j in 4:
-		var z:=j*4.0-8
-		streak(c,Vector2(-53-j*3,z+5*sin(w.age*.2+j)),Vector2(-5,z),4,Color(red,.62))
-	for j in 4:
-		var leg:=Vector2(-14+j*8,4)
-		var paw:=leg+Vector2((12 if j>=2 else -10)*leap+5*sin(w.age*.4+j*PI),11-leap*6)
-		c.draw_line(leg,paw,dark,5)
-		c.draw_line(paw,paw+Vector2(5,0),fire,3)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(-36,-15),Vector2(-16,-5),Vector2(6,-9),Vector2(17,-15),Vector2(19,2),Vector2(9,7),Vector2(-18,6),Vector2(-25,-4)]),dark)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(-23,-8),Vector2(4,-10),Vector2(11,-19),Vector2(16,-13),Vector2(21,-19),Vector2(23,-8),Vector2(32,-4),Vector2(29,0),Vector2(17,0),Vector2(10,6),Vector2(-8,0)]),red)
-	c.draw_line(Vector2(17,0),Vector2(28,7 if w.attack in range(6,11) else 1),fire,3)
-	c.draw_line(Vector2(17,-9),Vector2(22,-7),WHITE,2)
+const WOLF_ATLAS = preload("res://assets/characters/xuanling/red_wolf/wolf.png")
+const WOLF_CELL := Vector2(88,48)
+
+static func wolf_frame(age: int, attack: int) -> int:
+	if attack == 0:
+		return (age / 3) % 4
+	if attack <= 7:
+		return 4 + (attack - 1) / 2
+	if attack <= 9:
+		return 8
+	if attack <= 12:
+		return 9 if attack == 10 else 10 if attack == 11 else 11
+	if attack <= 22:
+		return 12 + mini(3, (attack - 13) / 3)
+	return 15
+
+static func wolf(c: CanvasItem, w: Dictionary) -> void:
+	var frame := wolf_frame(w.age,w.attack)
+	var lift := roundi(7.0 * sin(PI * clampf((w.attack - 7) / 8.0,0,1)))
+	var origin := Vector2(w.x,280 - lift)
+	var region := Rect2(Vector2(frame % 4,frame / 4) * WOLF_CELL,WOLF_CELL)
+	c.draw_set_transform(origin,0,Vector2(w.face,1))
+	c.draw_texture_rect_region(WOLF_ATLAS,Rect2(Vector2(-44,-44),WOLF_CELL),region)
 	c.draw_set_transform(Vector2.ZERO)
-	c.draw_rect(Rect2(center.x-17,center.y-26,34,5),Color("291429"))
-	c.draw_rect(Rect2(center.x-16,center.y-25,32*w.hp/30.0,3),red)
-	for j in 3-w.count: c.draw_rect(Rect2(center.x-16+j*6,center.y-30,4,2),fire)
+	c.draw_rect(Rect2(origin.x-17,origin.y-46,34,5),Color("291429"))
+	c.draw_rect(Rect2(origin.x-16,origin.y-45,32*w.hp/30.0,3),Color("ee2847"))
+	for j in 3-w.count:
+		c.draw_rect(Rect2(origin.x-16+j*6,origin.y-50,4,2),Color("ff8965"))
+
+const INK_FRAMES = preload("res://assets/characters/yanqiu/Yanqiu.tres")
+
+static func ink(c: CanvasItem,p,debug: bool) -> void:
+	var boxes := [Pixels.ink_strip(p)]
+	if not p.ink.is_empty():
+		var mark: Dictionary = p.ink
+		var age: int = mark.age
+		var feet := Vector2(mark.x,280)
+		var tex := INK_FRAMES.get_frame_texture("attack_2" if mark.face>0 else "attack_2_left",2 if age>=30 else 0)
+		c.draw_texture(tex,feet-Vector2(48,66),Color(0.25,0.85,0.88,0.58))
+		var tip := feet+Vector2(mark.face*p.moves[8].reach,0)
+		c.draw_line(feet,tip,Color("63dcd9"),2)
+		if age>=24:
+			c.draw_line(tip,tip+Vector2(0,-10),Color("ffbc83"),3)
+		boxes.append(p.ink_box())
+	for box in boxes:
+		if not box.has_area(): continue
+		var r := Rect2(box)
+		r.position.y += 280
+		c.draw_rect(r,Color("112030dd"))
+		c.draw_line(Vector2(r.position.x,r.get_center().y),Vector2(r.end.x,r.get_center().y),Color("78e8d1"),2)
+		for k in 5:
+			var at := r.position+Vector2((k+0.5)*r.size.x/5,0)
+			c.draw_line(at,at+Vector2(7,-3-k%3),Color("162734"),2)
+		if debug: c.draw_rect(r,Color.RED,false)

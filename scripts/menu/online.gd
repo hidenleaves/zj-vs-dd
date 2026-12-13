@@ -101,8 +101,8 @@ func _ready():
 	tab_lobby=button("大厅",89,84,80,_set_tab.bind("lobby"))
 	tab_direct=button("直连",173,84,80,_set_tab.bind("direct"))
 	back=button("返回",523,25,76,_back)
-	for i in 4:
-		cards.append(button(NetDuel.NAMES[i],80+121*i,192,116,_pick.bind(i)))
+	for i in NetDuel.NAMES.size():
+		cards.append(button(NetDuel.NAMES[i],62+104*i,192,100,_pick.bind(i)))
 	lock=button("准备",192,246,256,_toggle)
 
 	_refresh()
@@ -219,7 +219,7 @@ func _refresh():
 			lock.visible=true
 			var ready_now:bool=NetDuel.votes[NetDuel.seat]
 			lock.text="取消准备" if ready_now else "确认角色   /   准备"
-			for i in 4:
+			for i in NetDuel.NAMES.size():
 				cards[i].visible=true
 				cards[i].disabled=ready_now
 				cards[i].modulate=GOLD if NetDuel.choices[NetDuel.seat]==i else Color.WHITE
@@ -242,7 +242,7 @@ func _refresh():
 			var ready_now:bool=NetRoom.votes[NetRoom.seat]
 			lock.text="取消准备" if ready_now else "确认角色   /   准备"
 			lock.disabled=NetRoom.seat<0
-			for i in 4:
+			for i in NetDuel.NAMES.size():
 				cards[i].visible=true
 				cards[i].disabled=ready_now
 				cards[i].modulate=GOLD if NetRoom.choices[NetRoom.seat]==i else Color.WHITE
@@ -273,7 +273,9 @@ func _draw_cards(picks:Array,seat:int,votes:Array,present:Array):
 		draw_rect(Rect2(x,95,231,73),Color("212942"))
 		draw_rect(Rect2(x,95,3,73),hue)
 		var id:int=int(picks[i])
-		if id==3:
+		if id==4:
+			HUD.ink_icon(self,i,Rect2(x+10,102,62,59))
+		elif id==3:
 			HUD.nar_icon(self,i,Rect2(x+10,102,62,59))
 		elif id==2:
 			HUD.boxer_icon(self,i,Rect2(x+10,102,62,59))

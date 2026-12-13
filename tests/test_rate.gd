@@ -16,4 +16,8 @@ func run():
 	print("RATE_OK frames=",frames," tick=",arena.duel.tick," result=",arena.duel.result)
 	arena._restart()
 	assert(arena.duel.tick==0 and arena.players[0].health==100)
+	arena.stop_audio()
+	arena.queue_free()
+	arena = null
+	await create_timer(0.15).timeout
 	quit()

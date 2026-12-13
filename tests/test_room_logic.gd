@@ -39,6 +39,12 @@ func protocol() -> void:
 	for i in 30:
 		d.advance([{axis = 1}, {axis = -1}])
 	check(Protocol.digest(d) == nd._digest(d), "digest parity")
+	var digest_before: int = Protocol.digest(d)
+	d.pending_result = "P1 WINS"
+	check(Protocol.digest(d) != digest_before, "digest includes pending KO result")
+	digest_before = Protocol.digest(d)
+	d.ko_slow_clock = 2
+	check(Protocol.digest(d) != digest_before, "digest includes KO slow clock")
 	check(Protocol.code_text(826391) == "826391", "code width")
 	check(Protocol.code_text(42) == "000042", "code padding")
 	check(Protocol.valid_token("0123456789abcdef"), "token hex")

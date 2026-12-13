@@ -119,7 +119,7 @@ func _html(data: Dictionary) -> String:
 		"waiting": "等待对手", "room": "选角中", "loading": "载入中",
 		"play": "对战中", "over": "结算",
 	}
-	var names := ["玄铃", "ZJ", "拳术师", "鸣人"]
+	var names := ["玄铃", "ZJ", "拳术师", "鸣人", "砚秋"]
 	for room: Dictionary in rooms:
 		var players: Array = room.get("players", [])
 		var cells := PackedStringArray()

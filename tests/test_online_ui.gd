@@ -114,7 +114,7 @@ func run() -> void:
 	net.occupied = [true,true]
 	menu.call("_refresh")
 	check(menu.get("lock").visible and menu.get("lock").text.find("准备") >= 0, "ready button in room")
-	check(menu.get("cards")[0].visible and menu.get("cards")[1].visible and menu.get("cards")[2].visible, "character cards in room")
+	check(menu.get("cards")[0].visible and menu.get("cards")[1].visible and menu.get("cards")[2].visible and menu.get("cards")[4].visible, "character cards in room")
 	check(inside(menu.get("lock")) and inside(menu.get("cards")[2]), "room controls inside 640x360")
 	check(viewport.gui_get_focus_owner() == menu.get("lock"), "room focuses ready")
 

@@ -2,9 +2,9 @@ extends Node
 ## Two-player ENet room. Only the host commits an ordered pair of inputs.
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=10
+const VERSION=15
 const PORT=24760
-const NAMES=["玄铃","ZJ","拳术师","鸣人"]
+const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]
 enum {OFF,CONNECTING,WAITING,ROOM,LOADING,PLAY,OVER}
 var phase:=OFF
@@ -144,7 +144,7 @@ func _publish():
 
 @rpc("authority","call_remote","reliable")
 func _room(a:int,b:int,x:bool,y:bool):
-	if phase not in [CONNECTING,ROOM,PLAY,OVER] or a not in range(4) or b not in range(4): return
+	if phase not in [CONNECTING,ROOM,PLAY,OVER] or a not in range(NAMES.size()) or b not in range(NAMES.size()): return
 	if phase==CONNECTING:
 		phase=ROOM
 		deadline=0
@@ -282,11 +282,7 @@ func _compare(n:int,value:int)->bool:
 	return true
 
 static func _digest(d) -> int:
-	var data:=[d.tick,d.freeze,d.result]
-	for p in d.players:
-		data.append([p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl])
-	data.append(d.wolves)
-	return hash(data)
+	return preload("res://scripts/net/protocol.gd").digest(d)
 
 @rpc("authority","call_remote","reliable")
 func _verify(id:int,n:int,value:int):

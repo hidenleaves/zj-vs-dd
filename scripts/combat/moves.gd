@@ -25,9 +25,27 @@ static func profile(kind: int, spirit := false) -> Dictionary:
 		data[1].reach=68
 		data[2].reach=74
 		data[3].reach=74
+		data[1].end=16
+		data[2].end=24
+		data[3].end=24
+		data[1].link_start=17
+		data[1].link_end=18
+		data[2].link_start=25
+		data[2].link_end=26
+		data[1].armor=true
+		data[2].armor=true
+		data[3].armor=true
 		data[8]={start=7,active=24,end=35,damage=8,stun=12,push=10,reach=392,link=0,pause=2}
 		data[5]={start=13,active=25,end=40,damage=32,knockdown=true,stun=26,push=64,reach=640,link=0,pause=7,cinematic=true}
-	elif kind:
+	elif kind == 3:
+		data[1]={start=5,active=3,end=17,damage=5,stun=15,push=2,reach=54,link=2,pause=3}
+		data[2]={start=6,active=4,end=20,damage=7,stun=18,push=3,reach=60,link=3,pause=4}
+		data[3]={start=7,active=4,end=29,damage=12,stun=21,push=38,reach=65,link=0,pause=6}
+		data[4]={start=9,active=4,end=30,damage=15,stun=22,push=42,reach=59,link=0,pause=5}
+		data[5]={start=14,active=10,end=43,damage=16,stun=21,push=54,reach=130,link=0,pause=6,hits=2,interval=7,knockdown=true,cinematic=true}
+		data[6]={start=5,active=6,end=22,damage=8,stun=13,push=20,reach=53,link=0,pause=4}
+		data[8]={start=30,active=3,end=12,damage=8,stun=11,push=12,reach=76,link=0,pause=3,cooldown=90}
+	elif kind == 1:
 		for id in data:
 			data[id].start += 2
 			data[id].reach += 13

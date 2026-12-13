@@ -3,20 +3,25 @@ extends Node2D
 const Hud = preload("res://scripts/presentation/duel_hud.gd")
 const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")
 const SKY = preload("res://scripts/presentation/skyline.gd")
+const NarutoMotion = preload("res://scripts/presentation/naruto.gd")
+const Fighter = preload("res://scripts/combat/fighter.gd")
 const PAPER := Color("fff6e7")
 const GOLD := Color("ffcf74")
 const INK := Color("101126")
-const NAMES := ["ZJ","拳术师","玄铃","鸣人"]
-const TYPES := ["速攻型","拳术型","召唤型","忍术型"]
-const TRAITS := ["近身连击","浮空连拳","通灵追踢","分身突击"]
+const NAMES := ["ZJ","拳术师","玄铃","鸣人","砚秋"]
+const TYPES := ["速攻型","拳术型","召唤型","忍术型","墨影型"]
+const TRAITS := ["近身连击","浮空连拳","通灵追踢","分身突击","留影换位"]
 var cards: Array[Button] = []
 var skins: Array[Button] = []
 var previews: Array[AnimatedSprite2D] = []
+var naruto_motions: Array[NarutoMotion] = [null,null]
+var naruto_probes: Array[Fighter] = []
 var portraits := [[],[]]
 var fight_button: Button
 var back_button: Button
 var age := 0.0
 var reveal := [0.0,0.0]
+var animation_accumulator := 0.0
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
@@ -26,6 +31,12 @@ func _ready() -> void:
 	back_button = _button(Rect2(14,7,81,30),"返回主菜单",back)
 	fight_button = _button(Rect2(250,255,140,54),"开始对战",fight)
 	for i in 2:
+		var probe := Fighter.new(0)
+		probe.select(2)
+		probe.face=1 if i==0 else -1
+		naruto_probes.append(probe)
+		naruto_motions[i]=NarutoMotion.new()
+		naruto_motions[i].advance(probe)
 		var card := _button(Rect2(13+330*i,52,284,168),"切换角色",pick_next.bind(i))
 		cards.append(card)
 		var spirit := AnimatedSprite2D.new()
@@ -34,9 +45,9 @@ func _ready() -> void:
 		spirit.scale = Vector2.ONE * 0.625
 		add_child(spirit)
 		previews.append(spirit)
-		for id in 4:
-			var x:int = 9 + [0,1,3,2][id]*59 if i==0 else 578 - [0,1,3,2][id]*59
-			var b := _button(Rect2(x,247,53,69),NAMES[id],pick.bind(i,id))
+		for id in NAMES.size():
+			var x:int = 6 + [0,1,4,2,3][id]*48 if i==0 else 590 - [0,1,4,2,3][id]*48
+			var b := _button(Rect2(x,247,44,69),NAMES[id],pick.bind(i,id))
 			portraits[i].append(b)
 			b.focus_neighbor_top = card.get_path()
 			b.focus_neighbor_bottom = fight_button.get_path()
@@ -44,7 +55,7 @@ func _ready() -> void:
 		card.focus_neighbor_bottom = skins[i].get_path()
 		card.focus_neighbor_top = back_button.get_path()
 		refresh(i)
-	var row := [portraits[0][0],portraits[0][1],portraits[0][3],skins[0],skins[1],portraits[1][3],portraits[1][1],portraits[1][0]]
+	var row := [portraits[0][0],portraits[0][1],portraits[0][3],portraits[0][4],skins[0],skins[1],portraits[1][4],portraits[1][3],portraits[1][1],portraits[1][0]]
 	for j in row.size():
 		row[j].focus_neighbor_left = row[posmod(j-1,row.size())].get_path()
 		row[j].focus_neighbor_right = row[(j+1)%row.size()].get_path()
@@ -72,15 +83,15 @@ func _pointer_focus(event: InputEvent,b: Button) -> void:
 			fight_button.grab_focus.call_deferred()
 
 func selected(i: int) -> int:
-	return 2 if GameInput.xuanling[i] and GameInput.roster[i]==0 else (3 if GameInput.roster[i]==2 else GameInput.roster[i])
+	return 2 if GameInput.xuanling[i] and GameInput.roster[i]==0 else [0,1,3,4][GameInput.roster[i]]
 
 func pick(i: int,id: int) -> void:
-	GameInput.roster[i] = 1 if id==1 else (2 if id==3 else 0)
+	GameInput.roster[i] = [0,1,0,2,3][id]
 	GameInput.xuanling[i] = id==2
 	refresh(i)
 
 func pick_next(i: int) -> void:
-	pick(i,[1,3,0,2][selected(i)])
+	pick(i,[1,3,0,4,2][selected(i)])
 
 func cycle(i: int) -> void:
 	pick(i,int(GameInput.roster[i]==0))
@@ -100,6 +111,13 @@ func refresh(i: int) -> void:
 
 func _process(delta: float) -> void:
 	age += delta
+	animation_accumulator += delta
+	var ticks := mini(4,int(animation_accumulator*60.0))
+	if ticks>0:
+		animation_accumulator -= ticks/60.0
+		for i in 2:
+			for tick in ticks:
+				naruto_motions[i].advance(naruto_probes[i])
 	for i in 2:
 		reveal[i] = maxf(0.0,reveal[i]-delta)
 		previews[i].position = Vector2(_x(i),216)
@@ -186,8 +204,15 @@ func _side(i: int) -> void:
 	draw_circle(Vector2.ZERO,62,Color("10112abd"))
 	draw_arc(Vector2.ZERO,66,0,TAU,48,hue,2)
 	draw_set_transform(Vector2.ZERO)
+	if id==4:
+		var key := &"idle" if i==0 else &"idle_left"
+		var pose := Hud.InkMotion.sample_frame(key,int(age*60))
+		draw_texture_rect(Hud.InkMotion.INK.get_frame_texture(key,pose),Rect2(x-120,51,240,180),false)
 	if id==3:
-		draw_texture_rect_region(Hud.NAR[i],Rect2(x-100,71,200,160),Rect2(0,0,80,64))
+		var motion := naruto_motions[i].texture() as AtlasTexture
+		if motion != null:
+			var source:=Rect2(motion.region.position+Vector2(80,16),Vector2(80,80))
+			draw_texture_rect_region(motion.atlas,Rect2(x-100,71,200,160),source)
 	if id==1:
 		var img:=Hud.BOX.get_frame_texture("idle" if i==0 else "idle_left",int(age*8)%16)
 		draw_texture_rect(img,Rect2(x-100,71,200,160),false)
@@ -199,32 +224,35 @@ func _side(i: int) -> void:
 			draw_rect(Rect2(-13,-53,25,8),INK)
 			draw_rect(Rect2(-10,-51,20,3),hue)
 		draw_set_transform(Vector2.ZERO)
-	for k in 4:
+	for k in NAMES.size():
 		var b: Button = portraits[i][k]
 		var r := b.get_rect()
 		var active := id==k
 		var col := hue if active else Color("505576")
 		draw_rect(r.grow(2),col)
 		draw_rect(r,Color("1d2139"))
-		draw_rect(Rect2(r.position,Vector2(53,49)),Color(hue,0.24 if active else 0.06))
-		draw_set_transform(r.position+Vector2(26,0),0,Vector2(1-2*i,1))
-		if k==3:
+		draw_rect(Rect2(r.position,Vector2(44,49)),Color(hue,0.24 if active else 0.06))
+		draw_set_transform(r.position+Vector2(22,0),0,Vector2(1-2*i,1))
+		if k==4:
 			draw_set_transform(Vector2.ZERO)
-			Hud.nar_icon(self,i,Rect2(r.position,Vector2(53,49)))
+			Hud.ink_icon(self,i,Rect2(r.position+Vector2(0,3),Vector2(44,42)))
+		elif k==3:
+			draw_set_transform(Vector2.ZERO)
+			Hud.nar_icon(self,i,Rect2(r.position,Vector2(44,49)))
 		elif k==1:
 			draw_set_transform(Vector2.ZERO)
-			Hud.boxer_icon(self,i,Rect2(r.position+Vector2(2,0),Vector2(48,49)))
+			Hud.boxer_icon(self,i,Rect2(r.position+Vector2(2,0),Vector2(40,49)))
 		elif k==2:
 			draw_set_transform(r.position,0,Vector2.ONE)
-			draw_texture_rect_region(Hud.HERO_PORTRAITS[i],Rect2(1,0,51,49),Rect2(122 if i==0 else 106,28,92,73))
+			draw_texture_rect_region(Hud.HERO_PORTRAITS[i],Rect2(1,0,42,49),Rect2(122 if i==0 else 106,28,92,73))
 		else:
-			draw_texture_rect_region(Hud.BOT,Rect2(-25,0,50,49),Rect2(397,195,32,31),hue)
+			draw_texture_rect_region(Hud.BOT,Rect2(-21,0,42,49),Rect2(397,195,32,31),hue)
 			if k==1:
 				draw_rect(Rect2(-20,9,39,12),INK)
 				draw_rect(Rect2(-16,12,31,5),hue)
 		draw_set_transform(Vector2.ZERO)
-		draw_rect(Rect2(r.position.x,r.position.y+49,53,20),hue if active else INK)
-		_text(NAMES[k],r.position.x,311,13,INK if active else PAPER,53)
+		draw_rect(Rect2(r.position.x,r.position.y+49,44,20),hue if active else INK)
+		_text(NAMES[k],r.position.x,311,13,INK if active else PAPER,44)
 		if active:
 			_plate(r.position.x+4,235,34,14,-4,hue)
 			_text(side,r.position.x,246,10,INK,36)
@@ -258,7 +286,7 @@ func _input(event: InputEvent) -> void:
 		var key: Key = event.keycode
 		if key in [KEY_A,KEY_D] or (fight_button.has_focus() and key in [KEY_LEFT,KEY_RIGHT]):
 			var i := 0 if key in [KEY_A,KEY_D] else 1
-			pick(i,[0,1,3,2][posmod([0,1,3,2].find(selected(i))+(1 if key in [KEY_D,KEY_RIGHT] else -1),4)])
+			pick(i,[0,1,3,4,2][posmod([0,1,3,4,2].find(selected(i))+(1 if key in [KEY_D,KEY_RIGHT] else -1),5)])
 			get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -259,7 +259,7 @@ func _c_choose(code: int, choice: int, locked: bool) -> void:
 	var room = rooms.room_of(id)
 	if room == null or room.code != code: return
 	if room.phase not in ["waiting", "room"]: return
-	if choice < 0 or choice > 3: return
+	if choice < 0 or choice > 4: return
 	var seat = room.seat_of(id)
 	if seat < 0: return
 	room.choices[seat] = choice

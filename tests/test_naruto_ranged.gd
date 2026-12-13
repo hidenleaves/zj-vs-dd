@@ -72,7 +72,7 @@ func run() -> void:
 	check(pressed.get("ranged",false), "controls exposes ranged as an edge action")
 
 	check(damage_to_right(false) == 8, "ranged input launches shuriken")
-	check(damage_to_right(true) == 0, "guard blocks shuriken")
+	check(damage_to_right(true) == 1, "guard takes ten percent of shuriken damage")
 	run_direction(0)
 	run_direction(1)
 

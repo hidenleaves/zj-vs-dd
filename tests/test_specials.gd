@@ -16,7 +16,7 @@ func _initialize():
 			d.advance([{attack=j==0 and mode=="naruto",skill=j==0 and mode!="naruto",ultimate=mode=="wave"},{guard=mode in ["wave","block"]}])
 			if hp!=q.health:hits.append([j,q.health])
 			height=mini(p.y,height)
-		var expected={"kick":78,"block":100,"miss":100,"wave":58,"wolf":82,"naruto":94}
+		var expected={"kick":78,"block":99,"miss":100,"wave":58,"wolf":82,"naruto":94}
 		if q.health!=expected[mode] or (mode=="wave" and hits[0][0]<60) or not d.wolves[0].is_empty() or (mode=="kick" and height>-50):
 			printerr("FAIL ",mode,hits)
 			quit(1)

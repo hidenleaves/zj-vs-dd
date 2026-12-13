@@ -2,7 +2,7 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 7
+const VERSION := 12
 const PORT := 24760
 const PANEL_PORT := 8080
 ## Frames both sides wait after load, matching the direct-connect mode.
@@ -33,9 +33,10 @@ static func valid(bits: int) -> bool:
 
 ## Same state hash as the direct-connect mode, used to compare client and server.
 static func digest(d) -> int:
-	var data := [d.tick,d.freeze,d.result]
+	var data := [d.tick,d.freeze,d.result,d.pending_result,d.ko_slow_clock,d.cinematic,d.ultimate_event,d.ultimate_event_player,d.guard_held]
 	for p in d.players:
-		data.append([p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl])
+		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.confirmed,p.last_hit]
+		data.append(row)
 	data.append(d.wolves)
 	return hash(data)
 

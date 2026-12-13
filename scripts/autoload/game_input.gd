@@ -52,10 +52,12 @@ func action_label(action: StringName) -> String:
 
 
 func binding_text(action: StringName) -> String:
-	for event in InputMap.action_get_events(action):
+	# A rebound keyboard event can follow the gamepad event in InputMap.
+	var bindings := InputMap.action_get_events(action)
+	for event in bindings:
 		if event is InputEventKey:
-			var key_event := event as InputEventKey
-			return _key_label(key_event.physical_keycode)
+			return _key_label(event.physical_keycode if event.physical_keycode else event.keycode)
+	for event in bindings:
 		if event is InputEventJoypadButton:
 			return _joy_button_label((event as InputEventJoypadButton).button_index)
 		if event is InputEventJoypadMotion:

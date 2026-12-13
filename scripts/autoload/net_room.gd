@@ -218,7 +218,7 @@ func refresh_lobby() -> void:
 func choose(id: int, locked: bool) -> void:
 	if phase not in [WAITING, ROOM] or seat < 0 or not _has_peer():
 		return
-	if id < 0 or id > 3:
+	if id < 0 or id > 4:
 		return
 	NetServer.request_choose(code, id, locked)
 

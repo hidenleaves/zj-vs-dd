@@ -22,7 +22,7 @@ func check(ok: bool, context: String) -> void:
 			printerr("FAIL ",context)
 
 func _pair(d) -> Array:
-	var out := [d.tick,d.freeze,d.result,d.impacts.size()]
+	var out := [d.tick,d.freeze,d.result,d.pending_result,d.ko_slow_clock,d.guard_held,d.impacts.size()]
 	for p in d.players:
 		out.append([p.kind,p.face,p.x,p.y,p.vy,p.health,p.energy,p.state,p.move,p.age,p.lock,
 			p.dash,p.cooldown,p.recoil,p.hits,p.command,p.ttl,p.contact,p.fallen,p.juggled,
@@ -42,7 +42,7 @@ func _compare(bare, cmds: Array) -> void:
 		var v = arena.costumes[i]
 		var p = arena.players[i]
 		touched[v.clip] = true
-		if before==arena.duel.tick:
+		if before==arena.duel.tick and arena.duel.cinematic.get("phase",&"")!=&"stop":
 			check(poses[i]==[v.animation,v.frame,v.time],"pose advanced during freeze")
 		if p.state==State.ATTACK:
 			if p.move!=6 or p.y<0:
@@ -54,6 +54,8 @@ func _compare(bare, cmds: Array) -> void:
 
 func _reset() -> Duel:
 	arena._restart()
+	for fighter in arena.players:
+		fighter.select(0,true)
 	var sim := Duel.new()
 	for fighter in sim.players:
 		fighter.select(0,true)
@@ -91,13 +93,13 @@ func _exercise_match() -> void:
 		d.players[0].energy=100
 	var accents: Array = []
 	var last_hits := 0
-	for i in 135:
+	for i in 190:
 		_compare(bare,[{skill=i==0,ultimate=i==0},{}])
 		var p = arena.players[0]
 		if p.hits>last_hits:
 			accents.append(p.age)
 			last_hits=p.hits
-	check(accents==[16,25,34,43,52,61,70,79],"ultimate accents %s"%str(accents))
+	check(accents==[17,26,35,44,53,62,71,80],"ultimate accents %s"%str(accents))
 	check(arena.players[1].health==68 and arena.players[1].state==State.FREE,"ultimate recovery")
 	bare = _reset()
 	for d in [bare,arena.duel]:
@@ -111,9 +113,12 @@ func _exercise_match() -> void:
 		d.players[0].x=160
 		d.players[1].x=205
 		d.players[1].health=5
-	for i in 22:
+	for i in 140:
 		_compare(bare,[{attack=i==0},{}])
-	check(arena.duel.result=="P1 WINS" and arena.costumes[1].frame==9,"KO")
+		if arena.duel.result != "":
+			break
+	check(arena.duel.result=="P1 WINS" and arena.costumes[1].animation==&"down_left" and arena.costumes[1].frame==7,
+		"KO result=%s pose=%s frame=%d state=%d lock=%d tick=%d" % [arena.duel.result,arena.costumes[1].animation,arena.costumes[1].frame,arena.players[1].state,arena.players[1].lock,arena.duel.tick])
 	arena._restart()
 	check(arena.costumes[1].animation==&"idle_left" and arena.costumes[1].frame==0,"restart appearance")
 	var before_pause: int = arena.costumes[0].time
@@ -192,4 +197,8 @@ func _run() -> void:
 	_all_poses()
 	_exercise_match()
 	print("XUANLING_MATCH checks=",checks," paired_steps=",ticks_compared," failures=",failures)
+	arena.stop_audio()
+	arena.queue_free()
+	arena = null
+	await create_timer(0.15).timeout
 	quit(1 if failures else 0)

@@ -29,11 +29,15 @@ func run() -> void:
 	check(stream_name(arena.system_sound)=="round_start.wav","round start uses provided sound")
 	arena.play_hit(false,6)
 	check(stream_name(arena.hit_sound)=="attack_light.wav","light hit uses provided sound")
+	var light = arena.hit_sound
 	arena.play_hit(false,18)
+	check(light != arena.hit_sound and stream_name(light)=="attack_light.wav","heavy contact preserves independent light voice")
 	check(stream_name(arena.hit_sound)=="attack_heavy.wav","heavy hit uses provided sound")
 	arena.play_hit(true,18)
 	check(stream_name(arena.hit_sound)=="attack_light.wav" and is_equal_approx(arena.hit_sound.pitch_scale,0.86),"block uses light sound")
 
+	arena.play_hit(true,18,true)
+	check(is_equal_approx(arena.hit_sound.pitch_scale,1.2),"perfect guard has distinct pitch")
 	arena.players[0].energy = 100
 	arena._advance_match([{skill=true,ultimate=true},{}])
 	check(not arena.cinematic.is_empty(),"ultimate starts cinematic")
@@ -65,12 +69,15 @@ func run() -> void:
 		if arena.cinematic.get("phase",&"")==&"stop":
 			break
 		arena._advance_match([{},{}])
-	check(arena.cinematic.get("phase",&"")==&"stop" and int(arena.cinematic.total)==12,"reduced effects shorten time stop")
+	check(arena.cinematic.get("phase",&"")==&"stop" and int(arena.cinematic.total)==18,"reduced effects keep deterministic time stop")
 
 	arena.hud.reduced = false
 	arena._restart()
 	arena.players[1].health = 0
-	arena._advance_match([{},{}])
+	for frame in 140:
+		arena._advance_match([{},{}])
+		if arena.duel.result != "":
+			break
 	check(arena.duel.result!="" and stream_name(arena.system_sound)=="ko.wav","KO uses provided result sound")
 
 	prefs.roster = [1,2]
@@ -82,6 +89,8 @@ func run() -> void:
 	check(stream_name(arena.ultimate_sound)=="ultimate_cue.wav","charged ultimate still plays cue")
 
 	print("ULTIMATE_AUDIO checks=%d failures=%d" % [checks,failures])
+	arena.stop_audio()
 	arena.queue_free()
-	await process_frame
+	arena = null
+	await create_timer(0.15).timeout
 	quit(1 if failures else 0)

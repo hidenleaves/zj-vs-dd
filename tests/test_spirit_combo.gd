@@ -21,6 +21,8 @@ func shot(label:String):
 
 func setup(side:int,gap:int):
 	arena._restart()
+	for p in arena.players:
+		p.select(0,true)
 	arena.players[side].x = 200 if side==0 else 440
 	arena.players[1-side].x = arena.players[side].x + gap*(1-2*side)
 
@@ -65,7 +67,7 @@ func run():
 					if side==0 and gap==55: await shot(str(p.move))
 				if side==0 and gap==55 and p.move==3 and p.age==15 and not arena.duel.freeze:
 					await shot("summon")
-			check(hits==[1,2,3,7] and q.health==72,"chain %s %s %s"%[side,gap,hits])
+			check(hits==[1,2,3,7] and q.health==72,"chain %s %s %s health=%d"%[side,gap,hits,q.health])
 			check(q.state==q.State.FREE and p.y==0 and q.y==0,"recovery")
 		setup(side,120)
 		var caster=arena.players[side]
@@ -77,7 +79,7 @@ func run():
 			arena._advance_match([{},{}])
 			check(victim.health==100 and arena.sparks.is_empty(),"void cannot hit")
 		arena._advance_match([{},{}])
-		check(victim.health==93 and victim.vy<0,"fox emergence")
+		check(victim.health==93 and victim.vy<0,"fox emergence health=%d vy=%d age=%d"%[victim.health,victim.vy,caster.age])
 		setup(side,120)
 		caster=arena.players[side]
 		victim=arena.players[1-side]
@@ -109,11 +111,13 @@ func run():
 			check(caster.dealt==100-victim.health,"actual displayed damage")
 			check(caster.energy==(99 if mode=="empty" else (5 if mode=="interrupted" else 0)),"ultimate meter "+mode)
 			if mode=="normal":
-				check(ticks.size()==8 and victim.health==68,"eight pulses "+str(ticks))
+				check(ticks.size()==8 and victim.health==68,"eight pulses %s health=%d" % [str(ticks),victim.health])
 			elif mode=="late":
 				check(ticks.size()>0 and ticks.size()<8,"enter fire late")
+			elif mode=="guard":
+				check(victim.health==92 and ticks.size()==8,"normal guard limits fire health=%d ticks=%s" % [victim.health,str(ticks)])
 			else:
-				check(victim.health==100 and ticks.is_empty(),"no damage "+mode)
+				check(victim.health==100 and ticks.is_empty(),"no damage %s health=%d ticks=%s" % [mode,victim.health,str(ticks)])
 			if mode=="guard": check(caster.hits>0 and arena.hud.counts[side]==0,"guarded fire")
 		for gap in [65,180,245]:
 			setup(side,gap)
@@ -133,7 +137,9 @@ func run():
 				var inputs=[{guard=true},{guard=true}]
 				inputs[side]={attack=n==8}
 				arena._advance_match(inputs)
-			check(a.move==move and not a.confirmed and arena.players[1-side].health==100,"block %d"%move)
+			var expected_health := 99 if move in [3,8] else 100
+			check(a.move==move and not a.confirmed and arena.players[1-side].health==expected_health,
+				"block %d health=%d expected=%d"%[move,arena.players[1-side].health,expected_health])
 			check(a.x==(200 if side==0 else 440),"no retreat on block")
 		setup(side,300)
 		for n in 17:
@@ -165,4 +171,8 @@ func run():
 	arena._open_menu("controls")
 	await shot("keys")
 	print("SPIRIT_COMBO failures=",failures)
+	arena.stop_audio()
+	arena.queue_free()
+	arena = null
+	await create_timer(0.15).timeout
 	quit(1 if failures else 0)

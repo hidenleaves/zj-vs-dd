@@ -36,6 +36,19 @@ var dealt := 0
 var contact := false
 var command := 0
 var ttl := 0
+var guard_window := 0
+var ink := {}
+var ink_cooldown := 0
+
+func ink_box() -> Rect2i:
+	if ink.is_empty() or ink.hit or ink.age < moves[8].start:
+		return Rect2i()
+	var width: int = moves[8].reach
+	return Rect2i(ink.x if ink.face > 0 else ink.x-width,-36,width,10)
+
+
+const PERFECT_GUARD_FRAMES := 6
+const KO_FALL_FRAMES := 30
 
 func buffer(input: Dictionary) -> void:
 	if input.get("skill", false) or input.get("attack", false):
@@ -45,8 +58,11 @@ func buffer(input: Dictionary) -> void:
 			var window: int = moves[move].start + moves[move].active
 			if spirit and move in [2,3]:
 				window = 14 if move==2 else 17
-			ttl = maxi(ttl,window-age+1)
-	elif (spirit or kind == 2) and input.get("ranged",false):
+			if kind==2:
+				ttl = maxi(ttl,int(moves[move].end)-age+3)
+			else:
+				ttl = maxi(ttl,window-age+1)
+	elif (spirit or kind == 2 or (kind == 3 and ink_cooldown == 0)) and input.get("ranged",false):
 		command = 8
 		ttl = 7
 
@@ -70,6 +86,9 @@ func begin(id: int) -> void:
 	last_hit = 0
 	ttl = 0
 	command = 0
+	if kind == 3 and id == 8:
+		ink = {x=x,face=face,age=1,hit=false}
+		ink_cooldown = moves[8].cooldown
 	if id == 6:
 		air_used = true
 	if id == 5:
@@ -78,20 +97,46 @@ func begin(id: int) -> void:
 		energy -= 50
 
 func advance(input: Dictionary, toward: int) -> void:
+	ink_cooldown = maxi(0,ink_cooldown-1)
+	if not ink.is_empty():
+		ink.age += 1
+		if ink.age >= moves[8].start + moves[8].active:
+			ink.clear()
+	var was_guard := state==State.GUARD
+	if health==0 and state not in [State.KO,State.DOWN]:
+		_enter_ko()
 	if y == 0:
 		air_used = false
 		juggled = false
+	if health == 0 and state == State.DOWN:
+		return
 	if state in [State.DOWN,State.RISE]:
 		lock -= 1
 		if lock <= 0:
 			state = State.RISE if state == State.DOWN else State.FREE
 			lock = 5 if kind == 2 else 10
 		return
+	if state==State.KO:
+		var shift:=clampi(recoil,-6,6)
+		x=clampi(x+shift,32,608)
+		recoil-=shift
+		if y<0:
+			y=mini(0,y+vy)
+			vy+=1
+		else:
+			vy=0
+		lock=maxi(0,lock-1)
+		if lock==0 and y==0:
+			state=State.DOWN
+			lock=8
+		return
 	if state == State.ATTACK:
 		age += 1
 		var spec: Dictionary = moves[move]
 		if contact and hits < spec.get("hits",1) and age-last_hit >= spec.get("interval",1):
 			contact = false
+		if kind == 3 and move == 4 and age <= spec.start:
+			x = clampi(x + face * clampi((aim_x-x)*face-40,0,8),32,608)
 		if kind==1 and move==4:
 			if confirmed:
 				begin(9)
@@ -116,16 +161,22 @@ func advance(input: Dictionary, toward: int) -> void:
 			x = clampi(roundi(lerpf(kick_origin,aim_x-face*42,ease)),32,608)
 			y = mini(0,roundi(aim_y*ease))
 			vy = 0
-		if age > spec.end:
+		if kind==2 and spec.link and command==1 \
+				and age >= int(spec.get("link_start",spec.end+1)) \
+				and age <= int(spec.get("link_end",spec.end+1)):
+			begin(spec.link)
+		elif age > spec.end:
 			state = State.FREE
 		elif spirit and move in [2,3]:
 			var earliest := 14 if move==2 else 17
 			if (confirmed or not contact) and command==1 and age>=earliest and age<=earliest+5:
 				begin(spec.link)
-		elif (not spirit or confirmed or not contact) and spec.link and age >= spec.start + spec.active and age <= spec.start + 7:
+		elif (kind != 3 or confirmed) and (not spirit or confirmed or not contact) and spec.link \
+				and age >= int(spec.get("link_start",spec.start+spec.active)) \
+				and age <= int(spec.get("link_end",spec.start+7)):
 			if command == 1:
 				begin(spec.link)
-			elif contact and command == 4 and energy >= 50:
+			elif contact and command == 4 and energy >= 50 and (kind != 3 or move == 2):
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
 		var shift := clampi(recoil,-6,6)
@@ -136,16 +187,22 @@ func advance(input: Dictionary, toward: int) -> void:
 			state = State.DOWN if fallen else State.FREE
 			lock = 8 if kind == 2 else 18
 			fallen = false
-	elif state == State.GUARD or (state == State.DASH and not dash):
+	elif state == State.GUARD:
+		if not input.get("guard",false):
+			state = State.FREE
+			guard_window = 0
+	elif state == State.DASH and not dash:
 		state = State.FREE
 	if state == State.FREE:
 		face = toward
 		if y == 0:
 			if input.get("guard",false):
+				if not was_guard and input.get("guard_pressed",false):
+					guard_window=PERFECT_GUARD_FRAMES
 				state = State.GUARD
 			elif command == 5 and energy == 100:
 				begin(5)
-			elif (command == 8 and (spirit or kind == 2)) or command == 1 or (command == 4 and energy >= 50):
+			elif (command == 8 and (spirit or kind == 2 or (kind == 3 and ink_cooldown == 0))) or command == 1 or (command == 4 and energy >= 50):
 				begin(command)
 		elif command == 1 and not air_used:
 			begin(6)
@@ -154,12 +211,14 @@ func advance(input: Dictionary, toward: int) -> void:
 		free and input.get("burst",false), face)
 	if dash:
 		state = State.DASH
+	if state==State.GUARD and was_guard and not input.get("guard_pressed",false):
+		guard_window=maxi(0,guard_window-1)
 	ttl = maxi(0, ttl-1)
 	if ttl == 0:
 		command = 0
 
 func hurt() -> Rect2i:
-	if state in [State.DOWN,State.RISE] or (juggled and y < 0):
+	if state in [State.KO,State.DOWN,State.RISE] or (juggled and y < 0):
 		return Rect2i()
 	return Rect2i(x-17, y-56, 34, 56)
 
@@ -168,6 +227,8 @@ func strike() -> Rect2i:
 		return Rect2i()
 	var spec: Dictionary = moves[move]
 	if age < spec.start or age >= spec.start + spec.active:
+		return Rect2i()
+	if kind == 3 and move == 5 and age >= spec.start + 3 and not confirmed:
 		return Rect2i()
 	if spirit and move==4: return Rect2i()
 	if kind == 2 and move == 8:
@@ -192,18 +253,34 @@ func strike() -> Rect2i:
 		return Rect2i(x+14 if face>0 else x-spec.reach,-51,spec.reach-14,10)
 	return Rect2i(x if face > 0 else x-spec.reach, y-49, spec.reach, 64 if move == 6 else 37)
 
-func receive(spec: Dictionary, side: int, blocked: bool) -> void:
+func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false) -> void:
+	if state in [State.KO,State.DOWN,State.RISE]:
+		return
+	if not blocked:
+		ink.clear()
+	if kind==2 and state==State.ATTACK and move in [1,2,3] \
+			and moves[move].get("armor",false) and (hits>0 or move>1):
+		dash=0
+		moving=false
+		recoil=0
+		if not blocked:
+			health=maxi(0,health-spec.damage)
+			energy=mini(100,energy+5)
+			if health==0:
+				_enter_ko()
+		return
 	dash = 0
 	moving = false
+	guard_window = 0
 	state = State.BLOCK if blocked else State.STUN
-	lock = 9 if blocked else spec.stun
+	lock = (6 if perfect_block else 9) if blocked else spec.stun
 	if kind == 2 and not blocked:
 		# Leave enough time for multi-hit intervals and full knockback.
 		var recovery := ceili(lock * 0.65)
 		if not spec.get("link", 0):
 			recovery = mini(14, recovery)
 		lock = mini(lock, maxi(recovery, maxi(spec.get("interval", 0) + 1, ceili(absf(spec.push) / 6.0))))
-	recoil = side * (6 if blocked else spec.push)
+	recoil = 0 if perfect_block else side * (6 if blocked else spec.push)
 	if not blocked:
 		if y < 0:
 			juggled = true
@@ -213,4 +290,19 @@ func receive(spec: Dictionary, side: int, blocked: bool) -> void:
 		health = maxi(0,health-spec.damage)
 		energy = mini(100,energy+5)
 		if health == 0:
-			state = State.KO
+			_enter_ko()
+	elif not perfect_block:
+		var guarded_damage:=maxi(1,ceili(float(spec.damage)*0.1))
+		health=maxi(0,health-guarded_damage)
+		if health==0:
+			_enter_ko()
+
+func _enter_ko() -> void:
+	state=State.KO
+	lock=KO_FALL_FRAMES
+	fallen=true
+	dash=0
+	moving=false
+	guard_window=0
+	command=0
+	ttl=0

@@ -23,6 +23,19 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	var action := &"p1_dash"
+	var saved := InputMap.action_get_events(action)
+	InputMap.action_erase_events(action)
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_B
+	InputMap.action_add_event(action,button)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F
+	InputMap.action_add_event(action,key)
+	check(root.get_node("GameInput").binding_text(action) == "F","keyboard label survives gamepad-first binding order")
+	InputMap.action_erase_events(action)
+	for event in saved:
+		InputMap.action_add_event(action,event)
 	var arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	arena.set_physics_process(false)
@@ -61,4 +74,8 @@ func run() -> void:
 	check(arena.hud.duel == arena.duel and arena.players[1].health == 100, "r rebuilds duel")
 	check(arena.sparks.is_empty() and arena.hud.reduced, "reset keeps fx setting")
 	print("HUD checks=%d failures=%d" % [checks, failures])
+	arena.stop_audio()
+	arena.queue_free()
+	arena = null
+	await create_timer(0.15).timeout
 	quit(failures)

@@ -93,7 +93,7 @@ func run() -> void:
 		return
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
-	var pick := 0 if role == "a" else 2
+	var pick := 4 if role == "a" else 2
 	net.choose(pick, false)
 	await create_timer(0.35).timeout
 	net.choose(pick, true)

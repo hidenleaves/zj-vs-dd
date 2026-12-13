@@ -25,7 +25,17 @@ func _initialize():
 							assert(d.poses[1-side].animation == (&"guard" if guard else &"hurt"))
 					var reached: bool = ult or gap <= 75
 					assert((tick >= 0) == reached)
-					assert(b.health == (100 if guard or not reached else 68 if ult else 82))
-					if ult and gap == 490: assert(tick >= 29 and tick <= 31)
+					var expected_health:=100
+					if reached:
+						if guard:
+							expected_health=96 if ult else 98
+						else:
+							expected_health=68 if ult else 82
+					assert(b.health == expected_health)
+					if ult and gap == 490:
+						if tick != 59:
+							printerr("NARUTO_CAST_TIMING side=%d gap=%d guard=%s tick=%d" % [side, gap, guard, tick])
+							quit(1)
+							return
 	print("NARUTO_CAST_OK")
 	quit()

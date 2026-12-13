@@ -42,12 +42,12 @@ func run():
 	lobby._enter(host)
 	if host: await shot("waiting")
 	if not await until_phase(net.ROOM): return
-	lobby._pick(0 if host else 1)
+	lobby._pick(4 if host else 1)
 	await create_timer(0.32).timeout
 	await shot("room")
 	lobby._toggle()
 	if not await until_phase(net.PLAY): return
-	check(net.choices==[0,1],"selection")
+	check(net.choices==[4,1],"selection")
 	var a=current_scene
 	await shot("start")
 	var ticks:=0

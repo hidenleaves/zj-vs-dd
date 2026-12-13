@@ -30,4 +30,8 @@ func run():
 		b.step(1,false,false,-1)
 	assert(a.x == 32 and b.x == 608)
 	print("ARENA_OK")
+	arena.stop_audio()
+	arena.queue_free()
+	arena = null
+	await create_timer(0.15).timeout
 	quit()

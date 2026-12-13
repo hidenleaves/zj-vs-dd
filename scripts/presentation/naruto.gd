@@ -8,7 +8,8 @@ const COMBO = [
 	preload("res://assets/characters/naruto/combo.png"),
 	preload("res://assets/characters/naruto/combo_left.png")
 ]
-const BASIC_ATTACK_START = [0,18,39]
+const BASIC_ATTACK_START = [0,9,30]
+const BASIC_ATTACK_SOURCE_FRAMES = [9,21,11]
 const IDLE_TICKS = [6,5,5,4,4,4,5,6,7,5,4,4,4,4,5,6]
 var elapsed := 0
 
@@ -43,7 +44,10 @@ func _ranged_frame(p: Fighter) -> int:
 func _basic_attack_frame(p: Fighter) -> int:
 	var index := clampi(p.move-1,0,2)
 	var total := int(p.moves[p.move].end)
-	return BASIC_ATTACK_START[index]+clampi(p.age-1,0,total-1)
+	var source_frames := int(BASIC_ATTACK_SOURCE_FRAMES[index])
+	var progress := clampi(p.age-1,0,total-1)
+	var source_index := roundi(float(progress)*(source_frames-1)/maxf(total-1,1))
+	return BASIC_ATTACK_START[index]+source_index
 
 var previous_lock := 0
 
@@ -105,9 +109,10 @@ func advance(p: Fighter) -> void:
 	using_sheet = animation not in [&"pose",&"ranged"]
 	if animation == &"basic_attack":
 		custom_texture.atlas = COMBO[int(facing < 0)]
+		custom_texture.region = Rect2(frame%8*240,frame/8*128,240,128)
 	else:
 		custom_texture.atlas = (MOTION if using_sheet else ART)[int(facing < 0)]
-	custom_texture.region = Rect2(frame%8*240,frame/8*112,240,112) if using_sheet else Rect2(frame%4*80,frame/4*64,80,64)
+		custom_texture.region = Rect2(frame%8*240,frame/8*112,240,112) if using_sheet else Rect2(frame%4*80,frame/4*64,80,64)
 	custom_texture.filter_clip = true
 
 func texture() -> Texture2D:

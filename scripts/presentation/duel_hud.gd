@@ -1,5 +1,10 @@
 extends Control
 
+const InkMotion = preload("res://scripts/presentation/yanqiu.gd")
+static func ink_icon(c:CanvasItem,i:int,r:Rect2):
+	var tex: AtlasTexture = InkMotion.INK.get_frame_texture("idle" if i==0 else "idle_left",0)
+	c.draw_texture_rect_region(tex.atlas,r,Rect2(37 if i==0 else 35,7,24,23))
+
 const NAR=preload("res://scripts/presentation/naruto.gd").ART
 static func nar_icon(c:CanvasItem,i:int,r:Rect2):
 	c.draw_texture_rect_region(NAR[i],r,Rect2(26,6,28,27))
@@ -18,9 +23,10 @@ const PAPER := Color("fff5df")
 var keys := [[],[]]
 
 func _ready():
+	var online := NetDuel.phase >= NetDuel.LOADING or NetRoom.phase >= NetRoom.LOADING
 	for i in 2:
 		for suffix in ["left","right","jump","dash","attack","guard","skill","ranged"]:
-			keys[i].append(GameInput.binding_text("p%d_"%(1 if NetDuel.phase>=NetDuel.LOADING else i+1)+suffix))
+			keys[i].append(GameInput.binding_text("p%d_"%(1 if online else i+1)+suffix))
 
 const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能","远攻"]
 var duel
@@ -103,7 +109,10 @@ func _draw() -> void:
 			bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
 		bar(17,15,43,38,-9,hue)
 		bar(20,18,36,32,-8,INK.lightened(0.1))
-		if p.kind==2:
+		if p.kind==3:
+			draw_set_transform(Vector2.ZERO)
+			ink_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+		elif p.kind==2:
 			draw_set_transform(Vector2.ZERO)
 			nar_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
 		elif p.kind==1:
@@ -116,7 +125,7 @@ func _draw() -> void:
 		else:
 			draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
 			draw_set_transform(Vector2.ZERO)
-		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "拳术师" if p.kind==1 else "鸣人")
+		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "拳术师" if p.kind==1 else "鸣人" if p.kind==2 else "砚秋")
 		label(title,65 if i==0 else 537,26,12 if p.kind else 15,hue,38)
 		label("P1" if i==0 else ("CPU" if GameInput.solo else "P2"),108 if i==0 else 503,25,10,PAPER,30)
 		_draw_chain(i,hue)
@@ -131,11 +140,16 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
 	label("VS",290,37,17,PAPER,60)
 	for i in 2:
-		for j in (8 if xuanling[i] else 7):
-			var x := 10+i*(405 if xuanling[i] else 431)+j*26+(9 if j>=4 else 0)
+		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3]
+		if duel.players[i].kind == 3 and duel.players[i].ink_cooldown > 0:
+			var width: float = 22.0 * (1.0-duel.players[i].ink_cooldown/90.0)
+			bar(201+i*405,347,width,2,0,COLORS[i])
+		for j in (8 if ranged else 7):
+			var x := 10+i*(405 if ranged else 431)+j*26+(9 if j>=4 else 0)
 			bar(x,324,21,20,-3,Color("2a2943"))
 			bar(x-3,344,21,1,0,Color(COLORS[i],0.6))
-			label(keys[i][j],x-2,339,13,COLORS[i],21)
+			var key := String(keys[i][j]).trim_prefix("手柄 ").trim_prefix("左摇杆")
+			label(key,x-2,339,13 if key.length() == 1 else 9,COLORS[i],21)
 			if ACTIONS[j] != "":
 				label(ACTIONS[j],(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
 	var hint:="Tab 帮助   /   满能量 防御 + 技能"
