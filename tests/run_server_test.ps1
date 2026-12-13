@@ -1,0 +1,122 @@
+﻿param(
+    [string]$GodotBin = $env:GODOT_BIN
+)
+$ErrorActionPreference = 'Stop'
+$project = Split-Path $PSScriptRoot -Parent
+if (-not $GodotBin) {
+    $GodotBin = 'C:\全局工具\godot-4.8-stable\app\Godot_v4.8-stable_win64_console.exe'
+}
+if (-not (Test-Path -LiteralPath $GodotBin)) {
+    throw 'Godot not found. Pass -GodotBin or set GODOT_BIN.'
+}
+$art = Join-Path $project 'artifacts'
+New-Item -ItemType Directory -Force -Path $art | Out-Null
+$serverLog = Join-Path $art 'server.log'
+$clientALog = Join-Path $art 'server_client_a.log'
+$clientBLog = Join-Path $art 'server_client_b.log'
+foreach ($file in @($serverLog, $clientALog, $clientBLog)) {
+    Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+}
+$codeFile = Join-Path $env:APPDATA 'Godot\app_userdata\zj vs dd\test_room_code.txt'
+Remove-Item -LiteralPath $codeFile -ErrorAction SilentlyContinue
+
+$serverPort = 32477
+$panelPort = 32478
+$serverArgs = '--headless --path "{0}" --log-file "{1}" -- --server --port {2} --panel {3} --panel-bind 127.0.0.1' -f $project, $serverLog, $serverPort, $panelPort
+$server = Start-Process -FilePath $GodotBin -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
+$clientA = $null
+$clientB = $null
+try {
+    $ready = $false
+    $end = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $end) {
+        if (Test-Path -LiteralPath $serverLog) {
+            $text = Get-Content -LiteralPath $serverLog -Raw
+            if ($text -match 'SERVER_READY') { $ready = $true; break }
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    if (-not $ready) {
+        throw 'server did not print SERVER_READY within 20s'
+    }
+
+    $aArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client a --host 127.0.0.1 --port {2}' -f $project, $clientALog, $serverPort
+    $bArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client b --host 127.0.0.1 --port {2}' -f $project, $clientBLog, $serverPort
+    $clientA = Start-Process -FilePath $GodotBin -ArgumentList $aArgs -PassThru -WindowStyle Hidden
+    Start-Sleep -Milliseconds 900
+    $clientB = Start-Process -FilePath $GodotBin -ArgumentList $bArgs -PassThru -WindowStyle Hidden
+
+    $aDone = $clientA.WaitForExit(120000)
+    $bDone = $clientB.WaitForExit(120000)
+    if (-not $aDone) { Stop-Process -Id $clientA.Id -Force -Confirm:$false -ErrorAction SilentlyContinue }
+    if (-not $bDone) { Stop-Process -Id $clientB.Id -Force -Confirm:$false -ErrorAction SilentlyContinue }
+    $aExit = if ($aDone) { $clientA.ExitCode } else { -1 }
+    $bExit = if ($bDone) { $clientB.ExitCode } else { -1 }
+
+    $aText = if (Test-Path -LiteralPath $clientALog) { Get-Content -LiteralPath $clientALog -Raw } else { '' }
+    $bText = if (Test-Path -LiteralPath $clientBLog) { Get-Content -LiteralPath $clientBLog -Raw } else { '' }
+    $aOk = $aText -match 'SERVER_CLIENT_OK role=a'
+    $bOk = $bText -match 'SERVER_CLIENT_OK role=b'
+    $aResult = ($aText -split "\r?\n" | Where-Object { $_ -match '^CLIENT_RESULT ' } | Select-Object -Last 1)
+    $bResult = ($bText -split "\r?\n" | Where-Object { $_ -match '^CLIENT_RESULT ' } | Select-Object -Last 1)
+    if ($aResult) { $aResult = $aResult -replace 'role=\S+', 'role=X' }
+    if ($bResult) { $bResult = $bResult -replace 'role=\S+', 'role=X' }
+
+    $panelOk = $false
+    $panelHtmlOk = $false
+    $panelName = ''
+    try {
+        $json = Invoke-WebRequest -Uri "http://127.0.0.1:$panelPort/status.json" -UseBasicParsing -TimeoutSec 5
+        $data = $json.Content | ConvertFrom-Json
+        $panelOk = ($json.StatusCode -eq 200) -and ($null -ne $data.rooms) -and ($null -ne $data.online)
+        $panelName = [string]$data.name
+        $page = Invoke-WebRequest -Uri "http://127.0.0.1:$panelPort/" -UseBasicParsing -TimeoutSec 5
+        $panelHtmlOk = ($page.StatusCode -eq 200) -and ($page.Content -match '房间服务器')
+    } catch {
+        $panelOk = $false
+        $panelHtmlOk = $false
+    }
+
+    $serverText = if (Test-Path -LiteralPath $serverLog) { Get-Content -LiteralPath $serverLog -Raw } else { '' }
+    $serverErrors = @(($serverText -split "\r?\n") | Where-Object { $_ -match '^\s*(SCRIPT ERROR|ERROR):' })
+    $roundOver = $serverText -match 'ROUND_OVER'
+    $peerHello = $serverText -match 'PEER_HELLO'
+
+    $problems = New-Object System.Collections.Generic.List[string]
+    if (-not $aDone) { $problems.Add('client A did not exit in 120s') }
+    if (-not $bDone) { $problems.Add('client B did not exit in 120s') }
+    if (-not $aOk) { $problems.Add('client A did not print SERVER_CLIENT_OK') }
+    if (-not $bOk) { $problems.Add('client B did not print SERVER_CLIENT_OK') }
+    if ($aDone -and $aExit -ne 0) { $problems.Add("client A exit code $aExit") }
+    if ($bDone -and $bExit -ne 0) { $problems.Add("client B exit code $bExit") }
+    if (-not $aResult) { $problems.Add('client A has no CLIENT_RESULT') }
+    if (-not $bResult) { $problems.Add('client B has no CLIENT_RESULT') }
+    if ($aResult -and $bResult -and $aResult -ne $bResult) {
+        $problems.Add("client results differ:`n  A: $aResult`n  B: $bResult")
+    }
+    if (-not $panelOk) { $problems.Add('panel /status.json check failed') }
+    if (-not $panelHtmlOk) { $problems.Add('panel / html check failed') }
+    if (-not $roundOver) { $problems.Add('server did not log ROUND_OVER') }
+    if (-not $peerHello) { $problems.Add('server did not log PEER_HELLO') }
+    foreach ($line in $serverErrors) { $problems.Add("server log: $line") }
+    $aErrors = @(($aText -split "\r?\n") | Where-Object { $_ -match '^\s*(SCRIPT ERROR|ERROR):' })
+    $bErrors = @(($bText -split "\r?\n") | Where-Object { $_ -match '^\s*(SCRIPT ERROR|ERROR):' })
+    foreach ($line in $aErrors) { $problems.Add("client A log: $line") }
+    foreach ($line in $bErrors) { $problems.Add("client B log: $line") }
+
+    Write-Output "CLIENT_A_RESULT $aResult"
+    Write-Output "CLIENT_B_RESULT $bResult"
+    Write-Output "PANEL name=$panelName json=$panelOk html=$panelHtmlOk"
+    if ($problems.Count -gt 0) {
+        foreach ($problem in $problems) { Write-Output "PROBLEM $problem" }
+        Write-Output 'SERVER_TEST_FAILED'
+        exit 1
+    }
+    Write-Output 'SERVER_TEST_OK'
+} finally {
+    foreach ($process in @($clientA, $clientB, $server)) {
+        if ($process -ne $null -and -not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
+        }
+    }
+}

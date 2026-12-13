@@ -1,0 +1,51 @@
+extends RefCounted
+## Wire format shared by the dedicated room server and its game clients.
+## Both sides ship in the same package and must keep VERSION in sync.
+
+const VERSION := 3
+const PORT := 24760
+const PANEL_PORT := 8080
+## Frames both sides wait after load, matching the direct-connect mode.
+const COUNT_IN := 150
+## How many frames a client may queue ahead of the committed frame.
+const AHEAD := 12
+const MAX_ROOMS := 32
+const MAX_PLAYERS := 64
+const GRACE_MS := 30000
+const STALL_MS := 12000
+const HELLO_MS := 10000
+
+const BUTTONS := ["jump","burst","attack","guard","skill","ranged","ultimate"]
+
+static func pack_input(input: Dictionary) -> int:
+	var bits := clampi(int(input.get("axis",0)),-1,1)+1
+	for i in BUTTONS.size():
+		if bool(input.get(BUTTONS[i],false)): bits |= 4 << i
+	return bits
+
+static func unpack_input(bits: int) -> Dictionary:
+	var intent := {axis=(bits&3)-1}
+	for i in BUTTONS.size(): intent[BUTTONS[i]]=bool(bits&(4<<i))
+	return intent
+
+static func valid(bits: int) -> bool:
+	return bits >= 0 and bits < 512 and (bits&3) != 3 and (not (bits&256) or bool(bits&64))
+
+## Same state hash as the direct-connect mode, used to compare client and server.
+static func digest(d) -> int:
+	var data := [d.tick,d.freeze,d.result]
+	for p in d.players:
+		data.append([p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl])
+	data.append(d.wolves)
+	return hash(data)
+
+static func code_text(code: int) -> String:
+	return "%06d" % code
+
+static func valid_token(token: String) -> bool:
+	if token.length() < 8 or token.length() > 64: return false
+	for i in token.length():
+		var c := token.unicode_at(i)
+		var ok := (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+		if not ok: return false
+	return true

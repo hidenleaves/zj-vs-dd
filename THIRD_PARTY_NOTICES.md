@@ -1,6 +1,6 @@
 # 第三方素材与许可
 
-本仓库只纳入下列可再分发占位图片及许可文本；没有引入上游运行时、字体、音频、服务器或模型。以下内容是来源记录，不是执行第三方代码或发布其他资产的授权。
+本仓库只纳入下列可再分发占位图片及许可文本；仓库本身不提交上游运行时、字体、音频、服务器或模型。`tools/build_server_package.ps1` 生成的 Windows 部署包会附带未修改的官方 Godot 4.8 stable 可执行文件及其 MIT 许可（见第 4 节）。以下内容是来源记录，不是执行第三方代码或发布其他资产的授权。
 
 ## 1. Anormal VFX Pix — MIT
 
@@ -44,3 +44,15 @@ assets/arena/*.webp — Godot Engine contributors, MIT. [Godot 2D Platformer](ht
 
 assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 [Original](https://github.com/Pyxus/fray/blob/ab186b335f1fc42837092d16971dca8f4e580b18/assets/icons/hitbox_2d.svg) · [license](third_party/fray/LICENSE).
+
+## 4. Godot Engine — 部署包附带
+
+- 仅 `tools/build_server_package.ps1` 生成的 Windows 服务端部署包附带官方 Godot 4.8 stable `Godot_v4.8-stable_win64_console.exe`，未修改。仓库不提交该二进制。
+- Godot Engine，MIT License。Copyright (c) 2014-present Godot Engine contributors；Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur。
+- 官方来源：<https://godotengine.org/>，发布页 <https://github.com/godotengine/godot/releases/tag/4.8-stable>。
+- 打包时把许可文本放在 `Godot/LICENSE.txt`，并在部署包 README 中说明其来源与许可。
+- 许可全文：<https://github.com/godotengine/godot/blob/4.8-stable/LICENSE.txt>。
+
+## 普通鸣人及技能素材
+
+角色动作和技能图来自用户提供的本地素材包，来源与帧号见 [素材说明](assets/characters/naruto/README.md)。未核实公开再分发许可，项目代码许可不涵盖这些素材。

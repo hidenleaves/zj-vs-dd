@@ -14,6 +14,8 @@ static func cpu(duel) -> Dictionary:
 	var opponent = duel.players[0]
 	var gap := int(opponent.x-me.x)
 	var beat := int(duel.tick)%90
+	if me.kind==1 and me.state==me.State.ATTACK and me.confirmed and me.move in [1,2,3]:
+		return {attack=true}
 	if me.spirit:
 		if me.state==me.State.FREE and me.energy==100 and abs(gap)<158 and beat%30==0:
 			return {skill=true,ultimate=true}

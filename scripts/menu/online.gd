@@ -2,11 +2,15 @@ extends Control
 
 const Stage=preload("res://scripts/presentation/skyline.gd")
 const HUD=preload("res://scripts/presentation/duel_hud.gd")
+const Protocol=preload("res://scripts/net/protocol.gd")
 const GOLD=Color("ffda91")
 const LIGHT=Color("f5eee6")
 const MUTED=Color("adbed2")
+var tab:="lobby"
 var ip:=LineEdit.new()
 var port:=LineEdit.new()
+var sip:=LineEdit.new()
+var sport:=LineEdit.new()
 var home:Button
 var join:Button
 var back:Button
@@ -14,8 +18,19 @@ var share:Button
 var lock:Button
 var cards:Array[Button]=[]
 var addresses:=PackedStringArray()
-var prev:=-1
+var tab_lobby:Button
+var tab_direct:Button
+var connect_btn:Button
+var create_btn:Button
+var quick_btn:Button
+var cut_btn:Button
+var code_in:LineEdit
+var code_join:Button
+var copy_btn:Button
+var prev_key:=""
 var copied:=0
+var last_list:=0
+var auto_tried:=false
 
 func style(bg:Color,border:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -50,6 +65,7 @@ func _ready():
 		if "." in addr and not ":" in addr and not addr.begins_with("127.") and not addr.begins_with("169.254."):
 			addresses.append(addr)
 	if not addresses.size(): addresses.append("127.0.0.1")
+
 	ip.placeholder_text="房主 IPv4 地址"
 	ip.text=NetDuel.address
 	ip.max_length=45
@@ -59,94 +75,268 @@ func _ready():
 	place(port,426,139,124,33)
 	home=button("创建房间   /   P1",89,193,223,_enter.bind(true))
 	join=button("加入房间   /   P2",327,193,223,_enter.bind(false))
-	back=button("返回",523,25,76,_back)
 	share=button("复制 IP",430,177,110,_copy)
-	for i in 3:
-		cards.append(button(NetDuel.NAMES[i],110+142*i,186,136,_pick.bind(i)))
-	lock=button("准备",192,242,256,_toggle)
+
+	sip.placeholder_text="服务器 IP 或主机名"
+	sip.text=NetRoom.address
+	sip.max_length=64
+	place(sip,89,139,322,33)
+	sport.text=str(NetRoom.port)
+	sport.max_length=5
+	place(sport,426,139,124,33)
+	connect_btn=button("连接服务器",89,193,223,_connect_server)
+	create_btn=button("创建房间",89,142,160,_create)
+	quick_btn=button("随机匹配",259,142,160,_quick)
+	cut_btn=button("断开服务器",429,142,126,_disconnect)
+	code_in=LineEdit.new()
+	code_in.placeholder_text="6 位房间号"
+	code_in.max_length=6
+	place(code_in,160,196,150,33)
+	code_join=button("加入房间",320,196,160,_join_code)
+	copy_btn=button("复制房间号",192,236,256,_copy_code)
+
+	tab_lobby=button("大厅",89,84,80,_set_tab.bind("lobby"))
+	tab_direct=button("直连",173,84,80,_set_tab.bind("direct"))
+	back=button("返回",523,25,76,_back)
+	for i in 4:
+		cards.append(button(NetDuel.NAMES[i],80+121*i,192,116,_pick.bind(i)))
+	lock=button("准备",192,246,256,_toggle)
+
 	_refresh()
+	if not auto_tried:
+		auto_tried=true
+		if not NetRoom.auto_connect():
+			_refresh()
 
 func _copy():
 	DisplayServer.clipboard_set(addresses[0])
 	copied=Time.get_ticks_msec()+1600
 
+func _copy_code():
+	DisplayServer.clipboard_set(Protocol.code_text(NetRoom.code))
+	copied=Time.get_ticks_msec()+1600
+
 func _enter(host:bool):
+	if NetRoom.phase!=NetRoom.OFF:
+		NetRoom.stop("已切换到直连")
 	NetDuel.open(host,ip.text.strip_edges(),port.text.to_int())
 	_refresh()
 
+func _connect_server():
+	NetRoom.connect_server(sip.text.strip_edges(),sport.text.to_int())
+	_refresh()
+
+func _create():
+	NetRoom.create_room()
+	_refresh()
+
+func _quick():
+	NetRoom.quick_match()
+	_refresh()
+
+func _join_code():
+	var n:=code_in.text.strip_edges()
+	if not n.is_valid_int():
+		NetRoom.note="请输入 6 位房间号"
+		return
+	NetRoom.join_room(n.to_int())
+	_refresh()
+
+func _disconnect():
+	NetRoom.disconnect_server()
+	_refresh()
+
+func _set_tab(which:String):
+	if NetDuel.phase!=NetDuel.OFF or NetRoom.phase!=NetRoom.OFF:
+		return
+	tab=which
+	_refresh()
+
 func _pick(i:int):
-	if not NetDuel.votes[NetDuel.seat]: NetDuel.choose(i,false)
+	if tab=="direct":
+		if not NetDuel.votes[NetDuel.seat]: NetDuel.choose(i,false)
+	else:
+		if NetRoom.seat>=0 and not NetRoom.votes[NetRoom.seat]: NetRoom.choose(i,false)
 
 func _toggle():
-	NetDuel.choose(NetDuel.choices[NetDuel.seat],not NetDuel.votes[NetDuel.seat])
+	if tab=="direct":
+		NetDuel.choose(NetDuel.choices[NetDuel.seat],not NetDuel.votes[NetDuel.seat])
+	elif NetRoom.seat>=0:
+		NetRoom.choose(NetRoom.choices[NetRoom.seat],not NetRoom.votes[NetRoom.seat])
 
 func _back():
-	if NetDuel.phase==NetDuel.OFF: get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
-	else: NetDuel.leave()
+	if tab=="direct":
+		if NetDuel.phase==NetDuel.OFF: get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+		else: NetDuel.leave()
+	elif NetRoom.phase==NetRoom.OFF:
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	elif NetRoom.phase in [NetRoom.WAITING,NetRoom.ROOM,NetRoom.LOADING,NetRoom.OVER]:
+		NetRoom.leave_room()
+	else:
+		NetRoom.disconnect_server()
 	_refresh()
 
 func _unhandled_key_input(event):
 	if event.pressed and not event.echo and event.keycode==KEY_ESCAPE: _back()
 
 func _process(_dt):
+	if NetRoom.phase==NetRoom.LOBBY and Time.get_ticks_msec()-last_list>2000:
+		last_list=Time.get_ticks_msec()
+		NetRoom.refresh_lobby()
 	_refresh()
 
 func _refresh():
-	var phase:=NetDuel.phase
-	var idle:=phase==NetDuel.OFF
-	var room:=phase==NetDuel.ROOM
-	for c in [ip,port,home,join]: c.visible=idle
-	back.text="返回" if idle else "离开"
-	share.visible=phase==NetDuel.WAITING
-	share.text="已复制" if copied>Time.get_ticks_msec() else "复制 IP"
-	lock.visible=room
-	var ready_now:bool=NetDuel.votes[NetDuel.seat]
-	lock.text="取消准备" if ready_now else "确认角色   /   准备"
-	for i in 3:
-		cards[i].visible=room
-		cards[i].disabled=ready_now
-		cards[i].modulate=GOLD if NetDuel.choices[NetDuel.seat]==i else Color.WHITE
-	if phase!=prev:
-		prev=phase
-		if idle: home.grab_focus()
-		elif room: lock.grab_focus()
-		else: back.grab_focus()
+	if NetDuel.phase!=NetDuel.OFF: tab="direct"
+	elif NetRoom.phase!=NetRoom.OFF: tab="lobby"
+	var dp:=NetDuel.phase
+	var rp:=NetRoom.phase
+	var direct:=tab=="direct"
+	var all:=[ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn,lock]
+	for c in all: c.visible=false
+	for c in cards: c.visible=false
+	tab_lobby.visible=dp==NetDuel.OFF and rp==NetRoom.OFF
+	tab_direct.visible=tab_lobby.visible
+	tab_lobby.modulate=GOLD if tab=="lobby" else Color.WHITE
+	tab_direct.modulate=GOLD if tab=="direct" else Color.WHITE
+
+	if direct:
+		back.text="返回" if dp==NetDuel.OFF else "离开"
+		if dp==NetDuel.OFF:
+			for c in [ip,port,home,join]: c.visible=true
+			if sip.text.is_empty(): sip.text=NetRoom.address
+		elif dp==NetDuel.WAITING:
+			share.visible=true
+			share.text="已复制" if copied>Time.get_ticks_msec() else "复制 IP"
+		elif dp==NetDuel.ROOM:
+			lock.visible=true
+			var ready_now:bool=NetDuel.votes[NetDuel.seat]
+			lock.text="取消准备" if ready_now else "确认角色   /   准备"
+			for i in 4:
+				cards[i].visible=true
+				cards[i].disabled=ready_now
+				cards[i].modulate=GOLD if NetDuel.choices[NetDuel.seat]==i else Color.WHITE
+	else:
+		if sip.text.is_empty() and not sip.has_focus(): sip.text=NetRoom.address
+		if rp==NetRoom.OFF and not sport.has_focus(): sport.text=str(NetRoom.port)
+		if rp==NetRoom.OFF:
+			back.text="返回"
+			for c in [sip,sport,connect_btn]: c.visible=true
+		elif rp==NetRoom.CONNECTING:
+			back.text="取消"
+		elif rp==NetRoom.LOBBY:
+			back.text="断开"
+			for c in [create_btn,quick_btn,cut_btn,code_in,code_join]: c.visible=true
+		elif rp==NetRoom.WAITING:
+			back.text="离开房间"
+			copy_btn.visible=true
+			copy_btn.text="已复制" if copied>Time.get_ticks_msec() else "复制房间号"
+		elif rp in [NetRoom.ROOM,NetRoom.OVER]:
+			back.text="离开房间"
+			lock.visible=true
+			var ready_now:bool=NetRoom.votes[NetRoom.seat]
+			lock.text="取消准备" if ready_now else "确认角色   /   准备"
+			lock.disabled=NetRoom.seat<0
+			for i in 4:
+				cards[i].visible=true
+				cards[i].disabled=ready_now
+				cards[i].modulate=GOLD if NetRoom.choices[NetRoom.seat]==i else Color.WHITE
+		else:
+			back.text="离开房间"
+
+	var key:="%s:%d" % [tab,(dp if direct else rp)]
+	if key!=prev_key:
+		prev_key=key
+		if direct:
+			if dp==NetDuel.OFF: home.grab_focus()
+			elif dp==NetDuel.ROOM: lock.grab_focus()
+			else: back.grab_focus()
+		else:
+			if rp==NetRoom.OFF: connect_btn.grab_focus()
+			elif rp==NetRoom.LOBBY: create_btn.grab_focus()
+			elif rp==NetRoom.WAITING: copy_btn.grab_focus()
+			elif rp in [NetRoom.ROOM,NetRoom.OVER]: lock.grab_focus()
+			else: back.grab_focus()
 	queue_redraw()
 
 func label(text:String,x:int,y:int,px:int,color:Color=LIGHT,w:int=-1):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,w,px,color)
+
+func _draw_cards(picks:Array,seat:int,votes:Array,present:Array):
+	for i in 2:
+		var x:=76+253*i
+		var hue:Color=HUD.COLORS[i]
+		draw_rect(Rect2(x,95,231,73),Color("212942"))
+		draw_rect(Rect2(x,95,3,73),hue)
+		var id:int=int(picks[i])
+		if id==3:
+			HUD.nar_icon(self,i,Rect2(x+10,102,62,59))
+		elif id==2:
+			HUD.boxer_icon(self,i,Rect2(x+10,102,62,59))
+		elif id==0:
+			draw_texture_rect_region(HUD.HERO_PORTRAITS[i],Rect2(x+10,102,62,59),Rect2(130 if i==0 else 114,31,76,72))
+		else:
+			draw_texture_rect_region(HUD.BOT,Rect2(x+10,102,62,59),Rect2(397,195,32,31),HUD.COLORS[id-1])
+		label("P%d   %s"%[i+1,"我方" if seat==i else "对手"],x+82,120,13,hue)
+		label(NetDuel.NAMES[id],x+82,150,19)
+		var state:="已准备" if votes[i] else "选角中"
+		if i<present.size() and not present[i]: state="离线"
+		label(state,x+166,145,12,GOLD if votes[i] else MUTED)
 
 func _draw():
 	draw_rect(Rect2(0,0,640,360),Color("090e20b0"))
 	draw_rect(Rect2(49,77,542,217),Color("0e1529f5"))
 	draw_rect(Rect2(49,77,542,2),GOLD)
 	label("联网对战",48,52,26)
-	label("01   /   DIRECT VS",185,50,12,GOLD)
-	var phase:=NetDuel.phase
-	if phase==NetDuel.ROOM:
-		for i in 2:
-			var x:=76+253*i
-			var hue:Color=HUD.COLORS[i]
-			draw_rect(Rect2(x,95,231,73),Color("212942"))
-			draw_rect(Rect2(x,95,3,73),hue)
-			var id:int=NetDuel.choices[i]
-			if id==0:
-				draw_texture_rect_region(HUD.HERO_PORTRAITS[i],Rect2(x+10,102,62,59),Rect2(130 if i==0 else 114,31,76,72))
-			else:
-				draw_texture_rect_region(HUD.BOT,Rect2(x+10,102,62,59),Rect2(397,195,32,31),HUD.COLORS[id-1])
-			label("P%d   %s"%[i+1,"我方" if NetDuel.seat==i else "对手"],x+82,120,13,hue)
-			label(NetDuel.NAMES[id],x+82,150,19)
-			label("已准备" if NetDuel.votes[i] else "选角中",x+166,145,12,GOLD if NetDuel.votes[i] else MUTED)
+	if tab=="direct":
+		label("01   /   DIRECT VS",185,50,12,GOLD)
+		_draw_direct()
+	else:
+		label("02   /   SERVER LOBBY",185,50,12,GOLD)
+		_draw_lobby()
+	label("双方使用各自的 P1 键位     /     Esc 返回或离开",0,330,13,LIGHT,640)
+
+func _draw_direct():
+	var dp:=NetDuel.phase
+	if dp==NetDuel.ROOM:
+		_draw_cards(NetDuel.choices,NetDuel.seat,NetDuel.votes,[true,true])
 		label("%d ms"%NetDuel.latency,442,47,12,HUD.COLORS[0])
-	elif phase==NetDuel.OFF:
-		label("加入时填写房主 IP",90,126,14)
-		label("UDP 端口",427,126,14,GOLD)
+	elif dp==NetDuel.OFF:
+		label("加入时填写房主 IP",90,132,14)
+		label("UDP 端口",427,132,14,GOLD)
 		label(NetDuel.note,55,263,13,MUTED,530)
-	elif phase==NetDuel.WAITING:
-		label("房间已创建   /   等待 P2",90,126,19,GOLD)
+	elif dp==NetDuel.WAITING:
+		label("房间已创建   /   等待 P2",90,132,19,GOLD)
 		label("将以下地址和端口发给同一网络的对手",90,153,13,MUTED)
 		label(addresses[0]+"    ·    "+str(NetDuel.port),90,201,20)
 		if addresses.size()>1: label("其他网卡    "+"   ".join(addresses.slice(1,4)),90,249,12,MUTED)
 	else:
-		label("双方就绪，正在载入…" if phase==NetDuel.LOADING else NetDuel.note,60,188,18,GOLD,520)
-	label("双方使用各自的 P1 键位     /     Esc 返回或离开",0,330,13,LIGHT,640)
+		label("双方就绪，正在载入…" if dp==NetDuel.LOADING else NetDuel.note,60,188,18,GOLD,520)
+
+func _draw_lobby():
+	var rp:=NetRoom.phase
+	if rp==NetRoom.ROOM or rp==NetRoom.OVER:
+		_draw_cards(NetRoom.choices,NetRoom.seat,NetRoom.votes,NetRoom.online)
+		label("房间号 %s"%Protocol.code_text(NetRoom.code),0,183,11,GOLD,640)
+		if NetRoom.seat>=0 and not NetRoom.online[1-NetRoom.seat]:
+			label("对手掉线，等待重连…",0,183,11,GOLD,640)
+		label("%d ms"%NetRoom.latency,442,47,12,HUD.COLORS[0])
+	elif rp==NetRoom.WAITING:
+		label("房间已创建   /   等待对手",0,116,19,GOLD,640)
+		label("房间号",0,152,12,MUTED,640)
+		label(Protocol.code_text(NetRoom.code),0,202,36,GOLD,640)
+		label("服务器 %s    ·    让对手在大厅输入房间号"%NetRoom.address,0,226,12,MUTED,640)
+	elif rp==NetRoom.LOBBY:
+		label("服务器  %s:%d" % [NetRoom.address,NetRoom.port],90,112,13)
+		label("在线 %d 人   ·   开放房间 %d" % [NetRoom.online_players,NetRoom.open_rooms],90,131,12,MUTED)
+		label("房间码",90,190,12,GOLD)
+		label(NetRoom.note,55,258,12,MUTED,530)
+	elif rp==NetRoom.CONNECTING:
+		label("正在连接服务器…",60,168,18,GOLD,520)
+		label(NetRoom.note,55,198,12,MUTED,530)
+		label("UDP "+str(NetRoom.port),55,228,11,MUTED,530)
+	elif rp==NetRoom.LOADING:
+		label("双方就绪，正在载入…",60,188,18,GOLD,520)
+	else:
+		label("服务器地址",90,132,14)
+		label("端口",427,132,14,GOLD)
+		label(NetRoom.note,55,263,13,MUTED,530)

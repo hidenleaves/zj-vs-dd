@@ -1,0 +1,552 @@
+extends Node
+## Client side of the dedicated room server. Uses NetServer's RPC surface and
+## keeps the same fixed 60 Hz delay-lockstep design as the direct-connect mode:
+## the server commits one ordered input pair per frame and every client advances
+## the same duel simulation from that stream.
+
+const Protocol = preload("res://scripts/net/protocol.gd")
+const LOBBY_SCENE := "res://scenes/online.tscn"
+const ARENA := "res://scenes/arena.tscn"
+const CONFIG_PATH := "user://server.cfg"
+
+enum { OFF, CONNECTING, LOBBY, WAITING, ROOM, LOADING, PLAY, OVER }
+
+var phase := OFF
+var code := 0
+var seat := -1
+var token := ""
+var address := ""
+var port := Protocol.PORT
+var note := "输入服务器地址，或直接用房间号加入。"
+var choices := [0, 2]
+var votes := [false, false]
+var online := [false, false]
+var occupied := [false, false]
+var online_players := 0
+var open_rooms := 0
+var latency := 0
+var round_id := 0
+var frame := 0
+var countdown := 0
+var loaded := false
+var received := 0
+var sent := 0
+var buffered := 0
+var stream: Array[int] = []
+var checks := {}
+var stall := 0
+var deadline := 0
+var retry_at := 0
+var close_at := 0
+var retries := 0
+var rejoin_pending := false
+var ending := false
+var block_auto := false
+var saved := []
+var world = null
+var peer_ref: ENetMultiplayerPeer = null
+
+func _ready() -> void:
+	NetServer.welcome.connect(_on_welcome)
+	NetServer.joined.connect(_on_joined)
+	NetServer.room_state.connect(_on_room)
+	NetServer.begin_round.connect(_on_begin)
+	NetServer.round_go.connect(_on_go)
+	NetServer.committed.connect(_on_commit)
+	NetServer.verified.connect(_on_verify)
+	NetServer.match_over.connect(_on_over)
+	NetServer.to_lobby.connect(_on_to_lobby)
+	NetServer.ended.connect(_on_ended)
+	NetServer.notice.connect(_on_notice)
+	NetServer.lobby_info.connect(_on_lobby_info)
+	multiplayer.connected_to_server.connect(_connected)
+	multiplayer.connection_failed.connect(_failed)
+	multiplayer.server_disconnected.connect(_on_lost)
+	_load_config()
+
+# ------------------------------------------------------------------ connection
+
+func connect_server(host: String, number: int) -> bool:
+	if phase != OFF:
+		return true
+	var text := host.strip_edges()
+	if text.is_empty():
+		note = "请输入服务器地址"
+		return false
+	if number < 1 or number > 65535:
+		note = "端口应为 1 至 65535"
+		return false
+	block_auto = false
+	address = text
+	port = number
+	rejoin_pending = false
+	retries = 0
+	_open_peer()
+	return true
+
+func auto_connect() -> bool:
+	if block_auto or phase != OFF or address.strip_edges().is_empty():
+		return false
+	return connect_server(address, port)
+
+func _open_peer() -> void:
+	close_at = 0
+	_close_peer()
+	phase = CONNECTING
+	deadline = Time.get_ticks_msec() + 8000
+	note = "正在连接 %s:%d…" % [address, port]
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(address, port)
+	if err != OK:
+		_failed()
+		return
+	peer_ref = peer
+	multiplayer.multiplayer_peer = peer
+
+func _close_peer() -> void:
+	if peer_ref == null:
+		return
+	if multiplayer.multiplayer_peer == peer_ref:
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	peer_ref.close()
+	peer_ref = null
+
+func _has_peer() -> bool:
+	return peer_ref != null and multiplayer.multiplayer_peer == peer_ref and phase != OFF
+
+## Stop using the room server immediately, e.g. when switching to direct connect.
+func stop(reason: String = "已取消") -> void:
+	if phase == OFF:
+		return
+	if code > 0 and _has_peer():
+		NetServer.request_leave(code)
+	block_auto = true
+	_reset_state(reason)
+	_close_peer()
+
+func _connected() -> void:
+	if phase != CONNECTING:
+		return
+	NetServer.request_hello()
+	note = "已连接，正在验证版本…"
+	deadline = Time.get_ticks_msec() + 5000
+
+func _failed() -> void:
+	if phase != CONNECTING:
+		return
+	if rejoin_pending:
+		_begin_retry("连接失败，正在重试…")
+	else:
+		_close_peer()
+		_reset_state("无法连接服务器，请检查地址与端口")
+
+func _on_lost() -> void:
+	if phase == OFF:
+		return
+	var was_match := phase >= LOADING
+	if code > 0 and phase >= WAITING:
+		rejoin_pending = true
+		retries = 0
+		_begin_retry("连接中断，正在重连…")
+		if was_match:
+			_go_lobby_scene()
+	else:
+		_close_peer()
+		_reset_state("与服务器断开")
+		if was_match:
+			_go_lobby_scene()
+
+func _begin_retry(reason: String) -> void:
+	retries += 1
+	if retries > 3:
+		_give_up("重连失败，已离开房间")
+		return
+	phase = CONNECTING
+	note = "%s（%d/3）" % [reason, retries]
+	deadline = 0
+	_close_peer()
+	retry_at = Time.get_ticks_msec() + 1500
+
+func _give_up(reason: String) -> void:
+	var was_arena := _in_arena()
+	_close_peer()
+	_reset_state(reason)
+	rejoin_pending = false
+	if was_arena:
+		_go_lobby_scene()
+
+func _reset_state(reason: String) -> void:
+	phase = OFF
+	code = 0
+	seat = -1
+	_reset_match()
+	note = reason
+	rejoin_pending = false
+	retry_at = 0
+	close_at = 0
+
+# --------------------------------------------------------------------- actions
+
+func create_room() -> void:
+	if phase != LOBBY or not _has_peer():
+		return
+	_ensure_token()
+	NetServer.request_create(token)
+	note = "正在创建房间…"
+
+func join_room(room_code: int) -> void:
+	if phase != LOBBY or not _has_peer():
+		return
+	if room_code < 100000 or room_code > 999999:
+		note = "房间号应为 6 位数字"
+		return
+	_ensure_token()
+	NetServer.request_join(token, room_code)
+	note = "正在加入房间 %s…" % Protocol.code_text(room_code)
+
+func quick_match() -> void:
+	if phase != LOBBY or not _has_peer():
+		return
+	_ensure_token()
+	NetServer.request_quick(token)
+	note = "正在匹配…"
+
+func refresh_lobby() -> void:
+	if phase == LOBBY and _has_peer():
+		NetServer.request_list()
+
+func choose(id: int, locked: bool) -> void:
+	if phase not in [WAITING, ROOM] or seat < 0 or not _has_peer():
+		return
+	if id < 0 or id > 3:
+		return
+	NetServer.request_choose(code, id, locked)
+
+func rematch() -> void:
+	if phase == OVER and code > 0 and _has_peer():
+		NetServer.request_rematch(code, round_id)
+		note = "已申请再战，等待对手"
+
+func arena_loaded() -> void:
+	if phase != LOADING or loaded or not _has_peer():
+		return
+	loaded = true
+	NetServer.request_loaded(round_id)
+
+func leave_room(reason: String = "已离开房间") -> void:
+	var was_match := phase >= LOADING
+	if code > 0 and _has_peer():
+		NetServer.request_leave(code)
+	code = 0
+	seat = -1
+	_reset_match()
+	_restore_input()
+	note = reason
+	phase = LOBBY if _has_peer() else OFF
+	if was_match:
+		_go_lobby_scene()
+
+func disconnect_server(reason: String = "已断开服务器") -> void:
+	if phase == OFF:
+		return
+	block_auto = true
+	if code > 0 and _has_peer():
+		NetServer.request_leave(code)
+		close_at = Time.get_ticks_msec() + 150
+	else:
+		_close_peer()
+	code = 0
+	seat = -1
+	_reset_match()
+	_restore_input()
+	phase = OFF
+	note = reason
+	rejoin_pending = false
+	deadline = 0
+	retry_at = 0
+
+# ------------------------------------------------------------------- game loop
+
+func step(arena, input: Dictionary) -> void:
+	if phase != PLAY:
+		return
+	world = arena
+	if not ending:
+		var bits := Protocol.pack_input(input)
+		if sent < frame + Protocol.AHEAD:
+			var out := bits | buffered
+			if sent < Protocol.COUNT_IN:
+				out = 1
+			NetServer.request_input(code, round_id, sent, out)
+			sent += 1
+			buffered = 0
+		elif sent >= Protocol.COUNT_IN:
+			# Retain one-shot buttons while the commit stream is behind.
+			buffered |= bits & ~3
+	if stream.is_empty():
+		if ending:
+			phase = OVER
+			return
+		stall += 1
+		if stall > 600:
+			leave_room("同步超时，已离开房间")
+		return
+	stall = 0
+	deadline = Time.get_ticks_msec() + Protocol.STALL_MS
+	for k in (2 if stream.size() > 2 else 1):
+		var pair: int = stream.pop_front()
+		frame += 1
+		if countdown > 0:
+			countdown -= 1
+		else:
+			arena._advance_match([Protocol.unpack_input(pair & 511), Protocol.unpack_input(pair >> 9)])
+			if checks.has(frame):
+				if int(checks[frame]) != Protocol.digest(arena.duel):
+					leave_room("双方状态不同步，已离开房间")
+					return
+				checks.erase(frame)
+		if arena.duel.result != "":
+			phase = OVER
+			deadline = 0
+			break
+	if ending and stream.is_empty():
+		phase = OVER
+
+func _process(_dt: float) -> void:
+	var now := Time.get_ticks_msec()
+	if close_at > 0 and now >= close_at:
+		close_at = 0
+		_close_peer()
+	if phase == OFF:
+		return
+	if retry_at > 0 and now >= retry_at:
+		retry_at = 0
+		_open_peer()
+		return
+	if deadline > 0 and now > deadline:
+		if phase == CONNECTING:
+			if rejoin_pending:
+				_begin_retry("连接超时，正在重试…")
+			else:
+				_close_peer()
+				_reset_state("连接超时，请检查服务器地址")
+		elif phase == PLAY:
+			leave_room("同步超时，已离开房间")
+		return
+	if phase >= WAITING and _has_peer():
+		var ep := peer_ref.get_peer(1)
+		if ep != null:
+			latency = roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+
+# ------------------------------------------------------------------- callbacks
+
+func _on_welcome(version: int, count: int) -> void:
+	if phase != CONNECTING:
+		return
+	if version != Protocol.VERSION:
+		_give_up("服务器版本不一致，请使用相同的游戏包")
+		return
+	online_players = count
+	_save_config()
+	if rejoin_pending:
+		NetServer.request_rejoin(token, code)
+		note = "正在恢复房间 %s…" % Protocol.code_text(code)
+		deadline = Time.get_ticks_msec() + 5000
+	else:
+		phase = LOBBY
+		deadline = 0
+		retries = 0
+		note = "已连接服务器"
+
+func _on_joined(room_code: int, room_seat: int, state: Dictionary) -> void:
+	code = room_code
+	seat = room_seat
+	rejoin_pending = false
+	retries = 0
+	retry_at = 0
+	deadline = 0
+	loaded = false
+	_reset_match()
+	_apply(state)
+	var ph := String(state.get("phase", "waiting"))
+	phase = WAITING if ph == "waiting" else ROOM
+	if ph == "over":
+		phase = OVER
+	note = "房间号 %s" % Protocol.code_text(code)
+
+func _on_room(state: Dictionary) -> void:
+	_apply(state)
+	var ph := String(state.get("phase", ""))
+	if ph == "waiting":
+		phase = WAITING
+	elif ph == "room":
+		phase = ROOM
+	elif ph == "over":
+		if phase != PLAY:
+			phase = OVER
+
+func _on_begin(round: int, picked: Array) -> void:
+	if picked.size() != 2:
+		return
+	_reset_match()
+	round_id = round
+	choices = [int(picked[0]), int(picked[1])]
+	votes = [false, false]
+	if saved.is_empty():
+		saved = [GameInput.solo, GameInput.roster.duplicate(), GameInput.xuanling.duplicate()]
+	GameInput.solo = false
+	for i in 2:
+		GameInput.roster[i] = maxi(0,choices[i]-1)
+		GameInput.xuanling[i] = choices[i] == 0
+	phase = LOADING
+	deadline = Time.get_ticks_msec() + 15000
+	note = "正在载入对局…"
+	get_tree().call_deferred("change_scene_to_file", ARENA)
+
+func _on_go(round: int) -> void:
+	if phase != LOADING or round != round_id:
+		return
+	phase = PLAY
+	countdown = Protocol.COUNT_IN
+	stall = 0
+	deadline = Time.get_ticks_msec() + Protocol.STALL_MS
+
+func _on_commit(round: int, n: int, a: int, b: int) -> void:
+	if phase != PLAY or round != round_id:
+		return
+	if n != received:
+		leave_room("同步序号异常，已离开房间")
+		return
+	received += 1
+	stream.append(a | (b << 9))
+	if stream.size() > 90:
+		leave_room("同步缓冲溢出，已离开房间")
+
+func _on_verify(round: int, n: int, digest: int) -> void:
+	if phase != PLAY or round != round_id:
+		return
+	if n < frame:
+		return
+	checks[n] = digest
+	if n == frame and world != null:
+		if int(checks[n]) != Protocol.digest(world.duel):
+			leave_room("双方状态不同步，已离开房间")
+		else:
+			checks.erase(n)
+
+func _on_over(round: int, result: String, reason: String) -> void:
+	if round != round_id:
+		return
+	note = reason if not reason.is_empty() else result
+	votes = [false, false]
+	ending = true
+	deadline = 0
+	stall = 0
+	if phase != PLAY or stream.is_empty():
+		phase = OVER
+
+func _on_to_lobby(reason: String) -> void:
+	var was_match := phase >= LOADING
+	_reset_match()
+	var count := 0
+	for o in occupied:
+		if bool(o):
+			count += 1
+	phase = WAITING if count < 2 else ROOM
+	note = reason
+	_restore_input()
+	if was_match:
+		_go_lobby_scene()
+
+func _on_ended(reason: String) -> void:
+	var was_match := phase >= LOADING
+	_reset_match()
+	code = 0
+	seat = -1
+	_restore_input()
+	phase = LOBBY if _has_peer() else OFF
+	note = reason
+	if was_match:
+		_go_lobby_scene()
+
+func _on_notice(_code: int, message: String) -> void:
+	note = message
+	if phase == CONNECTING:
+		_give_up(message)
+
+func _on_lobby_info(count: int, open: int) -> void:
+	online_players = count
+	open_rooms = open
+
+# --------------------------------------------------------------------- helpers
+
+func _apply(state: Dictionary) -> void:
+	var c = state.get("choices", null)
+	if c is Array and c.size() == 2:
+		choices = [int(c[0]), int(c[1])]
+	var v = state.get("votes", null)
+	if v is Array and v.size() == 2:
+		votes = [bool(v[0]), bool(v[1])]
+	var o = state.get("online", null)
+	if o is Array and o.size() == 2:
+		online = [bool(o[0]), bool(o[1])]
+	var oc = state.get("occupied", null)
+	if oc is Array and oc.size() == 2:
+		occupied = [bool(oc[0]), bool(oc[1])]
+	round_id = int(state.get("round", round_id))
+
+func _reset_match() -> void:
+	round_id = 0
+	frame = 0
+	countdown = 0
+	received = 0
+	sent = 0
+	buffered = 0
+	stream.clear()
+	checks.clear()
+	loaded = false
+	stall = 0
+	deadline = 0
+	votes = [false, false]
+	world = null
+	ending = false
+
+func _restore_input() -> void:
+	if saved.is_empty():
+		return
+	GameInput.solo = saved[0]
+	GameInput.roster = saved[1]
+	GameInput.xuanling = saved[2]
+	saved = []
+
+func _ensure_token() -> void:
+	if not token.is_empty():
+		return
+	var bytes := Crypto.new().generate_random_bytes(8)
+	token = bytes.hex_encode()
+
+func _in_arena() -> bool:
+	var scene := get_tree().current_scene
+	return scene != null and scene.scene_file_path == ARENA
+
+func _go_lobby_scene() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path != LOBBY_SCENE:
+		get_tree().call_deferred("change_scene_to_file", LOBBY_SCENE)
+
+func _load_config() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(CONFIG_PATH) != OK:
+		return
+	address = String(cfg.get_value("server", "address", address))
+	var value := int(cfg.get_value("server", "port", port))
+	if value >= 1 and value <= 65535:
+		port = value
+
+func _save_config() -> void:
+	if address.strip_edges().is_empty():
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("server", "address", address)
+	cfg.set_value("server", "port", port)
+	cfg.save(CONFIG_PATH)

@@ -1,0 +1,397 @@
+{
+  "character": "拳术师",
+  "facing": "right",
+  "facings": {
+    "right": {
+      "suffix": "",
+      "folder": ""
+    },
+    "left": {
+      "suffix": "_left",
+      "folder": "left/"
+    }
+  },
+  "timeline_hz": 60,
+  "cell": [
+    320,
+    256
+  ],
+  "origin": [
+    160,
+    232
+  ],
+  "native_cell": [
+    80,
+    64
+  ],
+  "native_origin": [
+    40,
+    58
+  ],
+  "layout": "row-major",
+  "frame_index_base": 0,
+  "frame_range": "[start, end)",
+  "origin_coordinates": "from top left, measured at cell edges",
+  "clips": {
+    "idle": {
+      "name": "待机",
+      "frames": 16,
+      "ticks": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        9,
+        8,
+        4,
+        3,
+        8,
+        8
+      ],
+      "total_ticks": 120,
+      "loop": true,
+      "cols": 4,
+      "rows": 4
+    },
+    "walk": {
+      "name": "行走",
+      "frames": 16,
+      "ticks": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "total_ticks": 48,
+      "loop": true,
+      "cols": 4,
+      "rows": 4,
+      "speed_px_per_tick": 3.3333333333333335
+    },
+    "run": {
+      "name": "奔跑",
+      "frames": 12,
+      "ticks": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "total_ticks": 24,
+      "loop": true,
+      "cols": 4,
+      "rows": 3,
+      "speed_px_per_tick": 12
+    },
+    "dash": {
+      "name": "冲刺",
+      "frames": 7,
+      "ticks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total_ticks": 7,
+      "loop": false,
+      "cols": 4,
+      "rows": 2,
+      "speed_px_per_tick": 40
+    },
+    "jump": {
+      "name": "跳跃",
+      "frames": 20,
+      "ticks": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "total_ticks": 40,
+      "loop": false,
+      "cols": 4,
+      "rows": 5,
+      "clips": {
+        "jump_start": [
+          0,
+          3
+        ],
+        "jump_rise": [
+          3,
+          10
+        ],
+        "jump_fall": [
+          10,
+          17
+        ],
+        "land": [
+          17,
+          20
+        ]
+      }
+    },
+    "guard": {
+      "name": "防御",
+      "frames": 6,
+      "ticks": [
+        1,
+        1,
+        2,
+        3,
+        3,
+        4
+      ],
+      "total_ticks": 14,
+      "loop": false,
+      "cols": 3,
+      "rows": 2
+    },
+    "hurt": {
+      "name": "受击",
+      "frames": 6,
+      "ticks": [
+        1,
+        2,
+        2,
+        3,
+        3,
+        3
+      ],
+      "total_ticks": 14,
+      "loop": false,
+      "cols": 3,
+      "rows": 2
+    },
+    "attack_1": {
+      "name": "刺拳",
+      "frames": 8,
+      "ticks": [
+        2,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3,
+        4
+      ],
+      "total_ticks": 18,
+      "loop": false,
+      "cols": 4,
+      "rows": 2
+    },
+    "attack_2": {
+      "name": "上勾拳",
+      "frames": 10,
+      "ticks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        3,
+        3,
+        4,
+        4
+      ],
+      "total_ticks": 21,
+      "loop": false,
+      "cols": 5,
+      "rows": 2
+    },
+    "attack_3": {
+      "name": "侧身高踢",
+      "frames": 14,
+      "ticks": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        4,
+        5
+      ],
+      "total_ticks": 31,
+      "loop": false,
+      "cols": 5,
+      "rows": 3
+    },
+    "air_kick": {
+      "name": "凌空膝撞",
+      "frames": 10,
+      "ticks": [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        4
+      ],
+      "total_ticks": 22,
+      "loop": false,
+      "cols": 5,
+      "rows": 2
+    },
+    "down": {
+      "name": "倒地",
+      "frames": 10,
+      "ticks": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        6
+      ],
+      "total_ticks": 24,
+      "loop": false,
+      "cols": 5,
+      "rows": 2
+    },
+    "rise": {
+      "name": "起身",
+      "frames": 10,
+      "ticks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total_ticks": 10,
+      "loop": false,
+      "cols": 5,
+      "rows": 2
+    },
+    "cast": {
+      "name": "蓄劲崩拳",
+      "frames": 19,
+      "ticks": [
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "total_ticks": 39,
+      "loop": false,
+      "cols": 5,
+      "rows": 4
+    },
+    "ultimate": {
+      "name": "百裂拳",
+      "frames": 25,
+      "ticks": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        4,
+        4
+      ],
+      "total_ticks": 47,
+      "loop": false,
+      "cols": 5,
+      "rows": 5
+    }
+  }
+}

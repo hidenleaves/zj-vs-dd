@@ -44,10 +44,62 @@ static func streak(c: CanvasItem, a: Vector2,b: Vector2, width: float, color: Co
 static func swing(c: CanvasItem,p,hue: Color,reduced: bool) -> void:
 	var spec: Dictionary=p.moves[p.move]
 	var t: int=p.age-spec.start
+	if p.spirit and p.move==4: return
+	if p.kind==1 and p.move==5:
+		var origin:=Vector2(p.x+p.face*24,248)
+		if t<0:
+			var u:float=p.age/60.0
+			var size:=Vector2.ONE*(6+36*u)
+			c.draw_texture_rect(Pixels.WAVE,Rect2(origin-size/2,size),false)
+			c.draw_arc(origin,26,-PI/2,TAU*u-PI/2,40,ICE,2)
+			if not reduced:
+				for k in 7:
+					var a:float=k*TAU/7+p.age*.09
+					streak(c,origin+Vector2.from_angle(a)*(40-18*u),origin+Vector2.from_angle(a)*12,1.3,ICE)
+		elif p.strike().has_area():
+			var dst:=Rect2(p.strike())
+			dst.position.y+=280
+			for j in 3:
+				var q:=dst.get_center()+Vector2(0,(j-1)*10)
+				streak(c,q-Vector2(p.face*minf(t*22,85),0),q,5,Color(ICE,.68))
+			c.draw_texture_rect(Pixels.WAVE,dst,false)
+		return
+	if p.kind==1 and p.move in [4,9]:
+		var center:=Vector2(p.x+13*p.face,250+p.y)
+		if p.move==4:
+			for j in 4:
+				var q:=center+Vector2(0,j*6-9)
+				streak(c,q-Vector2(44*p.face,0),q,1.5,Color(HOT,.72))
+		elif p.age<=14:
+			for j in 3:
+				var a:float=j*TAU/3+p.age*.46*p.face
+				c.draw_arc(center,32+j*2,a,a+1.6,18,WHITE if j==0 else HOT,2)
+		return
 	if t < -3 or t>spec.active+5:
 		return
 	var root:=Vector2(p.x,280+p.y)
 	var face:=float(p.face)
+	if p.kind==1 and p.move in [1,2,3,7]:
+		var feet:=Vector2(Motion.pose_x(p),280+p.y)
+		if p.move==7:
+			for j in (1 if reduced else 3):
+				var local:=t-j*2
+				if local<0 or local>=20: continue
+				var offset:=Vector2(face*(18-j*6),-31+((local/4*7+j*11)%19)-9)
+				cell(c,JAB,local%4+2,Vector2(196,76),Vector2(34,42),feet+offset,Vector2(face*0.68,0.9),0.83-j*0.22)
+				var fist:=feet+offset+Vector2(face*(13+local%4*3),0)
+				c.draw_set_transform(fist,0,Vector2(face,1))
+				var tint:=Color(1,.89,.65,.83-j*.19)
+				c.draw_rect(Rect2(-7,-3,11,7),Color(.18,.1,.2,tint.a))
+				c.draw_rect(Rect2(-6,-2,9,5),tint)
+				c.draw_rect(Rect2(-3,-3,6,2),tint)
+				c.draw_line(Vector2(-4,1),Vector2(2,0),Color(.55,.29,.23,tint.a))
+				c.draw_set_transform(Vector2.ZERO)
+		elif p.move==1:
+			cell(c,JAB,clampi(t+3,0,11),Vector2(196,76),Vector2(34,42),feet+Vector2(0,-35),Vector2(face*.8,1),.72)
+		else:
+			cell(c,UPPER,clampi(t+3,0,11),Vector2(132,128),Vector2(48,110),feet,Vector2(face,1),.75)
+		return
 	if p.spirit and p.move in [1,2,7]:
 		var frame:=clampi(t+3,0,11)
 		var feet:=Vector2(Motion.pose_x(p),280+p.y)
@@ -94,6 +146,10 @@ static func impact(c: CanvasItem, event: Dictionary,age:int,reduced:bool) -> voi
 	var u:=age/14.0
 	var side:=float(event.side)
 	var tint:=ICE if event.blocked else HOT
+	if event.get("boxer",false) and not event.blocked:
+		var size:=0.49 if event.move==7 else 0.64
+		cell(c,SPARK,age,Vector2(136,80),Vector2(44,64),q,Vector2(side,1)*size,(0.6 if reduced else 0.93)*(1-u),-0.65*side if event.move in [2,3] else 0.0)
+		return
 	if event.spirit and not event.blocked and not reduced:
 		var factor:=0.52 if event.move==5 else (0.76 if event.move==1 else 1.0)
 		var angle:float=-0.88*side if event.move in [2,3] else 0.08*side
@@ -223,3 +279,27 @@ static func spirit(c: CanvasItem,p,motion, reduced: bool) -> void:
 	var extent:=Vector2(32,26)*scale
 	var rect:=Rect2((point-extent/2).round(),extent.round())
 	c.draw_texture_rect_region(sheet,rect,Rect2(f%5*80+24,f/5*64+33,32,26))
+
+static func wolf(c:CanvasItem,w:Dictionary):
+	var leap:=sin(PI*clampf(w.attack/21.0,0,1))
+	var center:=Vector2(w.x,264-roundi(leap*12))
+	var red:=Color("ee2847")
+	var dark:=Color("781831")
+	var fire:=Color("ff8965")
+	c.draw_set_transform(center,0,Vector2(w.face,1))
+	for j in 4:
+		var z:=j*4.0-8
+		streak(c,Vector2(-53-j*3,z+5*sin(w.age*.2+j)),Vector2(-5,z),4,Color(red,.62))
+	for j in 4:
+		var leg:=Vector2(-14+j*8,4)
+		var paw:=leg+Vector2((12 if j>=2 else -10)*leap+5*sin(w.age*.4+j*PI),11-leap*6)
+		c.draw_line(leg,paw,dark,5)
+		c.draw_line(paw,paw+Vector2(5,0),fire,3)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-36,-15),Vector2(-16,-5),Vector2(6,-9),Vector2(17,-15),Vector2(19,2),Vector2(9,7),Vector2(-18,6),Vector2(-25,-4)]),dark)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-23,-8),Vector2(4,-10),Vector2(11,-19),Vector2(16,-13),Vector2(21,-19),Vector2(23,-8),Vector2(32,-4),Vector2(29,0),Vector2(17,0),Vector2(10,6),Vector2(-8,0)]),red)
+	c.draw_line(Vector2(17,0),Vector2(28,7 if w.attack in range(6,11) else 1),fire,3)
+	c.draw_line(Vector2(17,-9),Vector2(22,-7),WHITE,2)
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_rect(Rect2(center.x-17,center.y-26,34,5),Color("291429"))
+	c.draw_rect(Rect2(center.x-16,center.y-25,32*w.hp/30.0,3),red)
+	for j in 3-w.count: c.draw_rect(Rect2(center.x-16+j*6,center.y-30,4,2),fire)

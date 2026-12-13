@@ -85,13 +85,24 @@ func advance(input: Dictionary, toward: int) -> void:
 		lock -= 1
 		if lock <= 0:
 			state = State.RISE if state == State.DOWN else State.FREE
-			lock = 10
+			lock = 5 if kind == 2 else 10
 		return
 	if state == State.ATTACK:
 		age += 1
 		var spec: Dictionary = moves[move]
 		if contact and hits < spec.get("hits",1) and age-last_hit >= spec.get("interval",1):
 			contact = false
+		if kind==1 and move==4:
+			if confirmed:
+				begin(9)
+				vy=-11
+				spec=moves[9]
+			elif not contact and age<=15:
+				x=clampi(x+face*mini(12,maxi(0,(aim_x-x)*face-40)),32,608)
+				y=-roundi(9*sin(PI*(age-1)/15.0))
+				vy=0
+		if kind==1 and move in [1,2,3,7] and age<=moves[move].start:
+			x=clampi(x+face*mini(4,maxi(0,(aim_x-x)*face-40)),32,608)
 		if spirit and move==2 and confirmed and age>=8 and age<=13:
 			x = clampi(x-face*[5,9,13,13,9,5][age-8],32,608)
 		if spirit and move==7 and not tracking and age<=15:
@@ -123,7 +134,7 @@ func advance(input: Dictionary, toward: int) -> void:
 		lock -= 1
 		if lock <= 0 and (not fallen or y == 0):
 			state = State.DOWN if fallen else State.FREE
-			lock = 18
+			lock = 8 if kind == 2 else 18
 			fallen = false
 	elif state == State.GUARD or (state == State.DASH and not dash):
 		state = State.FREE
@@ -158,6 +169,17 @@ func strike() -> Rect2i:
 	var spec: Dictionary = moves[move]
 	if age < spec.start or age >= spec.start + spec.active:
 		return Rect2i()
+	if spirit and move==4: return Rect2i()
+	if kind == 2 and move == 5:
+		if contact: return Rect2i()
+		var distance: int = 40 + (age - spec.start) * 25
+		return Rect2i(x + face * distance - 30, y - 70, 60, 70)
+	if kind==1 and move==5:
+		return Rect2i(x+face*(29+(age-61)*22)-29,y-61,58,58)
+	if kind==1 and move in [4,9]:
+		return Rect2i(x if face>0 else x-54,y-58,54,55)
+	if kind==1 and move==3:
+		return Rect2i(x if face>0 else x-spec.reach,y-60,spec.reach,57)
 	if spirit and move==3:
 		return Rect2i(summon_x-42,-132,84,132)
 	if spirit and move==5:
@@ -171,6 +193,12 @@ func receive(spec: Dictionary, side: int, blocked: bool) -> void:
 	moving = false
 	state = State.BLOCK if blocked else State.STUN
 	lock = 9 if blocked else spec.stun
+	if kind == 2 and not blocked:
+		# Leave enough time for multi-hit intervals and full knockback.
+		var recovery := ceili(lock * 0.65)
+		if not spec.get("link", 0):
+			recovery = mini(14, recovery)
+		lock = mini(lock, maxi(recovery, maxi(spec.get("interval", 0) + 1, ceili(absf(spec.push) / 6.0))))
 	recoil = side * (6 if blocked else spec.push)
 	if not blocked:
 		if y < 0:

@@ -1,0 +1,122 @@
+extends SceneTree
+## Headless unit checks for the room registry and the wire format.
+## Run: godot --headless --path . --script res://tests/test_room_logic.gd
+
+const Protocol = preload("res://scripts/net/protocol.gd")
+const Rooms = preload("res://scripts/net/rooms.gd")
+const Duel = preload("res://scripts/combat/duel.gd")
+
+var checks := 0
+var failures := 0
+var nd
+
+func check(ok: bool, title: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", title)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	nd = root.get_node("NetDuel")
+	check(nd != null, "direct net autoload present")
+	protocol()
+	registry()
+	print("ROOM_LOGIC checks=", checks, " failures=", failures)
+	quit(failures)
+
+func protocol() -> void:
+	for bits in 512:
+		if (bits & 3) == 3:
+			continue
+		check(Protocol.valid(bits) == nd.valid(bits), "valid parity %d" % bits)
+		var intent := Protocol.unpack_input(bits)
+		check(Protocol.pack_input(intent) == bits, "roundtrip %d" % bits)
+		check(nd.pack_input(intent) == bits, "direct pack parity %d" % bits)
+	var d = Duel.new()
+	for i in 30:
+		d.advance([{axis = 1}, {axis = -1}])
+	check(Protocol.digest(d) == nd._digest(d), "digest parity")
+	check(Protocol.code_text(826391) == "826391", "code width")
+	check(Protocol.code_text(42) == "000042", "code padding")
+	check(Protocol.valid_token("0123456789abcdef"), "token hex")
+	check(Protocol.valid_token("AbCd1234"), "token mixed")
+	check(not Protocol.valid_token("short"), "token too short")
+	check(not Protocol.valid_token("bad token!"), "token symbols")
+	check(not Protocol.valid_token(""), "token empty")
+
+func registry() -> void:
+	var r = Rooms.new()
+	r.rng.seed = 20261213
+	var now := 1000
+	var res = r.create(10, "aaaaaaaa1111", now)
+	check(res.ok, "create")
+	var room = res.room
+	check(room.code >= 100000 and room.code <= 999999, "code range")
+	check(room.phase == "waiting", "phase waiting")
+	check(r.seat_of(10) == 0, "seat 0")
+	var again = r.create(10, "aaaaaaaa1111", now)
+	check(again.ok and again.room == room and again.seat == 0, "create idempotent")
+
+	var j = r.join(11, "bbbbbbbb2222", room.code, now)
+	check(j.ok and j.seat == 1, "join seat 1")
+	check(room.phase == "room", "phase room")
+	var snap: Dictionary = room.snapshot()
+	check(snap.online == [true, true] and snap.occupied == [true, true], "snapshot online")
+	check(snap.choices.size() == 2 and snap.votes.size() == 2, "snapshot picks")
+
+	var missing = r.join(12, "cccccccc3333", 123456, now)
+	check(not missing.ok and missing.message.find("不存在") >= 0, "missing room")
+	var full = r.join(12, "cccccccc3333", room.code, now)
+	check(not full.ok and full.message.find("已满") >= 0, "room full")
+
+	var other = r.create(13, "dddddddd4444", now)
+	check(other.ok, "second room")
+
+	var lv = r.leave(11, now + 1)
+	check(lv.ok and room.phase == "waiting", "leave frees seat")
+	check(room.seats[1] == null and not r.tokens.has("bbbbbbbb2222"), "seat and token freed")
+
+	var steal = r.join(14, "dddddddd4444", room.code, now + 1)
+	check(not steal.ok and steal.message.find("标识") >= 0, "token bound elsewhere")
+
+	var j2 = r.join(15, "eeeeeeee5555", room.code, now + 2)
+	check(j2.ok and j2.seat == 1, "new opponent")
+	var dp = r.drop_peer(15, now + 3)
+	check(dp.ok and not room.seats[1].online, "network loss keeps seat")
+	check(r.room_of(15) == null, "peer mapping removed")
+	var re = r.join(16, "eeeeeeee5555", room.code, now + 4)
+	check(re.ok and re.seat == 1 and room.seats[1].online, "reconnect by token")
+	check(room.seats[1].peer == 16, "reconnect new peer id")
+
+	r.drop_peer(16, now + 10)
+	r.expire(now + 10 + Protocol.GRACE_MS - 1)
+	check(room.seats[1] != null, "grace not expired")
+	var events = r.expire(now + 10 + Protocol.GRACE_MS + 1)
+	check(room.seats[1] == null and room.phase == "waiting", "expired seat freed")
+	check(not events.is_empty(), "expire reports event")
+
+	var close = r.leave(10, now + 40)
+	check(close.ok and String(close.message) == "closed", "last leave closes")
+	check(not r.rooms.has(room.code), "room removed")
+	r.leave(13, now + 41)
+
+	var q1 = r.quick(20, "ffffffff6666", now + 50)
+	check(q1.ok, "quick creates")
+	var q2 = r.quick(21, "gggggggg7777", now + 51)
+	check(q2.ok and q2.room == q1.room and q2.seat == 1, "quick joins open room")
+	var q3 = r.quick(22, "hhhhhhhh8888", now + 52)
+	check(q3.ok and q3.room != q1.room, "quick creates when rooms are full")
+
+	var cap = Rooms.new()
+	cap.rng.seed = 7
+	var made := 0
+	for i in 64:
+		var rr = cap.create(100 + i, "tok%06d" % i, now)
+		if rr.ok:
+			made += 1
+	check(made == Protocol.MAX_ROOMS, "room cap %d" % Protocol.MAX_ROOMS)
+	var over = cap.create(999, "overflow0001", now)
+	check(not over.ok and over.message.find("已满") >= 0, "cap rejects")

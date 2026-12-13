@@ -1,0 +1,82 @@
+extends "res://scripts/presentation/xuanling_motion.gd"
+const ART=[preload("res://assets/characters/naruto/right.png"),preload("res://assets/characters/naruto/left.png")]
+const MOTION = [
+	preload("res://assets/characters/naruto/motion.png"),
+	preload("res://assets/characters/naruto/motion_left.png")
+]
+const IDLE_TICKS = [6,5,5,4,4,4,5,6,7,5,4,4,4,4,5,6]
+var elapsed := 0
+
+func _idle_frame() -> int:
+	var cursor := elapsed % 78
+	for i in IDLE_TICKS.size():
+		if cursor < IDLE_TICKS[i]:
+			return i
+		cursor -= IDLE_TICKS[i]
+	return 0
+
+func _skill_frame(p: Fighter) -> int:
+	var spec: Dictionary = p.moves[p.move]
+	var t: int = p.age - spec.start
+	if p.move == 4:
+		if t < 0: return 41 + clampi(p.age - 1, 0, 8)
+		if t < spec.active: return 50 + t
+		return 55 + clampi(t - spec.active, 0, 6) if t < 13 else 64 + clampi((t - 13) / 2, 0, 7)
+	if t < 0: return 84 + clampi(p.age - 1, 0, 11)
+	if t < 6: return 96
+	if t < 11: return 97
+	return 98
+
+var previous_lock := 0
+
+func advance(p: Fighter) -> void:
+	facing = p.face
+	var next := &"pose"
+	if p.state in [State.GUARD, State.BLOCK]:
+		next = &"guard"
+	elif p.state == State.STUN:
+		next = &"hurt"
+		if p.lock >= previous_lock:
+			elapsed = -1
+	elif p.state in [State.DOWN, State.KO]:
+		next = &"down"
+	elif p.state == State.RISE:
+		next = &"rise"
+	previous_lock = p.lock
+	if p.state == State.FREE and p.y == 0:
+		next = &"run" if p.moving else &"idle"
+	elif p.state == State.DASH:
+		next = &"run"
+	elif p.state == State.ATTACK and p.move in [4,5]:
+		next = &"skill"
+	elapsed = elapsed + 1 if animation == next else 0
+	animation = next
+	time = p.age if p.state == State.ATTACK else elapsed
+	match animation:
+		&"guard": frame = 83
+		&"hurt":
+			if p.y < 0:
+				frame = 76 if p.vy < 0 else 77
+			elif p.fallen and p.lock <= 3:
+				frame = 77
+			else:
+				frame = 75 if p.lock <= 3 else 72 + mini(2, elapsed / 2)
+		&"down": frame = 78
+		&"rise": frame = 79 + clampi(5 - p.lock, 0, 3)
+		&"idle": frame = _idle_frame()
+		&"run": frame = 16 + (elapsed / 2) % 16
+		&"skill": frame = _skill_frame(p)
+		_:
+			frame = 3
+			if p.state == State.ATTACK:
+				var d := p.age - int(p.moves[p.move].start)
+				if d >= 0: frame = 11 if d > 8 else [0,5,6,7,8,9,4][p.move]
+			elif p.state == State.FREE and p.vy < 0:
+				frame = 4
+	using_sheet = animation != &"pose"
+	custom_texture.atlas = (MOTION if using_sheet else ART)[int(facing < 0)]
+	custom_texture.region = Rect2(frame%8*240,frame/8*112,240,112) if using_sheet else Rect2(frame%4*80,frame/4*64,80,64)
+	custom_texture.filter_clip = true
+
+func texture() -> Texture2D:
+	return custom_texture

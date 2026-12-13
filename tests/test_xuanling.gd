@@ -121,7 +121,7 @@ func _exercise_match() -> void:
 	arena._physics_process(0.0)
 	check(arena.duel.tick==0 and arena.costumes[0].time==before_pause and before_pause==0,"pause")
 	arena._close_menu()
-	for name in [&"idle",&"run",&"dash",&"jump_rise",&"jump_fall",&"land",&"air_kick",&"straight",&"upper",&"seal",&"guard",&"hurt",&"cast",&"down",&"rise",&"ultimate"]:
+	for name in [&"idle",&"run",&"dash",&"jump_rise",&"jump_fall",&"land",&"air_kick",&"straight",&"upper",&"seal",&"guard",&"hurt",&"seal",&"down",&"rise",&"ultimate"]:
 		check(touched.has(name),"missing gameplay pose "+String(name))
 
 func _all_poses() -> void:

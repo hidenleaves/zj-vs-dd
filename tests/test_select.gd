@@ -28,7 +28,7 @@ func run():
 		await process_frame
 		var ui=current_scene
 		for side in 2:
-			for id in [1,0,2]:
+			for id in [1,0,3,2]:
 				await click_at(ui.portraits[side][id].get_global_rect().get_center())
 				assert(ui.selected(side)==id)
 		await tap(KEY_D)

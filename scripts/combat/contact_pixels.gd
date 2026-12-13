@@ -13,6 +13,8 @@ static func mask(tex: Texture2D) -> BitMap:
 		masks[tex] = bits
 	return masks[tex]
 
+const RASEN = [preload("res://assets/characters/naruto/rasen_a.png"), preload("res://assets/characters/naruto/rasen_b.png")]
+const WAVE=preload("res://assets/characters/naruto/wave.png")
 const POUNCE = preload("res://assets/characters/xuanling/pounce.png")
 const BREATH = preload("res://assets/vfx/pixelfx/breath.png")
 static var flame_image:Image
@@ -77,7 +79,8 @@ static func body(p,m,tick:int) -> Callable:
 		var tex:AtlasTexture=m.texture()
 		var bits:=mask(tex.atlas)
 		var region:=Rect2i(tex.region)
-		var offset:=Vector2i(Motion.pose_x(p)-40,p.y-58)
+		var pivot:=Vector2i(120,96) if p.kind==2 and m.using_sheet else Vector2i(40,58)
+		var offset:=Vector2i(Motion.pose_x(p),p.y)-pivot
 		return func(pt:Vector2i):
 			var uv:=pt-offset+region.position
 			return region.has_point(uv) and bits.get_bitv(uv)
@@ -91,8 +94,8 @@ static func body(p,m,tick:int) -> Callable:
 		var uv:=Vector2i(((Vector2(pt)+Vector2(0.5,0.5)-origin).rotated(angle)*flip).floor())+Vector2i(32,61)
 		return uv.x>=0 and uv.y>=0 and uv.x<64 and uv.y<64 and bits.get_bitv(base+uv)
 
-static func contact(a,b,ma,mb,tick:int,area:Rect2i) -> Vector2i:
-	var target:=body(b,mb,tick)
+static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
+	var target:=body(b,mb,tick) if not wolf else func(_pt): return true
 	var attack:Callable
 	if a.spirit and a.move==3:
 		var rect:=fox_rect(a.summon_x,a.age)
@@ -107,6 +110,21 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i) -> Vector2i:
 	elif a.spirit and a.move==8:
 		var mouth:int=Motion.display_x(a.x)+14*a.face
 		attack=func(pt:Vector2i): return (pt.x-mouth)*a.face>=0 and absf(pt.y+46.5)<=3
+	elif a.kind==1 and a.move==5:
+		var rect:Rect2i=a.strike()
+		var bits:=mask(WAVE)
+		attack=func(pt:Vector2i): return bits.get_bitv(Vector2i((Vector2(pt-rect.position)+Vector2(.5,.5))*64/58))
+	elif a.kind==1 and a.move==9:
+		var center:=Vector2(a.x+13*a.face, a.y-30)
+		attack=func(pt:Vector2i):
+			var delta:=Vector2(pt)-center
+			return absf(delta.length()-34)<3 and fposmod(delta.angle()-a.age*.46*a.face,TAU/3)<1.6
+	elif a.kind == 2 and a.move == 5:
+		var origin: Vector2i = a.strike().position
+		var bits := mask(RASEN[a.age % 2])
+		attack = func(pt: Vector2i): return bits.get_bitv(pt - origin)
+	elif a.kind in [1,2] and a.move==4:
+		attack=body(a,ma,tick)
 	elif a.move in [4,5]:
 		var u:=clampf((a.age-a.moves[a.move].start+3.0)/6,0,1)
 		var tip:=Vector2(a.x,a.y-31)+Vector2(a.face*a.moves[a.move].reach*(0.56+0.43*u),-3*u)

@@ -22,6 +22,7 @@ var costumes: Array[XuanlingMotion] = [null,null]
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	NetDuel.arena_loaded()
+	NetRoom.arena_loaded()
 	configure()
 	add_child(sound)
 	if AudioServer.get_bus_index("SFX") >= 0:
@@ -43,6 +44,9 @@ func _ready() -> void:
 	menu.quit.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 
 func _physics_process(_dt: float) -> void:
+	if NetRoom.phase>=NetRoom.LOADING:
+		NetRoom.step(self,Controls.read(0))
+		return
 	if NetDuel.phase>=NetDuel.LOADING:
 		NetDuel.step(self,Controls.read(0))
 		return
@@ -65,10 +69,21 @@ func _advance_match(inputs: Array) -> void:
 		for contact in duel.impacts:
 			hud.register_hit(contact)
 			play_hit(contact.blocked,contact.spec.damage)
-			sparks.append({event=contact,age=0})
+			if players[contact.source].kind != 2 or contact.move not in [4,5]:
+				sparks.append({event=contact,age=0})
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if NetRoom.phase>=NetRoom.LOADING:
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_ESCAPE: NetRoom.leave_room()
+				KEY_R: NetRoom.rematch()
+				KEY_F2: hud.reduced = not hud.reduced
+		elif event is InputEventJoypadButton and event.pressed:
+			if event.button_index==JOY_BUTTON_START: NetRoom.rematch()
+			elif event.button_index==JOY_BUTTON_BACK: NetRoom.leave_room()
+		return
 	if NetDuel.phase>=NetDuel.LOADING:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.keycode:
@@ -164,7 +179,13 @@ func _draw() -> void:
 			var tint := Color.WHITE
 			if p.state == State.STUN and GameInput.flash and not hud.reduced and motion.time < 4:
 				tint = Color(1.22,0.76,0.76)
-			draw_texture(motion.texture(),feet-XuanlingMotion.PIVOT,tint)
+			if p.kind==1 and p.state==State.ATTACK and p.move==9:
+				var angle:=p.face*TAU*minf(1,(p.age-1)/12.0)
+				draw_set_transform(feet-Vector2(0,30),angle)
+				draw_texture(motion.texture(),Vector2(-40,-28),tint)
+			else:
+				var pivot := Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
+				draw_texture(motion.texture(),feet-pivot,tint)
 		draw_set_transform(Vector2.ZERO)
 		var center := Vector2(p.x,p.y+250)
 		var angle := 0.0 if p.face > 0 else PI
@@ -176,7 +197,10 @@ func _draw() -> void:
 			for k in 3:
 				draw_arc(center,34-k*3,angle-1.3,angle+1.3,18,Color(COLORS[i],1.0-k*0.36),2)
 		var hit := p.strike()
-		if p.state==State.ATTACK and not duel.result and not (p.spirit and p.move in [3,5,8]):
+		if p.kind == 2 and p.state == State.ATTACK and p.move in [4,5]:
+			if p.move == 5 and hit.has_area():
+				draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
+		elif p.state==State.ATTACK and not duel.result and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]):
 			FX.swing(self,p,COLORS[i],hud.reduced or not GameInput.flash)
 		if debug_boxes:
 			draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
@@ -187,8 +211,12 @@ func _draw() -> void:
 			draw_rect(hit,Color.RED,false,2)
 	for i in 2:
 		var caster: Duel.Fighter = players[i]
-		if costumes[i]!=null and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
+		if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
+			FX.swing(self,caster,COLORS[i],hud.reduced or not GameInput.flash)
+		if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
 			FX.spirit(self,caster,costumes[i],hud.reduced or not GameInput.flash)
+	for w in duel.wolves:
+		if not w.is_empty(): FX.wolf(self,w)
 	for spark in sparks:
 		FX.impact(self,spark.event,spark.age,hud.reduced or not GameInput.flash)
 
@@ -197,6 +225,8 @@ func _draw() -> void:
 		var p:Duel.Fighter=players[i]
 		var screen_x:=XuanlingMotion.pose_x(p) if p.spirit else p.x
 		var tag_y:int=196+p.y
+		if p.kind == 2 and p.state == State.ATTACK and p.move == 5:
+			tag_y -= roundi(22 * smoothstep(1,7,p.age) * (1 - smoothstep(11,17,p.age)))
 		if p.spirit and p.state==State.ATTACK and p.move==5:
 			tag_y-=roundi(21*smoothstep(1,15,p.age)*(1-smoothstep(88,103,p.age)))
 		var other=players[1-i]
@@ -207,6 +237,11 @@ func _draw() -> void:
 		draw_rect(Rect2(screen_x-16,tag_y,32,17),Color("172039"))
 		draw_string(font,Vector2(screen_x-8,tag_y+13),"P%d"%(i+1),0,-1,11,COLORS[i])
 		draw_rect(Rect2(screen_x-16,tag_y+17,32*(1-p.cooldown/30.0),2),COLORS[i])
+	if NetRoom.phase == NetRoom.OVER and duel.result == "":
+		draw_rect(Rect2(0,140,640,72),Color("0a0a20d8"))
+		draw_rect(Rect2(0,140,640,1),Color("ffda9199"))
+		draw_string(font,Vector2(0,168),NetRoom.note,HORIZONTAL_ALIGNMENT_CENTER,640,14,Color("ffda91"))
+		draw_string(font,Vector2(0,194),"ESC 返回大厅     R 申请再战",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("f5eee6"))
 
 func _draw_robot(i: int,p: Duel.Fighter,tick: int) -> void:
 	var frame := Duel.Pixels.robot_frame(p,tick)
@@ -240,11 +275,13 @@ var sound := AudioStreamPlayer.new()
 func configure():
 	for i in 2:
 		players[i].select(GameInput.roster[i],GameInput.xuanling[i])
+		if NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
+			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
 		var chosen: bool = bool(GameInput.xuanling[i]) and players[i].kind == 0
 		hud.xuanling[i] = chosen
-		costumes[i] = XuanlingMotion.new() if chosen else null
+		costumes[i] = XuanlingMotion.new() if chosen else (Duel.Boxer.new() if players[i].kind==1 else Duel.Naruto.new() if players[i].kind==2 else null)
 		duel.poses[i] = costumes[i]
-		if chosen:
+		if costumes[i]!=null:
 			costumes[i].advance(players[i])
 
 func play_hit(blocked: bool, damage: int):

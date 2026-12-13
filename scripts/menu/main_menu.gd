@@ -125,6 +125,9 @@ var _settings := {
 
 
 func _ready() -> void:
+	if "--server" in OS.get_cmdline_user_args():
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/server.tscn")
+		return
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray([
 		"Microsoft YaHei UI",
@@ -142,6 +145,12 @@ func _ready() -> void:
 	_build_carousel()
 	_build_footer()
 	_build_toast()
+	var dev:=Button.new()
+	dev.text="F8  开发者模式"
+	dev.position=Vector2(25,80)
+	dev.add_theme_font_size_override("font_size",11)
+	dev.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/tuning.tscn"))
+	add_child(dev)
 	_build_settings_overlay()
 	_wire_focus()
 	_on_mode_changed(_carousel.selected_index)
@@ -150,6 +159,10 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode==KEY_F8 and not _settings_overlay.visible:
+		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://scenes/tuning.tscn")
+		return
 	if _waiting_action == &"":
 		return
 	if event is InputEventKey:

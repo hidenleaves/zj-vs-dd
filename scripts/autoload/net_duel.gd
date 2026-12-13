@@ -2,9 +2,9 @@ extends Node
 ## Two-player ENet room. Only the host commits an ordered pair of inputs.
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=1
+const VERSION=6
 const PORT=24760
-const NAMES=["玄铃","ZJ","DD"]
+const NAMES=["玄铃","ZJ","拳术师","鸣人"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]
 enum {OFF,CONNECTING,WAITING,ROOM,LOADING,PLAY,OVER}
 var phase:=OFF
@@ -144,7 +144,7 @@ func _publish():
 
 @rpc("authority","call_remote","reliable")
 func _room(a:int,b:int,x:bool,y:bool):
-	if phase not in [CONNECTING,ROOM,PLAY,OVER] or a not in range(3) or b not in range(3): return
+	if phase not in [CONNECTING,ROOM,PLAY,OVER] or a not in range(4) or b not in range(4): return
 	if phase==CONNECTING:
 		phase=ROOM
 		deadline=0
@@ -172,7 +172,7 @@ func _begin(id:int):
 	countdown=COUNT_IN
 	GameInput.solo=false
 	for i in 2:
-		GameInput.roster[i]=int(choices[i]==2)
+		GameInput.roster[i]=maxi(0,choices[i]-1)
 		GameInput.xuanling[i]=choices[i]==0
 	get_tree().call_deferred("change_scene_to_file",ARENA)
 
@@ -285,6 +285,7 @@ static func _digest(d) -> int:
 	var data:=[d.tick,d.freeze,d.result]
 	for p in d.players:
 		data.append([p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl])
+	data.append(d.wolves)
 	return hash(data)
 
 @rpc("authority","call_remote","reliable")

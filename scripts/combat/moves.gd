@@ -10,7 +10,7 @@ const TABLE := {
 	6: {start=4, active=6, end=22, damage=9, stun=13, push=20, reach=55, link=0, pause=4}
 }
 
-# DD trades startup speed for reach and a launching skill.
+# Each fighter owns an independent move table.
 static func profile(kind: int, spirit := false) -> Dictionary:
 	var data := TABLE.duplicate(true)
 	if spirit:
@@ -20,11 +20,21 @@ static func profile(kind: int, spirit := false) -> Dictionary:
 		data[5] = {start=16,active=72,end=103,damage=4,hits=8,interval=9,stun=11,push=32,reach=240,link=0,pause=0,knockdown=true}
 		data[7] = {start=7,active=6,end=29,damage=10,stun=18,push=45,reach=50,link=0,pause=6,knockdown=true}
 		data[8] = {start=11,active=6,end=38,damage=8,stun=14,push=24,reach=220,link=0,pause=4}
+		data[4]={start=11,active=1,end=23,damage=6,stun=13,push=9,reach=40,link=0,pause=2}
+	elif kind==2:
+		data[1].reach=52
+		data[5]={start=13,active=25,end=40,damage=32,knockdown=true,stun=26,push=64,reach=640,link=0,pause=7}
 	elif kind:
 		for id in data:
 			data[id].start += 2
 			data[id].reach += 13
 			data[id].damage += 2
 			data[id].end += 3
-		data[4].merge({launch=-13,push=12,damage=14,end=24},true)
+		data[1]={start=5,active=3,end=18,damage=5,stun=16,push=1,reach=57,link=2,pause=3}
+		data[2]={start=6,active=3,end=21,damage=6,stun=20,push=1,reach=57,link=3,pause=4,launch=-5}
+		data[3]={start=6,active=4,end=25,damage=7,stun=19,push=1,reach=62,link=7,pause=4}
+		data[7]={start=4,active=20,end=32,damage=3,stun=10,push=39,reach=62,link=0,pause=1,hits=5,interval=4,knockdown=true}
+		data[4]={start=4,active=12,end=30,damage=10,stun=23,push=0,reach=52,link=0,pause=3,launch=-11}
+		data[9]={start=5,active=6,end=27,damage=12,stun=18,push=38,reach=54,link=0,pause=4,knockdown=true}
+		data[5]={start=61,active=28,end=101,damage=42,stun=32,push=70,reach=640,link=0,pause=7,knockdown=true,pierce=true}
 	return data

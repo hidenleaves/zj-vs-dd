@@ -5,7 +5,7 @@ const Fighter = preload("res://scripts/combat/fighter.gd")
 const State = Fighter.State
 const FRAMES: SpriteFrames = preload("res://assets/characters/xuanling/XuanlingNative.tres")
 const MOVES := [&"idle", &"attack_1", &"attack_2", &"attack_3", &"cast", &"ultimate", &"air_kick"]
-const CHAIN := {1:&"straight",2:&"upper",3:&"seal",5:&"ultimate",7:&"chase",8:&"beam"}
+const CHAIN := {1:&"straight",2:&"upper",3:&"seal",4:&"seal",5:&"ultimate",7:&"chase",8:&"beam"}
 const SHEETS := {
 	&"chase_body": [preload("res://assets/characters/xuanling/combo/chase_body.png"),preload("res://assets/characters/xuanling/combo/chase_body_left.png")],
 	&"straight": [preload("res://assets/characters/xuanling/combo/straight.png"),preload("res://assets/characters/xuanling/combo/straight_left.png")],
@@ -84,8 +84,8 @@ func advance(p: Fighter) -> void:
 		_landing = 0
 	match p.state:
 		State.ATTACK:
-			if p.spirit and CHAIN.has(p.move):
-				clip = CHAIN[p.move]
+			if p.spirit and (CHAIN.has(p.move) or p.move==4):
+				clip = &"seal" if p.move==4 else CHAIN[p.move]
 				animation = clip if facing>0 else StringName(String(clip)+"_left")
 				time = p.age-1
 				var peak := int(p.moves[p.move].start)-1
@@ -134,6 +134,13 @@ func texture() -> Texture2D:
 
 static func pose_x(p:Fighter) -> int:
 	var origin:=display_x(p.x)
+	if p.kind==2 and p.state==State.ATTACK and p.move != 5:
+		return origin+p.face*roundi(20*smoothstep(1,p.moves[p.move].start,p.age)*(1-smoothstep(p.moves[p.move].start+3,p.moves[p.move].end,p.age)))
+	if p.kind==1 and p.state==State.ATTACK and p.move in [4,9]: return origin+p.face*13
+	if p.kind==1 and p.state==State.ATTACK and p.move in [1,2,3,6,7]:
+		var m:Dictionary=p.moves[p.move]
+		var amount:=minf(31 if p.move==6 else 20,maxf(0,(p.aim_x-p.x)*p.face-(35 if p.move in [1,3] else 26 if p.move==7 else 22)))
+		return origin+p.face*roundi(amount*smoothstep(1,m.start,p.age)*(1-smoothstep(m.start+m.active,m.start+m.active+6,p.age)))
 	if p.state!=State.ATTACK or not p.spirit or p.move not in [1,2,7]: return origin
 	var spec:Dictionary=p.moves[p.move]
 	var wind:=clampf((p.age-1.0)/(spec.start-1),0,1)

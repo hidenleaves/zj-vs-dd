@@ -4,20 +4,37 @@
 
 ## 联网模式
 
-主菜单第三项进入双人直连房间。房主创建房间，将大厅显示的 IP 和 UDP 端口（默认 24760）告诉对手。对手输入同一地址和端口后加入。各自选角并准备，两边都使用各自的 P1 键位。R 申请再战，双方同意后重开，Esc 离开。详见 [联机说明](docs/联机说明.md)。
+主菜单第三项进入联网，页面顶部可切换两种方式。
+
+- **大厅（专用服务器）**：一台闲置电脑运行无头服务端；玩家填写服务器地址后创建六位房间号，朋友按房间号加入或随机匹配。选角、准备、再战都在房间内完成，房主不需要一直开着游戏。
+- **直连**：房主即 P1，把本机 IP 和 UDP 端口（默认 24760）告诉对手，对手输入地址后加入。
+
+两边都使用各自的 P1 键位，R 申请再战，Esc 离开。详见 [联机说明](docs/联机说明.md)。
+
+## 专用服务器
+
+服务端是同一个 Godot 工程的无头模式，不渲染画面，但按 60Hz 运行战斗模拟并提交双方输入：
+
+```powershell
+Godot_v4.8-stable_win64_console.exe --headless --path . -- --server --port 24760 --panel 8080
+```
+
+服务端默认绑定 `::`（IPv4/IPv6 双栈），同一局域网填 `lan=` 地址，跨网络可填启动日志里的 `ipv6=` 地址（防火墙与路由器需放行 UDP 24760）。浏览器打开 `http://127.0.0.1:8080/` 可查看在线人数、房间、RTT、运行时长和帧耗时。默认只监听本机；`--panel-bind 0.0.0.0` 才允许局域网查看。架构、协议、房间生命周期和已知限制见 [服务器架构](docs/服务器架构.md)。
+
+闲置 Windows 电脑的部署包（含首次导入、循环重启、登录自启）由 `tools/build_server_package.ps1` 生成，使用说明见 [server/README.md](server/README.md)。
 
 ## 当前状态
 
-在选角页点击任一侧的 ZJ、DD 或玄铃头像。玄铃使用独立四段普攻，直拳、上勾拳后撤、通灵击飞、索敌飞踢。地面远攻 P1 按 U、P2 按单引号、手柄按 Y。详见 [操作和招式](docs/玄铃连击.md)。开始对战按钮聚焦时，A / D 切换 P1，左右方向键切换 P2 或电脑，回车开战。双方可以选同一角色。详见 [动画资源](assets/characters/xuanling/README.md) 与 [阶段验证](docs/阶段验证.md)。
+在选角页点击任一侧的 ZJ、拳术师、玄铃或鸣人头像。玄铃使用独立四段普攻，直拳、上勾拳后撤、通灵击飞、索敌飞踢。地面远攻 P1 按 U、P2 按单引号、手柄按 Y。详见 [操作和招式](docs/玄铃连击.md)。开始对战按钮聚焦时，A / D 切换 P1，左右方向键切换 P2 或电脑，回车开战。双方可以选同一角色。详见 [动画资源](assets/characters/xuanling/README.md) 与 [阶段验证](docs/阶段验证.md)。
 
-双击 **启动预览.cmd** 打开主菜单，选择单人挑战电脑或本地双人。点击选角卡可切换机体，允许镜像对战。**启动双人.cmd** 直接开始 ZJ 对 DD。
+双击 **启动预览.cmd** 打开主菜单，选择单人挑战电脑或本地双人。点击选角卡可切换机体，允许镜像对战。**启动双人.cmd** 直接开始 ZJ 对拳术师。
 
 | 玩家 | 移动 | 跳跃 | 冲刺 | 普攻 | 防御 | 技能 |
 |---|---|---|---|---|---|---|
 | P1 | A / D | W | F | J | K | L |
 | P2 | ← / → | ↑ | / | , | . | ; |
 
-ZJ 起手快，普攻接触后可连按三段。DD 攻距长，技能击飞后可跳起追击一次。技能消耗 50，满 100 时按住防御再按技能打出两段大招。数值为试调值。
+ZJ 起手快，普攻接触后可连按三段。拳术师有四段普攻，玄铃可召唤幽灵狼，鸣人可使用螺旋丸和螺旋手里剑。技能消耗 50，满 100 时按住防御再按技能释放二段大招。数值为试调值。
 
 Tab 键位帮助，Esc 暂停，R 重开，F1 判定框，F2 低特效。默认手柄 1 控制 P1，手柄 2 控制 P2。键位在主菜单调整。
 
@@ -48,7 +65,7 @@ Tab 键位帮助，Esc 暂停，R 重开，F1 判定框，F2 低特效。默认�
 # 打开编辑器：增加 -Editor
 ```
 
-首次运行会导入素材并创建 `.godot/` 缓存，不需要 Node、ComfyUI、GAM 或视频模型。Godot 二进制不随仓库提交。
+首次运行会导入素材并创建 `.godot/` 缓存，不需要 Node、ComfyUI、GAM 或视频模型。Godot 二进制不随仓库提交；`tools/build_server_package.ps1` 生成部署包时会复制本机 Godot 可执行文件（MIT）及其许可。
 
 以下按键仅适用于旧预览。
 
@@ -63,17 +80,19 @@ Tab 键位帮助，Esc 暂停，R 重开，F1 判定框，F2 低特效。默认�
 ## 工程结构
 
 ```text
-project.godot             引擎、主场景、60Hz、渲染和预览操作配置
+project.godot             引擎、主场景、60Hz、渲染、输入与联机自动加载
 .godot-version            锁定 4.8.stable
-scenes/                   主场景、角色视觉和特效预览子场景
-scripts/                  主界面和纯表现脚本（无战斗规则）
-assets/characters/        静态占位图及 SpriteFrames
+scenes/                   主菜单、选角、联机大厅、对战、服务端空场景
+scripts/                  界面、战斗、表现与联机脚本
+scripts/net/              共享协议、房间注册表、无头服务端、管理面板
+assets/characters/        角色图集及 SpriteFrames
 assets/vfx/               特效图集及 SpriteFrames
 assets/manifest.json      资产来源、固定提交、许可、哈希和检查记录
 third_party/              第三方原始许可与声明
-tests/test_foundation.gd  基础工程行为检查
-tools/                    启动、资产检查和 Windows GUI 验证工具
-docs/                     验收记录和实际窗口截图
+tests/                    规则、界面、联机与服务端检查
+server/                   闲置电脑部署脚本与说明
+tools/                    启动、资产检查、服务端打包工具
+docs/                     验收记录、联机说明、服务器架构与截图
 ```
 
 ## 素材与后续替换
@@ -89,6 +108,13 @@ Godot 命令示例（`$env:GODOT_BIN` 设为 4.8 stable 可执行文件）：
 ```powershell
 & $env:GODOT_BIN --headless --path . --editor --import
 & $env:GODOT_BIN --headless --path . --script res://tests/test_foundation.gd
+& $env:GODOT_BIN --headless --path . --script res://tests/test_duel.gd
+& $env:GODOT_BIN --headless --path . --script res://tests/test_hud.gd
+& $env:GODOT_BIN --headless --path . --script res://tests/test_menu.gd
+& $env:GODOT_BIN --headless --path . --script res://tests/test_online_ui.gd
+& $env:GODOT_BIN --headless --path . --script res://tests/test_room_logic.gd
+# 真实无头服务端 + 两个无头客户端，退出码 0 且打印 SERVER_TEST_OK
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_server_test.ps1
 # 验证测试器确实失败：此命令应返回退出码1
 & $env:GODOT_BIN --headless --path . --script res://tests/test_foundation.gd -- --force-failure
 ```
@@ -105,7 +131,7 @@ python -I tools/verify_window.py --godot '你的Godot_v4.8-stable_win64.exe路�
 
 ## 开发基线
 
-后续先阅读 [开发准则](开发准则.md) 和 [CLAUDE 开发约定](CLAUDE.md)。本地双人和单人对战已可运行，实机手柄与双人手感待验证。
+后续先阅读 [开发准则](开发准则.md) 和 [CLAUDE 开发约定](CLAUDE.md)。本地双人与单人对战、联网大厅与直连均已可运行；专用服务器已在本机以无头三进程验证，真实两台设备与跨网络环境仍待验证。
 
 - 不提交密钥、账号配置、模型权重、本地缓存或构建输出。
 - 正式游戏所需的合法 PNG、音效等可以纳入版本管理；来源和许可必须可追溯。

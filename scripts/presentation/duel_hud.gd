@@ -1,5 +1,11 @@
 extends Control
 
+const NAR=preload("res://scripts/presentation/naruto.gd").ART
+static func nar_icon(c:CanvasItem,i:int,r:Rect2):
+	c.draw_texture_rect_region(NAR[i],r,Rect2(26,6,28,27))
+const BOX=preload("res://assets/characters/boxer/Boxer_native.tres")
+static func boxer_icon(c:CanvasItem,i:int,r:Rect2):
+	c.draw_texture_rect_region(BOX.get_frame_texture("idle" if i==0 else "idle_left",0),r,Rect2(29,6,22,23))
 const BOT = preload("res://assets/arena/robot.webp")
 const HERO_PORTRAITS := [
 	preload("res://assets/characters/xuanling/hd/idle.png"),
@@ -97,15 +103,21 @@ func _draw() -> void:
 			bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
 		bar(17,15,43,38,-9,hue)
 		bar(20,18,36,32,-8,INK.lightened(0.1))
-		if xuanling[i]:
+		if p.kind==2:
+			draw_set_transform(Vector2.ZERO)
+			nar_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+		elif p.kind==1:
+			draw_set_transform(Vector2.ZERO)
+			boxer_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+		elif xuanling[i]:
 			draw_set_transform(Vector2.ZERO)
 			draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
 				Rect2(130 if i==0 else 114,31,76,72))
 		else:
 			draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
 			draw_set_transform(Vector2.ZERO)
-		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "DD")
-		label(title,65 if i==0 else 537,26,15,hue,38)
+		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "拳术师" if p.kind==1 else "鸣人")
+		label(title,65 if i==0 else 537,26,12 if p.kind else 15,hue,38)
 		label("P1" if i==0 else ("CPU" if GameInput.solo else "P2"),108 if i==0 else 503,25,10,PAPER,30)
 		_draw_chain(i,hue)
 		label("%3d HP"%p.health,241 if i==0 else 354,26,11)

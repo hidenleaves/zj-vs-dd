@@ -18,6 +18,8 @@ window/stretch/scale_mode="integer"
 
 GameInput="*res://scripts/autoload/game_input.gd"
 NetDuel="*res://scripts/autoload/net_duel.gd"
+NetServer="*res://scripts/net/room_server.gd"
+NetRoom="*res://scripts/autoload/net_room.gd"
 
 [physics]
 common/physics_ticks_per_second=60

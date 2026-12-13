@@ -1,0 +1,174 @@
+extends SceneTree
+## One headless game client for the dedicated-server integration test.
+## Run two of these against a real server: -- --client a|b --server IP --port PORT
+
+const Protocol = preload("res://scripts/net/protocol.gd")
+var code_path := "user://test_room_code.txt"
+
+var net
+var role := "a"
+var server := "127.0.0.1"
+var port := 32477
+var checks := 0
+var failures := 0
+var arena = null
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, title: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL %s %s" % [role, title])
+
+func arg(name: String, fallback: String) -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find(name)
+	if i >= 0 and i + 1 < args.size():
+		return args[i + 1]
+	return fallback
+
+func until(phase: int, timeout: int) -> bool:
+	var end := Time.get_ticks_msec() + timeout
+	while net.phase != phase and Time.get_ticks_msec() < end:
+		await process_frame
+	return net.phase == phase
+
+func until_any(phases: Array, timeout: int) -> bool:
+	var end := Time.get_ticks_msec() + timeout
+	while not (net.phase in phases) and Time.get_ticks_msec() < end:
+		await process_frame
+	return net.phase in phases
+
+func fail(reason: String) -> void:
+	printerr("FAIL %s %s" % [role, reason])
+	failures += 1
+	print("SERVER_CLIENT_FAIL role=%s reason=%s" % [role, reason])
+	quit(1)
+
+func run() -> void:
+	role = arg("--client", "a")
+	server = arg("--host", "127.0.0.1")
+	port = int(arg("--port", "32477"))
+	code_path = "user://" + arg("--codefile", "test_room_code.txt")
+	net = root.get_node("NetRoom")
+	check(net != null, "NetRoom autoload")
+	if net == null:
+		fail("missing NetRoom")
+		return
+	if role == "a":
+		var stale := ProjectSettings.globalize_path(code_path)
+		if FileAccess.file_exists(code_path):
+			DirAccess.remove_absolute(stale)
+	if not net.connect_server(server, port):
+		fail("connect rejected: " + net.note)
+		return
+	if not await until(net.LOBBY, 10000):
+		fail("did not reach lobby: " + net.note)
+		return
+	check(true, "connected")
+
+	if role == "a":
+		net.create_room()
+		if not await until(net.WAITING, 8000):
+			fail("room not created: " + net.note)
+			return
+		var f := FileAccess.open(code_path, FileAccess.WRITE)
+		if f:
+			f.store_string(str(net.code))
+		check(net.code >= 100000 and net.code <= 999999, "six digit code")
+	else:
+		var code := await wait_code(15000)
+		if code <= 0:
+			fail("no room code from host")
+			return
+		net.join_room(code)
+		if not await until_any([net.WAITING, net.ROOM], 8000):
+			fail("join failed: " + net.note)
+			return
+
+	if not await until(net.ROOM, 10000):
+		fail("second player never arrived: " + net.note)
+		return
+	check(net.occupied[0] and net.occupied[1], "both seats occupied")
+
+	var pick := 0 if role == "a" else 2
+	net.choose(pick, false)
+	await create_timer(0.35).timeout
+	net.choose(pick, true)
+
+	if not await until(net.PLAY, 20000):
+		fail("match never started: " + net.note)
+		return
+	arena = current_scene
+	check(arena != null, "arena loaded")
+	if arena == null:
+		fail("arena missing")
+		return
+
+	var ticks := 0
+	while net.phase == net.PLAY and ticks < 2400:
+		await physics_frame
+		ticks += 1
+		if net.countdown > 0:
+			continue
+		if role == "a":
+			var p1 = arena.players[0]
+			var p2 = arena.players[1]
+			if p2.x - p1.x > 44:
+				Input.action_press("p1_right")
+			else:
+				Input.action_release("p1_right")
+			if ticks % 6 == 0 and p2.x - p1.x <= 52:
+				Input.action_press("p1_attack")
+			else:
+				Input.action_release("p1_attack")
+		elif ticks < 182:
+			Input.action_press("p1_left")
+		else:
+			Input.action_release("p1_left")
+	for action in ["p1_right","p1_left","p1_attack"]:
+		Input.action_release(action)
+
+	if net.phase != net.OVER:
+		fail("match did not finish phase=%d note=%s" % [net.phase, net.note])
+		return
+	var result := String(arena.duel.result)
+	check(result == "P1 WINS", "P1 wins")
+	print("CLIENT_RESULT role=%s result=%s round=%d frame=%d digest=%d tick=%d" % [
+		role, result, net.round_id, net.frame, Protocol.digest(arena.duel), arena.duel.tick])
+
+	net.rematch()
+	if not await until(net.PLAY, 20000):
+		fail("rematch never started: " + net.note)
+		return
+	await process_frame
+	arena = current_scene
+	check(net.round_id == 2, "round two")
+	check(arena != null and arena.duel.players[1].health == 100, "fresh health")
+
+	if role == "a":
+		net.leave_room("测试结束")
+	else:
+		if not await until_any([net.WAITING, net.ROOM], 8000):
+			fail("opponent leave not received: " + net.note)
+			return
+		check(net.phase == net.WAITING, "room waits for a new opponent")
+		net.disconnect_server("测试结束")
+
+	await create_timer(0.4).timeout
+	print("SERVER_CLIENT_OK role=%s checks=%d failures=%d" % [role, checks, failures])
+	quit(failures)
+
+func wait_code(timeout: int) -> int:
+	var end := Time.get_ticks_msec() + timeout
+	while Time.get_ticks_msec() < end:
+		if FileAccess.file_exists(code_path):
+			var f := FileAccess.open(code_path, FileAccess.READ)
+			if f:
+				var text := f.get_as_text().strip_edges()
+				if text.is_valid_int() and int(text) > 0:
+					return int(text)
+		await create_timer(0.1).timeout
+	return 0
