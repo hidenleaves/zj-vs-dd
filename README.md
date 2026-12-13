@@ -4,16 +4,16 @@
 
 ## 玩家下载
 
-请下载 Release 中 Assets 下的 **`zj-vs-dd-0.5.0-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
+请下载 Release 中 Assets 下的 **`zj-vs-dd-0.5.1-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
 
-- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.5.0-win64.zip)
+- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.5.1-win64.zip)
 - [发布页](https://github.com/hidenleaves/zj-vs-dd/releases/tag/client-latest)
 
 解压后双击 `启动游戏.cmd`。如果是在源码目录直接运行，根目录的 `启动游戏.cmd` 会自动下载并解压当前版本完整包。
 
 同帧互击先记录双方命中，再判定霸体。双方同时发动大招时只播放一次提示音，双方按正常速度出招。大招被打断会取消特写。KO 慢放期间停止伤害结算，双方倒地时间不同也会等到所有败者落地。详见 [战斗架构](docs/战斗架构.md)。
 
-## 0.5.0 · 五档电脑
+## 0.5.1 · 五档电脑与完整包修复
 
 本地和联机均可选择砚秋。普攻三段 5 + 7 + 12，第二段命中后可消耗 50 能量接回锋。远攻留下墨影，持续和冷却均为 180 个逻辑帧（正常速度 3 秒）。墨影第 30 帧横扫，地面自由状态再按一次远攻可换位，残影在原身位置追加一次横扫。提前换位会立即首扫，两次至少间隔 8 帧。受击会打断墨影。绕后仍可双向防御墨影。大招首击命中才会追击。命中按角色区分轻重音色，格挡和精准格挡有独立提示。直连协议 16，房间服协议 13，开房前请同步更新服务端。
 
