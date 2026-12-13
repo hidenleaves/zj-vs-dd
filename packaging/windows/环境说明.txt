@@ -1,0 +1,12 @@
+zj vs dd 0.4.2 Windows 启动说明
+
+1. 优先双击“启动游戏.cmd”，不要直接双击 versus.exe。
+2. 启动器会先尝试 OpenGL，失败后自动切换到 ANGLE。成功模式会保存在本机，下一次直接使用。
+3. 支持 Windows 10/11 64 位。Windows 7/8 和 32 位系统无法运行当前 Godot 4.8 构建。
+4. 如果仍然打不开，双击“启动故障诊断.cmd”。诊断文件会保存到：
+   %LOCALAPPDATA%\zj-vs-dd\environment-report.txt
+5. 启动日志保存在：
+   %LOCALAPPDATA%\zj-vs-dd\logs
+6. 更新完成后，自动更新器会重新调用“启动游戏.cmd”，保留兼容启动路径。
+
+建议先更新显卡驱动。Intel、AMD、NVIDIA 老驱动即使能进入桌面，也可能缺少游戏要求的 OpenGL 3.3 或 Direct3D 11。

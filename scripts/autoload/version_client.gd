@@ -4,6 +4,7 @@ signal status_changed
 
 const MANIFEST_URL := "https://github.com/hidenleaves/zj-vs-dd/releases/latest/download/version.json"
 const RELEASE_PREFIX := "https://github.com/hidenleaves/zj-vs-dd/releases/latest/download/"
+const WINDOWS_LAUNCHER := "启动游戏.cmd"
 enum RequestKind { NONE, MANIFEST, PCK }
 
 var status_text := "尚未检查版本"
@@ -161,14 +162,16 @@ func launch_updater(download_path: String) -> bool:
 		_set_status("开发环境不执行自动替换","gold")
 		return false
 	var target := executable.get_base_dir().path_join("versus.pck")
+	var launcher := executable.get_base_dir().path_join(WINDOWS_LAUNCHER)
+	var resume_target := launcher if FileAccess.file_exists(launcher) else executable
 	var script_path := ProjectSettings.globalize_path("user://updates/apply_update.ps1")
 	var script := (
-		"param([int]$GamePid,[string]$Source,[string]$Target,[string]$GameExe)\n"
+		"param([int]$GamePid,[string]$Source,[string]$Target,[string]$GameLauncher)\n"
 		+"$ErrorActionPreference='Stop'\n"
 		+"Wait-Process -Id $GamePid -Timeout 60 -ErrorAction SilentlyContinue\n"
 		+"Copy-Item -LiteralPath $Target -Destination ($Target+'.bak') -Force\n"
 		+"Move-Item -LiteralPath $Source -Destination $Target -Force\n"
-		+"Start-Process -FilePath $GameExe -WorkingDirectory (Split-Path $GameExe)\n"
+		+"Start-Process -FilePath $GameLauncher -WorkingDirectory (Split-Path $GameLauncher)\n"
 		+"Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue\n"
 	)
 	var file := FileAccess.open(script_path,FileAccess.WRITE)
@@ -184,7 +187,7 @@ func launch_updater(download_path: String) -> bool:
 		str(OS.get_process_id()),
 		download_path,
 		target,
-		executable,
+		resume_target,
 	])
 	if pid<=0:
 		return false

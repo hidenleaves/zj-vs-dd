@@ -1,6 +1,14 @@
 @echo off
 chcp 65001 >nul
 setlocal
+if exist "%~dp0versus.exe" if exist "%~dp0versus.pck" (
+  if exist "%~dp0launch-game.cmd" (
+    call "%~dp0launch-game.cmd"
+    exit /b %errorlevel%
+  )
+  start "" "%~dp0versus.exe"
+  exit /b 0
+)
 if not defined GODOT_BIN set "GODOT_BIN=C:\全局工具\godot-4.8-stable\app\Godot_v4.8-stable_win64_console.exe"
 if not exist "%GODOT_BIN%" (
   echo Godot 4.8 stable not found. Set GODOT_BIN to the official executable.
