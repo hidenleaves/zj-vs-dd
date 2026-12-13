@@ -2,6 +2,15 @@
 
 原创像素风 2D 横版动作对战游戏，参考《死神vs火影》的快节奏攻防体验，正式发布前需逐项确认第三方素材授权。
 
+## 玩家下载
+
+请下载 Release 中 Assets 下的 **`zj-vs-dd-0.4.2-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
+
+- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.4.2-win64.zip)
+- [发布页](https://github.com/hidenleaves/zj-vs-dd/releases/tag/client-latest)
+
+解压后双击 `启动游戏.cmd`。如果是在源码目录直接运行，根目录的 `启动游戏.cmd` 会自动下载并解压当前版本完整包。
+
 同帧互击先记录双方命中，再判定霸体。双方同时发动大招时只播放一次提示音，双方按正常速度出招。大招被打断会取消特写。KO 慢放期间停止伤害结算，双方倒地时间不同也会等到所有败者落地。详见 [战斗架构](docs/战斗架构.md)。
 
 ## 0.4.2 · 兼容启动

@@ -54,10 +54,18 @@ jobs:
           tag_name: client-latest
           name: zj vs dd online client
           body: |
-            自动更新清单与当前联机客户端。
+            # 玩家请下载这里的完整游戏包
 
-            客户端会在联机大厅检查 release 中的 version.json，
-            下载并校验 versus.pck 后自动重启。
+            **Windows 完整包：`zj-vs-dd-*-win64.zip`**
+
+            请在页面下方 Assets 中下载文件名以 `-win64.zip` 结尾的文件。
+
+            **不要下载 `Source code (zip)` 或 `Source code (tar.gz)`。**
+            源码压缩包不包含 `versus.exe` 和 `versus.pck`，无法直接启动游戏。
+
+            解压完整包后双击 `启动游戏.cmd`。启动器会在 OpenGL 不可用时自动切换 ANGLE，并在自动更新后通过同一启动器重启。
+
+            `version.json` 与 `versus.pck` 仅用于联机客户端的自动更新。
           files: |
             build/version.json
             build/versus.pck

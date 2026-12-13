@@ -1,5 +1,11 @@
 # Windows 完整包启动兼容
 
+## 先确认下载的是完整包
+
+GitHub Release 页面会同时显示完整游戏包和自动生成的源码压缩包。玩家需要下载 Assets 中的 `zj-vs-dd-*-win64.zip`。`Source code (zip)` 与 `Source code (tar.gz)` 不包含 `versus.exe` 或 `versus.pck`，不能用于直接启动游戏。
+
+源码目录根部的 `启动游戏.cmd` 会读取当前 `project.godot` 版本，自动下载对应完整包到桌面、解压并启动。`一键下载完整包.cmd` 提供同一流程的显式入口。
+
 ## 玩家入口
 
 - `启动游戏.cmd`：推荐入口。
