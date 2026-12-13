@@ -20,6 +20,30 @@ func _initialize() -> void:
 func inside(control: Control) -> bool:
 	return control != null and Rect2(Vector2.ZERO, Vector2(640,360)).encloses(control.get_global_rect())
 
+func click_control(control: Control) -> void:
+	var pos := control.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = pos
+	viewport.push_input(motion, true)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = pos
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		viewport.push_input(event, true)
+		await process_frame
+		await process_frame
+
+func type_digits(digits: String) -> void:
+	for digit in digits:
+		for down in [true, false]:
+			var key := InputEventKey.new()
+			key.keycode = digit.unicode_at(0)
+			key.unicode = key.keycode
+			key.pressed = down
+			viewport.push_input(key, true)
+			await process_frame
+
 func run() -> void:
 	net = root.get_node("NetRoom")
 	nd = root.get_node("NetDuel")
@@ -47,6 +71,13 @@ func run() -> void:
 	check(menu.get("sip").visible and menu.get("connect_btn").visible, "server address field ready")
 	check(inside(menu.get("tab_lobby")) and inside(menu.get("connect_btn")), "idle lobby controls inside 640x360")
 
+	await click_control(menu.sip)
+	check(menu.sip.has_focus(), "server address stays focused across frames")
+	await click_control(menu.sport)
+	menu.sport.clear()
+	await type_digits("24761")
+	await click_control(menu.sip)
+	check(menu.sport.text == "24761", "port survives blur")
 	net.phase = net.CONNECTING
 	menu.call("_refresh")
 	check(menu.get("back").text == "取消", "connecting back cancels")
@@ -62,6 +93,13 @@ func run() -> void:
 	for control in [menu.get("create_btn"), menu.get("quick_btn"), menu.get("cut_btn"), menu.get("code_in"), menu.get("code_join")]:
 		check(inside(control), "lobby control inside: %s" % control.name)
 
+	await click_control(menu.code_in)
+	await type_digits("123456")
+	check(menu.code_in.text == "123456", "room digits entered across frames")
+	menu.code_in.clear()
+	net.note = ""
+	await click_control(menu.code_join)
+	check(net.note.contains("6"), "click survives refresh between press and release")
 	net.phase = net.WAITING
 	net.code = 826391
 	menu.call("_refresh")
@@ -88,6 +126,12 @@ func run() -> void:
 	check(menu.get("home").visible and menu.get("join").visible, "direct host/join visible")
 	check(menu.get("tab_lobby").visible and menu.get("tab_direct").visible, "tabs visible in direct idle")
 
+	await click_control(menu.ip)
+	menu.ip.clear()
+	await type_digits("127")
+	check(menu.ip.text == "127", "direct address accepts typing")
+	await click_control(menu.tab_lobby)
+	check(menu.sport.visible and menu.sport.text == "24761", "switch tabs without losing port")
 	finish()
 
 func finish() -> void:

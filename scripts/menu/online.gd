@@ -84,6 +84,8 @@ func _ready():
 	sport.text=str(NetRoom.port)
 	sport.max_length=5
 	place(sport,426,139,124,33)
+	for field in [sip, sport]:
+		field.text_submitted.connect(func(_value: String): _connect_server())
 	connect_btn=button("连接服务器",89,193,223,_connect_server)
 	create_btn=button("创建房间",89,142,160,_create)
 	quick_btn=button("随机匹配",259,142,160,_quick)
@@ -92,6 +94,7 @@ func _ready():
 	code_in.placeholder_text="6 位房间号"
 	code_in.max_length=6
 	place(code_in,160,196,150,33)
+	code_in.text_submitted.connect(func(_value: String): _join_code())
 	code_join=button("加入房间",320,196,160,_join_code)
 	copy_btn=button("复制房间号",192,236,256,_copy_code)
 
@@ -191,9 +194,13 @@ func _refresh():
 	var dp:=NetDuel.phase
 	var rp:=NetRoom.phase
 	var direct:=tab=="direct"
-	var all:=[ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn,lock]
-	for c in all: c.visible=false
-	for c in cards: c.visible=false
+	var key:="%s:%d" % [tab,(dp if direct else rp)]
+	# Hiding a Control cancels focus and any mouse press in progress.
+	if key != prev_key:
+		for c in [ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn,lock]:
+			c.visible=false
+		for c in cards: c.visible=false
+
 	tab_lobby.visible=dp==NetDuel.OFF and rp==NetRoom.OFF
 	tab_direct.visible=tab_lobby.visible
 	tab_lobby.modulate=GOLD if tab=="lobby" else Color.WHITE
@@ -203,7 +210,7 @@ func _refresh():
 		back.text="返回" if dp==NetDuel.OFF else "离开"
 		if dp==NetDuel.OFF:
 			for c in [ip,port,home,join]: c.visible=true
-			if sip.text.is_empty(): sip.text=NetRoom.address
+
 		elif dp==NetDuel.WAITING:
 			share.visible=true
 			share.text="已复制" if copied>Time.get_ticks_msec() else "复制 IP"
@@ -216,8 +223,6 @@ func _refresh():
 				cards[i].disabled=ready_now
 				cards[i].modulate=GOLD if NetDuel.choices[NetDuel.seat]==i else Color.WHITE
 	else:
-		if sip.text.is_empty() and not sip.has_focus(): sip.text=NetRoom.address
-		if rp==NetRoom.OFF and not sport.has_focus(): sport.text=str(NetRoom.port)
 		if rp==NetRoom.OFF:
 			back.text="返回"
 			for c in [sip,sport,connect_btn]: c.visible=true
@@ -243,7 +248,6 @@ func _refresh():
 		else:
 			back.text="离开房间"
 
-	var key:="%s:%d" % [tab,(dp if direct else rp)]
 	if key!=prev_key:
 		prev_key=key
 		if direct:
