@@ -5,6 +5,9 @@ param(
 $ErrorActionPreference = 'Continue'
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $appRoot = Split-Path -Parent $scriptDir
+$projectRoot = Split-Path -Parent (Split-Path -Parent $appRoot)
+$sourceCheckout = (Test-Path -LiteralPath (Join-Path $projectRoot 'project.godot')) -and
+    -not (Test-Path -LiteralPath (Join-Path $appRoot 'versus.exe'))
 $stateDir = if ($env:LOCALAPPDATA) {
     Join-Path $env:LOCALAPPDATA 'zj-vs-dd'
 } else {
@@ -22,6 +25,7 @@ function Add-ReportLine {
 Add-ReportLine 'zj vs dd environment diagnostics'
 Add-ReportLine "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 Add-ReportLine "Application directory: $appRoot"
+Add-ReportLine "Runtime status: $(if ($sourceCheckout) { 'source checkout; runtime files are intentionally absent' } else { 'extracted game package' })"
 Add-ReportLine "System version: $([System.Environment]::OSVersion.VersionString)"
 Add-ReportLine "Windows build: $([System.Environment]::OSVersion.Version.Build)"
 Add-ReportLine "64-bit OS: $([System.Environment]::Is64BitOperatingSystem)"
@@ -48,6 +52,12 @@ foreach ($name in @('versus.exe', 'versus.pck', 'environment\Launch-Game.ps1')) 
         Add-ReportLine "- $name | missing"
     }
 }
+if ($sourceCheckout) {
+    Add-ReportLine ''
+    Add-ReportLine 'This is the source repository, not the extracted player package.'
+    Add-ReportLine "Project root: $projectRoot"
+    Add-ReportLine 'Run the game or download launcher from the project root. It downloads the complete release package to the Desktop.'
+}
 Add-ReportLine ''
 Add-ReportLine 'Security products:'
 try {
@@ -71,6 +81,10 @@ if (Test-Path -LiteralPath $logDir) {
 }
 
 $lines | Set-Content -LiteralPath $report -Encoding utf8
+if ($sourceCheckout) {
+    Write-Host 'Source checkout detected. Runtime files are expected in the downloaded complete package.' -ForegroundColor Yellow
+    Write-Host "Open the launcher from: $projectRoot" -ForegroundColor Yellow
+}
 if (-not $NoOpen) {
     Start-Process -FilePath notepad.exe -ArgumentList "`"$report`""
 }
