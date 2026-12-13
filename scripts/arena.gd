@@ -7,8 +7,7 @@ const Stage = preload("res://scripts/presentation/skyline.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
-const ATTACK_LIGHT = preload("res://assets/audio/combat/attack_light.wav")
-const ATTACK_HEAVY = preload("res://assets/audio/combat/attack_heavy.wav")
+var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
 const ULTIMATE_CUE = preload("res://assets/audio/combat/ultimate_cue.wav")
 const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
 const KO_SOUND = preload("res://assets/audio/combat/ko.wav")
@@ -70,6 +69,7 @@ func _advance_match(inputs: Array) -> void:
 	var before := duel.tick
 	duel.advance(inputs)
 	cinematic=duel.cinematic
+	hud.advance_portraits(duel.ultimate_event!=last_ultimate_event)
 	if duel.ultimate_event!=last_ultimate_event:
 		last_ultimate_event=duel.ultimate_event
 		ultimate_sound.stream=ULTIMATE_CUE
@@ -84,6 +84,7 @@ func _advance_match(inputs: Array) -> void:
 		result_sound_played = true
 		_play_system_sound(KO_SOUND,-1.0)
 	_update_camera()
+	hud.rightmost_x=maxf(players[0].x,players[1].x)*camera_zoom+position.x
 	if advanced:
 		for spark in sparks:
 			spark.age += 1
@@ -94,7 +95,8 @@ func _advance_match(inputs: Array) -> void:
 				costumes[i] = duel.poses[i]
 		for contact in duel.impacts:
 			hud.register_hit(contact)
-			play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false))
+			var source: Duel.Fighter = players[contact.source]
+			play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),4 if source.spirit else source.kind,contact.move==5)
 			if contact.blocked or players[contact.source].kind != 2 or contact.move not in [4,5]:
 				sparks.append({event=contact,age=0})
 	queue_redraw()
@@ -180,6 +182,7 @@ func _restart() -> void:
 	cinematic = {}
 	result_sound_played = false
 	last_ultimate_event = 0
+	hud.portrait_ticks = [0,0]
 	duel = Duel.new()
 	players = duel.players
 	configure()
@@ -397,15 +400,11 @@ func _update_camera() -> void:
 	position = Vector2(roundi(camera_x+shake_x),roundi(camera_y+shake_y))
 	scale = Vector2.ONE*camera_zoom
 
-func play_hit(blocked: bool, damage: int, perfect := false):
+func play_hit(blocked: bool, damage: int, perfect := false, fighter := 0, ultimate := false):
 	hit_sound = hit_voices[next_voice]
 	next_voice = (next_voice + 1) % hit_voices.size()
-	var heavy := not blocked and damage >= 12
-	hit_sound.stream = ATTACK_HEAVY if heavy else ATTACK_LIGHT
-	hit_sound.pitch_scale = randf_range(0.92,1.0) if heavy else randf_range(0.96,1.04)
-	if perfect:
-		hit_sound.pitch_scale=1.2
-	elif blocked:
-		hit_sound.pitch_scale = 0.86
-	hit_sound.volume_db = -1.0 if perfect else -5.0 if blocked else -2.0 if heavy else -5.0
+	var heavy := not blocked and (damage >= 12 or ultimate)
+	hit_sound.stream = hit_bank.pick(fighter,heavy,blocked,perfect)
+	hit_sound.pitch_scale = randf_range(0.98,1.02)
+	hit_sound.volume_db = -5.0 if perfect or heavy else -8.0
 	hit_sound.play()

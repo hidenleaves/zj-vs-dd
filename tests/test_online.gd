@@ -51,13 +51,20 @@ func run():
 	var a=current_scene
 	await shot("start")
 	var ticks:=0
+	var saw_swap:=false
+	var playing:=0
 	while net.phase==net.PLAY and ticks<1200:
 		await physics_frame
 		ticks+=1
 		if net.countdown>0: continue
+		playing+=1
+		if not a.players[0].ink.is_empty() and a.players[0].ink.swapped:
+			saw_swap=true
 		if ticks==202: check(a.players[1].x<480,"guest movement reached simulation")
 		if ticks==265: await shot("battle")
 		if host:
+			if playing in [2,25]: Input.action_press("p1_ranged")
+			else: Input.action_release("p1_ranged")
 			if a.players[1].x-a.players[0].x>44: Input.action_press("p1_right")
 			else: Input.action_release("p1_right")
 			if ticks%6==0 and a.players[1].x-a.players[0].x<=52: Input.action_press("p1_attack")
@@ -66,6 +73,7 @@ func run():
 		else: Input.action_release("p1_left")
 	Input.action_release("p1_attack")
 	Input.action_release("p1_right")
+	check(saw_swap,"exchange reached both peers")
 	check(net.phase==net.OVER,"finish")
 	if net.phase!=net.OVER:
 		printerr(net.note)

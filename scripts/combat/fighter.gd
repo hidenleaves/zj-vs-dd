@@ -40,8 +40,11 @@ var guard_window := 0
 var ink := {}
 var ink_cooldown := 0
 
+func can_ranged() -> bool:
+	return spirit or kind == 2 or (kind == 3 and (ink_cooldown == 0 or (not ink.is_empty() and not ink.swapped)))
+
 func ink_box() -> Rect2i:
-	if ink.is_empty() or ink.hit or ink.age < moves[8].start:
+	if ink.is_empty() or ink.hit or ink.age < ink.strike or ink.age >= ink.strike + moves[8].active:
 		return Rect2i()
 	var width: int = moves[8].reach
 	return Rect2i(ink.x if ink.face > 0 else ink.x-width,-36,width,10)
@@ -62,7 +65,7 @@ func buffer(input: Dictionary) -> void:
 				ttl = maxi(ttl,int(moves[move].end)-age+3)
 			else:
 				ttl = maxi(ttl,window-age+1)
-	elif (spirit or kind == 2 or (kind == 3 and ink_cooldown == 0)) and input.get("ranged",false):
+	elif can_ranged() and input.get("ranged",false):
 		command = 8
 		ttl = 7
 
@@ -87,8 +90,27 @@ func begin(id: int) -> void:
 	ttl = 0
 	command = 0
 	if kind == 3 and id == 8:
-		ink = {x=x,face=face,age=1,hit=false}
-		ink_cooldown = moves[8].cooldown
+		if ink.is_empty():
+			ink = {x=x,face=face,age=1,hit=false,swapped=false,strike=moves[8].start,again=0,expiry=moves[8].cooldown}
+			ink_cooldown = moves[8].cooldown
+		else:
+			var destination: int = ink.x
+			ink.x = x
+			ink.face = face
+			x = destination
+			face = 1 if aim_x >= x else -1
+			ink.swapped = true
+			# Early exchange accelerates the first sweep. Never stack both hits.
+			if ink.age <= ink.strike:
+				ink.strike = ink.age
+				ink.again = ink.age + 8
+			else:
+				# Once the base sweep is spent, exchange adds one delayed echo only.
+				ink.strike = ink.age + 8
+				ink.again = ink.strike
+				ink.hit = false
+			# A last-frame exchange may finish its one echo after the base window.
+			ink.expiry = maxi(int(ink.expiry),int(ink.again) + 1)
 	if id == 6:
 		air_used = true
 	if id == 5:
@@ -100,8 +122,12 @@ func advance(input: Dictionary, toward: int) -> void:
 	ink_cooldown = maxi(0,ink_cooldown-1)
 	if not ink.is_empty():
 		ink.age += 1
-		if ink.age >= moves[8].start + moves[8].active:
+		if ink.age == ink.again:
+			ink.strike = ink.age
+			ink.hit = false
+		if ink.age > int(ink.expiry):
 			ink.clear()
+			if command == 8: command = 0
 	var was_guard := state==State.GUARD
 	if health==0 and state not in [State.KO,State.DOWN]:
 		_enter_ko()
@@ -202,7 +228,7 @@ func advance(input: Dictionary, toward: int) -> void:
 				state = State.GUARD
 			elif command == 5 and energy == 100:
 				begin(5)
-			elif (command == 8 and (spirit or kind == 2 or (kind == 3 and ink_cooldown == 0))) or command == 1 or (command == 4 and energy >= 50):
+			elif (command == 8 and can_ranged()) or command == 1 or (command == 4 and energy >= 50):
 				begin(command)
 		elif command == 1 and not air_used:
 			begin(6)
@@ -227,6 +253,9 @@ func strike() -> Rect2i:
 		return Rect2i()
 	var spec: Dictionary = moves[move]
 	if age < spec.start or age >= spec.start + spec.active:
+		return Rect2i()
+	# An exchange is resolved by the ink echo, not a second body attack.
+	if kind == 3 and move == 8 and not ink.is_empty() and ink.swapped:
 		return Rect2i()
 	if kind == 3 and move == 5 and age >= spec.start + 3 and not confirmed:
 		return Rect2i()

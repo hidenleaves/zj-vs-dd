@@ -28,16 +28,23 @@ func run() -> void:
 
 	check(stream_name(arena.system_sound)=="round_start.wav","round start uses provided sound")
 	arena.play_hit(false,6)
-	check(stream_name(arena.hit_sound)=="attack_light.wav","light hit uses provided sound")
+	check(stream_name(arena.hit_sound)=="zj_light_1.wav","light hit uses provided sound")
 	var light = arena.hit_sound
 	arena.play_hit(false,18)
-	check(light != arena.hit_sound and stream_name(light)=="attack_light.wav","heavy contact preserves independent light voice")
-	check(stream_name(arena.hit_sound)=="attack_heavy.wav","heavy hit uses provided sound")
+	check(light != arena.hit_sound and stream_name(light)=="zj_light_1.wav","heavy contact preserves independent light voice")
+	check(stream_name(arena.hit_sound)=="zj_heavy_1.wav","heavy hit uses provided sound")
 	arena.play_hit(true,18)
-	check(stream_name(arena.hit_sound)=="attack_light.wav" and is_equal_approx(arena.hit_sound.pitch_scale,0.86),"block uses light sound")
-
+	check(stream_name(arena.hit_sound)=="guard_light_1.wav","guard sample")
 	arena.play_hit(true,18,true)
-	check(is_equal_approx(arena.hit_sound.pitch_scale,1.2),"perfect guard has distinct pitch")
+	check(stream_name(arena.hit_sound)=="perfect_light_1.wav","perfect guard sample")
+	var bank = preload("res://scripts/presentation/hit_audio.gd").new()
+	for i in 5:
+		var role = ["zj","boxer","naruto","yanqiu","xuanling"][i]
+		for heavy in [false,true]:
+			for take in [1,2,1]:
+				var sample = bank.pick(i,heavy,false,false)
+				check(sample.resource_path.get_file()=="%s_%s_%d.wav"%[role,"heavy" if heavy else "light",take] and sample.get_length()>0,"hit variant")
+
 	arena.players[0].energy = 100
 	arena._advance_match([{skill=true,ultimate=true},{}])
 	check(not arena.cinematic.is_empty(),"ultimate starts cinematic")

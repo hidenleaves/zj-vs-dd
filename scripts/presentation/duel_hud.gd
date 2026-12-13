@@ -91,7 +91,44 @@ func _process(delta: float) -> void:
 		trail[i] = move_toward(trail[i],duel.players[i].health,delta*27)
 	queue_redraw()
 
+const PORTRAITS = preload("res://assets/arena/cutins.png")
+var portrait_ticks := [0,0]
+var rightmost_x := 0.0
+
+func advance_portraits(started: bool):
+	for i in 2:
+		var p = duel.players[i]
+		if p.state!=p.State.ATTACK or p.move!=5:
+			portrait_ticks[i]=0
+		elif started and p.age==1:
+			portrait_ticks[i]=36
+		else:
+			portrait_ticks[i]=maxi(0,portrait_ticks[i]-1)
+
+func _portrait(i:int):
+	var t:int = portrait_ticks[i]
+	if t<=0: return
+	var p=duel.players[i]
+	var cell:int = 2 if p.spirit else [3,1,-1,0][p.kind]
+	if cell<0: return
+	var dual:bool = portrait_ticks[1-i]>0
+	var size:=112.0 if dual else 160.0
+	var opacity:=minf(1.0,t/7.0)
+	# Leave fighters near the right wall visible through the cut-in.
+	opacity *= 1.0-0.68*smoothstep(600.0-size*(2 if dual else 1),650.0-size*(2 if dual else 1),rightmost_x)
+	var slide:=0.0 if reduced else pow(maxf(0.0,(t-30)/6.0),2)*size
+	var x:=640.0+slide-(size if dual and i==0 else 0.0)
+	draw_set_transform(Vector2(x,304),0,Vector2(-1,1)*size/176)
+	bar(0,-100,180,94,-43,Color(INK,opacity*0.85))
+	bar(0,-104,187,4,-3,Color(COLORS[i],opacity))
+	var extent:=PORTRAITS.get_size()*0.5
+	var region:=Rect2(Vector2(cell%2,cell>>1)*extent+Vector2(4,4),extent-Vector2(8,8))
+	draw_texture_rect_region(PORTRAITS,Rect2(0,-176,176,176),region,Color(1,1,1,opacity))
+	bar(0,-4,183,5,-5,Color(COLORS[i],opacity))
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
+	for slot in 2: _portrait(slot)
 	for i in 2:
 		var p = duel.players[i]
 		var hue: Color = COLORS[i]
@@ -142,7 +179,7 @@ func _draw() -> void:
 	for i in 2:
 		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3]
 		if duel.players[i].kind == 3 and duel.players[i].ink_cooldown > 0:
-			var width: float = 22.0 * (1.0-duel.players[i].ink_cooldown/90.0)
+			var width: float = 22.0 * (1.0-duel.players[i].ink_cooldown/float(duel.players[i].moves[8].cooldown))
 			bar(201+i*405,347,width,2,0,COLORS[i])
 		for j in (8 if ranged else 7):
 			var x := 10+i*(405 if ranged else 431)+j*26+(9 if j>=4 else 0)
@@ -151,7 +188,10 @@ func _draw() -> void:
 			var key := String(keys[i][j]).trim_prefix("手柄 ").trim_prefix("左摇杆")
 			label(key,x-2,339,13 if key.length() == 1 else 9,COLORS[i],21)
 			if ACTIONS[j] != "":
-				label(ACTIONS[j],(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
+				var action: String = ACTIONS[j]
+				if j==7 and duel.players[i].kind==3 and not duel.players[i].ink.is_empty() and duel.players[i].can_ranged():
+					action="换位"
+				label(action,(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
 	var hint:="Tab 帮助   /   满能量 防御 + 技能"
 	for i in 2:
 		if xuanling[i] and duel.players[i].energy==100:

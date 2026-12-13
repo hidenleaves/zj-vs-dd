@@ -2,7 +2,7 @@ extends Node
 ## Two-player ENet room. Only the host commits an ordered pair of inputs.
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=15
+const VERSION=16
 const PORT=24760
 const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]

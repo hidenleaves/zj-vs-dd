@@ -68,6 +68,11 @@ func advance(inputs: Array) -> void:
 		players[i].aim_y = players[1-i].y
 	for i in 2:
 		players[i].advance(inputs[i],side if i == 0 else -side)
+	# Exchanges can cross the opponent without a dash.
+	for p in players:
+		if p.kind == 3 and p.state == Fighter.State.ATTACK and p.move == 8 and p.age == 1 and not p.ink.is_empty() and p.ink.swapped:
+			side = 1 if players[0].x <= players[1].x else -1
+			break
 	var left: Fighter = players[0 if side == 1 else 1]
 	var right: Fighter = players[1 if side == 1 else 0]
 	var dash_phase: bool = was_dashing[0] or was_dashing[1]
