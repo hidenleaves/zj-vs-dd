@@ -48,6 +48,32 @@ jobs:
           EOF
           cat build/version.json
 
+      - name: Build complete Windows package
+        run: |
+          VERSION=$(awk -F'"' '/^config\/version=/{print $2; exit}' project.godot)
+          rm -rf /tmp/godot-win build/windows-client
+          mkdir -p /tmp/godot-win build/windows-client
+          curl -fL --retry 3 -o /tmp/godot-win.zip \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip
+          unzip -q /tmp/godot-win.zip -d /tmp/godot-win
+          WIN_EXE=$(find /tmp/godot-win -name 'Godot_v4.8-stable_win64.exe' -type f | head -n 1)
+          test -n "$WIN_EXE"
+          cp "$WIN_EXE" build/windows-client/versus.exe
+          cp build/versus.pck build/windows-client/versus.pck
+          cp -R packaging/windows/. build/windows-client/
+          cp README.md THIRD_PARTY_NOTICES.md build/windows-client/
+          cp -R third_party build/windows-client/
+          cp docs/联机说明.md docs/阶段验证.md docs/素材来源-0.4.1.md \
+            docs/Windows启动兼容.md docs/人机难度.md build/windows-client/
+          cp assets/characters/naruto/README.md 'build/windows-client/鸣人动作包说明.md'
+          cp packaging/windows/环境说明.txt build/windows-client/先读我.txt
+          curl -fL --retry 3 -o build/windows-client/Godot-LICENSE.txt \
+            https://raw.githubusercontent.com/godotengine/godot/4.8-stable/LICENSE.txt
+          cd build/windows-client
+          zip -qr "../zj-vs-dd-${VERSION}-win64.zip" .
+          cd ../..
+          test -s "build/zj-vs-dd-${VERSION}-win64.zip"
+
       - name: Publish latest download
         uses: softprops/action-gh-release@v2
         with:
@@ -69,5 +95,6 @@ jobs:
           files: |
             build/version.json
             build/versus.pck
+            build/zj-vs-dd-*-win64.zip
           make_latest: true
           overwrite_files: true
