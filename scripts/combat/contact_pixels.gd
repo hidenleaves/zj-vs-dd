@@ -127,6 +127,20 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 				(Vector2(pt-rect.position)+Vector2(.5,.5))*Vector2(tex.get_width(),tex.get_height())/Vector2(rect.size)
 			)
 			return uv.x >= 0 and uv.y >= 0 and uv.x < tex.get_width() and uv.y < tex.get_height() and bits.get_bitv(uv)
+	elif a.kind == 2 and a.move in [1,2,3]:
+		var body_hit: Callable = body(a,ma,tick)
+		var spec: Dictionary = a.moves[a.move]
+		var face := float(a.face)
+		var root := Vector2(a.x + face*8, a.y-31)
+		var lift := -3.0 if a.move==2 else -5.0 if a.move==3 else 0.0
+		var tip := Vector2(a.x + face*spec.reach, a.y-31+lift)
+		var segment := tip-root
+		attack=func(pt:Vector2i):
+			if body_hit.call(pt):
+				return true
+			var point := Vector2(pt)+Vector2(.5,.5)
+			var u := clampf((point-root).dot(segment)/segment.length_squared(),0,1)
+			return point.distance_to(root+segment*u)<=4.0
 	elif a.kind==1 and a.move==5:
 		var rect:Rect2i=a.strike()
 		var bits:=mask(WAVE)

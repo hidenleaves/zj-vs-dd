@@ -106,6 +106,7 @@ func _ready():
 	lock=button("准备",192,246,256,_toggle)
 
 	_refresh()
+	VersionClient.check_latest()
 	if not auto_tried:
 		auto_tried=true
 		if not NetRoom.auto_connect():
@@ -297,6 +298,12 @@ func _draw():
 	else:
 		label("02   /   SERVER LOBBY",185,50,12,GOLD)
 		_draw_lobby()
+	var version_color := MUTED
+	match VersionClient.status_level:
+		"ok": version_color=Color("78e7ac")
+		"gold": version_color=GOLD
+		"error": version_color=Color("ff8f86")
+	label(VersionClient.status_text,0,310,10,version_color,640)
 	label("双方使用各自的 P1 键位     /     Esc 返回或离开",0,330,13,LIGHT,640)
 
 func _draw_direct():

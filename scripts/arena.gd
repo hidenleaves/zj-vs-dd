@@ -7,9 +7,17 @@ const Stage = preload("res://scripts/presentation/skyline.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
+const ATTACK_LIGHT = preload("res://assets/audio/combat/attack_light.wav")
+const ATTACK_HEAVY = preload("res://assets/audio/combat/attack_heavy.wav")
+const ULTIMATE_CUE = preload("res://assets/audio/combat/ultimate_cue.wav")
+const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
+const KO_SOUND = preload("res://assets/audio/combat/ko.wav")
 const State = Duel.Fighter.State
 const COLORS = HUD.COLORS
 const BOT = HUD.BOT
+const ULTIMATE_FREEZE_FRAMES := 18
+const ULTIMATE_SLOWMO_FRAMES := 24
+const ULTIMATE_SLOWMO_STEP := 3
 var duel := Duel.new()
 var players := duel.players
 var debug_boxes := false
@@ -18,18 +26,24 @@ var menu := PauseMenu.new()
 var paused := false
 var sparks: Array = []
 var costumes: Array[XuanlingMotion] = [null,null]
+var cinematic := {}
+var result_sound_played := false
+var camera_x := 0.0
+var camera_y := 0.0
+var camera_zoom := 1.0
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	NetDuel.arena_loaded()
 	NetRoom.arena_loaded()
 	configure()
-	add_child(sound)
-	if AudioServer.get_bus_index("SFX") >= 0:
-		sound.bus = "SFX"
-	var stage := Stage.new()
-	stage.z_index = -1
-	add_child(stage)
+	_setup_audio()
+	_play_round_start()
+	for offset in [-640,0,640]:
+		var stage := Stage.new()
+		stage.position.x = offset
+		stage.z_index = -1
+		add_child(stage)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud.duel = duel
@@ -55,9 +69,43 @@ func _physics_process(_dt: float) -> void:
 	_advance_match([Controls.read(0),Controls.cpu(duel) if GameInput.solo else Controls.read(1)])
 
 func _advance_match(inputs: Array) -> void:
+	if not cinematic.is_empty() and cinematic.get("phase",&"")==&"slow":
+		cinematic.age += 1
+		if cinematic.age >= cinematic.total:
+			_begin_time_stop()
+			_update_camera()
+			queue_redraw()
+			return
+		if cinematic.age % ULTIMATE_SLOWMO_STEP != 0:
+			_update_camera()
+			queue_redraw()
+			return
+	elif not cinematic.is_empty() and cinematic.get("phase",&"")==&"stop":
+		cinematic.age += 1
+		var caster: Duel.Fighter = players[int(cinematic.player)]
+		var progress := clampf(float(cinematic.age)/cinematic.total,0.0,1.0)
+		caster.age = clampi(
+			int(cinematic.start_age)+roundi((int(cinematic.release)-int(cinematic.start_age))*progress),
+			int(cinematic.start_age),
+			int(cinematic.release)
+		)
+		if costumes[int(cinematic.player)] != null:
+			costumes[int(cinematic.player)].advance(caster)
+		if cinematic.age >= cinematic.total:
+			cinematic = {}
+			duel.freeze = 0
+		_update_camera()
+		queue_redraw()
+		return
 	var before := duel.tick
 	duel.advance(inputs)
-	position.x = 2 * (1 if duel.freeze%2 else -1) if duel.freeze and GameInput.shake and not hud.reduced else 0
+	var advanced := before != duel.tick
+	if advanced and cinematic.is_empty():
+		_start_ultimate_cinematic()
+	if advanced and duel.result != "" and not result_sound_played:
+		result_sound_played = true
+		_play_system_sound(KO_SOUND,-1.0)
+	_update_camera()
 	for spark in sparks:
 		spark.age += 1
 	while sparks and sparks.front().age > 13:
@@ -145,16 +193,24 @@ func _close_menu() -> void:
 
 
 func _restart() -> void:
-	sound.stop()
+	for player in [hit_sound,ultimate_sound,system_sound]:
+		player.stop()
+	cinematic = {}
+	result_sound_played = false
 	duel = Duel.new()
 	players = duel.players
 	configure()
-	position.x = 0
+	camera_x = 0.0
+	camera_y = 0.0
+	camera_zoom = 1.0
+	position = Vector2.ZERO
+	scale = Vector2.ONE
 	hud.duel = duel
 	hud.trail = [100.0,100.0]
 	hud.clear_hits()
 	sparks.clear()
 	_close_menu()
+	_play_round_start()
 
 func _draw() -> void:
 	var tick := duel.tick
@@ -237,11 +293,38 @@ func _draw() -> void:
 		draw_rect(Rect2(screen_x-16,tag_y,32,17),Color("172039"))
 		draw_string(font,Vector2(screen_x-8,tag_y+13),"P%d"%(i+1),0,-1,11,COLORS[i])
 		draw_rect(Rect2(screen_x-16,tag_y+17,32*(1-p.cooldown/30.0),2),COLORS[i])
+	_draw_ultimate_cinematic(font)
 	if NetRoom.phase == NetRoom.OVER and duel.result == "":
 		draw_rect(Rect2(0,140,640,72),Color("0a0a20d8"))
 		draw_rect(Rect2(0,140,640,1),Color("ffda9199"))
 		draw_string(font,Vector2(0,168),NetRoom.note,HORIZONTAL_ALIGNMENT_CENTER,640,14,Color("ffda91"))
 		draw_string(font,Vector2(0,194),"ESC 返回大厅     R 申请再战",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("f5eee6"))
+
+func _draw_ultimate_cinematic(font: Font) -> void:
+	if cinematic.is_empty():
+		return
+	var index: int = int(cinematic.player)
+	var age: int = int(cinematic.age)
+	var total: int = maxi(1,int(cinematic.total))
+	var u := clampf(float(age)/total,0.0,1.0)
+	var fade := 1.0-smoothstep(0.72,1.0,u)
+	var hue: Color = COLORS[index]
+	draw_rect(Rect2(0,0,640,360),Color(0.02,0.025,0.07,0.16*fade))
+	var focus := Vector2(320,250)
+	var rays := 8 if hud.reduced else 16
+	for ray in rays:
+		var angle := TAU*ray/rays+age*0.025*(1 if ray%2 else -1)
+		var near := focus+Vector2.from_angle(angle)*(104+(ray%3)*9)
+		var far := focus+Vector2.from_angle(angle)*(230+(ray%5)*22)
+		draw_line(near,far,Color(hue,0.10*fade),1)
+	draw_circle(focus,88,Color(hue,0.05*fade))
+	draw_rect(Rect2(0,34,640,2),Color(hue,0.82*fade))
+	draw_rect(Rect2(0,322,640,2),Color(hue,0.82*fade))
+	var title := "奥义"
+	draw_string(font,Vector2(32,70),title,0,-1,20,Color(hue,0.86*fade))
+	draw_string(font,Vector2(0,344),"ULTIMATE",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("fff5df",0.62*fade))
+	if age<2 and GameInput.flash and not hud.reduced:
+		draw_rect(Rect2(0,0,640,360),Color(1,1,1,0.08))
 
 func _draw_robot(i: int,p: Duel.Fighter,tick: int) -> void:
 	var frame := Duel.Pixels.robot_frame(p,tick)
@@ -269,8 +352,9 @@ func _draw_robot(i: int,p: Duel.Fighter,tick: int) -> void:
 		if p.move == 5:
 			draw_arc(Vector2(12,-30),12+p.age%12,0,TAU,20,Color.GOLD,3)
 
-var clips := {}
-var sound := AudioStreamPlayer.new()
+var hit_sound := AudioStreamPlayer.new()
+var ultimate_sound := AudioStreamPlayer.new()
+var system_sound := AudioStreamPlayer.new()
 
 func configure():
 	for i in 2:
@@ -284,23 +368,79 @@ func configure():
 		if costumes[i]!=null:
 			costumes[i].advance(players[i])
 
+func _setup_audio() -> void:
+	for player in [hit_sound,ultimate_sound,system_sound]:
+		add_child(player)
+		if AudioServer.get_bus_index("SFX") >= 0:
+			player.bus = "SFX"
+	hit_sound.max_polyphony = 4
+	ultimate_sound.max_polyphony = 1
+	system_sound.max_polyphony = 2
+
+func _play_round_start() -> void:
+	_play_system_sound(ROUND_START,-4.0)
+
+func _play_system_sound(stream: AudioStream, volume_db: float) -> void:
+	system_sound.stream = stream
+	system_sound.volume_db = volume_db
+	system_sound.play()
+
+func _start_ultimate_cinematic() -> bool:
+	for i in 2:
+		var p: Duel.Fighter = players[i]
+		if p.state == State.ATTACK and p.move == 5 and p.age == 1:
+			var spec: Dictionary = p.moves[p.move]
+			if bool(spec.get("cinematic",false)):
+				var release := maxi(p.age+1,int(spec.start))
+				cinematic = {
+					player=i,
+					phase=&"slow",
+					age=0,
+					total=ULTIMATE_SLOWMO_FRAMES,
+					start_age=p.age,
+					release=release,
+				}
+			ultimate_sound.stream = ULTIMATE_CUE
+			ultimate_sound.volume_db = -2.0
+			ultimate_sound.play()
+			return true
+	return false
+
+func _begin_time_stop() -> void:
+	var caster: Duel.Fighter = players[int(cinematic.player)]
+	var duration := 12 if hud.reduced else ULTIMATE_FREEZE_FRAMES
+	cinematic.phase = &"stop"
+	cinematic.age = 0
+	cinematic.total = duration
+	cinematic.start_age = caster.age
+	cinematic.release = maxi(caster.age,int(caster.moves[caster.move].start))
+	duel.freeze = maxi(duel.freeze,duration)
+
+func _update_camera() -> void:
+	var target_zoom := 1.55 if not cinematic.is_empty() else 1.0
+	var zoom_speed := 0.045 if not cinematic.is_empty() else 0.055
+	camera_zoom = move_toward(camera_zoom,target_zoom,zoom_speed)
+	var target_x := 0.0
+	var target_y := 0.0
+	if not cinematic.is_empty():
+		var index: int = int(cinematic.player)
+		var p: Duel.Fighter = players[index]
+		var visual_x := XuanlingMotion.pose_x(p) if costumes[index] != null else p.x
+		target_x = 320.0-float(visual_x)*camera_zoom
+		target_y = 180.0-float(250+p.y)*camera_zoom
+	var speed := 24.0 if not cinematic.is_empty() else 16.0
+	camera_x = move_toward(camera_x,target_x,speed)
+	camera_y = move_toward(camera_y,target_y,speed)
+	var shake_x := 2.0*(1 if duel.freeze%2 else -1) if duel.freeze and GameInput.shake and not hud.reduced else 0.0
+	var shake_y := 1.0*(1 if duel.freeze%3 else -1) if duel.freeze and GameInput.shake and not hud.reduced else 0.0
+	position = Vector2(roundi(camera_x+shake_x),roundi(camera_y+shake_y))
+	scale = Vector2.ONE*camera_zoom
+
 func play_hit(blocked: bool, damage: int):
-	if DisplayServer.get_name() == "headless":
-		return
-	var key := 0 if blocked else damage
-	if clips.has(key):
-		sound.stream = clips[key]
-		sound.play()
-		return
-	var clip := AudioStreamWAV.new()
-	clip.mix_rate = 22050
-	clip.format = AudioStreamWAV.FORMAT_8_BITS
-	var samples := PackedByteArray()
-	for n in 2600:
-		var t := n/22050.0
-		var freq := 780.0 if blocked else 240.0-damage*3
-		samples.append(int(90*sin(TAU*t*freq*(1-3*t))*exp(-32*t)) & 255)
-	clip.data = samples
-	clips[key] = clip
-	sound.stream = clip
-	sound.play()
+	var heavy := not blocked and damage >= 12
+	hit_sound.stream = ATTACK_HEAVY if heavy else ATTACK_LIGHT
+	hit_sound.pitch_scale = randf_range(0.92,1.0) if heavy else randf_range(0.96,1.04)
+	if blocked:
+		hit_sound.pitch_scale = 0.86
+	hit_sound.volume_db = -5.0 if blocked else -2.0 if heavy else -5.0
+	hit_sound.play()

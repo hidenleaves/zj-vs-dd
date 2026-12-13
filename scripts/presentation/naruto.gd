@@ -4,6 +4,11 @@ const MOTION = [
 	preload("res://assets/characters/naruto/motion.png"),
 	preload("res://assets/characters/naruto/motion_left.png")
 ]
+const COMBO = [
+	preload("res://assets/characters/naruto/combo.png"),
+	preload("res://assets/characters/naruto/combo_left.png")
+]
+const BASIC_ATTACK_START = [0,18,39]
 const IDLE_TICKS = [6,5,5,4,4,4,5,6,7,5,4,4,4,4,5,6]
 var elapsed := 0
 
@@ -33,7 +38,12 @@ func _ranged_frame(p: Fighter) -> int:
 		return 3 if p.age < 3 else 5
 	if p.age < spec.start + 5:
 		return 5
-	return 11
+	return 0
+
+func _basic_attack_frame(p: Fighter) -> int:
+	var index := clampi(p.move-1,0,2)
+	var total := int(p.moves[p.move].end)
+	return BASIC_ATTACK_START[index]+clampi(p.age-1,0,total-1)
 
 var previous_lock := 0
 
@@ -59,6 +69,12 @@ func advance(p: Fighter) -> void:
 		next = &"skill"
 	elif p.state == State.ATTACK and p.move == 8:
 		next = &"ranged"
+	elif p.state == State.ATTACK and p.move in [1,2,3]:
+		next = &"basic_attack"
+	elif p.state == State.ATTACK and p.move == 6:
+		var attack_spec: Dictionary = p.moves[p.move]
+		if p.age >= int(attack_spec.start)+int(attack_spec.active)+2:
+			next = &"recovery"
 	elapsed = elapsed + 1 if animation == next else 0
 	animation = next
 	time = p.age if p.state == State.ATTACK else elapsed
@@ -77,6 +93,8 @@ func advance(p: Fighter) -> void:
 		&"run": frame = 16 + (elapsed / 2) % 16
 		&"skill": frame = _skill_frame(p)
 		&"ranged": frame = _ranged_frame(p)
+		&"basic_attack": frame = _basic_attack_frame(p)
+		&"recovery": frame = 0
 		_:
 			frame = 3
 			if p.state == State.ATTACK:
@@ -84,8 +102,11 @@ func advance(p: Fighter) -> void:
 				if d >= 0: frame = 11 if d > 8 else [0,5,6,7,8,9,4][p.move]
 			elif p.state == State.FREE and p.vy < 0:
 				frame = 4
-	using_sheet = animation != &"pose" and animation != &"ranged"
-	custom_texture.atlas = (MOTION if using_sheet else ART)[int(facing < 0)]
+	using_sheet = animation not in [&"pose",&"ranged"]
+	if animation == &"basic_attack":
+		custom_texture.atlas = COMBO[int(facing < 0)]
+	else:
+		custom_texture.atlas = (MOTION if using_sheet else ART)[int(facing < 0)]
 	custom_texture.region = Rect2(frame%8*240,frame/8*112,240,112) if using_sheet else Rect2(frame%4*80,frame/4*64,80,64)
 	custom_texture.filter_clip = true
 

@@ -1,0 +1,65 @@
+name: Publish online client
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: online-client-latest
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.8
+        run: |
+          curl -fL --retry 3 -o /tmp/godot.zip \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.8-stable_linux.x86_64
+
+      - name: Import project
+        run: /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --import
+
+      - name: Export current client pack
+        run: |
+          mkdir -p build
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --path . \
+            --export-pack "Windows Desktop" build/versus.pck
+          test -s build/versus.pck
+
+      - name: Build release manifest
+        run: |
+          VERSION=$(awk -F'"' '/^config\/version=/{print $2; exit}' project.godot)
+          HASH=$(sha256sum build/versus.pck | awk '{print $1}')
+          cat > build/version.json <<EOF
+          {
+            "version": "${VERSION}",
+            "download_url": "https://github.com/hidenleaves/zj-vs-dd/releases/latest/download/versus.pck",
+            "sha256": "${HASH}"
+          }
+          EOF
+          cat build/version.json
+
+      - name: Publish latest download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: client-latest
+          name: zj vs dd online client
+          body: |
+            自动更新清单与当前联机客户端。
+
+            客户端会在联机大厅检查 release 中的 version.json，
+            下载并校验 versus.pck 后自动重启。
+          files: |
+            build/version.json
+            build/versus.pck
+          make_latest: true
+          overwrite_files: true
