@@ -13,12 +13,56 @@ var keys := [[],[]]
 
 func _ready():
 	for i in 2:
-		for suffix in ["left","right","jump","dash","attack","guard","skill"]:
-			keys[i].append(GameInput.binding_text("p%d_"%(i+1)+suffix))
+		for suffix in ["left","right","jump","dash","attack","guard","skill","ranged"]:
+			keys[i].append(GameInput.binding_text("p%d_"%(1 if NetDuel.phase>=NetDuel.LOADING else i+1)+suffix))
 
-const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能"]
+const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能","远攻"]
 var duel
 var reduced := false
+var counts := [0,0]
+var last_hit := [-100,-100]
+
+func clear_hits() -> void:
+	counts = [0,0]
+	last_hit = [-100,-100]
+
+func register_hit(event: Dictionary) -> void:
+	var i: int = event.source
+	if event.blocked:
+		counts[i] = 0
+		return
+	counts[i] = counts[i]+1 if event.continued else 1
+	last_hit[i] = duel.tick
+
+func _draw_chain(i: int,hue: Color) -> void:
+	var age: int = duel.tick-last_hit[i]
+	if counts[i]<2 or age>=42 or duel.result:
+		return
+	var a:=clampf((42-age)/10.0,0,1)
+	var shift:=0 if reduced else maxi(0,6-age)
+	var x:float=24-shift if i==0 else 535+shift
+	bar(x,70,84,25,-7,Color(INK,a*0.88))
+	bar(x,70,4,25,-7,Color(hue,a))
+	label(str(counts[i]),x+3,90,21,Color(hue,a),27)
+	label("连击",x+34,88,14,Color(PAPER,a),38)
+	bar(x-7,95,81*(1-age/42.0),2,0,Color(hue,a))
+func _draw_breath(i:int,p) -> void:
+	var x:=22 if i==0 else 477
+	var spec:Dictionary=p.moves[5]
+	var elapsed:int=p.age-spec.start
+	var fire:=Color("ff9b45")
+	var text:="灵狐 · 焚息" if elapsed>=0 else "灵狐 · 蓄势"
+	if elapsed>=spec.active: text="灵狐 · 收势"
+	bar(x,104,140,26,-6,Color("191329ef"))
+	bar(x,104,4,26,-6,fire)
+	label(text,x+6,120,12,Color("ffe2a5"),82)
+	label("%d 伤害"%p.dealt,x+84,120,10,PAPER,48)
+	var pct:=clampf(1.0-float(elapsed)/spec.active,0,1)
+	if elapsed<0: pct=float(p.age)/spec.start
+	for n in spec.hits:
+		bar(x+3+n*16,124,14,3,-1,Color("493447"))
+		bar(x+3+n*16,124,14*clampf(pct*8-n,0,1),3,-1,fire)
+
 var trail := [100.0,100.0]
 
 func label(s: String,x: float,y: float,size_px: int,c: Color=PAPER,span: int=-1) -> void:
@@ -63,21 +107,37 @@ func _draw() -> void:
 		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "DD")
 		label(title,65 if i==0 else 537,26,15,hue,38)
 		label("P1" if i==0 else ("CPU" if GameInput.solo else "P2"),108 if i==0 else 503,25,10,PAPER,30)
+		_draw_chain(i,hue)
 		label("%3d HP"%p.health,241 if i==0 else 354,26,11)
-		if p.energy>=50 and not duel.result:
+		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
+			_draw_breath(i,p)
+		elif p.spirit and p.energy==100 and not duel.result:
+			label("焚息可用",216 if i==0 else 366,55,10,Color("ffbd64"),58)
+		elif p.energy>=50 and not duel.result:
 			label("MAX" if p.energy==100 else "READY",220 if i==0 else 381,55,9,Color("ffea91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(320,5),Vector2(349,30),Vector2(320,58),Vector2(291,30)]),Color("ffda91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
 	label("VS",290,37,17,PAPER,60)
 	for i in 2:
-		for j in 7:
-			var x := 15+i*429+j*26+(9 if j>=4 else 0)
+		for j in (8 if xuanling[i] else 7):
+			var x := 10+i*(405 if xuanling[i] else 431)+j*26+(9 if j>=4 else 0)
 			bar(x,324,21,20,-3,Color("2a2943"))
 			bar(x-3,344,21,1,0,Color(COLORS[i],0.6))
 			label(keys[i][j],x-2,339,13,COLORS[i],21)
 			if ACTIONS[j] != "":
-				label(ACTIONS[j],(15+i*429+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
-	label("Tab 帮助    /    满能量  防御 + 技能",218,339,11,PAPER,204)
+				label(ACTIONS[j],(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
+	var hint:="Tab 帮助   /   满能量 防御 + 技能"
+	for i in 2:
+		if xuanling[i] and duel.players[i].energy==100:
+			hint="焚息  /  按住 %s 再按 %s"%[keys[i][5],keys[i][6]]
+			break
+	if NetDuel.phase>=NetDuel.LOADING:
+		hint="你是 P%d   ·   %d ms   ·   Esc 离开"%[NetDuel.seat+1,NetDuel.latency]
+		if not duel.result and (NetDuel.countdown>0 or NetDuel.stall>24):
+			var prompt:="等待对方" if NetDuel.stall>24 or NetDuel.phase==NetDuel.LOADING else ("开战" if NetDuel.countdown<=24 else str(ceili((NetDuel.countdown-24)/42.0)))
+			bar(250,110,150,49,-10,INK)
+			label(prompt,245,144,26,Color("ffda91"),150)
+	label(hint,233,339,10,PAPER,174)
 	if duel.result:
 		draw_rect(Rect2(0,0,640,360),Color("0a0a204d"))
 		var hue: Color = PAPER if duel.result=="DRAW" else COLORS[0 if duel.players[0].health else 1]
@@ -85,4 +145,9 @@ func _draw() -> void:
 		bar(125,115,434,102,-40,INK)
 		label("MATCH   /   END",0,139,12,hue,640)
 		label(duel.result,0,177,36,PAPER,640)
-		label("R   REMATCH      •      ESC   MENU",0,202,11,hue,640)
+		var line:="R   REMATCH      •      ESC   MENU"
+		if NetDuel.phase==NetDuel.OVER:
+			line="R  再战     /     Esc  离开"
+			if NetDuel.votes[NetDuel.seat]: line="等待对手同意再战    /    Esc 离开"
+			elif NetDuel.votes[1-NetDuel.seat]: line="对手邀请再战    /    R 同意    /    Esc 离开"
+		label(line,0,202,11,hue,640)

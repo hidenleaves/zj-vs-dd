@@ -11,9 +11,16 @@ const TABLE := {
 }
 
 # DD trades startup speed for reach and a launching skill.
-static func profile(kind: int) -> Dictionary:
+static func profile(kind: int, spirit := false) -> Dictionary:
 	var data := TABLE.duplicate(true)
-	if kind:
+	if spirit:
+		data[1] = {start=5,active=3,end=19,damage=5,stun=16,push=3,reach=53,link=2,pause=3}
+		data[2] = {start=6,active=3,end=24,damage=6,stun=33,push=5,reach=61,link=3,pause=5}
+		data[3] = {start=12,active=5,end=30,damage=7,stun=17,push=4,reach=150,link=7,pause=5,launch=-11}
+		data[5] = {start=16,active=72,end=103,damage=4,hits=8,interval=9,stun=11,push=32,reach=240,link=0,pause=0,knockdown=true}
+		data[7] = {start=7,active=6,end=29,damage=10,stun=18,push=45,reach=50,link=0,pause=6,knockdown=true}
+		data[8] = {start=11,active=6,end=38,damage=8,stun=14,push=24,reach=220,link=0,pause=4}
+	elif kind:
 		for id in data:
 			data[id].start += 2
 			data[id].reach += 13

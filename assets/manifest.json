@@ -4,7 +4,7 @@
     {
       "id": "dimensional_slash",
       "path": "assets/vfx/dimensional_slash_sheet.png",
-      "role": "preview-only-vfx",
+      "role": "prototype-combat-and-preview-vfx",
       "source": {
         "kind": "open-source",
         "url": "https://github.com/AlanUncommon/anormal-vfx-pix/blob/6ad3f58496fb6773433fb064c257a8c3a9756dbf/docs/assets/dimensional_slash.gif",
@@ -36,7 +36,7 @@
     {
       "id": "black_hole",
       "path": "assets/vfx/black_hole_sheet.png",
-      "role": "preview-only-vfx",
+      "role": "prototype-combat-and-preview-vfx",
       "source": {
         "kind": "open-source",
         "url": "https://github.com/AlanUncommon/anormal-vfx-pix/blob/6ad3f58496fb6773433fb064c257a8c3a9756dbf/docs/assets/black_hole.gif",

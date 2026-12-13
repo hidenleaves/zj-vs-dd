@@ -1,10 +1,22 @@
 extends RefCounted
-## A pose sampler for the optional ZJ appearance. All time comes from the duel.
+## A pose sampler for the Xuanling fighter. All time comes from the duel.
 ## No input, hit tests, resource consumption, movement or signals back to gameplay.
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const State = Fighter.State
 const FRAMES: SpriteFrames = preload("res://assets/characters/xuanling/XuanlingNative.tres")
 const MOVES := [&"idle", &"attack_1", &"attack_2", &"attack_3", &"cast", &"ultimate", &"air_kick"]
+const CHAIN := {1:&"straight",2:&"upper",3:&"seal",5:&"ultimate",7:&"chase",8:&"beam"}
+const SHEETS := {
+	&"chase_body": [preload("res://assets/characters/xuanling/combo/chase_body.png"),preload("res://assets/characters/xuanling/combo/chase_body_left.png")],
+	&"straight": [preload("res://assets/characters/xuanling/combo/straight.png"),preload("res://assets/characters/xuanling/combo/straight_left.png")],
+	&"upper": [preload("res://assets/characters/xuanling/combo/upper.png"),preload("res://assets/characters/xuanling/combo/upper_left.png")],
+	&"seal": [preload("res://assets/characters/xuanling/combo/seal.png"),preload("res://assets/characters/xuanling/combo/seal_left.png")],
+	&"chase": [preload("res://assets/characters/xuanling/combo/chase.png"),preload("res://assets/characters/xuanling/combo/chase_left.png")],
+	&"beam": [preload("res://assets/characters/xuanling/combo/beam.png"),preload("res://assets/characters/xuanling/combo/beam_left.png")],
+	&"fox": [preload("res://assets/characters/xuanling/combo/fox.png"),preload("res://assets/characters/xuanling/combo/fox_left.png")],
+}
+var using_sheet:=false
+var custom_texture := AtlasTexture.new()
 const PIVOT := Vector2(40,58)
 const Y_GROUND := 280
 var clip: StringName = &""
@@ -61,6 +73,7 @@ func _free(p: Fighter,dx: int) -> void:
 		_pose(&"idle",_next(&"idle"),true)
 
 func advance(p: Fighter) -> void:
+	using_sheet=false
 	facing = p.face
 	var dx := p.x-_last_x
 	_last_x = p.x
@@ -71,7 +84,26 @@ func advance(p: Fighter) -> void:
 		_landing = 0
 	match p.state:
 		State.ATTACK:
-			if p.move == 6 and p.y == 0 and p.age >= p.moves[6].start + p.moves[6].active:
+			if p.spirit and CHAIN.has(p.move):
+				clip = CHAIN[p.move]
+				animation = clip if facing>0 else StringName(String(clip)+"_left")
+				time = p.age-1
+				var peak := int(p.moves[p.move].start)-1
+				var key := 5 if p.move==2 else 4
+				if p.move==7 and p.y==0 and p.age>=18:
+					_pose(&"land",p.age-18)
+				else:
+					frame = roundi(float(time)*key/peak) if time<peak else key+roundi(float(time-peak)*(14-key)/(p.moves[p.move].end-1-peak))
+					frame = clampi(frame,0,14)
+					var layer: StringName = &"chase_body" if clip==&"chase" and p.age<=12 else clip
+					if p.move==5:
+						layer=&"seal"
+						frame=mini(6,time/2) if time<13 else (6+int(time/5)%3 if p.age<88 else mini(14,8+(p.age-88)/2))
+					using_sheet=true
+					custom_texture.atlas = SHEETS[layer][int(facing<0)]
+					custom_texture.region = Rect2(frame%5*80,frame/5*64,80,64)
+					custom_texture.filter_clip = true
+			elif p.move == 6 and p.y == 0 and p.age >= p.moves[6].start + p.moves[6].active:
 				_pose(&"land",6-_landing)
 				_landing = maxi(0,_landing-1)
 			else:
@@ -96,7 +128,21 @@ func advance(p: Fighter) -> void:
 	_last_lock = p.lock
 
 func texture() -> Texture2D:
+	if using_sheet:
+		return custom_texture
 	return FRAMES.get_frame_texture(animation,frame)
+
+static func pose_x(p:Fighter) -> int:
+	var origin:=display_x(p.x)
+	if p.state!=State.ATTACK or not p.spirit or p.move not in [1,2,7]: return origin
+	var spec:Dictionary=p.moves[p.move]
+	var wind:=clampf((p.age-1.0)/(spec.start-1),0,1)
+	var recovery:=clampf((p.age-spec.start-spec.active+1.0)/6.0,0,1)
+	var reach:=16 if p.move==1 else (32 if p.move==2 else 11)
+	var limit:=maxi(0,(p.aim_x-p.x)*p.face-(30 if p.move==1 else 24))
+	var start:=mini(16,maxi(0,limit-6)) if p.move==2 else 0
+	var shift:=lerpf(start,mini(reach,limit),smoothstep(0,1,wind))
+	return display_x(p.x+p.face*roundi(shift*(1-smoothstep(0,1,recovery))))
 
 static func display_x(x: int) -> int:
 	# Reserve a 2-pixel camera-shake margin. This offset is purely visual.

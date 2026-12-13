@@ -10,8 +10,8 @@ const COLORS = Hud.COLORS
 const INK = Hud.INK
 const PAPER = Hud.PAPER
 const ICON = preload("res://assets/arena/hitbox_2d.svg")
-const ACTIONS := ["MOVE","JUMP","DASH","HIT","GUARD","SKILL"]
-const PAD := [["←","→"],["A"],["B"],["X"],["LB"],["RB"]]
+const ACTIONS := ["MOVE","JUMP","DASH","HIT","GUARD","SKILL","远攻"]
+const PAD := [["←","→"],["A"],["B"],["X"],["LB"],["RB"],["Y"]]
 var hud
 var page := "main"
 var _main: VBoxContainer
@@ -97,17 +97,17 @@ func _draw() -> void:
 
 func _draw_controls() -> void:
 	draw_rect(Rect2(73, 64, 494, 146), INK)
-	for j in 6:
-		_text(ACTIONS[j], 118 + j * 72, 84, 11, PAPER, 72)
+	for j in 7:
+		_text(ACTIONS[j], 118 + j * 62, 84, 11, PAPER, 62)
 	for i in 2:
 		_text("P1" if i == 0 else "P2", 86, 105 + 22 * i, 11, COLORS[i])
 		var keys: Array = hud.keys[i]
-		for j in 6:
+		for j in 7:
 			var shown := [keys[j + 1]] if j else [keys[0], keys[1]]
-			_keys(154 + j * 72, 92 + 22 * i, shown, COLORS[i])
+			_keys(149 + j * 62, 92 + 22 * i, shown, COLORS[i])
 	_text("PAD", 80, 149, 10, Color(PAPER, 0.8))
-	for j in 6:
-		_keys(154 + j * 72, 136, PAD[j], PAPER)
+	for j in 7:
+		_keys(149 + j * 62, 136, PAD[j], PAPER)
 	var footer := "F1 BOXES    F2 FX %s    ESC / START  BACK" % ("LOW" if hud.reduced else "FULL")
 	var width := ThemeDB.fallback_font.get_string_size(footer, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	draw_texture(ICON, Vector2(320 - width * 0.5 - 20, 165))

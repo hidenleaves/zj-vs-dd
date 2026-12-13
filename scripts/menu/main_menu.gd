@@ -34,9 +34,9 @@ const MODES := [
 		"id": "online",
 		"title": "联网模式",
 		"english": "NETWORK",
-		"meta": "联机 · 规划中",
-		"description": "房间、延迟显示与回滚同步架构预留。首版不会把普通同步误称为稳定联网。",
-		"action": "查看联网计划",
+		"meta": "双人直连 · 创建或加入房间",
+		"description": "使用房主 IP 直连。各自选角，双方准备后开始对战。",
+		"action": "进入联机大厅",
 	},
 	{
 		"id": "training",
@@ -80,6 +80,7 @@ const BINDING_ROWS := [
 	{"section": "PLAYER 1", "action": &"p1_guard", "label": "防御"},
 	{"section": "PLAYER 1", "action": &"p1_dash", "label": "冲刺"},
 	{"section": "PLAYER 1", "action": &"p1_skill", "label": "技能"},
+	{"section": "PLAYER 1", "action": &"p1_ranged", "label": "远攻"},
 	{"section": "PLAYER 2", "action": &"p2_left", "label": "左移"},
 	{"section": "PLAYER 2", "action": &"p2_right", "label": "右移"},
 	{"section": "PLAYER 2", "action": &"p2_jump", "label": "跳跃"},
@@ -87,6 +88,7 @@ const BINDING_ROWS := [
 	{"section": "PLAYER 2", "action": &"p2_guard", "label": "防御"},
 	{"section": "PLAYER 2", "action": &"p2_dash", "label": "冲刺"},
 	{"section": "PLAYER 2", "action": &"p2_skill", "label": "技能"},
+	{"section": "PLAYER 2", "action": &"p2_ranged", "label": "远攻"},
 ]
 
 var _font: SystemFont
@@ -178,7 +180,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _focus_default() -> void:
-	_carousel.grab_focus()
+	if is_inside_tree(): _carousel.grab_focus()
 
 
 func _on_mode_changed(index: int) -> void:
@@ -209,7 +211,9 @@ func _on_mode_activated(index: int) -> void:
 		"training":
 			_show_toast("训练场已登记，将在战斗灰盒阶段接入判定框与帧数显示")
 		"online":
-			_show_toast("联网协议处于规划阶段，当前不会连接外部服务器")
+			GameInput.shake = _settings.shake_enabled
+			GameInput.flash = _settings.flash_enabled
+			get_tree().change_scene_to_file(NetDuel.LOBBY)
 		"challenge":
 			_show_toast("挑战模式入口已预留，连续战斗规则尚未接入")
 		"adventure":

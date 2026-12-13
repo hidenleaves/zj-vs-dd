@@ -1,0 +1,141 @@
+extends RefCounted
+
+const Motion = preload("res://scripts/presentation/xuanling_motion.gd")
+const BOT = preload("res://assets/arena/robot.webp")
+const MISS := Vector2i(-1000,-1000)
+static var masks := {}
+
+# All coordinates are relative to the floor. Cache the atlas, never a mutable region.
+static func mask(tex: Texture2D) -> BitMap:
+	if not masks.has(tex):
+		var bits := BitMap.new()
+		bits.create_from_image_alpha(tex.get_image(),0.1)
+		masks[tex] = bits
+	return masks[tex]
+
+const POUNCE = preload("res://assets/characters/xuanling/pounce.png")
+const BREATH = preload("res://assets/vfx/pixelfx/breath.png")
+static var flame_image:Image
+
+static func fox_rect(x:int,t:int) -> Rect2i:
+	var u:=clampf((t-11)/11.0,0,1)
+	var point:=Vector2(x,18-102*(1-pow(1-u,2)))
+	var extent:=Vector2(64,80)*(0.74+0.56*smoothstep(0,0.56,u))
+	return Rect2i((point-extent/2).round(),extent.round())
+
+static func pounce_region(t:int) -> Rect2i:
+	var f:=clampi(t-12,0,11)
+	return Rect2i(f%4*64,f/4*80,64,80)
+
+static func fox_region(t:int) -> Rect2i:
+	var f:=clampi(t-9,0,14)
+	return Rect2i(f%5*80+24,f/5*64+33,32,26)
+
+static func mouth(p) -> Vector2i:
+	return Vector2i(Motion.display_x(p.x)+19*p.face,p.y-39)
+
+static func fire_scale(p) -> Vector2:
+	var start:int=p.moves[5].start
+	var stop:int=start+p.moves[5].active
+	var k:float=(0.3+0.7*smoothstep(start-1,start+7,p.age))*(1-smoothstep(stop-1,stop+7,p.age))
+	return Vector2(1.5*k*p.face,0.98*sqrt(k))
+
+static func fire_region(p) -> Rect2i:
+	var f:=clampi((int(p.age)-int(p.moves[5].start))/2,0,43)
+	return Rect2i(f%4*160,f/4*116,160,116)
+
+static func flame_test(p) -> Callable:
+	if flame_image==null: flame_image=BREATH.get_image()
+	var origin:=Vector2(mouth(p))
+	var scale:=fire_scale(p)
+	var region:=fire_region(p)
+	return func(pt:Vector2i):
+		var local:=(Vector2(pt)+Vector2(0.5,0.5)-origin)/scale
+		if local.x<0: return false
+		var uv:=region.position+Vector2i(12,72)+Vector2i(local.floor())
+		if not region.has_point(uv): return false
+		# Restrict the damaging volume to opaque hot pixels, excluding smoke and glow.
+		var color:=flame_image.get_pixelv(uv)
+		if color.a<=0.86 or color.r<=0.78 or color.g<=0.22 or color.r<color.b: return false
+		# Isolated embers outside the stream do not count.
+		if uv.y<=region.position.y or uv.y>=region.end.y-1: return false
+		return flame_image.get_pixel(uv.x,uv.y-1).a>0.8 and flame_image.get_pixel(uv.x,uv.y+1).a>0.8
+
+static func robot_frame(p,tick:int) -> int:
+	if p.state in [p.State.GUARD,p.State.BLOCK,p.State.KO]: return 42
+	if p.state==p.State.ATTACK: return 2 if p.strike().has_area() else 7
+	if p.y<0: return 45 if p.vy<0 else 48
+	return (tick/4)%10 if p.moving else 30+(tick/10)%4
+
+static func lean(p) -> float:
+	if p.state==p.State.ATTACK:
+		return -0.18 if p.age<p.moves[p.move].start else (0.28 if p.strike().has_area() else 0.06)
+	return -0.32 if p.state==p.State.STUN else 0.0
+
+static func body(p,m,tick:int) -> Callable:
+	if m!=null:
+		var tex:AtlasTexture=m.texture()
+		var bits:=mask(tex.atlas)
+		var region:=Rect2i(tex.region)
+		var offset:=Vector2i(Motion.pose_x(p)-40,p.y-58)
+		return func(pt:Vector2i):
+			var uv:=pt-offset+region.position
+			return region.has_point(uv) and bits.get_bitv(uv)
+	var bits:=mask(BOT)
+	var f:=robot_frame(p,tick)
+	var base:=Vector2i(f%8*64,f/8*64)
+	var angle:float=-lean(p)*p.face
+	var origin:=Vector2(p.x,p.y)
+	var flip:=Vector2(p.face,1)
+	return func(pt:Vector2i):
+		var uv:=Vector2i(((Vector2(pt)+Vector2(0.5,0.5)-origin).rotated(angle)*flip).floor())+Vector2i(32,61)
+		return uv.x>=0 and uv.y>=0 and uv.x<64 and uv.y<64 and bits.get_bitv(base+uv)
+
+static func contact(a,b,ma,mb,tick:int,area:Rect2i) -> Vector2i:
+	var target:=body(b,mb,tick)
+	var attack:Callable
+	if a.spirit and a.move==3:
+		var rect:=fox_rect(a.summon_x,a.age)
+		var region:=pounce_region(a.age)
+		var bits:=mask(POUNCE)
+		area=area.intersection(rect)
+		attack=func(pt:Vector2i):
+			var uv:=Vector2i((Vector2(pt-rect.position)+Vector2(0.5,0.5))*Vector2(region.size)/Vector2(rect.size))
+			return bits.get_bitv(region.position+uv)
+	elif a.spirit and a.move==5:
+		attack=flame_test(a)
+	elif a.spirit and a.move==8:
+		var mouth:int=Motion.display_x(a.x)+14*a.face
+		attack=func(pt:Vector2i): return (pt.x-mouth)*a.face>=0 and absf(pt.y+46.5)<=3
+	elif a.move in [4,5]:
+		var u:=clampf((a.age-a.moves[a.move].start+3.0)/6,0,1)
+		var tip:=Vector2(a.x,a.y-31)+Vector2(a.face*a.moves[a.move].reach*(0.56+0.43*u),-3*u)
+		var start:=Vector2(a.x+a.face*(5+u*9),a.y-31)
+		var axis:=(tip-start).orthogonal().normalized()*2.5
+		var mid:=start.lerp(tip,0.73)
+		var poly:=PackedVector2Array([start,mid+axis,tip,mid-axis])
+		attack=func(pt:Vector2i): return Geometry2D.is_point_in_polygon(Vector2(pt)+Vector2(0.5,0.5),poly)
+	elif ma!=null:
+		attack=body(a,ma,tick)
+		area=area.intersection(Rect2i(Motion.pose_x(a) if a.face>0 else Motion.pose_x(a)-40,a.y-58,40,64))
+	else:
+		var angle:float=-lean(a)*a.face
+		var hand:=robot_hand(a)
+		attack=func(pt:Vector2i):
+			var local:=(Vector2(pt)+Vector2(0.5,0.5)-Vector2(a.x,a.y)).rotated(angle)*Vector2(a.face,1)
+			return Rect2(hand-Vector2(6,6),Vector2(13,12)).has_point(local) or (a.move in [3,6] and Rect2(hand+Vector2(-3,4),Vector2(14,9)).has_point(local))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var pt:=Vector2i(x,y)
+			if attack.call(pt) and target.call(pt): return pt
+	return MISS
+
+static func robot_hand(p) -> Vector2:
+	var spec:Dictionary=p.moves[p.move]
+	var wind:=clampf(float(p.age)/spec.start,0,1)
+	var release:=clampf(float(p.age-spec.start+2)/2.0,0,1)
+	var recover:=clampf(float(p.age-spec.start-spec.active)/8.0,0,1)
+	var u:=release*(1-recover)
+	var h:=lerpf(-25.0,[-25,-38,-23,-47,-28,-34,-9][p.move],u)
+	var reach:=minf(spec.reach-5,68)-absf(h)*0.22
+	return Vector2(lerpf(13.0-18*wind,reach,u),h)

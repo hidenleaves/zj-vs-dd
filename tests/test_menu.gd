@@ -111,7 +111,7 @@ func _run() -> void:
 			menu.call("_open_settings", "controls")
 			await process_frame
 			var binding_buttons := menu.get("_binding_buttons") as Dictionary
-			_check(binding_buttons.size() == 14, "fourteen gameplay bindings are exposed")
+			_check(binding_buttons.size() == 16, "sixteen gameplay bindings are exposed")
 			menu.call("_close_settings")
 
 		viewport.queue_free()

@@ -11,7 +11,7 @@
 - 原始上游声明：[NOTICE.md](third_party/anormal/NOTICE.md)。
 - 使用文件：原仓库 `docs/assets/dimensional_slash.gif` 与 `docs/assets/black_hole.gif`，转换为本仓库 `assets/vfx/*_sheet.png`。
 - 转换：将透明 GIF 拆成 PNG 图集；去除精确4倍像素放大；保留每帧40ms的原始时序，不使用尾部空白格。次元斩35帧，黑洞46帧，每帧128×128。
-- 使用范围：只作特效预览，不承担攻击或伤害判定。
+- 使用范围：用于预览与原型对战中的命中火花、通灵法阵，伤害判定由战斗逻辑另行计算。
 
 上游声明包含 PixelFX / Sprite Fusion 的 MIT 版权与许可（Patch、Hugo Duprez）。已随素材保留。分发时不要删掉这些许可文件。
 
@@ -26,12 +26,12 @@
 - 注意：这是单帧静态占位，不是战斗角色动作集；未复制示例的音频或字体，不能把示例全部内容都视为CC0。
 - 原示例代码 MIT 文本另存 [DEMO-CODE-LICENSE](third_party/kenney/DEMO-CODE-LICENSE)，这里只保留来源上下文，不表示角色图片受该代码许可替代。
 
-## 3. PixelFX 核查与排除项
+## 3. PixelFX 战斗特效
 
 - 来源：<https://github.com/patch-gg/pixelfx>。
 - 核查提交：`5294518ce7c72e48b6100a744596e0acf57f2826`。
 - 其代码/效果许可为 MIT，但 `gallery/fonts/PatchPixel-Regular.woff2` 属单独版权，不在 MIT 范围。
-- 当前没有直接复制 PixelFX 的程序或字体；其上游贡献通过 Anormal 的原始 NOTICE 保留。
+- 玄铃使用 lightning-strike、portal、rune-circle、uppercut、thrust、fire/fire-breath、hit-spark 的离线渲染帧。保留 third_party/pixelfx/LICENSE 和 NOTICE.md。未使用 PatchPixel 字体。
 - UI 使用 Windows 系统字体查询，不在仓库中打包 Microsoft 或 PatchPixel 字体。
 
 所有实际纳入资产的文件哈希、图集切分、帧数、来源链接和检查记录见 [assets/manifest.json](assets/manifest.json)。

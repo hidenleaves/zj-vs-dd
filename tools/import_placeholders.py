@@ -59,7 +59,7 @@ def main():
         sprite_frames(f'assets/vfx/{target.name}', 128, 128, count, columns, 25,
                       label, False, vfx_target / f'{slug}.tres')
         manifest.append({
-            'id': slug, 'path': target.relative_to(project).as_posix(), 'role': 'preview-only-vfx',
+            'id': slug, 'path': target.relative_to(project).as_posix(), 'role': 'prototype-combat-and-preview-vfx',
             'source': {'kind': 'open-source', 'url': f'https://github.com/AlanUncommon/anormal-vfx-pix/blob/{vfx_commit}/docs/assets/{slug}.gif', 'commit': vfx_commit},
             'license': 'MIT', 'license_files': ['third_party/anormal/LICENSE', 'third_party/anormal/NOTICE.md'],
             'modifications': 'Transparent GIF expanded into PNG sheet; exact 4x pixel enlargement removed using nearest sampling; original 40 ms timing retained.',

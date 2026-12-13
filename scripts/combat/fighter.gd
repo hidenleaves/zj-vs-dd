@@ -8,9 +8,19 @@ var fallen := false
 var air_used := false
 var juggled := false
 
-func select(id: int) -> void:
+var spirit := false
+var confirmed := false
+var aim_x := 0
+var aim_y := 0
+var summon_x := 0
+var tracking := false
+var kick_origin := 0
+var summon_age := 0
+
+func select(id: int, use_spirit := false) -> void:
 	kind = id
-	moves = Moves.profile(id)
+	spirit = use_spirit and id == 0
+	moves = Moves.profile(id,spirit)
 
 var state := State.FREE
 var face := 1
@@ -22,6 +32,7 @@ var lock := 0
 var recoil := 0
 var hits := 0
 var last_hit := 0
+var dealt := 0
 var contact := false
 var command := 0
 var ttl := 0
@@ -30,13 +41,32 @@ func buffer(input: Dictionary) -> void:
 	if input.get("skill", false) or input.get("attack", false):
 		command = 5 if input.get("ultimate",false) else 4 if input.get("skill", false) else 1
 		ttl = 7
+		if command==1 and state==State.ATTACK and moves[move].link:
+			var window: int = moves[move].start + moves[move].active
+			if spirit and move in [2,3]:
+				window = 14 if move==2 else 17
+			ttl = maxi(ttl,window-age+1)
+	elif spirit and input.get("ranged",false):
+		command = 8
+		ttl = 7
 
 func begin(id: int) -> void:
 	state = State.ATTACK
 	move = id
+	var connected := confirmed
+	confirmed = false
+	if spirit and id==3:
+		summon_x = aim_x if absi(aim_x-x)<=150 and (aim_x-x)*face>=0 else clampi(x+face*106,32,608)
+	if spirit and id==7:
+		tracking = connected and aim_y<0
+		kick_origin = x
+		summon_age = age-1
+		if tracking:
+			face = 1 if aim_x>=x else -1
 	age = 1
 	contact = false
 	hits = 0
+	dealt = 0
 	last_hit = 0
 	ttl = 0
 	command = 0
@@ -62,12 +92,29 @@ func advance(input: Dictionary, toward: int) -> void:
 		var spec: Dictionary = moves[move]
 		if contact and hits < spec.get("hits",1) and age-last_hit >= spec.get("interval",1):
 			contact = false
+		if spirit and move==2 and confirmed and age>=8 and age<=13:
+			x = clampi(x-face*[5,9,13,13,9,5][age-8],32,608)
+		if spirit and move==7 and not tracking and age<=15:
+			var t := (age-1)/14.0
+			x = clampi(kick_origin+face*roundi(80*t*t*(3-2*t)),32,608)
+			y = -roundi(22.0*4*t*(1-t))
+			vy = 0
+		elif spirit and move==7 and age<=8:
+			var t := clampf((age-1)/6.0,0,1)
+			var ease := t*t*(3-2*t)
+			x = clampi(roundi(lerpf(kick_origin,aim_x-face*42,ease)),32,608)
+			y = mini(0,roundi(aim_y*ease))
+			vy = 0
 		if age > spec.end:
 			state = State.FREE
-		elif contact and spec.link and age >= spec.start + spec.active and age <= spec.start + 7:
+		elif spirit and move in [2,3]:
+			var earliest := 14 if move==2 else 17
+			if (confirmed or not contact) and command==1 and age>=earliest and age<=earliest+5:
+				begin(spec.link)
+		elif (not spirit or confirmed or not contact) and spec.link and age >= spec.start + spec.active and age <= spec.start + 7:
 			if command == 1:
 				begin(spec.link)
-			elif command == 4 and energy >= 50:
+			elif contact and command == 4 and energy >= 50:
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
 		var shift := clampi(recoil,-6,6)
@@ -87,7 +134,7 @@ func advance(input: Dictionary, toward: int) -> void:
 				state = State.GUARD
 			elif command == 5 and energy == 100:
 				begin(5)
-			elif command == 1 or (command == 4 and energy >= 50):
+			elif (spirit and command==8) or command == 1 or (command == 4 and energy >= 50):
 				begin(command)
 		elif command == 1 and not air_used:
 			begin(6)
@@ -111,6 +158,12 @@ func strike() -> Rect2i:
 	var spec: Dictionary = moves[move]
 	if age < spec.start or age >= spec.start + spec.active:
 		return Rect2i()
+	if spirit and move==3:
+		return Rect2i(summon_x-42,-132,84,132)
+	if spirit and move==5:
+		return Rect2i(x if face>0 else x-spec.reach,-108,spec.reach,108)
+	if spirit and move==8:
+		return Rect2i(x+14 if face>0 else x-spec.reach,-51,spec.reach-14,10)
 	return Rect2i(x if face > 0 else x-spec.reach, y-49, spec.reach, 64 if move == 6 else 37)
 
 func receive(spec: Dictionary, side: int, blocked: bool) -> void:

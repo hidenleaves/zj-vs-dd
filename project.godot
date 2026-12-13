@@ -17,6 +17,7 @@ window/stretch/scale_mode="integer"
 [autoload]
 
 GameInput="*res://scripts/autoload/game_input.gd"
+NetDuel="*res://scripts/autoload/net_duel.gd"
 
 [physics]
 common/physics_ticks_per_second=60

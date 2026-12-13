@@ -1,0 +1,69 @@
+{
+  "source": "项目玄铃定稿与自编像素骨架。使用范围沿用上级 provenance.json。",
+  "record": "docs/玄铃连击.md",
+  "prompts": "docs/玄铃招式提示词.md",
+  "cell": [
+    80,
+    64
+  ],
+  "columns": 5,
+  "frames": 15,
+  "assets": [
+    {
+      "file": "beam.png",
+      "sha256": "246F792C6A10D1BA9C0D3506A1766EE0B0C817C05ECC266C81042DDADDD30126"
+    },
+    {
+      "file": "beam_left.png",
+      "sha256": "4836A09FFF178C47F25C00AEACC367288A38BE4775331833DA8EDC4418C58F93"
+    },
+    {
+      "file": "chase.png",
+      "sha256": "7CAFA479C7A8C1F6DAC056D54C2D36738C82CF3AA93742EB819EC4FB9C8BD0DD"
+    },
+    {
+      "file": "chase_body.png",
+      "sha256": "A81A3AB4F5C3A6961DB72404BFFC853D9902C7E384B70D0BCCD914F4DD7C0743"
+    },
+    {
+      "file": "chase_body_left.png",
+      "sha256": "D771B27672A4ED7941A5AB8BDF9B87289C60AD0A60F13CE0F6A38E87C3DB2413"
+    },
+    {
+      "file": "chase_left.png",
+      "sha256": "AABE9B668C1236D2120CE80F704F35CCD6CEFA62D53644F79ACC914DA8E96597"
+    },
+    {
+      "file": "fox.png",
+      "sha256": "556D17634856FD6DEA66A075187141743ABC0EAC348A959843E48DB70C1635AB"
+    },
+    {
+      "file": "fox_left.png",
+      "sha256": "C5D3A44544B5276514C157EE0996194DA2EB0FF2140C521F3C4E8B02DC441AA1"
+    },
+    {
+      "file": "seal.png",
+      "sha256": "159817771ABB3369B2186EBDD1EB0E52D2BD6E03A8D335AF822072E587C9F2E0"
+    },
+    {
+      "file": "seal_left.png",
+      "sha256": "82355543B24A5EF190AFF8A314F6D1955FE411F97C6CDE435E877FB84CF90AA2"
+    },
+    {
+      "file": "straight.png",
+      "sha256": "31D82A850FB07F32B48B1B6FBF00C803E2143C31E31E71FDCB5684CF3BF5A4B9"
+    },
+    {
+      "file": "straight_left.png",
+      "sha256": "3FDFF5E326020FD3F328011F160156E27B400B987C4D1032A1F429560CCFA113"
+    },
+    {
+      "file": "upper.png",
+      "sha256": "CBCA0275E9CC510A9FF9ACF93C4E27ED37385FD0991B52CFE3279A1E949C9E4B"
+    },
+    {
+      "file": "upper_left.png",
+      "sha256": "B8D7C7DFA2AD083771975C6F9C375454B6E30FCE6E15032318FD35CF316658D7"
+    }
+  ]
+}

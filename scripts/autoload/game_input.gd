@@ -11,6 +11,7 @@ const REBINDABLE_ACTIONS: Array[StringName] = [
 	&"p1_guard",
 	&"p1_dash",
 	&"p1_skill",
+	&"p1_ranged",
 	&"p2_left",
 	&"p2_right",
 	&"p2_jump",
@@ -18,6 +19,7 @@ const REBINDABLE_ACTIONS: Array[StringName] = [
 	&"p2_guard",
 	&"p2_dash",
 	&"p2_skill",
+	&"p2_ranged",
 ]
 
 const ACTION_LABELS := {
@@ -28,6 +30,7 @@ const ACTION_LABELS := {
 	&"p1_guard": "P1 防御",
 	&"p1_dash": "P1 冲刺",
 	&"p1_skill": "P1 技能",
+	&"p1_ranged": "P1 远攻",
 	&"p2_left": "P2 左移",
 	&"p2_right": "P2 右移",
 	&"p2_jump": "P2 跳跃",
@@ -35,6 +38,7 @@ const ACTION_LABELS := {
 	&"p2_guard": "P2 防御",
 	&"p2_dash": "P2 冲刺",
 	&"p2_skill": "P2 技能",
+	&"p2_ranged": "P2 远攻",
 }
 
 
@@ -130,6 +134,8 @@ func _default_key(action: StringName) -> Key:
 			return KEY_K
 		&"p1_dash":
 			return KEY_F
+		&"p1_ranged":
+			return KEY_U
 		&"p1_skill":
 			return KEY_L
 		&"p2_left":
@@ -144,6 +150,8 @@ func _default_key(action: StringName) -> Key:
 			return KEY_PERIOD
 		&"p2_dash":
 			return KEY_SLASH
+		&"p2_ranged":
+			return KEY_APOSTROPHE
 		&"p2_skill":
 			return KEY_SEMICOLON
 		_:
@@ -171,6 +179,8 @@ func _default_gamepad_event(action: StringName) -> InputEvent:
 			button_index = JOY_BUTTON_B
 		&"p1_skill", &"p2_skill":
 			button_index = JOY_BUTTON_RIGHT_SHOULDER
+		&"p1_ranged", &"p2_ranged":
+			button_index = JOY_BUTTON_Y
 	if button_index < 0:
 		return null
 	var button := InputEventJoypadButton.new()
@@ -348,7 +358,7 @@ func _joy_axis_label(event: InputEventJoypadMotion) -> String:
 
 
 func _key_label(keycode: Key) -> String:
-	var short := {KEY_LEFT:"←",KEY_RIGHT:"→",KEY_UP:"↑",KEY_DOWN:"↓",KEY_COMMA:",",KEY_PERIOD:".",KEY_SLASH:"/",KEY_SEMICOLON:";",KEY_SPACE:"SP",KEY_SHIFT:"⇧",KEY_CTRL:"CT",KEY_ENTER:"↵"}
+	var short := {KEY_LEFT:"←",KEY_RIGHT:"→",KEY_UP:"↑",KEY_DOWN:"↓",KEY_COMMA:",",KEY_PERIOD:".",KEY_SLASH:"/",KEY_APOSTROPHE:"'",KEY_SEMICOLON:";",KEY_SPACE:"SP",KEY_SHIFT:"⇧",KEY_CTRL:"CT",KEY_ENTER:"↵"}
 	if short.has(keycode):
 		return short[keycode]
 	if DisplayServer.get_name() == "headless":

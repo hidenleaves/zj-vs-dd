@@ -46,14 +46,18 @@ func _compare(bare, cmds: Array) -> void:
 			check(poses[i]==[v.animation,v.frame,v.time],"pose advanced during freeze")
 		if p.state==State.ATTACK:
 			if p.move!=6 or p.y<0:
-				check(v.clip==Motion.MOVES[p.move] and v.time==p.age-1,"attack sync")
+				var expected = Motion.CHAIN[p.move] if Motion.CHAIN.has(p.move) else Motion.MOVES[p.move]
+				check(v.clip==expected and v.time==p.age-1,"attack sync")
 		var face: int = p.direction if p.state==State.DASH else p.face
 		check(String(v.animation).ends_with("_left")==bool(face<0),"wrong direction")
 		check(v.texture().get_size()==Vector2(80,64),"texture not cropped")
 
 func _reset() -> Duel:
 	arena._restart()
-	return Duel.new()
+	var sim := Duel.new()
+	for fighter in sim.players:
+		fighter.select(0,true)
+	return sim
 
 func _exercise_match() -> void:
 	var bare := _reset()
@@ -87,13 +91,13 @@ func _exercise_match() -> void:
 		d.players[0].energy=100
 	var accents: Array = []
 	var last_hits := 0
-	for i in 118:
+	for i in 135:
 		_compare(bare,[{skill=i==0,ultimate=i==0},{}])
 		var p = arena.players[0]
 		if p.hits>last_hits:
-			accents.append([p.age,arena.costumes[0].frame])
+			accents.append(p.age)
 			last_hits=p.hits
-	check(accents==[[13,7],[16,10]],"ultimate accents %s"%str(accents))
+	check(accents==[16,25,34,43,52,61,70,79],"ultimate accents %s"%str(accents))
 	check(arena.players[1].health==68 and arena.players[1].state==State.FREE,"ultimate recovery")
 	bare = _reset()
 	for d in [bare,arena.duel]:
@@ -101,7 +105,7 @@ func _exercise_match() -> void:
 		d.players[1].x=210
 	for i in 82:
 		_compare(bare,[{attack=i in [0,9,21]},{}])
-	check(arena.players[1].health==74,"three-strike link")
+	check(arena.players[1].health==82,"three-strike link")
 	bare = _reset()
 	for d in [bare,arena.duel]:
 		d.players[0].x=160
@@ -117,7 +121,7 @@ func _exercise_match() -> void:
 	arena._physics_process(0.0)
 	check(arena.duel.tick==0 and arena.costumes[0].time==before_pause and before_pause==0,"pause")
 	arena._close_menu()
-	for name in [&"idle",&"run",&"dash",&"jump_rise",&"jump_fall",&"land",&"air_kick",&"attack_1",&"attack_2",&"attack_3",&"guard",&"hurt",&"cast",&"down",&"rise",&"ultimate"]:
+	for name in [&"idle",&"run",&"dash",&"jump_rise",&"jump_fall",&"land",&"air_kick",&"straight",&"upper",&"seal",&"guard",&"hurt",&"cast",&"down",&"rise",&"ultimate"]:
 		check(touched.has(name),"missing gameplay pose "+String(name))
 
 func _all_poses() -> void:
