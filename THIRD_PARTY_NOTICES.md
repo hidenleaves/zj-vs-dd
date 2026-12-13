@@ -55,4 +55,4 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 
 ## 普通鸣人及技能素材
 
-角色动作和技能图来自用户提供的本地素材包，来源与帧号见 [素材说明](assets/characters/naruto/README.md)。未核实公开再分发许可，项目代码许可不涵盖这些素材。
+角色动作、技能图和 `DefineSprite_305` 飞镖帧来自用户提供的本地素材包，来源与帧号见 [素材说明](assets/characters/naruto/README.md)。未核实公开再分发许可，项目代码许可不涵盖这些素材。

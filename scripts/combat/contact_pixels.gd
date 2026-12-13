@@ -14,6 +14,14 @@ static func mask(tex: Texture2D) -> BitMap:
 	return masks[tex]
 
 const RASEN = [preload("res://assets/characters/naruto/rasen_a.png"), preload("res://assets/characters/naruto/rasen_b.png")]
+const SHURIKEN = [
+	preload("res://assets/characters/naruto/shuriken/01.png"),
+	preload("res://assets/characters/naruto/shuriken/02.png"),
+	preload("res://assets/characters/naruto/shuriken/03.png"),
+	preload("res://assets/characters/naruto/shuriken/04.png"),
+	preload("res://assets/characters/naruto/shuriken/05.png"),
+	preload("res://assets/characters/naruto/shuriken/06.png"),
+]
 const WAVE=preload("res://assets/characters/naruto/wave.png")
 const POUNCE = preload("res://assets/characters/xuanling/pounce.png")
 const BREATH = preload("res://assets/vfx/pixelfx/breath.png")
@@ -110,6 +118,15 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 	elif a.spirit and a.move==8:
 		var mouth:int=Motion.display_x(a.x)+14*a.face
 		attack=func(pt:Vector2i): return (pt.x-mouth)*a.face>=0 and absf(pt.y+46.5)<=3
+	elif a.kind == 2 and a.move == 8:
+		var rect: Rect2i = a.strike()
+		var tex: Texture2D = SHURIKEN[(a.age - int(a.moves[a.move].start)) % SHURIKEN.size()]
+		var bits: BitMap = mask(tex)
+		attack=func(pt:Vector2i):
+			var uv:=Vector2i(
+				(Vector2(pt-rect.position)+Vector2(.5,.5))*Vector2(tex.get_width(),tex.get_height())/Vector2(rect.size)
+			)
+			return uv.x >= 0 and uv.y >= 0 and uv.x < tex.get_width() and uv.y < tex.get_height() and bits.get_bitv(uv)
 	elif a.kind==1 and a.move==5:
 		var rect:Rect2i=a.strike()
 		var bits:=mask(WAVE)

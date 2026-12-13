@@ -23,6 +23,8 @@ static func cpu(duel) -> Dictionary:
 			return {attack=true}
 		if me.state==me.State.FREE and abs(gap)>95 and abs(gap)<215 and beat==18:
 			return {ranged=true}
+	elif me.kind==2 and me.state==me.State.FREE and abs(gap)>105 and abs(gap)<360 and beat==18:
+		return {ranged=true}
 	if abs(gap)>me.moves[1].reach+6:
 		return {axis=signi(gap),burst=abs(gap)>150 and beat==12}
 	if beat>=64:

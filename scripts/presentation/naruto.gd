@@ -27,6 +27,14 @@ func _skill_frame(p: Fighter) -> int:
 	if t < 11: return 97
 	return 98
 
+func _ranged_frame(p: Fighter) -> int:
+	var spec: Dictionary = p.moves[p.move]
+	if p.age < spec.start:
+		return 3 if p.age < 3 else 5
+	if p.age < spec.start + 5:
+		return 5
+	return 11
+
 var previous_lock := 0
 
 func advance(p: Fighter) -> void:
@@ -49,6 +57,8 @@ func advance(p: Fighter) -> void:
 		next = &"run"
 	elif p.state == State.ATTACK and p.move in [4,5]:
 		next = &"skill"
+	elif p.state == State.ATTACK and p.move == 8:
+		next = &"ranged"
 	elapsed = elapsed + 1 if animation == next else 0
 	animation = next
 	time = p.age if p.state == State.ATTACK else elapsed
@@ -66,6 +76,7 @@ func advance(p: Fighter) -> void:
 		&"idle": frame = _idle_frame()
 		&"run": frame = 16 + (elapsed / 2) % 16
 		&"skill": frame = _skill_frame(p)
+		&"ranged": frame = _ranged_frame(p)
 		_:
 			frame = 3
 			if p.state == State.ATTACK:
@@ -73,7 +84,7 @@ func advance(p: Fighter) -> void:
 				if d >= 0: frame = 11 if d > 8 else [0,5,6,7,8,9,4][p.move]
 			elif p.state == State.FREE and p.vy < 0:
 				frame = 4
-	using_sheet = animation != &"pose"
+	using_sheet = animation != &"pose" and animation != &"ranged"
 	custom_texture.atlas = (MOTION if using_sheet else ART)[int(facing < 0)]
 	custom_texture.region = Rect2(frame%8*240,frame/8*112,240,112) if using_sheet else Rect2(frame%4*80,frame/4*64,80,64)
 	custom_texture.filter_clip = true

@@ -57,7 +57,8 @@ func advance(inputs: Array) -> void:
 			var guard:bool= not a.moves[a.move].get("pierce",false) and b.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and b.face == -a.face
 			impacts.append({source=i, pos=point, blocked=guard,
 				continued=b.state==Fighter.State.STUN,
-				spec=a.moves[a.move], side=a.face, move=a.move, spirit=a.spirit, boxer=a.kind==1})
+				spec=a.moves[a.move], side=a.face, move=a.move, spirit=a.spirit,
+				boxer=a.kind==1, shuriken=a.kind==2 and a.move==8})
 	for event in impacts:
 		var a: Fighter = players[event.source]
 		a.contact = true

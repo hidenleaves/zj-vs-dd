@@ -46,7 +46,7 @@ func buffer(input: Dictionary) -> void:
 			if spirit and move in [2,3]:
 				window = 14 if move==2 else 17
 			ttl = maxi(ttl,window-age+1)
-	elif spirit and input.get("ranged",false):
+	elif (spirit or kind == 2) and input.get("ranged",false):
 		command = 8
 		ttl = 7
 
@@ -145,7 +145,7 @@ func advance(input: Dictionary, toward: int) -> void:
 				state = State.GUARD
 			elif command == 5 and energy == 100:
 				begin(5)
-			elif (spirit and command==8) or command == 1 or (command == 4 and energy >= 50):
+			elif (command == 8 and (spirit or kind == 2)) or command == 1 or (command == 4 and energy >= 50):
 				begin(command)
 		elif command == 1 and not air_used:
 			begin(6)
@@ -170,6 +170,10 @@ func strike() -> Rect2i:
 	if age < spec.start or age >= spec.start + spec.active:
 		return Rect2i()
 	if spirit and move==4: return Rect2i()
+	if kind == 2 and move == 8:
+		if contact: return Rect2i()
+		var distance: int = 24 + (age - spec.start) * 16
+		return Rect2i(x + face * distance - 17, y - 47, 35, 20)
 	if kind == 2 and move == 5:
 		if contact: return Rect2i()
 		var distance: int = 40 + (age - spec.start) * 25

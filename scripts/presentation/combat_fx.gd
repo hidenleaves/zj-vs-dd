@@ -45,6 +45,25 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool) -> void:
 	var spec: Dictionary=p.moves[p.move]
 	var t: int=p.age-spec.start
 	if p.spirit and p.move==4: return
+	if p.kind == 2 and p.move == 8:
+		var face := float(p.face)
+		var hand := Vector2(p.x + face*24, 280 + p.y - 40)
+		if t < 0:
+			var charge := clampf((p.age-1)/maxf(spec.start-1,1),0,1)
+			var frame: Texture2D = Pixels.SHURIKEN[clampi(p.age-1,0,5)]
+			var size := Vector2(17,10)*(0.55+charge*0.45)
+			c.draw_texture_rect(frame,Rect2(hand-size/2,size),false)
+			c.draw_arc(hand,8+charge*7,-PI/2,TAU*charge-PI/2,18,Color(ICE,0.35+charge*0.55),1)
+			return
+		if p.strike().has_area() and not p.contact:
+			var dst := Rect2(p.strike())
+			dst.position.y += 280
+			var frame_index: int = (p.age-spec.start)%Pixels.SHURIKEN.size()
+			if not reduced:
+				streak(c,dst.get_center()-Vector2(face*25,0),dst.get_center(),2.0,Color(ICE,0.55))
+				streak(c,dst.get_center()-Vector2(face*12,-3),dst.get_center(),1.0,Color(WHITE,0.8))
+			c.draw_texture_rect(Pixels.SHURIKEN[frame_index],dst,false)
+		return
 	if p.kind==1 and p.move==5:
 		var origin:=Vector2(p.x+p.face*24,248)
 		if t<0:
@@ -149,6 +168,15 @@ static func impact(c: CanvasItem, event: Dictionary,age:int,reduced:bool) -> voi
 	if event.get("boxer",false) and not event.blocked:
 		var size:=0.49 if event.move==7 else 0.64
 		cell(c,SPARK,age,Vector2(136,80),Vector2(44,64),q,Vector2(side,1)*size,(0.6 if reduced else 0.93)*(1-u),-0.65*side if event.move in [2,3] else 0.0)
+		return
+	if event.get("shuriken",false) and not event.blocked:
+		var tex: Texture2D = Pixels.SHURIKEN[age%Pixels.SHURIKEN.size()]
+		var size := Vector2(35,20)*(0.8+age*0.07)
+		c.draw_set_transform(q, age*0.58*side, Vector2.ONE)
+		c.draw_texture_rect(tex,Rect2(-size/2,size),false,Color(1,1,1,1-u))
+		c.draw_set_transform(Vector2.ZERO)
+		if age<5:
+			c.draw_circle(q,7-age*1.2,Color(WHITE,0.85*(1-u)))
 		return
 	if event.spirit and not event.blocked and not reduced:
 		var factor:=0.52 if event.move==5 else (0.76 if event.move==1 else 1.0)

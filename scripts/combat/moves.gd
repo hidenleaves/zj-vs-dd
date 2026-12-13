@@ -23,6 +23,7 @@ static func profile(kind: int, spirit := false) -> Dictionary:
 		data[4]={start=11,active=1,end=23,damage=6,stun=13,push=9,reach=40,link=0,pause=2}
 	elif kind==2:
 		data[1].reach=52
+		data[8]={start=7,active=24,end=35,damage=8,stun=12,push=10,reach=392,link=0,pause=2}
 		data[5]={start=13,active=25,end=40,damage=32,knockdown=true,stun=26,push=64,reach=640,link=0,pause=7}
 	elif kind:
 		for id in data:
