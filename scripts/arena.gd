@@ -414,7 +414,10 @@ func _setup_audio() -> void:
 	count_1_sound.stream = COUNT_1
 	for player in [count_3_sound,count_2_sound,count_1_sound]:
 		player.max_polyphony = 1
-		player.volume_db = -5.0
+	# The supplied "three" is about 3.5 dB louder than "two" and "one".
+	count_3_sound.volume_db = -7.5
+	count_2_sound.volume_db = -4.0
+	count_1_sound.volume_db = -4.0
 	add_child(battle_music)
 	battle_bgm_stream = BATTLE_BGM.duplicate() as AudioStreamWAV
 	battle_bgm_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -439,7 +442,8 @@ func _start_round() -> void:
 	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
 	if local_match and (DisplayServer.get_name()!="headless" or force_intro_for_test):
 		intro_active = true
-		battle_intro.reduced = hud.reduced
+		battle_intro.shake_enabled = GameInput.shake and not hud.reduced
+		battle_intro.flash_enabled = GameInput.flash and not hud.reduced
 		battle_intro.start()
 		return
 	intro_active = false

@@ -30,7 +30,7 @@ func _initialize() -> void:
 	check(not Version.valid_manifest(wrong_hash),"reject invalid checksum")
 
 	var node=Version.new()
-	check(node.current_version()=="0.6.0","project advertises current client version")
+	check(node.current_version()=="0.7.0","project advertises current client version")
 	check(Version.MANIFEST_URL.contains("releases/latest/download/version.json"),"manifest URL uses latest release")
 	check(Version.RELEASE_PREFIX.contains("releases/latest/download/"),"update URL is pinned to project releases")
 	check(Version.WINDOWS_LAUNCHER=="启动游戏.cmd","Windows updater resumes through environment launcher")

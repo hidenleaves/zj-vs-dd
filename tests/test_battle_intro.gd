@@ -19,6 +19,22 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	check(Intro.CHAINS.get_size() == Vector2(264, 80), "two 264 x 40 chain rows")
+	check(Intro.LOCK.get_size() == Vector2(200, 140), "lock body matches display anchor")
+	check(Intro.SHACKLE.get_size() == Vector2(96, 56), "independent sliding shackle")
+	var chain := Intro.CHAINS.get_image()
+	for y in [20, 60]:
+		check(chain.get_pixel(0, y).a == 0, "transparent margin on each strip")
+		check(chain.get_pixel(132, y).a == 0, "open links show the stage")
+	for at in [0, 10, 25, 85, 145, 204, 215, 224]:
+		var left := Intro.chain_rect(0, at, Intro.SCREEN)
+		var right := Intro.chain_rect(1, at, Intro.SCREEN)
+		check(left.end.x + right.position.x == 640 and left.end.x < 320, "opposed chain tips at %d" % at)
+		if at == 0 or at == 224:
+			check(left.end.x <= 0 and right.position.x >= 640, "both chains clear the view at %d" % at)
+		elif at >= 25 and at <= 204:
+			check(left.end.x == 234 and right.position.x == 406, "both sockets engaged at %d" % at)
+			check(left.position.x <= 0 and right.end.x >= 640, "chains reach both edges at %d" % at)
 	check(Intro.digit_for_frame(24) == "", "countdown waits for shutters")
 	check(Intro.digit_for_frame(25) == "3", "countdown starts at three")
 	check(Intro.digit_for_frame(85) == "2", "countdown reaches two")
@@ -59,6 +75,11 @@ func run() -> void:
 	await process_frame
 	arena.set_physics_process(false)
 	check(arena.intro_active and arena.duel.tick == 0, "Arena waits behind locked intro")
+	arena.hud.reduced = true
+	arena._start_round()
+	check(not arena.battle_intro.shake_enabled and not arena.battle_intro.flash_enabled, "reduced effects")
+	arena.hud.reduced = false
+	arena._start_round()
 	check(not arena.battle_music.playing, "BGM waits for unlock")
 	check(
 		arena.count_3_sound.stream.resource_path.ends_with("count_3.wav"),
@@ -72,16 +93,24 @@ func run() -> void:
 		arena.count_1_sound.stream.resource_path.ends_with("count_1.wav"),
 		"Arena installs the one voice"
 	)
-	arena._physics_process(0)
-	check(arena.duel.tick == 0, "locked intro freezes battle simulation")
-	for frame in Intro.TOTAL_FRAMES + 1:
+	var voices := [arena.count_3_sound, arena.count_2_sound, arena.count_1_sound]
+	for voice in voices:
+		var clip := voice.stream as AudioStreamWAV
+		check(voice.bus == &"SFX", "countdown follows the effects slider")
+		check(clip.get_length() > 0.0 and clip.get_length() < 1.0, "cue fits one beat")
+		check(clip.loop_mode == AudioStreamWAV.LOOP_DISABLED, "cue plays once")
+	for frame in range(1, Intro.TOTAL_FRAMES + 1):
+		if frame in [25, 85, 145]:
+			var index := [25, 85, 145].find(frame)
+			check(not voices[index].playing, "cue waits for frame %d" % frame)
 		arena._physics_process(0)
-		if frame == 24:
+		if frame == 25:
 			check(arena.count_3_sound.playing, "three voice starts with the three")
-		elif frame == 84:
+		elif frame == 85:
 			check(arena.count_2_sound.playing, "two voice starts with the two")
-		elif frame == 144:
+		elif frame == 145:
 			check(arena.count_1_sound.playing, "one voice starts with the one")
+	check(arena.duel.tick == 0, "locked intro freezes battle simulation")
 	await process_frame
 	check(not arena.intro_active, "Arena releases locked intro")
 	check(arena.battle_music.playing, "battle music starts after unlock")
