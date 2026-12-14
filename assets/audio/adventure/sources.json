@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "status": "Local adventure development. Not in published 0.7.0.",
+  "music_source": {
+    "kind": "local AI generation through desktop game-assets-maker Pixel workflow",
+    "model": "Stable Audio 3 Medium",
+    "engine": "bundled ComfyUI 0.46.0 / GAM local sound workflow",
+    "seconds": 10,
+    "steps": 8,
+    "sampler": "lcm",
+    "bits_requested": 24,
+    "loop": true,
+    "normalize": true,
+    "finish": "Converted to 48 kHz stereo 16-bit PCM WAV; per-track gain to -23.0 LUFS; no lyrics or vocals requested."
+  },
+  "narration_source": {
+    "kind": "cloud TTS generated with user-provided Ark Agent Plan key",
+    "model": "doubao-seed-tts-2.0",
+    "resource_id": "seed-tts-2.0",
+    "endpoint": "https://openspeech.bytedance.com/api/v3/plan/tts/unidirectional",
+    "speaker": "zh_female_vv_uranus_bigtts",
+    "format_received": "MP3, 24 kHz",
+    "finish": "Decoded to 48 kHz stereo 16-bit PCM WAV; per-track gain to -20.0 LUFS."
+  },
+  "generation_attempt_note": "The same user key successfully generated all five 2K background images through API-key Seedream. Audio-generation Seedance was not used for the shipped music: legacy GAM used the wrong endpoint/model, and the Agent Plan endpoint rejected non-plan model IDs for this subscription. Final BGM was generated locally; only narration uses the cloud speech API.",
+  "files": [
+    {
+      "id": "liuhunjie",
+      "stage": "1 · 灵脉街口",
+      "background_asset": "assets/arena/adventure/backgrounds/liuhunjie_640x360.png",
+      "music": {
+        "asset": "assets/audio/adventure/music/street.wav",
+        "sha256": "447bfe39dfa9de25e21ef542cd0ec532476936763cf44a3b0fab2cd1e7a8d0d1",
+        "duration_seconds": 10.0,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -23.0,
+        "true_peak_dbfs": -10.8,
+        "loop_boundary_abs_diff": 3.0517578125e-05,
+        "seed": 8121,
+        "task_id": "30fd85e230034fb085c7461615fc0510",
+        "prompt": "@图片1 是一处温柔黄昏里的像素奇幻村镇街景。画面全程保持同一固定机位与完整构图，只允许灯笼暖光轻轻呼吸、云朵缓慢移动，不出现人物、动物、镜头切换或文字。为这个场景生成一段可循环的纯器乐游戏背景音乐：温暖、可爱、明亮、带有轻松冒险启程感的奇幻 RPG 小镇曲。约 112 BPM，大调，以木琴、拨弦、陶笛或轻竹笛的清晰旋律为主，搭配柔和合成器铺底、轻巧手鼓与沙锤；有规律的八拍旋律能顺畅回到开头。中频清晰，低音温和，音色圆润精致，不过分甜美也不过度电子。整段只有音乐，没有歌词、人声、旁白、语音、喊声、打击音效或环境噪音。"
+      },
+      "narration": {
+        "asset": "assets/audio/adventure/voice/street.wav",
+        "sha256": "5ba8b6cf1af68f0692cf02367270e255b0263ac1774577d60e3bced7e0a392d7",
+        "duration_seconds": 4.032,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -20.0,
+        "true_peak_dbfs": -6.7,
+        "text": "黄昏的灵脉街口，第一场试炼，开始了。",
+        "api_response_sha256": "c9f7221a7cc74fc93dc7a544c552259e9835956831f065a6b8bb8e1db3db0466"
+      }
+    },
+    {
+      "id": "zoulang",
+      "stage": "2 · 残像回廊",
+      "background_asset": "assets/arena/adventure/backgrounds/zoulang_640x360.png",
+      "music": {
+        "asset": "assets/audio/adventure/music/corridor.wav",
+        "sha256": "3ea89d812c655992d2bdedacf41d4014963a9dddc9ee4992dca3037da4fcb29f",
+        "duration_seconds": 10.0,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -23.0,
+        "true_peak_dbfs": -5.5,
+        "loop_boundary_abs_diff": 1.52587890625e-05,
+        "seed": 8122,
+        "task_id": "37718667f7ba4919b87fd86a6c3159b1",
+        "prompt": "Instrumental music loop for a quiet enchanted training corridor at blue-violet twilight. 104 BPM, D Dorian, mysterious but playful. Crisp guzheng and koto plucks trade a graceful syncopated motif with glassy celesta notes, airy flute-like synth pad floats underneath, soft woodblocks and restrained hand drum pulse keep momentum. Curious stealth-adventure feeling, elegant, weightless, never dark or frightening. Seamless ten second loop, circular phrasing with no final cadence. Pure instrumental music, no vocals, no choir words, no speech, no foley, no sound effects, clean stereo game mix."
+      },
+      "narration": {
+        "asset": "assets/audio/adventure/voice/corridor.wav",
+        "sha256": "7b0ae6dcde8d42d818bc5c86f01b27b7b30431a59bf4c72ae16a7753948b4e6b",
+        "duration_seconds": 4.632,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -20.0,
+        "true_peak_dbfs": -11.1,
+        "text": "残像回廊。看清对手的残影，找准破绽。",
+        "api_response_sha256": "bfc93b2d4b0a9fc2b00e6f07a8aac922b00f518fbdd611b893d5c19da152712e"
+      }
+    },
+    {
+      "id": "louding",
+      "stage": "3 · 月下楼台",
+      "background_asset": "assets/arena/adventure/backgrounds/louding_640x360.png",
+      "music": {
+        "asset": "assets/audio/adventure/music/rooftop.wav",
+        "sha256": "7e69d846f7fdbddaa3235e38871b6c72f68a05aed0086e14459b6a81941bedb2",
+        "duration_seconds": 10.0,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -23.0,
+        "true_peak_dbfs": -5.4,
+        "loop_boundary_abs_diff": 3.0517578125e-05,
+        "seed": 8123,
+        "task_id": "d0371fed7472467daba8c34dc26239a2",
+        "prompt": "Instrumental game music loop for an ancient rooftop under a huge full moon. 90 BPM, E minor pentatonic with a hopeful lift. Expressive guzheng and pipa plucked melody, breathy xiao flute replies, celesta chimes, warm low strings, soft distant frame drum. Mysterious, playful, serene, romantic fantasy adventure. Seamless ten second loop, circular rhythm returning to the first bar, no final cadence. Pure instrumental music only, no vocals, no lyrics, no effects, no ambience."
+      },
+      "narration": {
+        "asset": "assets/audio/adventure/voice/rooftop.wav",
+        "sha256": "34bf4d7a04e002fbfc2f546c23bb7e607395d25b186dcd21f416ea42b20671c4",
+        "duration_seconds": 4.848,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -20.0,
+        "true_peak_dbfs": -8.8,
+        "text": "月下楼台。今夜的晚风，也在等待胜者。",
+        "api_response_sha256": "b6249569ee5097a575e2c351a84a1fe2a11cd1dbe97945d117a4010e17fca0c5"
+      }
+    },
+    {
+      "id": "pubu",
+      "stage": "4 · 灵瀑祭坛",
+      "background_asset": "assets/arena/adventure/backgrounds/pubu_640x360.png",
+      "music": {
+        "asset": "assets/audio/adventure/music/altar.wav",
+        "sha256": "1b0d1052b09ad67466630ab148a9a34ff7a9e2656f5007ca4e257965a274b3d9",
+        "duration_seconds": 10.0,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -23.0,
+        "true_peak_dbfs": -10.1,
+        "loop_boundary_abs_diff": 0.0008087158203125,
+        "seed": 8124,
+        "task_id": "9087ecf2664e482cbf3655dbd43bc1d1",
+        "prompt": "Sacred instrumental adventure loop for a spirit waterfall sanctuary at twilight. 96 BPM, D Dorian, reverent and luminous. Soft ceremonial drums anchor flowing mallet arpeggios, bamboo flute carries a noble simple melody, stone chimes and glass bells shimmer like water, lush warm pads and low plucked bass. Mystical, gentle, cute and brave. Seamless ten second loop, no final cadence. Pure instrumental music only, no vocals, no lyrics, no sound effects, no ambience."
+      },
+      "narration": {
+        "asset": "assets/audio/adventure/voice/altar.wav",
+        "sha256": "2f86908a48588f0a23aef858af5fc874139a19929a174854ea9875fd7904efa0",
+        "duration_seconds": 4.032,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -20.0,
+        "true_peak_dbfs": -8.6,
+        "text": "灵瀑祭坛。静下心来，感受灵脉的回响。",
+        "api_response_sha256": "24c86fc58fe06cc232bde797c51445b48d5441b27d778369811f5b183b9f6923"
+      }
+    },
+    {
+      "id": "shuangji",
+      "stage": "5 · 天穹终端",
+      "background_asset": "assets/arena/adventure/backgrounds/shuangji_640x360.png",
+      "music": {
+        "asset": "assets/audio/adventure/music/terminal.wav",
+        "sha256": "e11ccc421987fd849da60f88bf234ee014244c13d18e9f7c1755c44f3e6683c2",
+        "duration_seconds": 10.0,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -23.0,
+        "true_peak_dbfs": -10.6,
+        "loop_boundary_abs_diff": 3.0517578125e-05,
+        "seed": 8125,
+        "task_id": "b943b54a1c594c579f60b23bc0c9d3d3",
+        "prompt": "Heroic futuristic game music loop for a cute cyber fantasy sky terminal. 122 BPM, F sharp minor lifting to A major, lively and confident. Sparkling sixteenth-note synth arpeggios, rounded chiptune-inspired lead melody, warm analog pad, taut gentle bass sequence, light electronic kick, handclap snaps and tiny glitch percussion. Optimistic, colorful cyber-adventure, not dark or aggressive. Seamless ten second loop, no final cadence. Instrumental only, no vocals, no speech, no sound effects."
+      },
+      "narration": {
+        "asset": "assets/audio/adventure/voice/terminal.wav",
+        "sha256": "379e93d69a0d437a16aa11fd4ff0d747c9751f390313e73c016f5dbe2cc44c41",
+        "duration_seconds": 4.272,
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -20.0,
+        "true_peak_dbfs": -7.6,
+        "text": "天穹终端。守关人，已经等候多时。",
+        "api_response_sha256": "57bb30b5ecba84b496563b25684409ee0b7f720504dfbb69089c68cbf15a6d64"
+      }
+    }
+  ]
+}

@@ -118,7 +118,7 @@ func begin(id: int) -> void:
 	if id == 4:
 		energy -= 50
 
-func advance(input: Dictionary, toward: int) -> void:
+func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 	ink_cooldown = maxi(0,ink_cooldown-1)
 	if not ink.is_empty():
 		ink.age += 1
@@ -131,7 +131,7 @@ func advance(input: Dictionary, toward: int) -> void:
 	var was_guard := state==State.GUARD
 	if health==0 and state not in [State.KO,State.DOWN]:
 		_enter_ko()
-	if y == 0:
+	if grounded:
 		air_used = false
 		juggled = false
 	if health == 0 and state == State.DOWN:
@@ -146,13 +146,10 @@ func advance(input: Dictionary, toward: int) -> void:
 		var shift:=clampi(recoil,-6,6)
 		x=clampi(x+shift,32,608)
 		recoil-=shift
-		if y<0:
-			y=mini(0,y+vy)
-			vy+=1
-		else:
-			vy=0
+		if not grounded:
+			step(0,false,false,face,platforms)
 		lock=maxi(0,lock-1)
-		if lock==0 and y==0:
+		if lock==0 and grounded:
 			state=State.DOWN
 			lock=8
 		return
@@ -167,11 +164,13 @@ func advance(input: Dictionary, toward: int) -> void:
 			if confirmed:
 				begin(9)
 				vy=-11
+				grounded=false
 				spec=moves[9]
 			elif not contact and age<=15:
 				x=clampi(x+face*mini(12,maxi(0,(aim_x-x)*face-40)),32,608)
 				y=-roundi(9*sin(PI*(age-1)/15.0))
 				vy=0
+				grounded=false
 		if kind==1 and move in [1,2,3,7] and age<=moves[move].start:
 			x=clampi(x+face*mini(4,maxi(0,(aim_x-x)*face-40)),32,608)
 		if spirit and move==2 and confirmed and age>=8 and age<=13:
@@ -181,12 +180,14 @@ func advance(input: Dictionary, toward: int) -> void:
 			x = clampi(kick_origin+face*roundi(80*t*t*(3-2*t)),32,608)
 			y = -roundi(22.0*4*t*(1-t))
 			vy = 0
+			grounded=false
 		elif spirit and move==7 and age<=8:
 			var t := clampf((age-1)/6.0,0,1)
 			var ease := t*t*(3-2*t)
 			x = clampi(roundi(lerpf(kick_origin,aim_x-face*42,ease)),32,608)
 			y = mini(0,roundi(aim_y*ease))
 			vy = 0
+			grounded=false
 		if kind==2 and spec.link and command==1 \
 				and age >= int(spec.get("link_start",spec.end+1)) \
 				and age <= int(spec.get("link_end",spec.end+1)):
@@ -209,7 +210,7 @@ func advance(input: Dictionary, toward: int) -> void:
 		x = clampi(x+shift,32,608)
 		recoil -= shift
 		lock -= 1
-		if lock <= 0 and (not fallen or y == 0):
+		if lock <= 0 and (not fallen or grounded):
 			state = State.DOWN if fallen else State.FREE
 			lock = 8 if kind == 2 else 18
 			fallen = false
@@ -221,7 +222,7 @@ func advance(input: Dictionary, toward: int) -> void:
 		state = State.FREE
 	if state == State.FREE:
 		face = toward
-		if y == 0:
+		if grounded:
 			if input.get("guard",false):
 				if not was_guard and input.get("guard_pressed",false):
 					guard_window=PERFECT_GUARD_FRAMES
@@ -234,7 +235,7 @@ func advance(input: Dictionary, toward: int) -> void:
 			begin(6)
 	var free := state == State.FREE
 	step(input.get("axis",0) if free else 0, free and input.get("jump",false),
-		free and input.get("burst",false), face)
+		free and input.get("burst",false), face, platforms)
 	if dash:
 		state = State.DASH
 	if state==State.GUARD and was_guard and not input.get("guard_pressed",false):
@@ -244,7 +245,7 @@ func advance(input: Dictionary, toward: int) -> void:
 		command = 0
 
 func hurt() -> Rect2i:
-	if state in [State.KO,State.DOWN,State.RISE] or (juggled and y < 0):
+	if state in [State.KO,State.DOWN,State.RISE] or (juggled and not grounded):
 		return Rect2i()
 	return Rect2i(x-17, y-56, 34, 56)
 
@@ -311,10 +312,11 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 		lock = mini(lock, maxi(recovery, maxi(spec.get("interval", 0) + 1, ceili(absf(spec.push) / 6.0))))
 	recoil = 0 if perfect_block else side * (6 if blocked else spec.push)
 	if not blocked:
-		if y < 0:
+		if not grounded:
 			juggled = true
 		elif spec.has("launch"):
 			vy = spec.launch
+			grounded = false
 		fallen = spec.get("knockdown",false) or spec.has("launch") or juggled
 		health = maxi(0,health-spec.damage)
 		energy = mini(100,energy+5)

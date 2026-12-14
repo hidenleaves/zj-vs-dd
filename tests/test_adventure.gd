@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Fighter = preload("res://scripts/combat/fighter.gd")
+const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 
 var checks := 0
 var failures := 0
@@ -20,6 +21,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	adv = root.get_node("AdventureRun")
+	var arena_script = load("res://scripts/arena.gd")
 	var original_save := String(adv.save_path)
 	adv.save_path = "user://adventure_selftest_%d.cfg" % OS.get_process_id()
 	adv.best_cleared = 0
@@ -37,6 +39,19 @@ func run() -> void:
 	check(adv.active and adv.phase == "map" and adv.stage_index == 0, "new run starts at stage one")
 	check(adv.health == 100 and adv.starting_energy() == 50 and adv.shards == 0, "new run baseline")
 	check(adv.boon_options() == ["heal", "damage", "energy"], "three reward cards")
+	check(AdventureBackdrop.TEXTURES.size() == 5, "five stage backgrounds are bundled")
+	for texture: Texture2D in AdventureBackdrop.TEXTURES:
+		check(texture.get_size() == Vector2(640, 360), "stage background uses native canvas")
+	check(arena_script.ADVENTURE_BGM.size() == 5, "five stage music loops are bundled")
+	var music_paths: Array[String] = []
+	for stream: AudioStreamWAV in arena_script.ADVENTURE_BGM:
+		music_paths.append(stream.resource_path)
+		check(stream.get_length() >= 9.9, "stage music is a ten second loop")
+	check(music_paths.size() == 5, "one track per stage")
+	var unique_music := {}
+	for path: String in music_paths:
+		unique_music[path] = true
+	check(unique_music.size() == 5, "stage music paths are distinct")
 	check(adv.begin_battle() and adv.battle_active, "battle request accepted once")
 	check(not adv.begin_battle(), "duplicate battle request rejected")
 	var fighter := Fighter.new(160)
@@ -106,6 +121,14 @@ func run() -> void:
 	await process_frame
 	arena.set_physics_process(false)
 	check(arena.adventure_battle and arena.combat_ai != null, "arena installs adventure opponent")
+	check(arena.duel.platforms.size() == 4, "arena installs street roof platforms")
+	check(arena.selected_bgm.resource_path.ends_with("/adventure/music/street.wav"), "street battle selects street music")
+	var backdrop_count := 0
+	for child: Node in arena.get_children():
+		if child.get_script() == AdventureBackdrop:
+			backdrop_count += 1
+			check(child.stage_index == 0, "arena uses current stage backdrop")
+	check(backdrop_count == 3, "arena tiles stage backdrop across scroll positions")
 	check(arena.players[0].kind == 2 and arena.players[1].kind == 1, "arena loads selected hero and stage enemy")
 	check(arena.players[0].health == 100 and arena.players[1].health == 82, "arena loads carried health and enemy health")
 	check(arena.players[0].energy == 50 and arena.players[1].energy == 40, "arena loads configured energy")
@@ -138,17 +161,21 @@ func run() -> void:
 	ui._start_run()
 	check(adv.active and adv.hero_index == 2 and adv.phase == "map", "journey starts with selected hero")
 	check((ui._targets as Dictionary).size() == 3, "map exposes battle, reset and menu actions")
+	check(ui._voice.playing and ui._voice.stream.resource_path.ends_with("/voice/street.wav"), "street map plays cloud narration")
 	adv.begin_battle()
 	adv.resolve_battle(true, 70)
 	ui._rebuild()
 	check(ui._screen_mode() == "reward" and (ui._targets as Dictionary).size() == 3, "reward screen presents three boons")
+	check(ui._backdrop.stage_index == 1, "reward screen previews the next stage background")
 	ui._choose_boon("heal")
 	check(adv.phase == "map" and adv.health == 95, "reward card returns to map with upgraded health")
+	check(ui._voice.playing and ui._voice.stream.resource_path.ends_with("/voice/corridor.wav"), "next map plays its own cloud narration")
 	ui._start_battle()
 	await scene_changed
 	await process_frame
 	check(current_scene.adventure_battle and current_scene.combat_ai != null, "map battle action opens configured arena")
 	check(adv.battle_active and current_scene.players[0].health == 95, "arena receives upgraded run state")
+	check(current_scene.selected_bgm.resource_path.ends_with("/adventure/music/corridor.wav"), "second stage battle selects its own music")
 	current_scene.stop_audio()
 	adv.abandon_run()
 	current_scene.queue_free()

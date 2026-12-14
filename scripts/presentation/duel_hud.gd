@@ -196,6 +196,8 @@ func _draw() -> void:
 					action="换位"
 				label(action,(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
 	var hint:="Tab 帮助   /   满能量 防御 + 技能"
+	if adventure_mode:
+		hint="↑ 可登屋脊、石柱与廊桥  /  Tab"
 	for i in 2:
 		if xuanling[i] and duel.players[i].energy==100:
 			hint="焚息  /  按住 %s 再按 %s"%[keys[i][5],keys[i][6]]

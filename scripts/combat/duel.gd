@@ -25,6 +25,7 @@ var cinematic := {}
 var ultimate_event := 0
 var ultimate_event_player := -1
 var guard_held := [false,false]
+var platforms: Array = []
 
 const CINEMATIC_SLOW_FRAMES := 24
 const CINEMATIC_SLOW_STEP := 3
@@ -67,7 +68,7 @@ func advance(inputs: Array) -> void:
 		players[i].aim_x = players[1-i].x
 		players[i].aim_y = players[1-i].y
 	for i in 2:
-		players[i].advance(inputs[i],side if i == 0 else -side)
+		players[i].advance(inputs[i],side if i == 0 else -side,platforms)
 	# Exchanges can cross the opponent without a dash.
 	for p in players:
 		if p.kind == 3 and p.state == Fighter.State.ATTACK and p.move == 8 and p.age == 1 and not p.ink.is_empty() and p.ink.swapped:

@@ -1,6 +1,13 @@
 extends Control
 
-const StageBackground = preload("res://scripts/presentation/skyline.gd")
+const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
+const VOICES := [
+	preload("res://assets/audio/adventure/voice/street.wav"),
+	preload("res://assets/audio/adventure/voice/corridor.wav"),
+	preload("res://assets/audio/adventure/voice/rooftop.wav"),
+	preload("res://assets/audio/adventure/voice/altar.wav"),
+	preload("res://assets/audio/adventure/voice/terminal.wav"),
+]
 const PAPER := Color("fff5df")
 const INK := Color("110c32")
 const CYAN := Color("54f5de")
@@ -18,6 +25,9 @@ var _font: SystemFont
 var _targets: Dictionary = {}
 var _selected_hero := 0
 var _age := 0.0
+var _backdrop: Node2D
+var _voice: AudioStreamPlayer
+var _announce_key := ""
 
 
 func _ready() -> void:
@@ -32,9 +42,14 @@ func _ready() -> void:
 	var ui_theme := Theme.new()
 	ui_theme.default_font = _font
 	theme = ui_theme
-	var stage := StageBackground.new()
-	stage.z_index = -2
-	add_child(stage)
+	_backdrop = AdventureBackdrop.new()
+	_backdrop.z_index = -2
+	add_child(_backdrop)
+	_voice = AudioStreamPlayer.new()
+	_voice.bus = &"SFX"
+	_voice.max_polyphony = 1
+	_voice.volume_db = -1.0
+	add_child(_voice)
 	_selected_hero = clampi(AdventureRun.hero_index, 0, AdventureRun.HEROES.size() - 1)
 	_rebuild()
 
@@ -50,6 +65,8 @@ func _rebuild() -> void:
 			child.queue_free()
 	_targets.clear()
 	var mode := _screen_mode()
+	_sync_backdrop()
+	_sync_voice()
 	match mode:
 		"select":
 			for index in AdventureRun.HEROES.size():
@@ -79,6 +96,30 @@ func _screen_mode() -> String:
 			return AdventureRun.phase
 		_:
 			return "select"
+
+
+func _sync_backdrop() -> void:
+	if _backdrop == null:
+		return
+	var stage := clampi(AdventureRun.stage_index, 0, AdventureRun.STAGES.size() - 1)
+	match _screen_mode():
+		"select":
+			stage = 0
+		"complete":
+			stage = AdventureRun.STAGES.size() - 1
+	_backdrop.call("configure", stage)
+
+
+func _sync_voice() -> void:
+	if _voice == null or _screen_mode() != "map":
+		return
+	var stage := clampi(AdventureRun.stage_index, 0, VOICES.size() - 1)
+	var key := "%d:%d" % [AdventureRun.runs, stage]
+	if key == _announce_key:
+		return
+	_announce_key = key
+	_voice.stream = VOICES[stage]
+	_voice.play()
 
 
 func _focus_later(key: String) -> void:
@@ -196,7 +237,7 @@ func _draw_header(title: String, english: String, right_text: String) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("0b1027c9"))
+	draw_rect(Rect2(0, 0, 640, 360), Color("0b10279c"))
 	match _screen_mode():
 		"select":
 			_draw_select()

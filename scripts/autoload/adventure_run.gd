@@ -64,7 +64,7 @@ const HEROES := [
 const STAGES := [
 	{
 		"id": "alley",
-		"name": "霓虹巷口",
+		"name": "灵脉街口",
 		"subtitle": "第一试炼 · 热身",
 		"enemy_name": "拳术师",
 		"enemy_kind": 1,
@@ -74,7 +74,7 @@ const STAGES := [
 		"enemy_energy": 40,
 		"shards": 12,
 		"seed": 7101,
-		"hint": "对手开局能量较低，先看清距离和收招再出手。",
+		"hint": "对手开局能量较低。可跳上低层屋脊，再跃上右侧高楼。",
 	},
 	{
 		"id": "gallery",
@@ -92,7 +92,7 @@ const STAGES := [
 	},
 	{
 		"id": "spire",
-		"name": "风雷高台",
+		"name": "月下楼台",
 		"subtitle": "第三试炼 · 距离",
 		"enemy_name": "鸣人",
 		"enemy_kind": 2,
@@ -102,11 +102,11 @@ const STAGES := [
 		"enemy_energy": 70,
 		"shards": 24,
 		"seed": 7303,
-		"hint": "飞镖能够远程消耗。跳跃、防御或冲刺缩短距离。",
+		"hint": "飞镖能够远程消耗。可跳上青色月脊抢占高处。",
 	},
 	{
 		"id": "shrine",
-		"name": "通灵祭坛",
+		"name": "灵瀑祭坛",
 		"subtitle": "第四试炼 · 控场",
 		"enemy_name": "玄铃",
 		"enemy_kind": 0,
@@ -116,7 +116,7 @@ const STAGES := [
 		"enemy_energy": 85,
 		"shards": 32,
 		"seed": 7404,
-		"hint": "红狼与远距离飞踢会轮番施压，别在远处停得太久。",
+		"hint": "红狼与远距离飞踢会施压。四根石柱顶均可落脚。",
 	},
 	{
 		"id": "terminal",
@@ -130,7 +130,7 @@ const STAGES := [
 		"enemy_energy": 100,
 		"shards": 50,
 		"seed": 7505,
-		"hint": "守关人开局满能量。留住防御，抓他的大招与大招后的空当。",
+		"hint": "守关人开局满能量。先登中层桥面，再跃向两侧高台。",
 	},
 ]
 
@@ -154,6 +154,33 @@ const BOONS := {
 		"color": "ffd36e",
 	},
 }
+
+# One-way surfaces follow the reference map rule: the foot point lands only
+# while falling, and the interval is open at both ends. Heights are relative to
+# the main fighting floor (screen y=280 in the 640x360 arena).
+const STAGE_PLATFORMS := [
+	[
+		{"x_from": 8, "x_to": 190, "y": -72, "kind": "awning"},
+		{"x_from": 288, "x_to": 426, "y": -92, "kind": "stall_roof"},
+		{"x_from": 430, "x_to": 622, "y": -73, "kind": "lower_roof"},
+		{"x_from": 474, "x_to": 595, "y": -135, "kind": "tower_roof"},
+	],
+	[],
+	[
+		{"x_from": 72, "x_to": 570, "y": -94, "kind": "moon_ridge"},
+	],
+	[
+		{"x_from": 216, "x_to": 250, "y": -59, "kind": "stone_pillar"},
+		{"x_from": 268, "x_to": 296, "y": -51, "kind": "stone_pillar"},
+		{"x_from": 352, "x_to": 383, "y": -44, "kind": "stone_pillar"},
+		{"x_from": 392, "x_to": 429, "y": -84, "kind": "stone_pillar"},
+	],
+	[
+		{"x_from": 112, "x_to": 522, "y": -31, "kind": "middle_deck"},
+		{"x_from": 55, "x_to": 216, "y": -129, "kind": "upper_deck"},
+		{"x_from": 400, "x_to": 576, "y": -129, "kind": "upper_deck"},
+	],
+]
 
 var save_path := SAVE_PATH
 var active := false
@@ -181,6 +208,10 @@ func hero() -> Dictionary:
 
 func current_stage() -> Dictionary:
 	return STAGES[clampi(stage_index, 0, STAGES.size() - 1)]
+
+
+func current_platforms() -> Array:
+	return STAGE_PLATFORMS[clampi(stage_index, 0, STAGE_PLATFORMS.size() - 1)].duplicate(true)
 
 
 func cleared_count() -> int:

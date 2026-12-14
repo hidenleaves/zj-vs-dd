@@ -1,0 +1,182 @@
+{
+  "schema_version": 3,
+  "chapter": "霓虹灵潮",
+  "status": "Local adventure development; cloud-refined backgrounds are not part of published 0.7.0.",
+  "reference_root": "C:/Users/admin/Desktop/zj-vs-dd-项目整理/参考资料/bvn-open-source-ref",
+  "reference_catalog": "tagassets-full/BleachVsNaruto_TagAssets-master/shared/assets/assets/packs/maps",
+  "rights_note": "User-directed local reference assets. The supplied reference package marks extracted BVN material as reference-only and no license was declared for the TagAssets maps. Public redistribution rights have not been verified.",
+  "production_attempts": [
+    {
+      "app": "Installed Game Assets Maker",
+      "source": "forfuner-ai",
+      "result": "No images: points not applicable at 2K; 1K combination not priced."
+    },
+    {
+      "app": "Desktop game-assets-maker Pixel",
+      "source": "custom Agent Plan API key",
+      "result": "Five 2K 16:9 background drafts generated successfully through the image workflow."
+    }
+  ],
+  "files": [
+    {
+      "stage_id": "alley",
+      "stage_title": "灵脉街口",
+      "selection_reason": "街景与商铺，暖色冒险起点。",
+      "asset": "assets/arena/adventure/backgrounds/liuhunjie_640x360.png",
+      "reference_pack": "liuhunjie",
+      "reference_preview": "shared/assets/assets/packs/maps/liuhunjie/liuhunjie.png",
+      "reference_sha256": "7936cfbf19a36571011543f5cbc54e62037e5bf54461547356350cad317576d4",
+      "game_size": [
+        640,
+        360
+      ],
+      "final_sha256": "0767438e9311e7b6c58e6f4d4083be24f76bfae07c615ffaf42a90de44fb0ff1",
+      "cloud_raw_sha256": "c23997f5333b958f7066b3e6165305a64f2a375d50247730fa4c011f836c6c1b",
+      "refinement": {
+        "tool": "desktop game-assets-maker Pixel cloud image workflow",
+        "model_alias": "pro",
+        "resolution": "2K",
+        "ratio": "16:9",
+        "count": 1,
+        "output_size": [
+          2816,
+          1584
+        ],
+        "prompt": "以这张参考图的街道、木造商铺和村镇布局为基础，重绘成 2D 横版格斗冒险关卡背景。保留整排街屋、窗门、屋檐与两侧小树的主要位置，把细节精修成统一的精品 16 位像素画：硬边像素簇、清楚的手工台阶轮廓、细密而克制的砖木瓦纹理、少量有序抖动，不用模糊笔触和大面积平滑渐变。时间改为温柔的黄昏，天空是薰衣草紫过渡到蜜桃橙的低饱和大色块，屋顶受暖桃色边光，阴影用深靛紫和莓紫，局部点入薄荷青与珊瑚橙的灯牌，呼应游戏 UI，但不要霓虹泛滥。整体可爱、明亮、精致且有冒险启程感。画面下半部留出一整条开阔平坦、纹理简洁的街道作为格斗地面，中上部保留可辨识街景，角色将来会在前景中央战斗，所以中央不要放任何人、动物、车辆或醒目的高对比小物。背景不出现可读文字、数字、UI、血条、边框和水印。输出边缘干净的完整场景，不画角色。",
+        "post_grade": "raw",
+        "vertical_crop_pixels_at_360": 37,
+        "ground_finish": "pastel stone street synthesized to match the cloud palette",
+        "downscale": "Lanczos to 640x360",
+        "palette": "128 adaptive colors, no dithering"
+      }
+    },
+    {
+      "stage_id": "gallery",
+      "stage_title": "残像回廊",
+      "selection_reason": "蓝紫长亭与白色庭院，对应墨影换位。",
+      "asset": "assets/arena/adventure/backgrounds/zoulang_640x360.png",
+      "reference_pack": "zoulang",
+      "reference_preview": "shared/assets/assets/packs/maps/zoulang/zoulang.png",
+      "reference_sha256": "7503cd18364683da0f4fc138609aaf7b12e6eed922807b487073647ff5c441a1",
+      "game_size": [
+        640,
+        360
+      ],
+      "final_sha256": "c07cec7863c0390a09372df4a1f9081d6c09837f8c0cbfc46e40f7e7a5a832c9",
+      "cloud_raw_sha256": "c32105cb9577618d04637517020ac7be46bc92ed394687988890a7312095ab0b",
+      "refinement": {
+        "tool": "desktop game-assets-maker Pixel cloud image workflow",
+        "model_alias": "pro",
+        "resolution": "2K",
+        "ratio": "16:9",
+        "count": 1,
+        "output_size": [
+          2816,
+          1584
+        ],
+        "prompt": "以这张参考图的长廊、白色建筑、蓝天与庭园植被为基础，重绘成 2D 横版格斗冒险关卡背景。保留横向延伸的廊柱、右侧层叠的白色建筑、前景栏杆和成排绿植的构图，将其精修为统一的精品 16 位像素画：清晰硬边像素块、手工勾勒的建筑轮廓、干净的明暗色阶、适度的像素抖动与细密窗格，不要平滑插画渐变。色调改为清透的蓝紫晨光，天空由矢车菊蓝到淡薰衣草色，白石受薄荷灰高光，屋檐和植被阴影偏靛蓝与蓝绿，栏杆点少量暖橙，呼应游戏青橙配色。气氛宁静、明朗，像一座适合修炼与追逐的灵院回廊。画面下方四分之一留作宽阔平整的石板长廊地面，纹理清楚但不抢角色；中上部建筑要细腻而不拥挤，中央保持较空，方便前景格斗角色阅读。不出现人物、动物、可读文字、数字、UI、标志、边框或水印。输出完整场景，不画角色。",
+        "post_grade": "city twilight",
+        "vertical_crop_pixels_at_360": 0,
+        "ground_finish": "retained generated stone floor",
+        "downscale": "Lanczos to 640x360",
+        "palette": "128 adaptive colors, no dithering"
+      }
+    },
+    {
+      "stage_id": "spire",
+      "stage_title": "月下楼台",
+      "selection_reason": "巨大满月与青蓝瓦脊，对应高层夜战。",
+      "asset": "assets/arena/adventure/backgrounds/louding_640x360.png",
+      "reference_pack": "louding",
+      "reference_preview": "shared/assets/assets/packs/maps/louding/louding.png",
+      "reference_sha256": "90a5c238f2f2bece5ff408f97f1d1323f57e9092778129d4e2a5287daa11d247",
+      "game_size": [
+        640,
+        360
+      ],
+      "final_sha256": "9022ab25837282e6f299eaa904a1e5c31afa8b358efd0de4635a0dffea3d6c1f",
+      "cloud_raw_sha256": "7f3de0055cc05fbc340cdb39213893a96814823fe4ff6e423f8949b969d8b3f3",
+      "refinement": {
+        "tool": "desktop game-assets-maker Pixel cloud image workflow",
+        "model_alias": "pro",
+        "resolution": "2K",
+        "ratio": "16:9",
+        "count": 1,
+        "output_size": [
+          2816,
+          1584
+        ],
+        "prompt": "以这张参考图的巨大满月、深蓝夜空和多重古建筑屋脊为基础，重绘成 2D 横版格斗冒险关卡背景。保留满月在左上、云层在右上、瓦片屋顶横贯画面下方的标志性布局，把屋脊、瓦当、檐角与云纹精修为统一的精品 16 位像素画：硬边像素簇、层叠清楚的瓦片节奏、精细的冷色高光、少量有序抖动，不使用摄影质感或模糊笔触。夜空用午夜靛蓝到葡萄紫的有限色阶，月亮是奶油金与浅杏色，屋瓦冷蓝银高光，局部用青薄荷色勾边、以珊瑚橙画檐下小灯，既神秘又可爱，与游戏的青橙赛博配色协调。画面下方约三成保持平坦、开阔、低对比的屋顶平台作为战斗地面，主体屋瓦轮廓位于中景，不要堆满前景装饰；中央不要放人物或抢戏物件。没有可读文字、数字、UI、徽标、边框或水印。输出完整场景，不画角色。",
+        "post_grade": "raw",
+        "vertical_crop_pixels_at_360": 0,
+        "ground_finish": "retained generated roof surface",
+        "downscale": "Lanczos to 640x360",
+        "palette": "128 adaptive colors, no dithering"
+      }
+    },
+    {
+      "stage_id": "shrine",
+      "stage_title": "灵瀑祭坛",
+      "selection_reason": "双石兽、瀑布与四根石柱，对应通灵试炼。",
+      "asset": "assets/arena/adventure/backgrounds/pubu_640x360.png",
+      "reference_pack": "pubu",
+      "reference_preview": "shared/assets/assets/packs/maps/pubu/pubu.png",
+      "reference_sha256": "4f53df2d7a3531f9748b8158b3a7eb0985bb9f83d6abc2c0f875d192f8385a98",
+      "game_size": [
+        640,
+        360
+      ],
+      "final_sha256": "50ad66f121a17ef1ade42b98c8e366cfd0b466a346c8065347c78035a4258982",
+      "cloud_raw_sha256": "ff348d024c4215972b614ed94986dc32fe8ef5ba47f8badb3c4f7460ef8972fc",
+      "refinement": {
+        "tool": "desktop game-assets-maker Pixel cloud image workflow",
+        "model_alias": "pro",
+        "resolution": "2K",
+        "ratio": "16:9",
+        "count": 1,
+        "output_size": [
+          2816,
+          1584
+        ],
+        "prompt": "以这张参考图的左右石像、中央瀑布、石台和蓝天为基础，重绘成 2D 横版格斗冒险关卡背景。保留左右两尊守护石像夹住中央远瀑的对称框架、石柱台阶与云朵层次，把石像重设计为圆润威严的灵兽石雕（保留参考图的两侧构图与巨大尺度），整体精修为统一的精品 16 位像素画：坚硬清楚的像素轮廓、石材切面、青苔点色、瀑布用有节奏的硬边像素条纹、云用层叠软色块但不做模糊渐变。配色清亮通透：天空矢车菊蓝与薄荷青，石像用苔绿灰和奶油金边光，瀑布冰蓝与白色，阴影靛蓝，石座局部点暖橙色小花或灯，呼应游戏青橙配色。气氛像可爱的灵兽祭坛，有冒险探索感。画面下方保留宽阔平坦的石质祭坛地面作为战斗区域，左右石像靠边装饰，中间区域尽量开阔；不加入人物、可操控角色、动物、可读文字、UI、符号、边框或水印。输出完整场景，不画角色。",
+        "post_grade": "city twilight",
+        "vertical_crop_pixels_at_360": 36,
+        "ground_finish": "retained generated stone floor with reflection fill below",
+        "downscale": "Lanczos to 640x360",
+        "palette": "128 adaptive colors, no dithering"
+      }
+    },
+    {
+      "stage_id": "terminal",
+      "stage_title": "天穹终端",
+      "selection_reason": "蓝紫高架平台、柱列与可爱机械装饰，对应终章。",
+      "asset": "assets/arena/adventure/backgrounds/shuangji_640x360.png",
+      "reference_pack": "shuangji",
+      "reference_preview": "shared/assets/assets/packs/maps/shuangji/shuangji.png",
+      "reference_sha256": "019d368e2ce42cf85dd200d756f5ec2c1af3763456a0880a28ee970fbee1ed19",
+      "game_size": [
+        640,
+        360
+      ],
+      "final_sha256": "219c390d5d19d56d2b939c2beb4181ba3baaa8a2e9a46d5037423f32e384fb96",
+      "cloud_raw_sha256": "881a8b08533243cef82cf711d1c8f5480cd38ac11b825f31cb72accfd4174a22",
+      "refinement": {
+        "tool": "desktop game-assets-maker Pixel cloud image workflow",
+        "model_alias": "pro",
+        "resolution": "2K",
+        "ratio": "16:9",
+        "count": 1,
+        "output_size": [
+          2816,
+          1584
+        ],
+        "prompt": "以这张参考图的蓝天、悬空平台、成排立柱和高架桥结构为基础，重绘成 2D 横版格斗冒险关卡的最终关背景。保留横向高架桥、左右对称柱列与远处天际线的几何布局，把结构精修为统一的精品 16 位像素画：清晰硬边像素块、整齐的金属切面、细致而不碎乱的建筑纹理、少量有序抖动，不用模糊摄影或平滑矢量。基调为清透的蓝白赛博黄昏，天空是浅蓝到淡紫的大色块与几何薄云，桥体用银白、雾蓝和深靛轮廓，内部嵌入克制的薄荷青能量线与少量珊瑚橙信号灯，呼应锁链开场的青橙配色；可以在远处增加可爱圆润的屋顶模块与小型机械装饰，但保持冷静、开阔和庄严，作为终章守关场景。画面中下部留出连续、平坦、低对比的桥面作为战斗地面，立柱与远景建筑在中后景，中央保持开阔，不画角色或大型移动物。无任何可读文字、数字、UI、标牌、徽标、边框或水印。输出完整场景，不画角色。",
+        "post_grade": "city twilight",
+        "vertical_crop_pixels_at_360": 2,
+        "ground_finish": "retained generated foreground sky deck",
+        "downscale": "Lanczos to 640x360",
+        "palette": "128 adaptive colors, no dithering"
+      }
+    }
+  ]
+}

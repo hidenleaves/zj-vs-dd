@@ -4,6 +4,7 @@ const Duel = preload("res://scripts/combat/duel.gd")
 const Controls = preload("res://scripts/combat/controls.gd")
 const FX = preload("res://scripts/presentation/combat_fx.gd")
 const Stage = preload("res://scripts/presentation/skyline.gd")
+const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
@@ -17,6 +18,13 @@ const COUNT_2 = preload("res://assets/audio/combat/count_2.wav")
 const COUNT_1 = preload("res://assets/audio/combat/count_1.wav")
 const KO_SOUND = preload("res://assets/audio/combat/ko.wav")
 const BATTLE_BGM = preload("res://assets/audio/music/battle_bgm_128.wav")
+const ADVENTURE_BGM := [
+	preload("res://assets/audio/adventure/music/street.wav"),
+	preload("res://assets/audio/adventure/music/corridor.wav"),
+	preload("res://assets/audio/adventure/music/rooftop.wav"),
+	preload("res://assets/audio/adventure/music/altar.wav"),
+	preload("res://assets/audio/adventure/music/terminal.wav"),
+]
 const State = Duel.Fighter.State
 const COLORS = HUD.COLORS
 const BOT = HUD.BOT
@@ -49,10 +57,17 @@ func _ready() -> void:
 	configure()
 	_setup_audio()
 	for offset in [-640,0,640]:
-		var stage := Stage.new()
-		stage.position.x = offset
-		stage.z_index = -1
-		add_child(stage)
+		if adventure_battle:
+			var backdrop := AdventureBackdrop.new()
+			backdrop.position.x = offset
+			backdrop.z_index = -1
+			backdrop.configure(AdventureRun.stage_index)
+			add_child(backdrop)
+		else:
+			var stage := Stage.new()
+			stage.position.x = offset
+			stage.z_index = -1
+			add_child(stage)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud.duel = duel
@@ -260,7 +275,7 @@ func _draw() -> void:
 		var p: Duel.Fighter = players[i]
 		var motion := costumes[i]
 		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
-		draw_set_transform(Vector2(screen_x,280),0,Vector2(1,0.18))
+		draw_set_transform(Vector2(screen_x,280+p.y),0,Vector2(1,0.18))
 		draw_circle(Vector2.ZERO,24,Color("17203999"))
 		if motion == null:
 			_draw_robot(i,p,tick)
@@ -400,11 +415,14 @@ var count_2_sound := AudioStreamPlayer.new()
 var count_1_sound := AudioStreamPlayer.new()
 var battle_music := AudioStreamPlayer.new()
 var battle_bgm_stream: AudioStreamWAV
+var selected_bgm: AudioStreamWAV = BATTLE_BGM
 
 func configure():
 	adventure_battle = AdventureRun.battle_active
 	adventure_resolved = false
 	adventure_won = false
+	duel.platforms = AdventureRun.current_platforms() if adventure_battle else []
+	selected_bgm = ADVENTURE_BGM[clampi(AdventureRun.stage_index, 0, ADVENTURE_BGM.size() - 1)] if adventure_battle else BATTLE_BGM
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
 		if adventure_battle:
@@ -473,7 +491,7 @@ func _setup_audio() -> void:
 	count_2_sound.volume_db = -4.0
 	count_1_sound.volume_db = -4.0
 	add_child(battle_music)
-	battle_bgm_stream = BATTLE_BGM.duplicate() as AudioStreamWAV
+	battle_bgm_stream = selected_bgm.duplicate() as AudioStreamWAV
 	battle_bgm_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	battle_bgm_stream.loop_begin = 0
 	battle_bgm_stream.loop_end = roundi(battle_bgm_stream.get_length() * battle_bgm_stream.mix_rate)
