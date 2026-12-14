@@ -39,12 +39,12 @@ const MODES := [
 		"action": "进入联机大厅",
 	},
 	{
-		"id": "training",
-		"title": "训练模式",
-		"english": "TRAINING",
-		"meta": "训练场 · 界面已就绪",
-		"description": "用于练习距离、出招与连段。后续将提供无限资源、判定框、帧数显示和状态复现。",
-		"action": "查看训练场状态",
+		"id": "tutorial",
+		"title": "新手教程",
+		"english": "TUTORIAL",
+		"meta": "契灵使玄铃 · 互动教学",
+		"description": "从移动、四段连招、远攻、灵狼召唤到满能量焚息，逐步完成实战目标，最后与简单人机交手。",
+		"action": "开始教程",
 	},
 	{
 		"id": "challenge",
@@ -229,8 +229,11 @@ func _on_mode_activated(index: int) -> void:
 			get_tree().change_scene_to_file(GAME_SCENE)
 		"controls":
 			_open_settings("controls")
-		"training":
-			_show_toast("训练场已登记，将在战斗灰盒阶段接入判定框与帧数显示")
+		"tutorial":
+			AdventureRun.cancel_battle()
+			GameInput.shake = _settings.shake_enabled
+			GameInput.flash = _settings.flash_enabled
+			get_tree().change_scene_to_file("res://scenes/tutorial.tscn")
 		"online":
 			AdventureRun.cancel_battle()
 			GameInput.shake = _settings.shake_enabled

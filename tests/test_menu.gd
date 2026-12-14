@@ -65,6 +65,10 @@ func _run() -> void:
 		var mode_meta := menu.get("_mode_meta") as Label
 		var mode_description := menu.get("_mode_description") as Label
 		_check(carousel != null and carousel.get("modes").size() == 7, "carousel has seven modes at %s" % size)
+		_check(
+			carousel != null and String(carousel.get("modes")[3]["id"]) == "tutorial",
+			"fourth mode is the interactive Xuanling tutorial at %s" % size
+		)
 		_check(viewport.gui_get_focus_owner() == carousel, "carousel owns initial focus at %s" % size)
 
 		var screen := Rect2(Vector2.ZERO, Vector2(size))
