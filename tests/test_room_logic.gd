@@ -30,6 +30,11 @@ func run() -> void:
 func protocol() -> void:
 	check(Protocol.VERSION == 14 and Protocol.MAP_COUNT == 6, "room server protocol version and maps")
 	check(nd.VERSION == 17, "direct protocol version")
+	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
+	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")
+	check(Protocol.lookahead(40) == 6, "lookahead 40ms adaptive")
+	check(Protocol.lookahead(73) == 8, "lookahead 73ms adaptive")
+	check(Protocol.lookahead(500) == Protocol.AHEAD, "lookahead cap")
 	for bits in 512:
 		if (bits & 3) == 3:
 			continue

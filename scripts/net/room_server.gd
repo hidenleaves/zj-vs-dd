@@ -48,7 +48,9 @@ func _ready() -> void:
 	panel_bind = _arg("--panel-bind", "127.0.0.1")
 	bind_ip = _arg("--bind", "::")
 	server_name = _arg("--name", "zj vs dd 房间服")
-	Engine.max_fps = 60
+	# RPC polling runs faster than the 60 Hz simulation so input commits are picked up
+	# and flushed with less main-loop wait; the server only advances on real intents.
+	Engine.max_fps = 120
 	rooms = Rooms.new()
 	var peer := ENetMultiplayerPeer.new()
 	if bind_ip != "":

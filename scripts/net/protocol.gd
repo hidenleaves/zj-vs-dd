@@ -8,8 +8,18 @@ const PORT := 24760
 const PANEL_PORT := 8080
 ## Frames both sides wait after load, matching the direct-connect mode.
 const COUNT_IN := 150
-## How many frames a client may queue ahead of the committed frame.
+## Maximum frames a client may queue ahead of the committed frame.
 const AHEAD := 12
+## Adaptive lookahead bounds: below the old fixed 12-frame (~200 ms) input delay.
+const AHEAD_MIN := 5
+const AHEAD_MARGIN := 3
+
+## Client lookahead tuned to measured RTT: one round trip plus a small jitter
+## margin. Before RTT is known (latency <= 0) keep the safe maximum.
+static func lookahead(latency_ms: int) -> int:
+	if latency_ms <= 0:
+		return AHEAD
+	return clampi(int(ceil(latency_ms / 16.667)) + AHEAD_MARGIN, AHEAD_MIN, AHEAD)
 const MAX_ROOMS := 32
 const MAX_PLAYERS := 64
 const GRACE_MS := 30000

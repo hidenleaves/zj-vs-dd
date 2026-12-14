@@ -282,7 +282,8 @@ func step(arena, input: Dictionary) -> void:
 	world = arena
 	if not ending:
 		var bits := Protocol.pack_input(input)
-		if sent < frame + Protocol.AHEAD:
+		var ahead := Protocol.lookahead(latency)
+		if sent < frame + ahead:
 			var out := bits | buffered
 			if sent < Protocol.COUNT_IN:
 				out = 1
