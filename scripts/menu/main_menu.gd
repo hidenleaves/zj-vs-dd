@@ -58,9 +58,9 @@ const MODES := [
 		"id": "adventure",
 		"title": "冒险模式",
 		"english": "ADVENTURE",
-		"meta": "灵兽旅途 · 规划中",
-		"description": "沿灵兽世界推进关卡，在战斗之间解锁角色、召唤契约与新战场。",
-		"action": "查看冒险章节",
+		"meta": "霓虹灵潮 · 第一章可玩",
+		"description": "选择一名角色接受五重试炼。血量跨关保留，每次胜利选择灵契强化，守关人等待在天穹终端。",
+		"action": "进入冒险地图",
 	},
 	{
 		"id": "controls",
@@ -211,6 +211,8 @@ func _on_mode_changed(index: int) -> void:
 	_mode_description.text = String(mode["description"])
 	if String(mode["id"]) == "single":
 		_mode_description.text += "\n当前电脑难度：%s。可在右上角 AI 设置中调整。" % GameInput.ai_level_name()
+	if String(mode["id"]) == "adventure":
+		_mode_description.text += "\n历史最佳：已通过 %d / %d 关。" % [AdventureRun.best_cleared, AdventureRun.STAGES.size()]
 	_enter_button.text = String(mode["action"])
 
 
@@ -220,6 +222,7 @@ func _on_mode_activated(index: int) -> void:
 	var mode: Dictionary = MODES[index]
 	match String(mode["id"]):
 		"local", "single":
+			AdventureRun.cancel_battle()
 			GameInput.solo = mode.id == "single"
 			GameInput.shake = _settings.shake_enabled
 			GameInput.flash = _settings.flash_enabled
@@ -229,13 +232,17 @@ func _on_mode_activated(index: int) -> void:
 		"training":
 			_show_toast("训练场已登记，将在战斗灰盒阶段接入判定框与帧数显示")
 		"online":
+			AdventureRun.cancel_battle()
 			GameInput.shake = _settings.shake_enabled
 			GameInput.flash = _settings.flash_enabled
 			get_tree().change_scene_to_file(NetDuel.LOBBY)
 		"challenge":
 			_show_toast("挑战模式入口已预留，连续战斗规则尚未接入")
 		"adventure":
-			_show_toast("冒险模式入口已预留，章节内容尚未接入")
+			GameInput.solo = true
+			GameInput.shake = _settings.shake_enabled
+			GameInput.flash = _settings.flash_enabled
+			get_tree().change_scene_to_file("res://scenes/adventure.tscn")
 		_:
 			_show_toast("单人模式界面已就绪，AI 对局将在战斗灰盒之后接入")
 

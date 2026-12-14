@@ -17,6 +17,7 @@ window/stretch/scale_mode="integer"
 [autoload]
 
 GameInput="*res://scripts/autoload/game_input.gd"
+AdventureRun="*res://scripts/autoload/adventure_run.gd"
 VersionClient="*res://scripts/autoload/version_client.gd"
 NetDuel="*res://scripts/autoload/net_duel.gd"
 NetServer="*res://scripts/net/room_server.gd"

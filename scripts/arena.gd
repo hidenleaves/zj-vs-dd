@@ -38,6 +38,9 @@ var combat_ai = null
 var battle_intro: Control
 var intro_active := false
 var force_intro_for_test := false
+var adventure_battle := false
+var adventure_resolved := false
+var adventure_won := false
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
@@ -61,7 +64,11 @@ func _ready() -> void:
 	menu.visible = false
 	menu.resume.connect(_close_menu)
 	menu.restart.connect(_restart)
-	menu.quit.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	menu.quit.connect(func():
+		if adventure_battle and not adventure_resolved:
+			AdventureRun.cancel_battle()
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	)
 	_setup_battle_intro()
 	_start_round()
 
@@ -77,7 +84,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	if paused:
 		return
-	_advance_match([Controls.read(0),combat_ai.think(duel) if GameInput.solo else Controls.read(1)])
+	_advance_match([Controls.read(0),combat_ai.think(duel) if combat_ai != null else Controls.read(1)])
 
 func _advance_match(inputs: Array) -> void:
 	var before := duel.tick
@@ -97,6 +104,12 @@ func _advance_match(inputs: Array) -> void:
 	if advanced and duel.result != "" and not result_sound_played:
 		result_sound_played = true
 		_play_system_sound(KO_SOUND,-1.0)
+		if adventure_battle and not adventure_resolved:
+			adventure_resolved = true
+			adventure_won = duel.result == "P1 WINS"
+			AdventureRun.resolve_battle(adventure_won, players[0].health)
+			hud.adventure_result = true
+			hud.adventure_won = adventure_won
 	_update_camera()
 	hud.rightmost_x=maxf(players[0].x,players[1].x)*camera_zoom+position.x
 	if advanced:
@@ -137,6 +150,17 @@ func _input(event: InputEvent) -> void:
 			elif event.button_index==JOY_BUTTON_BACK: NetDuel.leave()
 		return
 	if intro_active:
+		return
+	if adventure_resolved:
+		var result_key := event as InputEventKey
+		var result_pad := event as InputEventJoypadButton
+		var accept := result_key != null and result_key.pressed and not result_key.echo \
+			and result_key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE, KEY_R]
+		accept = accept or (result_pad != null and result_pad.pressed \
+			and result_pad.button_index in [JOY_BUTTON_A, JOY_BUTTON_START])
+		if accept:
+			get_tree().change_scene_to_file("res://scenes/adventure.tscn")
+			get_viewport().set_input_as_handled()
 		return
 	# Menu keys run before GUI focus handling, so Esc and Tab cannot be swallowed.
 	var key := event as InputEventKey
@@ -204,6 +228,8 @@ func _restart() -> void:
 	stop_audio()
 	cinematic = {}
 	result_sound_played = false
+	adventure_resolved = false
+	adventure_won = false
 	last_ultimate_event = 0
 	hud.portrait_ticks = [0,0]
 	duel = Duel.new()
@@ -376,21 +402,49 @@ var battle_music := AudioStreamPlayer.new()
 var battle_bgm_stream: AudioStreamWAV
 
 func configure():
+	adventure_battle = AdventureRun.battle_active
+	adventure_resolved = false
+	adventure_won = false
+	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
-		players[i].select(GameInput.roster[i],GameInput.xuanling[i])
-		if NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
+		if adventure_battle:
+			if i == 0:
+				var hero: Dictionary = AdventureRun.hero()
+				players[i].select(int(hero.kind), bool(hero.spirit))
+			else:
+				players[i].select(int(adventure_stage.enemy_kind), bool(adventure_stage.enemy_spirit))
+		else:
+			players[i].select(GameInput.roster[i],GameInput.xuanling[i])
+		if not adventure_battle and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
 		var chosen: bool = bool(GameInput.xuanling[i]) and players[i].kind == 0
+		if adventure_battle:
+			chosen = players[i].spirit
 		hud.xuanling[i] = chosen
 		costumes[i] = Duel.motion_for(players[i])
 		duel.poses[i] = costumes[i]
 		if costumes[i]!=null:
 			costumes[i].advance(players[i])
-	combat_ai = AIController.new(
-		1,
-		GameInput.ai_level,
-		int(Time.get_ticks_usec() % 2147483647)
-	) if GameInput.solo else null
+	hud.adventure_mode = adventure_battle
+	hud.adventure_result = false
+	hud.adventure_won = false
+	if adventure_battle:
+		AdventureRun.prepare_fighter(players[0])
+		players[1].health = int(adventure_stage.enemy_health)
+		players[1].energy = int(adventure_stage.enemy_energy)
+		combat_ai = AIController.new(
+			1,
+			int(adventure_stage.difficulty),
+			int(adventure_stage.get("seed", 1)) + AdventureRun.runs * 97 + AdventureRun.stage_index
+		)
+	elif GameInput.solo:
+		combat_ai = AIController.new(
+			1,
+			GameInput.ai_level,
+			int(Time.get_ticks_usec() % 2147483647)
+		)
+	else:
+		combat_ai = null
 
 func _setup_audio() -> void:
 	# Independent voices keep simultaneous hits from replacing each other's streams.

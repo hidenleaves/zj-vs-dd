@@ -31,6 +31,9 @@ func _ready():
 const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能","远攻"]
 var duel
 var reduced := false
+var adventure_mode := false
+var adventure_result := false
+var adventure_won := false
 var counts := [0,0]
 var last_hit := [-100,-100]
 
@@ -164,7 +167,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO)
 		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "拳术师" if p.kind==1 else "鸣人" if p.kind==2 else "砚秋")
 		label(title,65 if i==0 else 537,26,12 if p.kind else 15,hue,38)
-		label("P1" if i==0 else ("CPU" if GameInput.solo else "P2"),108 if i==0 else 503,25,10,PAPER,30)
+		label("P1" if i==0 else ("敌方" if adventure_mode else ("CPU" if GameInput.solo else "P2")),108 if i==0 else 503,25,10,PAPER,30)
 		_draw_chain(i,hue)
 		label("%3d HP"%p.health,241 if i==0 else 354,26,11)
 		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
@@ -209,10 +212,17 @@ func _draw() -> void:
 		var hue: Color = PAPER if duel.result=="DRAW" else COLORS[0 if duel.players[0].health else 1]
 		bar(138,111,404,110,-44,hue)
 		bar(125,115,434,102,-40,INK)
-		label("MATCH   /   END",0,139,12,hue,640)
-		label(duel.result,0,177,36,PAPER,640)
+		var kicker: String = "MATCH   /   END"
+		var headline: String = str(duel.result)
+		if adventure_result:
+			kicker = "TRIAL   /   CLEAR" if adventure_won else "TRIAL   /   FAILED"
+			headline = "试炼通过" if adventure_won else "试炼中止"
+		label(kicker,0,139,12,hue,640)
+		label(headline,0,177,36,PAPER,640)
 		var line:="R   REMATCH      •      ESC   MENU"
-		if NetDuel.phase==NetDuel.OVER:
+		if adventure_result:
+			line="ENTER   返回冒险地图"
+		elif NetDuel.phase==NetDuel.OVER:
 			line="R  再战     /     Esc  离开"
 			if NetDuel.votes[NetDuel.seat]: line="等待对手同意再战    /    Esc 离开"
 			elif NetDuel.votes[1-NetDuel.seat]: line="对手邀请再战    /    R 同意    /    Esc 离开"
