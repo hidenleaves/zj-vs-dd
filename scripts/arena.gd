@@ -10,6 +10,7 @@ const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
 const AIController = preload("res://scripts/combat/ai_controller.gd")
 const BattleIntro = preload("res://scripts/presentation/battle_intro.gd")
+const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
 const ULTIMATE_CUE = preload("res://assets/audio/combat/ultimate_cue.wav")
 const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
@@ -418,10 +419,13 @@ var battle_bgm_stream: AudioStreamWAV
 var selected_bgm: AudioStreamWAV = BATTLE_BGM
 
 func configure():
-	adventure_battle = AdventureRun.battle_active
+	var online_match := NetRoom.phase >= NetRoom.LOADING or NetDuel.phase >= NetDuel.LOADING
+	if online_match:
+		AdventureRun.cancel_battle()
+	adventure_battle = AdventureRun.battle_active and not online_match
 	adventure_resolved = false
 	adventure_won = false
-	duel.platforms = AdventureRun.current_platforms() if adventure_battle else []
+	duel.platforms = StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
 	if adventure_battle:
 		selected_bgm = ADVENTURE_BGM[clampi(AdventureRun.stage_index, 0, ADVENTURE_BGM.size() - 1)]
 	elif GameInput.map_id > 0:
@@ -517,6 +521,12 @@ func _setup_battle_intro() -> void:
 
 func _start_round() -> void:
 	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
+	if not local_match:
+		intro_active = true
+		battle_intro.shake_enabled = GameInput.shake and not hud.reduced
+		battle_intro.flash_enabled = GameInput.flash and not hud.reduced
+		battle_intro.start()
+		return
 	if local_match and (DisplayServer.get_name()!="headless" or force_intro_for_test):
 		intro_active = true
 		battle_intro.shake_enabled = GameInput.shake and not hud.reduced
@@ -527,6 +537,16 @@ func _start_round() -> void:
 	if battle_intro != null:
 		battle_intro.visible = false
 	_play_round_start()
+
+## Online intros advance from committed network frames. The countdown value and
+## visible 3-2-1-FIGHT frame therefore stay identical on both peers even when
+## one client drains two buffered commits during a single physics tick.
+func sync_online_intro(elapsed_frames: int) -> void:
+	if not intro_active or battle_intro == null:
+		return
+	var delta := clampi(elapsed_frames - battle_intro.frame, 0, BattleIntro.TOTAL_FRAMES)
+	if delta > 0:
+		battle_intro.tick(delta)
 
 func _on_battle_intro_finished() -> void:
 	intro_active = false

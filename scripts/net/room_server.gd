@@ -12,6 +12,7 @@ const Protocol = preload("res://scripts/net/protocol.gd")
 const Rooms = preload("res://scripts/net/rooms.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
 const AdminPanel = preload("res://scripts/net/admin_panel.gd")
+const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 
 signal joined(code: int, seat: int, state: Dictionary)
 signal room_state(state: Dictionary)
@@ -401,6 +402,7 @@ func _go_round(room) -> void:
 	room.pending = [[], []]
 	room.result = ""
 	room.duel = Duel.new()
+	room.duel.platforms = StagePlatforms.for_map(int(room.map_id))
 	for i in 2:
 		var choice := int(room.choices[i])
 		room.duel.players[i].select(maxi(0,choice-1), choice == 0)

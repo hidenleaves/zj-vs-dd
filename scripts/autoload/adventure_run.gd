@@ -7,6 +7,7 @@ const SAVE_VERSION := 1
 const MAX_HEALTH := 100
 const MAX_ENERGY := 100
 const BASE_ENERGY := 50
+const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 
 const HEROES := [
 	{
@@ -156,31 +157,9 @@ const BOONS := {
 }
 
 # One-way surfaces follow the reference map rule: the foot point lands only
-# while falling, and the interval is open at both ends. Heights are relative to
-# the main fighting floor (screen y=280 in the 640x360 arena).
-const STAGE_PLATFORMS := [
-	[
-		{"x_from": 8, "x_to": 190, "y": -72, "kind": "awning"},
-		{"x_from": 288, "x_to": 426, "y": -92, "kind": "stall_roof"},
-		{"x_from": 430, "x_to": 622, "y": -73, "kind": "lower_roof"},
-		{"x_from": 474, "x_to": 595, "y": -135, "kind": "tower_roof"},
-	],
-	[],
-	[
-		{"x_from": 72, "x_to": 570, "y": -94, "kind": "moon_ridge"},
-	],
-	[
-		{"x_from": 216, "x_to": 250, "y": -59, "kind": "stone_pillar"},
-		{"x_from": 268, "x_to": 296, "y": -51, "kind": "stone_pillar"},
-		{"x_from": 352, "x_to": 383, "y": -44, "kind": "stone_pillar"},
-		{"x_from": 392, "x_to": 429, "y": -84, "kind": "stone_pillar"},
-	],
-	[
-		{"x_from": 112, "x_to": 522, "y": -31, "kind": "middle_deck"},
-		{"x_from": 55, "x_to": 216, "y": -129, "kind": "upper_deck"},
-		{"x_from": 400, "x_to": 576, "y": -129, "kind": "upper_deck"},
-	],
-]
+# while falling, and the interval is open at both ends. The table is shared
+# with ordinary map selection and the dedicated room server.
+const STAGE_PLATFORMS := StagePlatforms.STAGES
 
 var save_path := SAVE_PATH
 var active := false
@@ -211,7 +190,7 @@ func current_stage() -> Dictionary:
 
 
 func current_platforms() -> Array:
-	return STAGE_PLATFORMS[clampi(stage_index, 0, STAGE_PLATFORMS.size() - 1)].duplicate(true)
+	return StagePlatforms.for_stage(stage_index)
 
 
 func cleared_count() -> int:

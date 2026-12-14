@@ -2,12 +2,14 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 14
+const VERSION := 15
 const MAP_COUNT := 6
 const PORT := 24760
 const PANEL_PORT := 8080
-## Frames both sides wait after load, matching the direct-connect mode.
-const COUNT_IN := 150
+## Neutral warm-up frames shared by direct and room-server matches. This
+## matches BattleIntro.TOTAL_FRAMES so the lock screen counts 3-2-1-FIGHT on
+## the committed network clock before the first gameplay input advances.
+const COUNT_IN := 245
 ## Maximum frames a client may queue ahead of the committed frame.
 const AHEAD := 12
 ## Adaptive lookahead bounds: below the old fixed 12-frame (~200 ms) input delay.

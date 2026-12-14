@@ -1,5 +1,6 @@
 extends SceneTree
 const AdventureBackdrop=preload("res://scripts/presentation/adventure_backdrop.gd")
+const StagePlatforms=preload("res://scripts/combat/stage_platforms.gd")
 func _initialize():
 	call_deferred("run")
 func click_at(pos:Vector2):
@@ -61,7 +62,7 @@ func run():
 		assert(current_scene.scene_file_path=="res://scenes/arena.tscn")
 		assert(current_scene.hud.xuanling==[true,true])
 		assert(prefs.map_id==3)
-		assert(current_scene.duel.platforms.is_empty())
+		assert(current_scene.duel.platforms==StagePlatforms.for_map(3))
 		assert(current_scene.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"))
 		var backdrop_count:=0
 		for child:Node in current_scene.get_children():

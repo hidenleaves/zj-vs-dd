@@ -4,6 +4,7 @@ extends SceneTree
 
 const Protocol = preload("res://scripts/net/protocol.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
+const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 var code_path := "user://test_room_code.txt"
 
 var net
@@ -124,8 +125,13 @@ func run() -> void:
 		fail("arena missing")
 		return
 	check(net.map_id == 3 and root.get_node("GameInput").map_id == 3, "room map applied on match start")
-	check(arena.duel.platforms.is_empty(), "normal room-server map stays flat")
+	check(arena.duel.platforms == StagePlatforms.for_map(3), "room-server moon map installs ridge platform")
+	check(arena.duel.platforms.size() == 1, "room-server moon map has one ridge")
 	check(arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room map selects matching music")
+	check(arena.intro_active and arena.battle_intro.visible, "room match starts behind synced intro")
+	check(arena.battle_intro.frame == Protocol.COUNT_IN - net.countdown, "room intro follows countdown clock")
+	var countdown_seen: Array[String] = []
+	arena.battle_intro.countdown_changed.connect(func(value: String): countdown_seen.append(value))
 	var map_backdrops := 0
 	for child: Node in arena.get_children():
 		if child.get_script() == AdventureBackdrop:
@@ -134,14 +140,31 @@ func run() -> void:
 	check(map_backdrops == 3, "room map backdrop tiles across scroll positions")
 
 	var ticks := 0
+	var playing := 0
+	var saw_ridge := false
+	var saw_intro_frames := false
+	var intro_sync_ok := true
+	var unlocked_cleanly := false
 	while net.phase == net.PLAY and ticks < 2400:
 		await physics_frame
 		ticks += 1
 		if net.countdown > 0:
+			saw_intro_frames = true
+			if not arena.intro_active or arena.battle_intro.frame != Protocol.COUNT_IN - net.countdown:
+				intro_sync_ok = false
 			continue
+		if playing == 0:
+			unlocked_cleanly = not arena.intro_active and not arena.battle_intro.visible
+		playing += 1
+		if arena.players[0].grounded and arena.players[0].y == -94:
+			saw_ridge = true
 		if role == "a":
 			var p1 = arena.players[0]
 			var p2 = arena.players[1]
+			if playing in [2,3]:
+				Input.action_press("p1_jump")
+			else:
+				Input.action_release("p1_jump")
 			if p2.x - p1.x > 44:
 				Input.action_press("p1_right")
 			else:
@@ -150,13 +173,22 @@ func run() -> void:
 				Input.action_press("p1_attack")
 			else:
 				Input.action_release("p1_attack")
-		elif ticks < 182:
-			Input.action_press("p1_left")
 		else:
-			Input.action_release("p1_left")
-	for action in ["p1_right","p1_left","p1_attack"]:
+			if playing in [2,3]:
+				Input.action_press("p1_jump")
+			else:
+				Input.action_release("p1_jump")
+			if playing < 182:
+				Input.action_press("p1_left")
+			else:
+				Input.action_release("p1_left")
+	for action in ["p1_right","p1_left","p1_attack","p1_jump"]:
 		Input.action_release(action)
 
+	check(saw_intro_frames and intro_sync_ok, "room intro follows committed countdown")
+	check(countdown_seen == ["3", "2", "1"], "room intro emits three, two, one once each")
+	check(unlocked_cleanly and not arena.intro_active, "room intro unlocks before gameplay")
+	check(saw_ridge, "room online jump lands on the moon ridge")
 	if net.phase != net.OVER:
 		fail("match did not finish phase=%d note=%s" % [net.phase, net.note])
 		return
@@ -174,6 +206,8 @@ func run() -> void:
 	check(net.round_id == 2, "round two")
 	check(arena != null and arena.duel.players[1].health == 100, "fresh health")
 	check(net.map_id == 3 and arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room rematch keeps selected map")
+	check(arena.duel.platforms == StagePlatforms.for_map(3), "room rematch keeps selectable ridge")
+	check(arena.intro_active and arena.battle_intro.visible, "room rematch replays synced intro")
 
 	if role == "a":
 		net.leave_room("测试结束")

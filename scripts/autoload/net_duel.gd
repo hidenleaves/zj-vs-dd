@@ -1,8 +1,9 @@
 extends Node
 ## Two-player ENet room. Only the host commits an ordered pair of inputs.
+const Protocol=preload("res://scripts/net/protocol.gd")
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=17
+const VERSION=18
 const PORT=24760
 const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]
@@ -33,7 +34,7 @@ var saved:=[]
 var checks:={}
 var buffered:=0
 var local_frames:Array[int]=[]
-const COUNT_IN=150
+const COUNT_IN=Protocol.COUNT_IN
 
 func _ready():
 	multiplayer.peer_connected.connect(_connected)
@@ -166,6 +167,7 @@ func _begin(id:int):
 	if phase not in [ROOM,OVER] or id!=round_id+1: return
 	round_id=id
 	phase=LOADING
+	AdventureRun.cancel_battle()
 	deadline=Time.get_ticks_msec()+15000
 	votes=[false,false]
 	loaded=false
@@ -272,7 +274,10 @@ func step(arena,input:Dictionary):
 	for k in (2 if seat==1 and stream.size()>2 else 1):
 		var pair:int=stream.pop_front()
 		frame+=1
-		if countdown>0: countdown-=1
+		if countdown>0:
+			countdown-=1
+			if arena.intro_active:
+				arena.sync_online_intro(COUNT_IN-countdown)
 		else: arena._advance_match([unpack_input(pair&511),unpack_input(pair>>9)])
 		if arena.duel.result:
 			phase=OVER
@@ -293,7 +298,7 @@ func _compare(n:int,value:int)->bool:
 	return true
 
 static func _digest(d) -> int:
-	return preload("res://scripts/net/protocol.gd").digest(d)
+	return Protocol.digest(d)
 
 @rpc("authority","call_remote","reliable")
 func _verify(id:int,n:int,value:int):

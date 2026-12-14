@@ -308,6 +308,8 @@ func step(arena, input: Dictionary) -> void:
 		frame += 1
 		if countdown > 0:
 			countdown -= 1
+			if arena.intro_active:
+				arena.sync_online_intro(Protocol.COUNT_IN - countdown)
 		else:
 			arena._advance_match([Protocol.unpack_input(pair & 511), Protocol.unpack_input(pair >> 9)])
 			if checks.has(frame):
@@ -400,6 +402,7 @@ func _on_begin(round: int, picked: Array, picked_map: int) -> void:
 		return
 	if picked_map < 0 or picked_map >= GameInput.MAP_NAMES.size():
 		return
+	AdventureRun.cancel_battle()
 	_reset_match()
 	round_id = round
 	choices = [int(picked[0]), int(picked[1])]

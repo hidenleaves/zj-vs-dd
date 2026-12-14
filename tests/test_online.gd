@@ -1,5 +1,6 @@
 extends SceneTree
 const AdventureBackdrop=preload("res://scripts/presentation/adventure_backdrop.gd")
+const StagePlatforms=preload("res://scripts/combat/stage_platforms.gd")
 # Run twice with -- host and -- guest. Same real room and arena as interactive play.
 var net
 var host:=false
@@ -65,8 +66,13 @@ func run():
 	check(net.choices==[4,1],"selection")
 	var a=current_scene
 	check(net.map_id==5 and root.get_node("GameInput").map_id==5,"selected map applied to both peers")
-	check(a.duel.platforms.is_empty(),"normal online map stays flat")
+	check(a.duel.platforms==StagePlatforms.for_map(5),"online terminal installs its deck surfaces")
+	check(a.duel.platforms.size()==3,"online terminal has two upper decks and one middle deck")
 	check(a.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"online map selects matching music")
+	check(a.intro_active and a.battle_intro.visible,"online match starts behind the inheritable intro")
+	check(a.battle_intro.frame==net.COUNT_IN-net.countdown,"online intro begins on network countdown frame")
+	var countdown_seen:Array[String]=[]
+	a.battle_intro.countdown_changed.connect(func(value:String): countdown_seen.append(value))
 	var map_backdrops:=0
 	for child:Node in a.get_children():
 		if child.get_script()==AdventureBackdrop:
@@ -76,27 +82,50 @@ func run():
 	await shot("start")
 	var ticks:=0
 	var saw_swap:=false
+	var saw_middle_deck:=false
+	var saw_intro_frames:=false
+	var intro_sync_ok:=true
+	var unlocked_cleanly:=false
 	var playing:=0
 	while net.phase==net.PLAY and ticks<1200:
 		await physics_frame
 		ticks+=1
-		if net.countdown>0: continue
+		if net.countdown>0:
+			saw_intro_frames=true
+			if not a.intro_active or a.battle_intro.frame!=net.COUNT_IN-net.countdown:
+				intro_sync_ok=false
+			continue
+		if playing==0:
+			unlocked_cleanly=not a.intro_active and not a.battle_intro.visible
 		playing+=1
+		if a.players[0].grounded and a.players[0].y==-31:
+			saw_middle_deck=true
 		if not a.players[0].ink.is_empty() and a.players[0].ink.swapped:
 			saw_swap=true
-		if ticks==202: check(a.players[1].x<480,"guest movement reached simulation")
-		if ticks==265: await shot("battle")
+		if playing==20: check(a.players[1].x<480,"guest movement reached simulation")
+		if playing==85: await shot("battle")
 		if host:
-			if playing in [2,25]: Input.action_press("p1_ranged")
+			if playing in [28,51]: Input.action_press("p1_ranged")
 			else: Input.action_release("p1_ranged")
+			if playing in [2,3]: Input.action_press("p1_jump")
+			else: Input.action_release("p1_jump")
 			if a.players[1].x-a.players[0].x>44: Input.action_press("p1_right")
 			else: Input.action_release("p1_right")
 			if ticks%6==0 and a.players[1].x-a.players[0].x<=52: Input.action_press("p1_attack")
 			else: Input.action_release("p1_attack")
-		elif ticks<182: Input.action_press("p1_left")
-		else: Input.action_release("p1_left")
+		else:
+			if playing in [2,3]: Input.action_press("p1_jump")
+			else: Input.action_release("p1_jump")
+			if playing<182: Input.action_press("p1_left")
+			else: Input.action_release("p1_left")
 	Input.action_release("p1_attack")
 	Input.action_release("p1_right")
+	Input.action_release("p1_ranged")
+	Input.action_release("p1_jump")
+	check(saw_intro_frames and intro_sync_ok,"online intro follows committed countdown on both peers")
+	check(countdown_seen==["3","2","1"],"online intro emits three, two, one once each")
+	check(unlocked_cleanly and not a.intro_active,"online intro unlocks before gameplay")
+	check(saw_middle_deck,"online jump lands on terminal middle deck")
 	check(saw_swap,"exchange reached both peers")
 	check(net.phase==net.OVER,"finish")
 	if net.phase!=net.OVER:
@@ -110,6 +139,8 @@ func run():
 	if not await until_phase(net.PLAY): return
 	check(net.round_id==2 and current_scene.players[1].health==100,"rematch")
 	check(net.map_id==5 and current_scene.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"rematch keeps selected map")
+	check(current_scene.duel.platforms==StagePlatforms.for_map(5),"rematch keeps selectable decks")
+	check(current_scene.intro_active and current_scene.battle_intro.visible,"rematch replays the synced intro")
 	await create_timer(0.25).timeout
 	if host: net.leave()
 	if not await until_phase(net.OFF): return
