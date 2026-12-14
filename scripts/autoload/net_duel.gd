@@ -2,7 +2,7 @@ extends Node
 ## Two-player ENet room. Only the host commits an ordered pair of inputs.
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=16
+const VERSION=17
 const PORT=24760
 const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]
@@ -13,6 +13,7 @@ var rival:=0
 var peer:ENetMultiplayerPeer
 var choices:=[0,2]
 var votes:=[false,false]
+var map_id:=0
 var note:="房主创建房间，另一位玩家输入房主的 IP 加入。"
 var address:=""
 var port:=PORT
@@ -57,9 +58,10 @@ func open(host:bool,ip:String,number:int):
 		note="创建失败，请检查端口是否被占用" if host else "无法加入，请检查地址与端口"
 		peer=null
 		return
-	saved=[GameInput.solo,GameInput.roster.duplicate(),GameInput.xuanling.duplicate()]
+	saved=[GameInput.solo,GameInput.roster.duplicate(),GameInput.xuanling.duplicate(),GameInput.map_id]
 	choices=[0,2]
 	votes=[false,false]
+	map_id=0
 	multiplayer.multiplayer_peer=peer
 	phase=WAITING if host else CONNECTING
 	note="等待对手加入" if host else "正在连接房主…"
@@ -81,6 +83,7 @@ func leave(reason:String="已离开房间"):
 		GameInput.solo=saved[0]
 		GameInput.roster=saved[1]
 		GameInput.xuanling=saved[2]
+		GameInput.map_id=saved[3]
 		saved=[]
 	if back: get_tree().call_deferred("change_scene_to_file",LOBBY)
 
@@ -129,6 +132,11 @@ func choose(id:int,locked:bool):
 		votes[0]=locked
 		_publish()
 
+func choose_map(id:int):
+	if phase!=ROOM or seat!=0 or votes[0] or id<0 or id>=GameInput.MAP_NAMES.size(): return
+	map_id=id
+	_publish()
+
 @rpc("any_peer","call_remote","reliable")
 func _pick(id:int,locked:bool):
 	if not _guest() or phase!=ROOM or id<0 or id>=NAMES.size(): return
@@ -137,19 +145,21 @@ func _pick(id:int,locked:bool):
 	_publish()
 
 func _publish():
-	_room.rpc_id(rival,choices[0],choices[1],votes[0],votes[1])
+	_room.rpc_id(rival,choices[0],choices[1],votes[0],votes[1],map_id)
 	if votes[0] and votes[1]:
 		_begin.rpc_id(rival,round_id+1)
 		_begin(round_id+1)
 
 @rpc("authority","call_remote","reliable")
-func _room(a:int,b:int,x:bool,y:bool):
+func _room(a:int,b:int,x:bool,y:bool,map:int):
 	if phase not in [CONNECTING,ROOM,PLAY,OVER] or a not in range(NAMES.size()) or b not in range(NAMES.size()): return
+	if map<0 or map>=GameInput.MAP_NAMES.size(): return
 	if phase==CONNECTING:
 		phase=ROOM
 		deadline=0
 	choices=[a,b]
 	votes=[x,y]
+	map_id=map
 
 @rpc("authority","call_remote","reliable")
 func _begin(id:int):
@@ -171,6 +181,7 @@ func _begin(id:int):
 	local_frames.clear()
 	countdown=COUNT_IN
 	GameInput.solo=false
+	GameInput.map_id=map_id
 	for i in 2:
 		GameInput.roster[i]=maxi(0,choices[i]-1)
 		GameInput.xuanling[i]=choices[i]==0

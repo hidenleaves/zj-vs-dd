@@ -28,6 +28,8 @@ func run() -> void:
 	quit(failures)
 
 func protocol() -> void:
+	check(Protocol.VERSION == 14 and Protocol.MAP_COUNT == 6, "room server protocol version and maps")
+	check(nd.VERSION == 17, "direct protocol version")
 	for bits in 512:
 		if (bits & 3) == 3:
 			continue
@@ -72,6 +74,9 @@ func registry() -> void:
 	var snap: Dictionary = room.snapshot()
 	check(snap.online == [true, true] and snap.occupied == [true, true], "snapshot online")
 	check(snap.choices.size() == 2 and snap.votes.size() == 2, "snapshot picks")
+	check(int(snap.map_id) == 0, "snapshot default map")
+	room.map_id = 4
+	check(int(room.snapshot().map_id) == 4, "snapshot carries host map")
 
 	var missing = r.join(12, "cccccccc3333", 123456, now)
 	check(not missing.ok and missing.message.find("不存在") >= 0, "missing room")

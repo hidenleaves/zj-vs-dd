@@ -29,7 +29,7 @@ func advance(p: Fighter) -> void:
 		State.RISE: name = "rise"
 		State.DASH: name = "dash"
 		_:
-			if p.y < 0:
+			if not p.grounded:
 				name = "jump"
 				pose = 1 if p.vy < -3 else 2 if p.vy < 3 else 3
 			elif p.moving: name = "run"

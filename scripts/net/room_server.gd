@@ -15,7 +15,7 @@ const AdminPanel = preload("res://scripts/net/admin_panel.gd")
 
 signal joined(code: int, seat: int, state: Dictionary)
 signal room_state(state: Dictionary)
-signal begin_round(round_id: int, choices: Array)
+signal begin_round(round_id: int, choices: Array, map_id: int)
 signal round_go(round_id: int)
 signal committed(round_id: int, n: int, a: int, b: int)
 signal verified(round_id: int, n: int, digest: int)
@@ -100,6 +100,9 @@ func request_quick(token: String) -> void:
 func request_choose(code: int, choice: int, locked: bool) -> void:
 	_c_choose.rpc_id(1, code, choice, locked)
 
+func request_map(code: int, map_id: int) -> void:
+	_c_map.rpc_id(1, code, map_id)
+
 func request_loaded(round_id: int) -> void:
 	_c_loaded.rpc_id(1, round_id)
 
@@ -133,9 +136,9 @@ func _s_room(state: Dictionary) -> void:
 	room_state.emit(state)
 
 @rpc("authority", "call_remote", "reliable")
-func _s_begin(round_id: int, a: int, b: int) -> void:
+func _s_begin(round_id: int, a: int, b: int, map_id: int) -> void:
 	if server_mode: return
-	begin_round.emit(round_id, [a, b])
+	begin_round.emit(round_id, [a, b], map_id)
 
 @rpc("authority", "call_remote", "reliable")
 func _s_go(round_id: int) -> void:
@@ -272,6 +275,21 @@ func _c_choose(code: int, choice: int, locked: bool) -> void:
 		_start_round(room)
 
 @rpc("any_peer", "call_remote", "reliable")
+func _c_map(code: int, map_id: int) -> void:
+	if not server_mode: return
+	var id := _sender()
+	if not _ready_peer(id): return
+	var room = rooms.room_of(id)
+	if room == null or room.code != code: return
+	if room.phase not in ["waiting", "room"]: return
+	if map_id < 0 or map_id >= Protocol.MAP_COUNT: return
+	var seat = room.seat_of(id)
+	if seat != 0 or room.votes[0]: return
+	room.map_id = map_id
+	room.changed = Time.get_ticks_msec()
+	_broadcast(room)
+
+@rpc("any_peer", "call_remote", "reliable")
 func _c_loaded(round_id: int) -> void:
 	if not server_mode: return
 	var id := _sender()
@@ -371,7 +389,7 @@ func _start_round(room) -> void:
 	for i in 2:
 		var p = room.seats[i]
 		if p != null and p.online:
-			_s_begin.rpc_id(p.peer, room.round_id, int(room.choices[0]), int(room.choices[1]))
+			_s_begin.rpc_id(p.peer, room.round_id, int(room.choices[0]), int(room.choices[1]), int(room.map_id))
 	print("ROOM_BEGIN code=%s round=%d" % [Protocol.code_text(room.code), room.round_id])
 
 func _go_round(room) -> void:
@@ -566,7 +584,7 @@ func _panel_data() -> Dictionary:
 			})
 		list.append({
 			code = room.code, phase = room.phase, round = room.round_id,
-			frame = room.frame, result = room.result, players = players,
+			frame = room.frame, result = room.result, map_id = room.map_id, players = players,
 		})
 	return {
 		name = server_name,

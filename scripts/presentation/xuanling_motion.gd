@@ -53,7 +53,7 @@ func _next(key: StringName) -> int:
 	return time + 1 if clip == key else 0
 
 func _free(p: Fighter,dx: int) -> void:
-	if p.y < 0:
+	if not p.grounded:
 		_landing = 0
 		# The first visible ascent follows the jump impulse. Switch at the actual apex.
 		if p.vy <= 0:
@@ -77,9 +77,9 @@ func advance(p: Fighter) -> void:
 	facing = p.face
 	var dx := p.x-_last_x
 	_last_x = p.x
-	if p.y == 0 and _was_airborne:
+	if p.grounded and _was_airborne:
 		_landing = 6
-	_was_airborne = p.y < 0
+	_was_airborne = not p.grounded
 	if p.state != State.FREE and not (p.state == State.ATTACK and p.move == 6):
 		_landing = 0
 	match p.state:
@@ -90,7 +90,7 @@ func advance(p: Fighter) -> void:
 				time = p.age-1
 				var peak := int(p.moves[p.move].start)-1
 				var key := 5 if p.move==2 else 4
-				if p.move==7 and p.y==0 and p.age>=18:
+				if p.move==7 and p.grounded and p.age>=18:
 					_pose(&"land",p.age-18)
 				else:
 					frame = roundi(float(time)*key/peak) if time<peak else key+roundi(float(time-peak)*(14-key)/(p.moves[p.move].end-1-peak))
@@ -103,7 +103,7 @@ func advance(p: Fighter) -> void:
 					custom_texture.atlas = SHEETS[layer][int(facing<0)]
 					custom_texture.region = Rect2(frame%5*80,frame/5*64,80,64)
 					custom_texture.filter_clip = true
-			elif p.move == 6 and p.y == 0 and p.age >= p.moves[6].start + p.moves[6].active:
+			elif p.move == 6 and p.grounded and p.age >= p.moves[6].start + p.moves[6].active:
 				_pose(&"land",6-_landing)
 				_landing = maxi(0,_landing-1)
 			else:

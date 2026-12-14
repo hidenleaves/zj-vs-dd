@@ -65,7 +65,7 @@ func advance(p: Fighter) -> void:
 	elif p.state == State.RISE:
 		next = &"rise"
 	previous_lock = p.lock
-	if p.state == State.FREE and p.y == 0:
+	if p.state == State.FREE and p.grounded:
 		next = &"run" if p.moving else &"idle"
 	elif p.state == State.DASH:
 		next = &"run"
@@ -85,7 +85,7 @@ func advance(p: Fighter) -> void:
 	match animation:
 		&"guard": frame = 83
 		&"hurt":
-			if p.y < 0:
+			if not p.grounded:
 				frame = 76 if p.vy < 0 else 77
 			elif p.fallen and p.lock <= 3:
 				frame = 77

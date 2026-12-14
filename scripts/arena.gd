@@ -57,11 +57,11 @@ func _ready() -> void:
 	configure()
 	_setup_audio()
 	for offset in [-640,0,640]:
-		if adventure_battle:
+		if adventure_battle or GameInput.map_id > 0:
 			var backdrop := AdventureBackdrop.new()
 			backdrop.position.x = offset
 			backdrop.z_index = -1
-			backdrop.configure(AdventureRun.stage_index)
+			backdrop.configure(AdventureRun.stage_index if adventure_battle else GameInput.map_id - 1)
 			add_child(backdrop)
 		else:
 			var stage := Stage.new()
@@ -422,7 +422,12 @@ func configure():
 	adventure_resolved = false
 	adventure_won = false
 	duel.platforms = AdventureRun.current_platforms() if adventure_battle else []
-	selected_bgm = ADVENTURE_BGM[clampi(AdventureRun.stage_index, 0, ADVENTURE_BGM.size() - 1)] if adventure_battle else BATTLE_BGM
+	if adventure_battle:
+		selected_bgm = ADVENTURE_BGM[clampi(AdventureRun.stage_index, 0, ADVENTURE_BGM.size() - 1)]
+	elif GameInput.map_id > 0:
+		selected_bgm = ADVENTURE_BGM[clampi(GameInput.map_id - 1, 0, ADVENTURE_BGM.size() - 1)]
+	else:
+		selected_bgm = BATTLE_BGM
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
 		if adventure_battle:

@@ -137,6 +137,7 @@ func _all_poses() -> void:
 		for move in range(1,7):
 			var spec: Dictionary = p.moves[move]
 			p.y = -80 if move==6 else 0
+			p.grounded = move != 6
 			p.energy = 100
 			p.begin(move)
 			check(spec.end==Motion._lookup(Motion.MOVES[move]).size(),"clip length")

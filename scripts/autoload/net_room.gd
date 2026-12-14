@@ -20,6 +20,7 @@ var port := Protocol.PORT
 var note := "输入服务器地址，或直接用房间号加入。"
 var choices := [0, 2]
 var votes := [false, false]
+var map_id := 0
 var online := [false, false]
 var occupied := [false, false]
 var online_players := 0
@@ -222,6 +223,14 @@ func choose(id: int, locked: bool) -> void:
 		return
 	NetServer.request_choose(code, id, locked)
 
+func choose_map(id: int) -> void:
+	if phase not in [WAITING, ROOM] or seat != 0 or not _has_peer():
+		return
+	if votes[0] or id < 0 or id >= GameInput.MAP_NAMES.size():
+		return
+	map_id = id
+	NetServer.request_map(code, id)
+
 func rematch() -> void:
 	if phase == OVER and code > 0 and _has_peer():
 		NetServer.request_rematch(code, round_id)
@@ -385,16 +394,20 @@ func _on_room(state: Dictionary) -> void:
 		if phase != PLAY:
 			phase = OVER
 
-func _on_begin(round: int, picked: Array) -> void:
+func _on_begin(round: int, picked: Array, picked_map: int) -> void:
 	if picked.size() != 2:
+		return
+	if picked_map < 0 or picked_map >= GameInput.MAP_NAMES.size():
 		return
 	_reset_match()
 	round_id = round
 	choices = [int(picked[0]), int(picked[1])]
 	votes = [false, false]
+	map_id = picked_map
 	if saved.is_empty():
-		saved = [GameInput.solo, GameInput.roster.duplicate(), GameInput.xuanling.duplicate()]
+		saved = [GameInput.solo, GameInput.roster.duplicate(), GameInput.xuanling.duplicate(), GameInput.map_id]
 	GameInput.solo = false
+	GameInput.map_id = map_id
 	for i in 2:
 		GameInput.roster[i] = maxi(0,choices[i]-1)
 		GameInput.xuanling[i] = choices[i] == 0
@@ -493,6 +506,9 @@ func _apply(state: Dictionary) -> void:
 	var oc = state.get("occupied", null)
 	if oc is Array and oc.size() == 2:
 		occupied = [bool(oc[0]), bool(oc[1])]
+	var picked_map := int(state.get("map_id", map_id))
+	if picked_map >= 0 and picked_map < GameInput.MAP_NAMES.size():
+		map_id = picked_map
 	round_id = int(state.get("round", round_id))
 
 func _reset_match() -> void:
@@ -517,6 +533,8 @@ func _restore_input() -> void:
 	GameInput.solo = saved[0]
 	GameInput.roster = saved[1]
 	GameInput.xuanling = saved[2]
+	if saved.size() >= 4:
+		GameInput.map_id = saved[3]
 	saved = []
 
 func _ensure_token() -> void:

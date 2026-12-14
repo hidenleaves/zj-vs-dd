@@ -3,6 +3,7 @@ extends SceneTree
 ## Run two of these against a real server: -- --client a|b --server IP --port PORT
 
 const Protocol = preload("res://scripts/net/protocol.gd")
+const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 var code_path := "user://test_room_code.txt"
 
 var net
@@ -40,6 +41,12 @@ func until_any(phases: Array, timeout: int) -> bool:
 	while not (net.phase in phases) and Time.get_ticks_msec() < end:
 		await process_frame
 	return net.phase in phases
+
+func until_map(wanted: int, timeout: int) -> bool:
+	var end := Time.get_ticks_msec() + timeout
+	while net.map_id != wanted and Time.get_ticks_msec() < end:
+		await process_frame
+	return net.map_id == wanted
 
 func fail(reason: String) -> void:
 	printerr("FAIL %s %s" % [role, reason])
@@ -93,6 +100,16 @@ func run() -> void:
 		return
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
+	if role == "a":
+		net.choose_map(3)
+		check(await until_map(3, 3000), "host map published by room server")
+	else:
+		check(await until_map(3, 4000), "guest received host map from room server")
+		net.choose_map(4)
+		await create_timer(0.2).timeout
+		check(net.map_id == 3, "guest map change rejected")
+	await create_timer(0.25).timeout
+
 	var pick := 4 if role == "a" else 2
 	net.choose(pick, false)
 	await create_timer(0.35).timeout
@@ -106,6 +123,15 @@ func run() -> void:
 	if arena == null:
 		fail("arena missing")
 		return
+	check(net.map_id == 3 and root.get_node("GameInput").map_id == 3, "room map applied on match start")
+	check(arena.duel.platforms.is_empty(), "normal room-server map stays flat")
+	check(arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room map selects matching music")
+	var map_backdrops := 0
+	for child: Node in arena.get_children():
+		if child.get_script() == AdventureBackdrop:
+			map_backdrops += 1
+			check(child.stage_index == 2, "room map selects matching background")
+	check(map_backdrops == 3, "room map backdrop tiles across scroll positions")
 
 	var ticks := 0
 	while net.phase == net.PLAY and ticks < 2400:
@@ -147,6 +173,7 @@ func run() -> void:
 	arena = current_scene
 	check(net.round_id == 2, "round two")
 	check(arena != null and arena.duel.players[1].health == 100, "fresh health")
+	check(net.map_id == 3 and arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room rematch keeps selected map")
 
 	if role == "a":
 		net.leave_room("测试结束")

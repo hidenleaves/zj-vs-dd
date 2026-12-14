@@ -1,4 +1,5 @@
 extends SceneTree
+const AdventureBackdrop=preload("res://scripts/presentation/adventure_backdrop.gd")
 # Run twice with -- host and -- guest. Same real room and arena as interactive play.
 var net
 var host:=false
@@ -27,6 +28,12 @@ func until_phase(wanted:int,timeout:int=10000)->bool:
 		return false
 	return true
 
+func until_map(wanted:int,timeout:int=4000)->bool:
+	var end:=Time.get_ticks_msec()+timeout
+	while net.map_id!=wanted and Time.get_ticks_msec()<end:
+		await process_frame
+	return net.map_id==wanted
+
 func run():
 	host="host" in OS.get_cmdline_user_args()
 	net=root.get_node("NetDuel")
@@ -42,6 +49,14 @@ func run():
 	lobby._enter(host)
 	if host: await shot("waiting")
 	if not await until_phase(net.ROOM): return
+	if host:
+		lobby.map_prev.emit_signal("pressed")
+		check(await until_map(5),"host map selection published")
+	else:
+		check(await until_map(5),"guest received host map selection")
+		lobby._change_map(1)
+		await create_timer(0.2).timeout
+		check(net.map_id==5,"guest cannot overwrite host map")
 	lobby._pick(4 if host else 1)
 	await create_timer(0.32).timeout
 	await shot("room")
@@ -49,6 +64,15 @@ func run():
 	if not await until_phase(net.PLAY): return
 	check(net.choices==[4,1],"selection")
 	var a=current_scene
+	check(net.map_id==5 and root.get_node("GameInput").map_id==5,"selected map applied to both peers")
+	check(a.duel.platforms.is_empty(),"normal online map stays flat")
+	check(a.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"online map selects matching music")
+	var map_backdrops:=0
+	for child:Node in a.get_children():
+		if child.get_script()==AdventureBackdrop:
+			map_backdrops+=1
+			check(child.stage_index==4,"online map selects matching background")
+	check(map_backdrops==3,"online map backdrop tiles across scroll positions")
 	await shot("start")
 	var ticks:=0
 	var saw_swap:=false
@@ -85,6 +109,7 @@ func run():
 	net.rematch()
 	if not await until_phase(net.PLAY): return
 	check(net.round_id==2 and current_scene.players[1].health==100,"rematch")
+	check(net.map_id==5 and current_scene.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"rematch keeps selected map")
 	await create_timer(0.25).timeout
 	if host: net.leave()
 	if not await until_phase(net.OFF): return

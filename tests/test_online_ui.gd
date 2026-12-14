@@ -110,13 +110,27 @@ func run() -> void:
 	net.seat = 0
 	net.choices = [0,2]
 	net.votes = [false,false]
+	net.map_id = 4
 	net.online = [true,true]
 	net.occupied = [true,true]
 	menu.call("_refresh")
 	check(menu.get("lock").visible and menu.get("lock").text.find("准备") >= 0, "ready button in room")
+	check(menu.get("map_prev").visible and menu.get("map_next").visible, "host sees map picker in room")
+	check(inside(menu.get("map_prev")) and inside(menu.get("map_next")), "map picker inside 640x360")
+	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("lock").get_global_rect())), "map picker avoids ready button")
+	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("cards")[1].get_global_rect())), "map picker avoids character row")
+	check(not (menu.get("cards")[1].get_global_rect().intersects(menu.get("lock").get_global_rect())), "character row avoids ready button")
 	check(menu.get("cards")[0].visible and menu.get("cards")[1].visible and menu.get("cards")[2].visible and menu.get("cards")[4].visible, "character cards in room")
 	check(inside(menu.get("lock")) and inside(menu.get("cards")[2]), "room controls inside 640x360")
 	check(viewport.gui_get_focus_owner() == menu.get("lock"), "room focuses ready")
+	net.seat = 1
+	menu.call("_refresh")
+	check(not menu.get("map_prev").visible and not menu.get("map_next").visible, "guest sees host-selected map without edit controls")
+	net.seat = 0
+	net.votes = [true,false]
+	menu.call("_refresh")
+	check(not menu.get("map_prev").visible and not menu.get("map_next").visible, "map picker locks while host is ready")
+	net.votes = [false,false]
 
 	net.phase = net.OFF
 	net.port = 24760
@@ -132,6 +146,23 @@ func run() -> void:
 	check(menu.ip.text == "127", "direct address accepts typing")
 	await click_control(menu.tab_lobby)
 	check(menu.sport.visible and menu.sport.text == "24761", "switch tabs without losing port")
+	nd.phase = nd.ROOM
+	nd.seat = 0
+	nd.rival = 0
+	nd.votes = [false,false]
+	nd.map_id = 4
+	nd.choices = [0,1]
+	menu.set("tab", "direct")
+	menu.call("_refresh")
+	check(menu.get("map_prev").visible and menu.get("map_next").visible, "direct host sees map picker")
+	check(inside(menu.get("map_prev")) and inside(menu.get("map_next")), "direct map picker inside 640x360")
+	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("lock").get_global_rect())), "direct map picker avoids ready button")
+	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("cards")[1].get_global_rect())), "direct map picker avoids character row")
+	nd.seat = 1
+	menu.call("_refresh")
+	check(not menu.get("map_prev").visible and not menu.get("map_next").visible, "direct guest cannot edit host map")
+	nd.phase = nd.OFF
+	nd.seat = 0
 	finish()
 
 func finish() -> void:

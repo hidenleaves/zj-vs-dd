@@ -16,6 +16,8 @@ var join:Button
 var back:Button
 var share:Button
 var lock:Button
+var map_prev:Button
+var map_next:Button
 var cards:Array[Button]=[]
 var addresses:=PackedStringArray()
 var tab_lobby:Button
@@ -102,8 +104,18 @@ func _ready():
 	tab_direct=button("直连",173,84,80,_set_tab.bind("direct"))
 	back=button("返回",523,25,76,_back)
 	for i in NetDuel.NAMES.size():
-		cards.append(button(NetDuel.NAMES[i],62+104*i,192,100,_pick.bind(i)))
-	lock=button("准备",192,246,256,_toggle)
+		cards.append(button(NetDuel.NAMES[i],62+104*i,181,100,_pick.bind(i)))
+	lock=button("准备",192,254,256,_toggle)
+	map_prev=button("‹",106,220,36,_change_map.bind(-1))
+	map_next=button("›",498,220,36,_change_map.bind(1))
+	map_prev.size.y=28
+	map_next.size.y=28
+	map_prev.add_theme_font_size_override("font_size",20)
+	map_next.add_theme_font_size_override("font_size",20)
+	map_prev.focus_neighbor_right=map_next.get_path()
+	map_next.focus_neighbor_left=map_prev.get_path()
+	map_prev.focus_neighbor_bottom=lock.get_path()
+	map_next.focus_neighbor_bottom=lock.get_path()
 
 	_refresh()
 	VersionClient.check_latest()
@@ -168,6 +180,16 @@ func _toggle():
 	elif NetRoom.seat>=0:
 		NetRoom.choose(NetRoom.choices[NetRoom.seat],not NetRoom.votes[NetRoom.seat])
 
+func _change_map(direction:int):
+	if tab=="direct":
+		if NetDuel.phase!=NetDuel.ROOM or NetDuel.seat!=0 or NetDuel.votes[0]: return
+		var count:=GameInput.MAP_NAMES.size()
+		NetDuel.choose_map((NetDuel.map_id+direction+count)%count)
+	else:
+		if NetRoom.phase!=NetRoom.ROOM or NetRoom.seat!=0 or NetRoom.votes[0]: return
+		var count:=GameInput.MAP_NAMES.size()
+		NetRoom.choose_map((NetRoom.map_id+direction+count)%count)
+
 func _back():
 	if tab=="direct":
 		if NetDuel.phase==NetDuel.OFF: get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
@@ -198,7 +220,7 @@ func _refresh():
 	var key:="%s:%d" % [tab,(dp if direct else rp)]
 	# Hiding a Control cancels focus and any mouse press in progress.
 	if key != prev_key:
-		for c in [ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn,lock]:
+		for c in [ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn,lock,map_prev,map_next]:
 			c.visible=false
 		for c in cards: c.visible=false
 
@@ -219,6 +241,9 @@ func _refresh():
 			lock.visible=true
 			var ready_now:bool=NetDuel.votes[NetDuel.seat]
 			lock.text="取消准备" if ready_now else "确认角色   /   准备"
+			var can_pick_map:bool=NetDuel.seat==0 and not NetDuel.votes[0]
+			map_prev.visible=can_pick_map
+			map_next.visible=can_pick_map
 			for i in NetDuel.NAMES.size():
 				cards[i].visible=true
 				cards[i].disabled=ready_now
@@ -242,6 +267,9 @@ func _refresh():
 			var ready_now:bool=NetRoom.votes[NetRoom.seat]
 			lock.text="取消准备" if ready_now else "确认角色   /   准备"
 			lock.disabled=NetRoom.seat<0
+			var can_pick_map:bool=rp==NetRoom.ROOM and NetRoom.seat==0 and not NetRoom.votes[0]
+			map_prev.visible=can_pick_map
+			map_next.visible=can_pick_map
 			for i in NetDuel.NAMES.size():
 				cards[i].visible=true
 				cards[i].disabled=ready_now
@@ -270,24 +298,31 @@ func _draw_cards(picks:Array,seat:int,votes:Array,present:Array):
 	for i in 2:
 		var x:=76+253*i
 		var hue:Color=HUD.COLORS[i]
-		draw_rect(Rect2(x,95,231,73),Color("212942"))
-		draw_rect(Rect2(x,95,3,73),hue)
+		draw_rect(Rect2(x,91,231,66),Color("212942"))
+		draw_rect(Rect2(x,91,3,66),hue)
 		var id:int=int(picks[i])
 		if id==4:
-			HUD.ink_icon(self,i,Rect2(x+10,102,62,59))
+			HUD.ink_icon(self,i,Rect2(x+10,97,62,54))
 		elif id==3:
-			HUD.nar_icon(self,i,Rect2(x+10,102,62,59))
+			HUD.nar_icon(self,i,Rect2(x+10,97,62,54))
 		elif id==2:
-			HUD.boxer_icon(self,i,Rect2(x+10,102,62,59))
+			HUD.boxer_icon(self,i,Rect2(x+10,97,62,54))
 		elif id==0:
-			draw_texture_rect_region(HUD.HERO_PORTRAITS[i],Rect2(x+10,102,62,59),Rect2(130 if i==0 else 114,31,76,72))
+			draw_texture_rect_region(HUD.HERO_PORTRAITS[i],Rect2(x+10,97,62,54),Rect2(130 if i==0 else 114,31,76,72))
 		else:
-			draw_texture_rect_region(HUD.BOT,Rect2(x+10,102,62,59),Rect2(397,195,32,31),HUD.COLORS[id-1])
-		label("P%d   %s"%[i+1,"我方" if seat==i else "对手"],x+82,120,13,hue)
-		label(NetDuel.NAMES[id],x+82,150,19)
+			draw_texture_rect_region(HUD.BOT,Rect2(x+10,97,62,54),Rect2(397,195,32,31),HUD.COLORS[id-1])
+		label("P%d   %s"%[i+1,"我方" if seat==i else "对手"],x+82,115,13,hue)
+		label(NetDuel.NAMES[id],x+82,144,19)
 		var state:="已准备" if votes[i] else "选角中"
 		if i<present.size() and not present[i]: state="离线"
-		label(state,x+166,145,12,GOLD if votes[i] else MUTED)
+		label(state,x+166,139,12,GOLD if votes[i] else MUTED)
+
+func _draw_map_picker(map_id:int,seat:int,votes:Array):
+	var left:=145
+	var width:=350
+	draw_rect(Rect2(left,220,width,28),Color("161d32"))
+	draw_rect(Rect2(left,220,width,28),GOLD if seat==0 and not votes[0] else Color("45526d"),false,1.0)
+	label("地图   "+GameInput.map_name(map_id),left,240,15,GOLD,width)
 
 func _draw():
 	draw_rect(Rect2(0,0,640,360),Color("090e20b0"))
@@ -312,6 +347,7 @@ func _draw_direct():
 	var dp:=NetDuel.phase
 	if dp==NetDuel.ROOM:
 		_draw_cards(NetDuel.choices,NetDuel.seat,NetDuel.votes,[true,true])
+		_draw_map_picker(NetDuel.map_id,NetDuel.seat,NetDuel.votes)
 		label("%d ms"%NetDuel.latency,442,47,12,HUD.COLORS[0])
 	elif dp==NetDuel.OFF:
 		label("加入时填写房主 IP",90,132,14)
@@ -329,9 +365,11 @@ func _draw_lobby():
 	var rp:=NetRoom.phase
 	if rp==NetRoom.ROOM or rp==NetRoom.OVER:
 		_draw_cards(NetRoom.choices,NetRoom.seat,NetRoom.votes,NetRoom.online)
-		label("房间号 %s"%Protocol.code_text(NetRoom.code),0,183,11,GOLD,640)
+		if rp==NetRoom.ROOM:
+			_draw_map_picker(NetRoom.map_id,NetRoom.seat,NetRoom.votes)
+		label("房间号 %s"%Protocol.code_text(NetRoom.code),0,173,11,GOLD,640)
 		if NetRoom.seat>=0 and not NetRoom.online[1-NetRoom.seat]:
-			label("对手掉线，等待重连…",0,183,11,GOLD,640)
+			label("对手掉线，等待重连…",0,173,11,GOLD,640)
 		label("%d ms"%NetRoom.latency,442,47,12,HUD.COLORS[0])
 	elif rp==NetRoom.WAITING:
 		label("房间已创建   /   等待对手",0,116,19,GOLD,640)

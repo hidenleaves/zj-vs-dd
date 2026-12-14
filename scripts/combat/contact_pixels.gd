@@ -74,7 +74,7 @@ static func flame_test(p) -> Callable:
 static func robot_frame(p,tick:int) -> int:
 	if p.state in [p.State.GUARD,p.State.BLOCK,p.State.KO]: return 42
 	if p.state==p.State.ATTACK: return 2 if p.strike().has_area() else 7
-	if p.y<0: return 45 if p.vy<0 else 48
+	if not p.grounded: return 45 if p.vy<0 else 48
 	return (tick/4)%10 if p.moving else 30+(tick/10)%4
 
 static func lean(p) -> float:

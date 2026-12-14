@@ -10,6 +10,7 @@ class Room:
 	var seats: Array = [null, null] # {peer, token, online, lost, joined}
 	var choices := [0, 2]
 	var votes := [false, false]
+	var map_id := 0
 	var round_id := 0
 	var loaded := [false, false]
 	var frame := 0
@@ -48,6 +49,7 @@ class Room:
 			phase = phase,
 			choices = choices.duplicate(),
 			votes = votes.duplicate(),
+			map_id = map_id,
 			online = on,
 			occupied = occ,
 			round = round_id,

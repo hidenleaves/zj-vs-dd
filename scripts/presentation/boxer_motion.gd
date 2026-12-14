@@ -13,7 +13,7 @@ func advance(p:Fighter)->void:
 		State.DOWN,State.KO: key=&"down"
 		State.RISE: key=&"rise"
 		_:
-			if p.y<0: key=&"jump_rise" if p.vy<0 else &"jump_fall"
+			if not p.grounded: key=&"jump_rise" if p.vy<0 else &"jump_fall"
 			elif p.moving: key=&"run"
 	time=p.age-1 if p.state==State.ATTACK else _next(key)
 	clip=key

@@ -376,6 +376,9 @@ var xuanling := [false,false]
 var shake := true
 var flash := true
 var ai_level := 1
+var map_id := 0
+
+const MAP_NAMES := ["霓虹天台", "灵脉街口", "残像回廊", "月下楼台", "灵瀑祭坛", "天穹终端"]
 
 const AI_LEVEL_NAMES := ["简单", "普通", "困难", "专家", "大师"]
 const AI_LEVEL_CODES := ["SIMPLE", "NORMAL", "HARD", "EXPERT", "MASTER"]
@@ -389,3 +392,6 @@ const AI_LEVEL_DESCRIPTIONS := [
 
 func ai_level_name(level: int = -1) -> String:
 	return AI_LEVEL_NAMES[clampi(ai_level if level < 0 else level, 0, 4)]
+
+func map_name(id: int = -1) -> String:
+	return MAP_NAMES[clampi(map_id if id < 0 else id, 0, MAP_NAMES.size() - 1)]

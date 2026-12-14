@@ -3,6 +3,7 @@ extends Node2D
 const Hud = preload("res://scripts/presentation/duel_hud.gd")
 const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")
 const SKY = preload("res://scripts/presentation/skyline.gd")
+const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const NarutoMotion = preload("res://scripts/presentation/naruto.gd")
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const PAPER := Color("fff6e7")
@@ -19,16 +20,24 @@ var naruto_probes: Array[Fighter] = []
 var portraits := [[],[]]
 var fight_button: Button
 var back_button: Button
+var map_button: Button
+var _sky: Node2D
+var _map_backdrop: Node2D
 var age := 0.0
 var reveal := [0.0,0.0]
 var animation_accumulator := 0.0
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
-	var sky := SKY.new()
-	sky.z_index = -1
-	add_child(sky)
+	_sky = SKY.new()
+	_sky.z_index = -1
+	add_child(_sky)
+	_map_backdrop = AdventureBackdrop.new()
+	_map_backdrop.z_index = -1
+	_map_backdrop.visible = false
+	add_child(_map_backdrop)
 	back_button = _button(Rect2(14,7,81,30),"返回主菜单",back)
+	map_button = _button(Rect2(471,8,155,29),"切换地图",cycle_map)
 	fight_button = _button(Rect2(250,255,140,54),"开始对战",fight)
 	for i in 2:
 		var probe := Fighter.new(0)
@@ -53,8 +62,10 @@ func _ready() -> void:
 			b.focus_neighbor_bottom = fight_button.get_path()
 		skins.append(portraits[i][2])
 		card.focus_neighbor_bottom = skins[i].get_path()
-		card.focus_neighbor_top = back_button.get_path()
+		card.focus_neighbor_top = map_button.get_path()
 		refresh(i)
+	map_button.focus_neighbor_left = back_button.get_path()
+	map_button.focus_neighbor_bottom = cards[1].get_path()
 	var row := [portraits[0][0],portraits[0][1],portraits[0][3],portraits[0][4],skins[0],skins[1],portraits[1][4],portraits[1][3],portraits[1][1],portraits[1][0]]
 	for j in row.size():
 		row[j].focus_neighbor_left = row[posmod(j-1,row.size())].get_path()
@@ -63,6 +74,7 @@ func _ready() -> void:
 	fight_button.focus_neighbor_left = skins[0].get_path()
 	fight_button.focus_neighbor_right = skins[1].get_path()
 	fight_button.grab_focus()
+	_refresh_map_preview()
 
 func _button(rect: Rect2,title: String,action: Callable) -> Button:
 	var b := Button.new()
@@ -98,6 +110,18 @@ func cycle(i: int) -> void:
 
 func toggle_skin(i: int) -> void:
 	pick(i,0 if selected(i)==2 else 2)
+
+func cycle_map() -> void:
+	GameInput.map_id = (GameInput.map_id + 1) % GameInput.MAP_NAMES.size()
+	_refresh_map_preview()
+	queue_redraw()
+
+func _refresh_map_preview() -> void:
+	var custom := GameInput.map_id > 0
+	_sky.visible = not custom
+	_map_backdrop.visible = custom
+	if custom:
+		_map_backdrop.call("configure", GameInput.map_id - 1)
 
 func refresh(i: int) -> void:
 	var spirit := previews[i]
@@ -167,7 +191,11 @@ func _draw() -> void:
 	_text("角 色 选 择",189,26,21,PAPER,260)
 	_text("F I G H T E R    S E L E C T",190,39,8,GOLD,260)
 	_text("‹   返回",14,27,14,GOLD if _hot(back_button) else PAPER,81)
-	_text("单人模式" if GameInput.solo else "双人模式",522,27,14,PAPER,104)
+	var map_hot := _hot(map_button)
+	_plate(475,11,148,24,-4,Color("a34c34") if map_hot else Color("28345a"))
+	_plate(473,8,151,27,-4,Color(GOLD,0.24) if map_hot else Color("151c38f2"))
+	draw_rect(Rect2(474,9,149,25),GOLD if map_hot else Color("626b92"),false,1)
+	_text("‹  地图  "+GameInput.map_name()+"  ›",477,25,10,PAPER,147)
 	draw_rect(Rect2(0,223,640,137),Color("0d1024f9"))
 	for i in 2:
 		_side(i)
