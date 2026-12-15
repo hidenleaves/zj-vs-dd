@@ -4,12 +4,18 @@
 
 ## 玩家下载
 
-请下载 Release 中 Assets 下的 **`zj-vs-dd-0.8.0-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
+请下载 Release 中 Assets 下的 **`zj-vs-dd-0.8.1-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
 
-- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.8.0-win64.zip)
+- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.8.1-win64.zip)
 - [发布页](https://github.com/hidenleaves/zj-vs-dd/releases/tag/client-latest)
 
 解压后双击 `启动游戏.cmd`。在源码目录直接运行时，根目录的 `启动游戏.cmd`、`启动预览.cmd` 和 `启动双人.cmd` 会优先查找本机 Godot 4.8 stable，从源码直接启动；只有找不到开发引擎时才下载并解压已发布的完整包。可用 `GODOT_BIN` 指定其他安装位置。
+
+## 0.8.1 · 联机房间漫画选角
+
+联网直连和房间服的选角准备页同步改用 0.8.0 的漫画分镜视觉。当前地图继续显示在最底层，暖白纸面和 Qwen VS 墨迹位于其上方，P1/P2 角色摘要、五人可选行、地图选择器与准备按钮位于前景。P1 / 房主切换地图后，双方界面底图和最终战斗地图保持同步；本地选角与联网房间使用同一套透明墨迹素材。
+
+大厅、直连地址输入和等待对手页面保留深墨工作台，因为其信息重点是连接状态而不是角色对决。0.8.1 不改变联机协议或战斗数值。
 
 ## 0.8.0 · 漫画分镜界面与地图底图
 
