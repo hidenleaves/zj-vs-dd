@@ -1,0 +1,12 @@
+{
+  "asset": "select_ink_burst.png",
+  "role": "VS lettering, coral outline and surrounding ink burst for the character-select background",
+  "source": {
+    "kind": "locally_generated_and_extracted",
+    "generator": "Qwen-Image 20B Q2_K via local ComfyUI",
+    "source_image": "outputs/qwen-image-minimal/战斗选人概念图-Qwen20B-Q2K.png",
+    "operation": "Corner crop (490,112)-(885,610), luminance/saturation matte, redrawn as a transparent RGBA UI overlay"
+  },
+  "character_assets_modified": false,
+  "license_note": "Derived from Apache-2.0 Qwen-Image local output; project-specific concept extraction."
+}

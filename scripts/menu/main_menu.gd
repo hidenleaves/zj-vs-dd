@@ -1,15 +1,20 @@
 extends Control
 
 const CAROUSEL_SCRIPT := preload("res://scripts/menu/mode_carousel.gd")
-const MENU_BACKGROUND := preload("res://shaders/menu_backdrop.gdshader")
+const MANGA_BACKDROP := preload("res://scripts/menu/manga_menu_backdrop.gd")
 const GAME_SCENE := "res://scenes/select.tscn"
 const SETTINGS_PATH := "user://menu_settings.cfg"
 
 const INK := Color("f4eee2")
 const MUTED := Color("92a2b4")
 const DIM := Color("526278")
-const GOLD := Color("e8b86d")
-const GOLD_BRIGHT := Color("ffd995")
+const GOLD := Color("25d9d4")
+const GOLD_BRIGHT := Color("8ffff8")
+const PAPER := Color("f3eddd")
+const COMIC_INK := Color("171824")
+const CYAN := Color("25d9d4")
+const CYAN_BRIGHT := Color("8ffff8")
+const CORAL := Color("ff765f")
 const PANEL := Color(0.035, 0.055, 0.090, 0.96)
 const BORDER := Color(0.30, 0.39, 0.47, 0.78)
 
@@ -92,6 +97,7 @@ const BINDING_ROWS := [
 ]
 
 var _font: SystemFont
+var _display_font: SystemFont
 var _carousel: Control
 var _mode_meta: Label
 var _mode_description: Label
@@ -137,21 +143,37 @@ func _ready() -> void:
 		"Noto Sans CJK SC",
 		"sans-serif",
 	])
+	_font.font_weight = 600
+	_display_font = SystemFont.new()
+	_display_font.font_names = PackedStringArray([
+		"Microsoft YaHei UI",
+		"Microsoft YaHei",
+		"Arial Black",
+		"sans-serif",
+	])
+	_display_font.font_weight = 900
 	_install_theme()
 	_load_settings()
 	_ensure_audio_buses()
 	_apply_audio_settings()
 	GameInput.ai_level = clampi(int(_settings["ai_level"]), 0, GameInput.AI_LEVEL_NAMES.size() - 1)
 	_build_background()
-	_build_decorative_type()
 	_build_header()
 	_build_carousel()
 	_build_footer()
 	_build_toast()
-	var dev:=Button.new()
-	dev.text="F8  开发者模式"
-	dev.position=Vector2(25,80)
-	dev.add_theme_font_size_override("font_size",11)
+	var dev := Button.new()
+	dev.name = "DeveloperModeButton"
+	dev.text = "F8  调校"
+	dev.position = Vector2(25, 122)
+	dev.custom_minimum_size = Vector2(52, 18)
+	dev.add_theme_font_size_override("font_size", 7)
+	dev.add_theme_color_override("font_color", COMIC_INK)
+	dev.add_theme_color_override("font_hover_color", COMIC_INK)
+	dev.add_theme_color_override("font_focus_color", COMIC_INK)
+	dev.add_theme_stylebox_override("normal", _compact_button_style(Color(PAPER, 0.72), Color(COMIC_INK, 0.35)))
+	dev.add_theme_stylebox_override("hover", _compact_button_style(CYAN, COMIC_INK))
+	dev.add_theme_stylebox_override("pressed", _compact_button_style(CORAL, COMIC_INK))
 	dev.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/tuning.tscn"))
 	add_child(dev)
 	_build_settings_overlay()
@@ -251,36 +273,11 @@ func _on_mode_activated(index: int) -> void:
 
 
 func _build_background() -> void:
-	var backdrop := ColorRect.new()
+	var backdrop: Control = MANGA_BACKDROP.new()
 	backdrop.name = "Backdrop"
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var backdrop_material := ShaderMaterial.new()
-	backdrop_material.shader = MENU_BACKGROUND
-	backdrop.material = backdrop_material
-
-	var top_shade := ColorRect.new()
-	top_shade.color = Color(0.01, 0.015, 0.03, 0.42)
-	top_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top_shade)
-	top_shade.anchor_left = 0.0
-	top_shade.anchor_right = 1.0
-	top_shade.anchor_top = 0.0
-	top_shade.anchor_bottom = 0.0
-	top_shade.offset_top = 0.0
-	top_shade.offset_bottom = 64.0
-
-	var bottom_shade := ColorRect.new()
-	bottom_shade.color = Color(0.01, 0.012, 0.024, 0.66)
-	bottom_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bottom_shade)
-	bottom_shade.anchor_left = 0.0
-	bottom_shade.anchor_right = 1.0
-	bottom_shade.anchor_top = 1.0
-	bottom_shade.anchor_bottom = 1.0
-	bottom_shade.offset_top = -102.0
-	bottom_shade.offset_bottom = 0.0
 
 
 func _build_decorative_type() -> void:
@@ -320,64 +317,65 @@ func _build_decorative_type() -> void:
 
 
 func _build_header() -> void:
-	var title := _make_label("ZJ  /  VS  /  DD", 23, INK)
+	var title := _make_label("ZJ\nVS\nDD", 27, COMIC_INK)
+	title.add_theme_font_override(&"font", _display_font)
+	title.add_theme_constant_override(&"line_spacing", -9)
+	title.add_theme_color_override(&"font_shadow_color", Color(CORAL, 0.92))
+	title.add_theme_constant_override(&"shadow_offset_x", 2)
+	title.add_theme_constant_override(&"shadow_offset_y", 2)
+	title.add_theme_color_override(&"font_outline_color", Color(CYAN, 0.92))
+	title.add_theme_constant_override(&"outline_size", 1)
 	title.anchor_left = 0.0
 	title.anchor_top = 0.0
-	title.offset_left = 25.0
-	title.offset_top = 17.0
-	title.offset_right = 330.0
-	title.offset_bottom = 45.0
+	title.offset_left = 20.0
+	title.offset_top = 10.0
+	title.offset_right = 126.0
+	title.offset_bottom = 104.0
 
-	var subtitle := _make_label("SPIRIT DUEL PROTOCOL", 8, GOLD)
+	var subtitle := _make_label("SPIRIT DUEL PROTOCOL", 7, COMIC_INK)
+	subtitle.add_theme_font_override(&"font", _display_font)
 	subtitle.anchor_left = 0.0
 	subtitle.anchor_top = 0.0
-	subtitle.offset_left = 27.0
-	subtitle.offset_top = 48.0
-	subtitle.offset_right = 260.0
-	subtitle.offset_bottom = 60.0
+	subtitle.offset_left = 25.0
+	subtitle.offset_top = 100.0
+	subtitle.offset_right = 180.0
+	subtitle.offset_bottom = 111.0
 
-	var build := _make_label("ARCADE  ·  VOL. 02", 8, MUTED)
+	var build := _make_label("ARCADE · VOL. 02", 6, COMIC_INK)
 	build.anchor_left = 0.0
 	build.anchor_top = 0.0
-	build.offset_left = 27.0
-	build.offset_top = 61.0
-	build.offset_right = 250.0
-	build.offset_bottom = 73.0
+	build.offset_left = 25.0
+	build.offset_top = 110.0
+	build.offset_right = 168.0
+	build.offset_bottom = 120.0
 
 	var settings_bar := HBoxContainer.new()
 	settings_bar.name = "TopSettings"
-	settings_bar.add_theme_constant_override(&"separation", 7)
+	settings_bar.add_theme_constant_override(&"separation", 5)
 	add_child(settings_bar)
 	settings_bar.anchor_left = 1.0
 	settings_bar.anchor_right = 1.0
 	settings_bar.anchor_top = 0.0
 	settings_bar.anchor_bottom = 0.0
-	settings_bar.offset_left = -267.0
-	settings_bar.offset_right = -24.0
-	settings_bar.offset_top = 21.0
-	settings_bar.offset_bottom = 51.0
+	settings_bar.offset_left = -184.0
+	settings_bar.offset_right = -17.0
+	settings_bar.offset_top = 12.0
+	settings_bar.offset_bottom = 34.0
 
-	_sound_button = _make_compact_button("♪  声音", settings_bar)
+	_sound_button = _make_compact_button("声 音", settings_bar)
 	_sound_button.name = "SoundSettingsButton"
 	_sound_button.tooltip_text = "主音量、音乐与技能音效"
 	_sound_button.pressed.connect(_open_settings.bind("audio"))
-	_video_button = _make_compact_button("▣  画面", settings_bar)
+	_video_button = _make_compact_button("画 面", settings_bar)
 	_video_button.name = "VideoSettingsButton"
 	_video_button.tooltip_text = "全屏、画面震动与强闪光"
 	_video_button.pressed.connect(_open_settings.bind("video"))
-	_ai_button = _make_compact_button("AI  难度", settings_bar)
+	_ai_button = _make_compact_button("AI 难度", settings_bar)
 	_ai_button.name = "AISettingsButton"
 	_ai_button.tooltip_text = "五档电脑观察延迟、防御、连招和惩罚能力"
 	_ai_button.pressed.connect(_open_settings.bind("ai"))
-
-	var separator := ColorRect.new()
-	separator.color = Color(0.42, 0.52, 0.61, 0.28)
-	separator.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(separator)
-	separator.anchor_left = 0.0
-	separator.anchor_right = 1.0
-	separator.offset_top = 77.0
-	separator.offset_bottom = 78.0
+	for button: Button in [_sound_button, _video_button, _ai_button]:
+		_style_compact_button(button)
 
 
 func _build_carousel() -> void:
@@ -390,51 +388,62 @@ func _build_carousel() -> void:
 	_carousel.anchor_right = 0.5
 	_carousel.anchor_top = 0.5
 	_carousel.anchor_bottom = 0.5
-	_carousel.offset_left = -194.0
-	_carousel.offset_right = 194.0
-	_carousel.offset_top = -128.0
-	_carousel.offset_bottom = 100.0
+	_carousel.offset_left = -174.0
+	_carousel.offset_right = 40.0
+	_carousel.offset_top = -143.0
+	_carousel.offset_bottom = 49.0
 	_carousel.selection_changed.connect(_on_mode_changed)
 	_carousel.mode_activated.connect(_on_mode_activated)
 
 
 func _build_footer() -> void:
-	_mode_meta = _make_label("", 9, GOLD)
-	_mode_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mode_meta.anchor_left = 0.5
-	_mode_meta.anchor_right = 0.5
-	_mode_meta.anchor_top = 1.0
-	_mode_meta.anchor_bottom = 1.0
-	_mode_meta.offset_left = -230.0
-	_mode_meta.offset_right = 230.0
-	_mode_meta.offset_top = -95.0
-	_mode_meta.offset_bottom = -79.0
+	_mode_meta = _make_label("", 10, CYAN_BRIGHT)
+	_mode_meta.add_theme_font_override(&"font", _display_font)
+	_mode_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_mode_meta.anchor_left = 0.0
+	_mode_meta.anchor_right = 0.0
+	_mode_meta.anchor_top = 0.0
+	_mode_meta.anchor_bottom = 0.0
+	_mode_meta.offset_left = 38.0
+	_mode_meta.offset_right = 348.0
+	_mode_meta.offset_top = 243.0
+	_mode_meta.offset_bottom = 257.0
 
-	_mode_description = _make_label("", 10, MUTED)
-	_mode_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mode_description = _make_label("", 8, Color("fff7e9"))
+	_mode_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_mode_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_mode_description.anchor_left = 0.5
-	_mode_description.anchor_right = 0.5
-	_mode_description.anchor_top = 1.0
-	_mode_description.anchor_bottom = 1.0
-	_mode_description.offset_left = -236.0
-	_mode_description.offset_right = 236.0
-	_mode_description.offset_top = -76.0
-	_mode_description.offset_bottom = -55.0
+	_mode_description.anchor_left = 0.0
+	_mode_description.anchor_right = 0.0
+	_mode_description.anchor_top = 0.0
+	_mode_description.anchor_bottom = 0.0
+	_mode_description.offset_left = 38.0
+	_mode_description.offset_right = 340.0
+	_mode_description.offset_top = 256.0
+	_mode_description.offset_bottom = 300.0
 
 	_enter_button = _make_button("进入模式", Vector2(132, 28), "EnterModeButton")
-	_enter_button.anchor_left = 0.5
-	_enter_button.anchor_right = 0.5
-	_enter_button.anchor_top = 1.0
-	_enter_button.anchor_bottom = 1.0
-	_enter_button.offset_left = -66.0
-	_enter_button.offset_right = 66.0
-	_enter_button.offset_top = -50.0
-	_enter_button.offset_bottom = -22.0
+	_enter_button.anchor_left = 0.0
+	_enter_button.anchor_right = 0.0
+	_enter_button.anchor_top = 0.0
+	_enter_button.anchor_bottom = 0.0
+	_enter_button.offset_left = 34.0
+	_enter_button.offset_right = 348.0
+	_enter_button.offset_top = 301.0
+	_enter_button.offset_bottom = 322.0
+	_enter_button.add_theme_font_override(&"font", _display_font)
+	_enter_button.add_theme_font_size_override(&"font_size", 12)
+	_enter_button.add_theme_color_override(&"font_color", COMIC_INK)
+	_enter_button.add_theme_color_override(&"font_hover_color", COMIC_INK)
+	_enter_button.add_theme_color_override(&"font_focus_color", COMIC_INK)
+	_enter_button.add_theme_color_override(&"font_pressed_color", PAPER)
+	_enter_button.add_theme_stylebox_override(&"normal", _comic_button_style(CYAN, COMIC_INK, 2))
+	_enter_button.add_theme_stylebox_override(&"hover", _comic_button_style(CYAN_BRIGHT, COMIC_INK, 2))
+	_enter_button.add_theme_stylebox_override(&"pressed", _comic_button_style(CORAL, COMIC_INK, 2))
+	_enter_button.add_theme_stylebox_override(&"focus", _comic_focus_style())
 	_enter_button.pressed.connect(_activate_selected_mode)
 	add_child(_enter_button)
 
-	var hint := _make_label("↑ ↓ / 滚轮切换   ·   ENTER / 点击进入   ·   ESC 退出", 8, DIM)
+	var hint := _make_label("↑ ↓ / 滚轮切换   ·   ENTER / 点击进入   ·   ESC 退出", 7, Color(COMIC_INK, 0.86))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.anchor_left = 0.5
 	hint.anchor_right = 0.5
@@ -445,16 +454,16 @@ func _build_footer() -> void:
 	hint.offset_top = -15.0
 	hint.offset_bottom = -3.0
 
-	var left_footer := _make_label("P1   /   P2    ·    LOCAL", 7, Color(0.45, 0.53, 0.62, 0.72))
+	var left_footer := _make_label("P1   /   P2    ·    LOCAL", 7, Color(CYAN.darkened(0.38), 0.94))
 	left_footer.anchor_left = 0.0
 	left_footer.anchor_top = 1.0
 	left_footer.anchor_bottom = 1.0
-	left_footer.offset_left = 25.0
+	left_footer.offset_left = 22.0
 	left_footer.offset_top = -19.0
 	left_footer.offset_right = 220.0
 	left_footer.offset_bottom = -6.0
 
-	var right_footer := _make_label("60 HZ   /   VS", 7, Color(0.45, 0.53, 0.62, 0.72))
+	var right_footer := _make_label("60 HZ   /   VS", 7, Color(CYAN.darkened(0.38), 0.94))
 	right_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right_footer.anchor_left = 1.0
 	right_footer.anchor_right = 1.0
@@ -472,7 +481,7 @@ func _build_toast() -> void:
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_theme_stylebox_override(
 		&"panel",
-		_panel_style(Color(0.035, 0.060, 0.095, 0.98), Color(GOLD, 0.72), 1, 5)
+		_comic_button_style(COMIC_INK, CYAN, 2)
 	)
 	add_child(_toast_panel)
 	_toast_panel.anchor_left = 0.5
@@ -957,7 +966,7 @@ func _install_theme() -> void:
 	menu_theme.set_stylebox(
 		&"pressed",
 		&"Button",
-		_button_style(Color(0.105, 0.088, 0.065, 0.98), GOLD, 1)
+		_button_style(Color(0.040, 0.125, 0.155, 0.98), GOLD, 1)
 	)
 	menu_theme.set_stylebox(
 		&"focus",
@@ -994,13 +1003,49 @@ func _make_button(text: String, minimum_size: Vector2, node_name: String) -> But
 func _make_compact_button(text: String, parent: HBoxContainer) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(76, 29)
+	button.custom_minimum_size = Vector2(48, 21)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override(&"font_size", 9)
+	button.add_theme_font_size_override(&"font_size", 8)
 	parent.add_child(button)
 	return button
+
+
+func _style_compact_button(button: Button) -> void:
+	button.add_theme_color_override(&"font_color", COMIC_INK)
+	button.add_theme_color_override(&"font_hover_color", COMIC_INK)
+	button.add_theme_color_override(&"font_focus_color", COMIC_INK)
+	button.add_theme_color_override(&"font_pressed_color", PAPER)
+	button.add_theme_stylebox_override(&"normal", _compact_button_style(PAPER, Color(COMIC_INK, 0.28)))
+	button.add_theme_stylebox_override(&"hover", _compact_button_style(CYAN, COMIC_INK))
+	button.add_theme_stylebox_override(&"pressed", _compact_button_style(CORAL, COMIC_INK))
+	button.add_theme_stylebox_override(&"focus", _compact_focus_style())
+
+
+func _compact_button_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(background, 0.94)
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 3
+	style.content_margin_right = 3
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	return style
+
+
+func _compact_focus_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(CYAN, 0.95)
+	style.border_color = COMIC_INK
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(1)
+	style.shadow_color = Color(CORAL, 0.95)
+	style.shadow_size = 0
+	style.shadow_offset = Vector2(2, 2)
+	return style
 
 
 func _button_style(background: Color, border: Color, border_width: int) -> StyleBoxFlat:
@@ -1012,6 +1057,35 @@ func _button_style(background: Color, border: Color, border_width: int) -> Style
 	style.set_content_margin_all(7)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
+	return style
+
+
+func _comic_button_style(background: Color, border: Color, border_width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	style.shadow_color = Color(COMIC_INK, 0.88)
+	style.shadow_size = 0
+	style.shadow_offset = Vector2(3, 2)
+	return style
+
+
+func _comic_focus_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0, 0, 0, 0)
+	style.border_color = PAPER
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(1)
+	style.expand_margin_left = 2.0
+	style.expand_margin_top = 2.0
+	style.expand_margin_right = 2.0
+	style.expand_margin_bottom = 2.0
 	return style
 
 

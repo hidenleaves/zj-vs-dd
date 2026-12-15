@@ -3,9 +3,10 @@ extends Control
 const Stage=preload("res://scripts/presentation/skyline.gd")
 const HUD=preload("res://scripts/presentation/duel_hud.gd")
 const Protocol=preload("res://scripts/net/protocol.gd")
-const GOLD=Color("ffda91")
-const LIGHT=Color("f5eee6")
-const MUTED=Color("adbed2")
+const GOLD=Color("25d9d4")
+const LIGHT=Color("fff7e9")
+const MUTED=Color("aab3c4")
+const CORAL=Color("ff765f")
 var tab:="lobby"
 var ip:=LineEdit.new()
 var port:=LineEdit.new()
@@ -38,8 +39,20 @@ func style(bg:Color,border:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
 	s.bg_color=bg
 	s.border_color=border
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(4)
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(1)
+	return s
+
+func focus_style(border:Color)->StyleBoxFlat:
+	var s:=StyleBoxFlat.new()
+	s.bg_color=Color.TRANSPARENT
+	s.border_color=border
+	s.set_border_width_all(3)
+	s.set_corner_radius_all(1)
+	s.expand_margin_left=1.0
+	s.expand_margin_top=1.0
+	s.expand_margin_right=1.0
+	s.expand_margin_bottom=1.0
 	return s
 
 func place(c:Control,x:int,y:int,w:int,h:int):
@@ -48,9 +61,13 @@ func place(c:Control,x:int,y:int,w:int,h:int):
 	c.size=Vector2(w,h)
 	c.add_theme_font_size_override("font_size",13)
 	c.add_theme_color_override("font_color",LIGHT)
-	c.add_theme_stylebox_override("normal",style(Color("161d32"),Color("45526d")))
-	c.add_theme_stylebox_override("hover",style(Color("273553"),GOLD))
-	c.add_theme_stylebox_override("focus",style(Color("00000000"),GOLD))
+	c.add_theme_color_override("font_hover_color",Color("171824"))
+	c.add_theme_color_override("font_focus_color",LIGHT)
+	c.add_theme_color_override("font_pressed_color",Color("171824"))
+	c.add_theme_stylebox_override("normal",style(Color("202431"),Color(LIGHT,0.72)))
+	c.add_theme_stylebox_override("hover",style(GOLD,Color("171824")))
+	c.add_theme_stylebox_override("pressed",style(CORAL,Color("171824")))
+	c.add_theme_stylebox_override("focus",focus_style(Color("8ffff8")))
 
 func button(title:String,x:int,y:int,w:int,action:Callable)->Button:
 	var b:=Button.new()
@@ -325,9 +342,13 @@ func _draw_map_picker(map_id:int,seat:int,votes:Array):
 	label("地图   "+GameInput.map_name(map_id),left,240,15,GOLD,width)
 
 func _draw():
-	draw_rect(Rect2(0,0,640,360),Color("090e20b0"))
-	draw_rect(Rect2(49,77,542,217),Color("0e1529f5"))
+	draw_rect(Rect2(0,0,640,360),Color("171824b8"))
+	draw_colored_polygon(PackedVector2Array([Vector2(54,82),Vector2(591,77),Vector2(586,299),Vector2(47,294)]),Color(CORAL,0.92))
+	draw_colored_polygon(PackedVector2Array([Vector2(49,77),Vector2(590,72),Vector2(585,294),Vector2(44,289)]),GOLD)
+	draw_colored_polygon(PackedVector2Array([Vector2(49,77),Vector2(584,74),Vector2(580,290),Vector2(45,286)]),Color("171824fa"))
 	draw_rect(Rect2(49,77,542,2),GOLD)
+	draw_line(Vector2(19,18),Vector2(625,18),Color(LIGHT,0.28),1)
+	draw_line(Vector2(19,343),Vector2(625,343),Color(GOLD,0.48),1)
 	label("联网对战",48,52,26)
 	if tab=="direct":
 		label("01   /   DIRECT VS",185,50,12,GOLD)

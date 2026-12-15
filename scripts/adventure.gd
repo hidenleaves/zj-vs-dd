@@ -8,14 +8,14 @@ const VOICES := [
 	preload("res://assets/audio/adventure/voice/altar.wav"),
 	preload("res://assets/audio/adventure/voice/terminal.wav"),
 ]
-const PAPER := Color("fff5df")
-const INK := Color("110c32")
-const CYAN := Color("54f5de")
-const ORANGE := Color("ff955e")
-const GOLD := Color("ffd36e")
-const PINK := Color("ff80a3")
-const MUTED := Color("9eaac8")
-const PANEL := Color("11152fe8")
+const PAPER := Color("fff7e9")
+const INK := Color("171824")
+const CYAN := Color("25d9d4")
+const ORANGE := Color("ff765f")
+const GOLD := Color("8ffff8")
+const PINK := Color("ff765f")
+const MUTED := Color("aab3c4")
+const PANEL := Color("202431e8")
 const SIGILS := ["战", "拳", "灵", "忍", "墨"]
 const DIFFICULTY := ["简单", "普通", "困难", "专家", "大师"]
 const MAIN_MENU := "res://scenes/main_menu.tscn"
@@ -227,7 +227,7 @@ func _wrap(text: String, max_chars: int) -> Array[String]:
 
 
 func _draw_header(title: String, english: String, right_text: String) -> void:
-	draw_rect(Rect2(0, 0, 640, 50), Color("0b0e24f2"))
+	draw_rect(Rect2(0, 0, 640, 50), Color("171824fa"))
 	draw_rect(Rect2(0, 49, 640, 2), GOLD)
 	_plate(18, 0, 6, 48, 0, CYAN)
 	_plate(28, 0, 3, 48, 0, PINK)
@@ -237,7 +237,8 @@ func _draw_header(title: String, english: String, right_text: String) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("0b10279c"))
+	draw_rect(Rect2(0, 0, 640, 360), Color("171824b8"))
+	draw_rect(Rect2(4, 4, 632, 352), Color(PAPER, 0.20), false, 1)
 	match _screen_mode():
 		"select":
 			_draw_select()

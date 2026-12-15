@@ -5,14 +5,14 @@ signal restart_requested
 signal menu_requested
 
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
-const PAPER := Color("fff5df")
-const MUTED := Color("9eb2c9")
-const GOLD := Color("ffd36e")
-const CYAN := Color("54f5de")
-const ORANGE := Color("ff955e")
-const INK := Color("0b1124")
-const PANEL := Color("0d1528f4")
-const BORDER := Color("455b7a")
+const PAPER := Color("fff7e9")
+const MUTED := Color("aab3c4")
+const GOLD := Color("25d9d4")
+const CYAN := Color("25d9d4")
+const ORANGE := Color("ff765f")
+const INK := Color("171824")
+const PANEL := Color("202431f7")
+const BORDER := Color("25d9d4")
 const SUCCESS := Color("78e7ac")
 
 var view: Dictionary = {}
@@ -46,9 +46,9 @@ func _make_button(title: String, rect: Rect2) -> Button:
 	button.add_theme_color_override("font_hover_color", INK)
 	button.add_theme_color_override("font_pressed_color", INK)
 	button.add_theme_color_override("font_focus_color", INK)
-	var normal := _style(GOLD, Color("b97945"))
-	var hover := _style(Color("ffe6a5"), PAPER)
-	var pressed := _style(Color("e8aa55"), GOLD)
+	var normal := _style(GOLD, INK)
+	var hover := _style(Color("8ffff8"), INK)
+	var pressed := _style(ORANGE, INK)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
@@ -62,7 +62,7 @@ func _style(bg: Color, border: Color) -> StyleBoxFlat:
 	style.bg_color = bg
 	style.border_color = border
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
+	style.set_corner_radius_all(1)
 	return style
 
 
