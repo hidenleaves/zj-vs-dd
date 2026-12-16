@@ -75,6 +75,25 @@ func _run() -> void:
 	await process_frame
 	_check(not arena.combat_ai is BoxerGoal6AI and arena.combat_ai.difficulty == 5,
 		"non-boxer opponents use the stronger generic Hell controller")
+	_check(not arena.combat_ai._params_injected, "generic Hell ZJ does not receive Xuanling weights")
+	prefs.xuanling = [false, true]
+	arena._restart()
+	await process_frame
+	arena.combat_ai._refresh_active_mode(arena.duel)
+	_check(arena.combat_ai.difficulty == 5 and arena.combat_ai._params_injected,
+		"Hell Xuanling automatically loads packaged PSO parameters")
+	_check(arena.combat_ai._is_xuanling_active and String(arena.combat_ai.profile().get("name", "")) == "玄玲-PSO",
+		"packaged PSO profile is active for Hell Xuanling")
+	_check(int(arena.combat_ai.profile()["reaction"]) == 5, "packaged PSO reaction is repaired to schema value 5")
+	_check(absf(float(arena.combat_ai._params["profile.aggression"]) - 0.5954565542) < 0.000001
+		and absf(float(arena.combat_ai._params["role.ideal_min"]) - 260.0558522932) < 0.000001,
+		"Hell Xuanling uses the trained champion values")
+	prefs.ai_level = 4
+	arena._restart()
+	await process_frame
+	arena.combat_ai._refresh_active_mode(arena.duel)
+	_check(not arena.combat_ai._params_injected and not arena.combat_ai._is_xuanling_active,
+		"Master Xuanling keeps the ordinary controller unless weights are explicitly supplied")
 	arena.stop_audio()
 	arena.queue_free()
 	await process_frame

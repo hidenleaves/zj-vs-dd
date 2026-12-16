@@ -4,12 +4,18 @@
 
 ## 玩家下载
 
-请下载 Release 中 Assets 下的 **`zj-vs-dd-0.9.0-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
+请下载 Release 中 Assets 下的 **`zj-vs-dd-0.9.1-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
 
-- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.9.0-win64.zip)
+- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.9.1-win64.zip)
 - [发布页](https://github.com/hidenleaves/zj-vs-dd/releases/tag/client-latest)
 
 解压后双击 `启动游戏.cmd`。在源码目录直接运行时，根目录的 `启动游戏.cmd`、`启动预览.cmd` 和 `启动双人.cmd` 会优先查找本机 Godot 4.8 stable，从源码直接启动；只有找不到开发引擎时才下载并解压已发布的完整包。可用 `GODOT_BIN` 指定其他安装位置。
+
+## 0.9.1 · 地狱玄铃启用 PSO 冠军参数
+
+单人模式选择「地狱」并把电脑角色设为玄铃时，游戏会自动加载正式资源 `resources/ai/xuanling_pso_champion.json`，把保存的 PSO 冠军覆盖值合并到当前参数表并启用 `玄玲-PSO` 配置。模式、地图、最终参数修复和逐帧 AI 轨迹都会记录这套实际生效的配置；命令行 `--ai-params=` 仍可覆盖内置权重。
+
+该自动启用只针对地狱玄铃。大师及以下玄铃保持普通难度控制器，其他角色不会加载玄铃权重。不会改变拳术师的地狱专用策略、战斗数值或联机协议。
 
 ## 0.9.0 · 地狱拳术师与对战数据读取器
 

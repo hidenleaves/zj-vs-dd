@@ -11,6 +11,7 @@ const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
 const AIController = preload("res://scripts/combat/ai_controller.gd")
 const BoxerGoal6AI = preload("res://scripts/combat/boxer_six_frame_guard_ai.gd")
 const AIParams = preload("res://scripts/combat/ai_params.gd")
+const PSO_XUANLING_CHAMPION := "res://resources/ai/xuanling_pso_champion.json"
 const BattleIntro = preload("res://scripts/presentation/battle_intro.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
@@ -504,13 +505,19 @@ func configure():
 		else:
 			combat_ai = AIController.new(1, GameInput.ai_level, cpu_seed)
 		var params_path := _user_arg_value("--ai-params=")
+		var automatic_pso: bool = params_path.is_empty() and int(GameInput.ai_level) == 5 \
+			and players[1].kind == 0 and players[1].spirit
+		if automatic_pso:
+			params_path = PSO_XUANLING_CHAMPION
 		if not params_path.is_empty():
 			var overrides: Dictionary = AIParams.load_file(params_path)
 			if overrides.is_empty():
 				push_warning("PSO AI params missing or invalid: %s" % params_path)
 			else:
 				combat_ai.configure_params(overrides)
-				print("PSO_AI_PARAMS_LOADED path=%s keys=%d" % [params_path, overrides.size()])
+				print("PSO_AI_PARAMS_LOADED path=%s keys=%d source=%s" % [
+					params_path, overrides.size(), "hell_auto" if automatic_pso else "command_line",
+				])
 	else:
 		combat_ai = null
 	_begin_match_capture()

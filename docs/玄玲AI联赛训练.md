@@ -73,6 +73,12 @@ node tools/xuanling_pso.js `
 
 每一代保存 `checkpoint.json`、`history.json` 和 `training_best_params.json`。验证保存 `validation.json`，测试保存 `test.json` 与 `summary.json`。每个阶段的对手池和调度位于 `opponent_pools/`，可用于复现。
 
+## 0.9.1 游戏内启用
+
+正式发布的冠军覆盖值位于 `resources/ai/xuanling_pso_champion.json`。单人模式选择地狱难度、电脑选择玄铃时，竞技场会自动调用 `AIParams.merge()` 处理这份文件并启用 `玄玲-PSO`。`tools/pso_runs/` 下的训练检查点和日志仍只属于本地实验产物，不进入资源包。
+
+显式传入 `--ai-params=<json>` 时使用外部文件覆盖内置冠军，便于继续测试新训练结果。日志前缀 `PSO_AI_PARAMS_LOADED` 会标明 `source=hell_auto` 或 `source=command_line`。
+
 ## 小规模冒烟
 
 ```powershell
