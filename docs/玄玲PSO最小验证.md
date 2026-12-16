@@ -1,11 +1,11 @@
 # 玄玲 AI PSO 最小验证
 
-> 0.9.2 发布前校对：当前 schema 为 377 个参数、357 个可优化参数，`profile.reaction` 固定为 4 帧。下文除历史实测记录外，已按当前值更新；新增的冠军联赛训练见《玄玲AI联赛训练》。
+> 0.9.3 发布前校对：当前 schema 为 377 个参数、357 个可优化参数，`profile.reaction` 固定为 1 帧。下文除历史实测记录外，已按当前值更新；新增的冠军联赛训练见《玄玲AI联赛训练》。
 
 本页记录玄玲单角色参数化与 PSO 最小验证链路。范围：
 
 - 只训练玄玲一套参数，不按难度拆分；
-- 玄玲反应力固定为 **4 帧（60Hz 下约 67ms）**，不交给 PSO 调整；
+- 玄玲反应力固定为 **1 帧（60Hz 下约 16.7ms）**，不交给 PSO 调整；
 - 参数覆盖玄玲自身决策、对手招式反应、对手角色匹配、地图与平台特征；
 - 对未知对手使用 `matchup.default` 和通用招式分类回退，不写死新角色 ID；
 - 游戏机制数据（招式帧数、伤害、判定框、平台坐标、物理速度）不进入 PSO。
@@ -15,7 +15,7 @@
 唯一数据源：
 
 - `tools/build_xuanling_schema.py`：生成参数表；
-- `tools/xuanling_params_schema.json`：共 377 个参数，357 个可优化，`profile.reaction` 固定为 4；`behavior.*` 参数用于随机对手脚本而非 PSO 优化；
+- `tools/xuanling_params_schema.json`：共 377 个参数，357 个可优化，`profile.reaction` 固定为 1；`behavior.*` 参数用于随机对手脚本而非 PSO 优化；
 - `scripts/combat/ai_params.gd`：GDScript 读取 schema，合并覆盖值并做边界/窗口合法性修复；
 - `tools/check_xuanling_params.py`：检查 `ai_controller.gd` 使用的参数键全部在 schema 中存在，且没有未引用参数。
 
@@ -23,7 +23,7 @@
 
 | 分组 | 内容 |
 |---|---|
-| `profile` | 决策间隔、防御、连招、惩罚、失误、习惯、进攻性；`reaction` 固定 4 |
+| `profile` | 决策间隔、防御、连招、惩罚、失误、习惯、进攻性；`reaction` 固定 1 |
 | `behavior` | 随机对手脚本专用行为参数（反应、决策间隔、防御/连招/惩罚/失误/习惯/进攻），不参与 PSO 优化 |
 | `role` | 玄玲理想距离、接近/后退/冲刺/普攻/技能/远程/大招偏置 |
 | `utility` | 行动评分、防御、预判、失误噪声、重复动作加成等 |
@@ -42,7 +42,7 @@
 - `scripts/combat/ai_controller.gd`
   - `configure_params(overrides, generic_profile=false)` 注入 PSO 参数；`generic_profile=true` 时使用 `behavior.*` 作为对手脚本 profile，可作用于任意角色（包括玄铃镜像对手）；
   - 未注入时保持原有默认行为；
-  - 玄玲激活 PSO 参数时，`profile()` 使用单套参数并固定 `reaction = 4`；
+  - 玄玲激活 PSO 参数时，`profile()` 使用单套参数并固定 `reaction = 1`；
   - `_capture()` 增加平台、地图 ID、位置、落地、冲刺冷却、狼在场、对手高度等特征；
   - 新增 `_opponent_role_id()`（未知角色返回 `default`）与 `_opponent_attack_type()`（按招式数据推导攻击类型，而不是按角色名分支）；
   - 评分与大师战术接入 reaction / matchup / map 偏置。

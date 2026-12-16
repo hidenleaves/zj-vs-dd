@@ -55,8 +55,8 @@ def main() -> int:
             if key not in schema:
                 print("MISSING matchup key", key)
                 return 1
-    if int(schema["profile.reaction"]["default"]) != 4:
-        print("profile.reaction default must be 4")
+    if int(schema["profile.reaction"]["default"]) != 1:
+        print("profile.reaction default must be 1")
         return 1
     if bool(schema["profile.reaction"]["optimize"]):
         print("profile.reaction must be fixed (optimize=false)")

@@ -4,12 +4,16 @@
 
 ## 玩家下载
 
-请下载 Release 中 Assets 下的 **`zj-vs-dd-0.9.2-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
+请下载 Release 中 Assets 下的 **`zj-vs-dd-0.9.3-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
 
-- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.9.2-win64.zip)
+- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.9.3-win64.zip)
 - [发布页](https://github.com/hidenleaves/zj-vs-dd/releases/tag/client-latest)
 
 解压后双击 `启动游戏.cmd`。在源码目录直接运行时，根目录的 `启动游戏.cmd`、`启动预览.cmd` 和 `启动双人.cmd` 会优先查找本机 Godot 4.8 stable，从源码直接启动；只有找不到开发引擎时才下载并解压已发布的完整包。可用 `GODOT_BIN` 指定其他安装位置。
+
+## 0.9.3 · PSO 玄铃固定一帧反应
+
+PSO 玄铃的 `profile.reaction` 现在由 schema 固定为 **1 个逻辑帧（60Hz 下约 16.7ms）**，内置冠军与命令行注入统一生效。决策间隔 3 帧和其他参数保持不变。此改动只改变 PSO 参数激活状态下的玄铃；普通地狱玄铃仍按通用地狱档运行，地狱拳术师仍保持附件设计的高压策略。
 
 ## 0.9.2 · PSO 玄铃固定四帧反应
 
