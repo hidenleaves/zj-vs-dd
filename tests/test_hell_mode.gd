@@ -84,7 +84,7 @@ func _run() -> void:
 		"Hell Xuanling automatically loads packaged PSO parameters")
 	_check(arena.combat_ai._is_xuanling_active and String(arena.combat_ai.profile().get("name", "")) == "玄玲-PSO",
 		"packaged PSO profile is active for Hell Xuanling")
-	_check(int(arena.combat_ai.profile()["reaction"]) == 5, "packaged PSO reaction is repaired to schema value 5")
+	_check(int(arena.combat_ai.profile()["reaction"]) == 4, "packaged PSO reaction is fixed to schema value 4")
 	_check(absf(float(arena.combat_ai._params["profile.aggression"]) - 0.5954565542) < 0.000001
 		and absf(float(arena.combat_ai._params["role.ideal_min"]) - 260.0558522932) < 0.000001,
 		"Hell Xuanling uses the trained champion values")

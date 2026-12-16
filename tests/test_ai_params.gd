@@ -23,7 +23,7 @@ func _initialize() -> void:
 func run() -> void:
 	var defaults: Dictionary = AIParams.defaults()
 	check(defaults.size() >= 300, "schema loaded with full parameter catalog")
-	check(int(defaults.get("profile.reaction", -1)) == 5, "reaction fixed to 5 frames")
+	check(int(defaults.get("profile.reaction", -1)) == 4, "reaction fixed to 4 frames")
 	var reaction_meta: Dictionary = AIParams.meta("profile.reaction")
 	check(not bool(reaction_meta.get("optimize", true)), "reaction excluded from PSO")
 	var merged := AIParams.merge({
@@ -33,7 +33,7 @@ func run() -> void:
 		"role.ideal_min": 120.0,
 		"role.ideal_max": 100.0,
 	})
-	check(int(merged["profile.reaction"]) == 5, "reaction cannot exceed fixed cap")
+	check(int(merged["profile.reaction"]) == 4, "reaction cannot exceed fixed cap")
 	check(int(merged["profile.decision_max"]) >= int(merged["profile.decision_min"]), "decision interval repaired")
 	check(float(merged["role.ideal_max"]) > float(merged["role.ideal_min"]), "ideal distance repaired")
 
@@ -53,7 +53,7 @@ func run() -> void:
 	duel.players[1].age = 4
 	ai._refresh_active_mode(duel)
 	check(bool(ai._is_xuanling_active), "xuanling params active on xuanling")
-	check(int(ai.profile()["reaction"]) == 5, "active xuanling profile uses fixed reaction 5")
+	check(int(ai.profile()["reaction"]) == 4, "active xuanling profile uses fixed reaction 4")
 	check(absf(float(ai.profile()["aggression"]) - 0.7) < 0.0001, "profile override applied")
 	var snap: Dictionary = ai._capture(duel)
 	check(String(ai._opponent_attack_type(snap)) == "projectile", "move 8 non-spirit classified projectile")
@@ -137,7 +137,7 @@ func run() -> void:
 	match_duel.players[0].select(0, true)
 	match_duel.players[1].select(1, false)
 	var p_ai := AI.new(0, 4, 9001)
-	p_ai.configure_params({"role.ranged_bias": 0.15, "profile.reaction": 5})
+	p_ai.configure_params({"role.ranged_bias": 0.15, "profile.reaction": 4})
 	var o_ai := AI.new(1, 4, 9002)
 	var valid_keys := {
 		"axis": true, "jump": true, "burst": true, "attack": true,

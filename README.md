@@ -4,12 +4,16 @@
 
 ## 玩家下载
 
-请下载 Release 中 Assets 下的 **`zj-vs-dd-0.9.1-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
+请下载 Release 中 Assets 下的 **`zj-vs-dd-0.9.2-win64.zip`**。不要下载 GitHub 自动生成的 **Source code (zip)** 或 **Source code (tar.gz)**，源码包不包含游戏运行文件。
 
-- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.9.1-win64.zip)
+- [Windows 完整包](https://github.com/hidenleaves/zj-vs-dd/releases/download/client-latest/zj-vs-dd-0.9.2-win64.zip)
 - [发布页](https://github.com/hidenleaves/zj-vs-dd/releases/tag/client-latest)
 
 解压后双击 `启动游戏.cmd`。在源码目录直接运行时，根目录的 `启动游戏.cmd`、`启动预览.cmd` 和 `启动双人.cmd` 会优先查找本机 Godot 4.8 stable，从源码直接启动；只有找不到开发引擎时才下载并解压已发布的完整包。可用 `GODOT_BIN` 指定其他安装位置。
+
+## 0.9.2 · PSO 玄铃固定四帧反应
+
+同反应控制测试后，地狱玄铃自动加载 PSO 冠军及命令行 `--ai-params=` 注入现在统一把 `profile.reaction` 固定为 **4 个逻辑帧（60Hz 下约 67ms）**；原始训练值会在载入时按当前 schema 修正。其余可优化参数与决策间隔保持不变。
 
 ## 0.9.1 · 地狱玄铃启用 PSO 冠军参数
 

@@ -2,19 +2,19 @@
   "version": 1,
   "scope": "xuanling_pso_minimal_validation",
   "fixed_notes": {
-    "reaction_frames": 5,
-    "reaction_ms_at_60hz": 83,
+    "reaction_frames": 4,
+    "reaction_ms_at_60hz": 67,
     "difficulty": "single profile; difficulty index ignored when xuanling params are active"
   },
   "params": {
     "profile.reaction": {
-      "default": 5,
+      "default": 4,
       "type": "int",
-      "min": 5,
-      "max": 5,
+      "min": 4,
+      "max": 4,
       "group": "profile",
       "optimize": false,
-      "note": "固定反应力：5帧/60Hz≈83ms"
+      "note": "固定反应力：4帧/60Hz≈67ms"
     },
     "profile.decision_min": {
       "default": 5,

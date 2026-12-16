@@ -29,8 +29,8 @@ def add(key: str, default, typ: str, lo, hi, group: str,
 
 
 # ---------------------------------------------------------------- profile
-add("profile.reaction", 5, "int", 5, 5, "profile", False,
-    "固定反应力：5帧/60Hz≈83ms")
+add("profile.reaction", 4, "int", 4, 4, "profile", False,
+    "固定反应力：4帧/60Hz≈67ms")
 add("profile.decision_min", 5, "int", 3, 15, "profile")
 add("profile.decision_max", 7, "int", 3, 20, "profile")
 for k, d in [
@@ -52,7 +52,7 @@ add("perfect.weight", 0.50, "float", 0.0, 1.0, "perfect",
 
 # ---------------------------------------------------------------- behavior
 # Used only when an AI is configured with generic_profile=true (randomized
-# opponent scripts). Not optimized by PSO; Xuanling keeps profile.reaction=5.
+# opponent scripts). Not optimized by PSO; Xuanling keeps profile.reaction=4.
 add("behavior.reaction", 6, "int", 3, 24, "behavior", False,
     "随机对手脚本的反应延迟")
 add("behavior.decision_min", 5, "int", 3, 15, "behavior", False)
@@ -360,8 +360,8 @@ def main() -> None:
         "version": 1,
         "scope": "xuanling_pso_minimal_validation",
         "fixed_notes": {
-            "reaction_frames": 5,
-            "reaction_ms_at_60hz": 83,
+            "reaction_frames": 4,
+            "reaction_ms_at_60hz": 67,
             "difficulty": "single profile; difficulty index ignored when xuanling params are active",
         },
         "params": PARAMS,

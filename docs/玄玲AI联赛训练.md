@@ -79,6 +79,8 @@ node tools/xuanling_pso.js `
 
 显式传入 `--ai-params=<json>` 时使用外部文件覆盖内置冠军，便于继续测试新训练结果。日志前缀 `PSO_AI_PARAMS_LOADED` 会标明 `source=hell_auto` 或 `source=command_line`。
 
+0.9.2 起 schema 将 `profile.reaction` 的默认、最小和最大值统一固定为 4 帧，因此自动加载和命令行加载都会得到 4 帧反应。训练产物中的历史反应值不会覆盖当前游戏规则。
+
 ## 小规模冒烟
 
 ```powershell
