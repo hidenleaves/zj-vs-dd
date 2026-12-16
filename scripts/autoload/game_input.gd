@@ -380,18 +380,19 @@ var map_id := 0
 
 const MAP_NAMES := ["霓虹天台", "灵脉街口", "残像回廊", "月下楼台", "灵瀑祭坛", "天穹终端"]
 
-const AI_LEVEL_NAMES := ["简单", "普通", "困难", "专家", "大师"]
-const AI_LEVEL_CODES := ["SIMPLE", "NORMAL", "HARD", "EXPERT", "MASTER"]
+const AI_LEVEL_NAMES := ["简单", "普通", "困难", "专家", "大师", "地狱"]
+const AI_LEVEL_CODES := ["SIMPLE", "NORMAL", "HARD", "EXPERT", "MASTER", "HELL"]
 const AI_LEVEL_DESCRIPTIONS := [
 	"观察较慢，防御和连招经常漏掉。",
 	"接近旧版电脑，会使用各角色基础战术。",
 	"更快读招，能抓收招并完成主要连段。",
 	"主动管理距离、能量、投射物和角色战术。",
 	"最短反应，会针对习惯诱导防御并惩罚空招。",
+	"极限反应与决策。拳术师启用第 6 帧防御、完美防御和起身压制的高压策略。",
 ]
 
 func ai_level_name(level: int = -1) -> String:
-	return AI_LEVEL_NAMES[clampi(ai_level if level < 0 else level, 0, 4)]
+	return AI_LEVEL_NAMES[clampi(ai_level if level < 0 else level, 0, AI_LEVEL_NAMES.size() - 1)]
 
 func map_name(id: int = -1) -> String:
 	return MAP_NAMES[clampi(map_id if id < 0 else id, 0, MAP_NAMES.size() - 1)]

@@ -65,6 +65,7 @@ jobs:
           cp -R third_party build/windows-client/
           cp docs/联机说明.md docs/阶段验证.md docs/素材来源-0.4.1.md \
             docs/Windows启动兼容.md docs/人机难度.md docs/战斗BGM与倒计时.md \
+            docs/玄玲AI联赛训练.md \
             build/windows-client/
           cp assets/characters/naruto/README.md 'build/windows-client/鸣人动作包说明.md'
           cp packaging/windows/环境说明.txt build/windows-client/先读我.txt

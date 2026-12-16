@@ -136,6 +136,26 @@ func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/server.tscn")
 		return
+	if "--pso-battle" in OS.get_cmdline_user_args():
+		GameInput.solo = true
+		GameInput.roster[0] = 0
+		GameInput.xuanling[0] = false
+		GameInput.roster[1] = 0
+		GameInput.xuanling[1] = true
+		GameInput.ai_level = 4
+		AdventureRun.cancel_battle()
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/select.tscn")
+		return
+	if "--hell-boxer-select" in OS.get_cmdline_user_args():
+		# Hell preset: Naruto player against the uploaded six-frame guard boxer.
+		GameInput.solo = true
+		GameInput.roster = [2, 1]
+		GameInput.xuanling = [false, false]
+		GameInput.ai_level = 5
+		GameInput.map_id = 0
+		AdventureRun.cancel_battle()
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/select.tscn")
+		return
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray([
 		"Microsoft YaHei UI",
@@ -176,6 +196,20 @@ func _ready() -> void:
 	dev.add_theme_stylebox_override("pressed", _compact_button_style(CORAL, COMIC_INK))
 	dev.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/tuning.tscn"))
 	add_child(dev)
+	var records := Button.new()
+	records.name = "MatchHistoryButton"
+	records.text = "F9  数据"
+	records.position = Vector2(82, 122)
+	records.custom_minimum_size = Vector2(60, 18)
+	records.add_theme_font_size_override("font_size", 7)
+	records.add_theme_color_override("font_color", COMIC_INK)
+	records.add_theme_color_override("font_hover_color", COMIC_INK)
+	records.add_theme_color_override("font_focus_color", COMIC_INK)
+	records.add_theme_stylebox_override("normal", _compact_button_style(Color(PAPER, 0.72), Color(COMIC_INK, 0.35)))
+	records.add_theme_stylebox_override("hover", _compact_button_style(CYAN, COMIC_INK))
+	records.add_theme_stylebox_override("pressed", _compact_button_style(CORAL, COMIC_INK))
+	records.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/history.tscn"))
+	add_child(records)
 	_build_settings_overlay()
 	_wire_focus()
 	_on_mode_changed(_carousel.selected_index)
@@ -187,6 +221,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode==KEY_F8 and not _settings_overlay.visible:
 		get_viewport().set_input_as_handled()
 		get_tree().change_scene_to_file("res://scenes/tuning.tscn")
+		return
+	if event is InputEventKey and event.pressed and event.keycode==KEY_F9 and not _settings_overlay.visible:
+		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://scenes/history.tscn")
 		return
 	if _waiting_action == &"":
 		return
@@ -372,7 +410,7 @@ func _build_header() -> void:
 	_video_button.pressed.connect(_open_settings.bind("video"))
 	_ai_button = _make_compact_button("AI 难度", settings_bar)
 	_ai_button.name = "AISettingsButton"
-	_ai_button.tooltip_text = "五档电脑观察延迟、防御、连招和惩罚能力"
+	_ai_button.tooltip_text = "六档电脑观察延迟、防御、连招和惩罚能力"
 	_ai_button.pressed.connect(_open_settings.bind("ai"))
 	for button: Button in [_sound_button, _video_button, _ai_button]:
 		_style_compact_button(button)
@@ -652,7 +690,7 @@ func _build_video_settings() -> void:
 
 func _build_ai_settings() -> void:
 	_add_section_label(
-		"FIVE LEVELS",
+		"SIX LEVELS",
 		"电脑只使用可见状态和延迟后的信息，读取位置、起手、受击、能量与墨影。"
 	)
 	var selector := OptionButton.new()

@@ -62,6 +62,7 @@ func _run() -> void:
 		var video_button := menu.get("_video_button") as Button
 		var ai_button := menu.get("_ai_button") as Button
 		var enter_button := menu.get("_enter_button") as Button
+		var history_button := menu.find_child("MatchHistoryButton", true, false) as Button
 		var mode_meta := menu.get("_mode_meta") as Label
 		var mode_description := menu.get("_mode_description") as Label
 		_check(carousel != null and carousel.get("modes").size() == 7, "carousel has seven modes at %s" % size)
@@ -78,6 +79,7 @@ func _run() -> void:
 			video_button,
 			ai_button,
 			enter_button,
+			history_button,
 			mode_meta,
 			mode_description,
 		]:
@@ -121,11 +123,13 @@ func _run() -> void:
 				"AI settings content is selected"
 			)
 			var ai_selector := content.find_child("AILevelSelector", true, false) as OptionButton
-			_check(ai_selector != null and ai_selector.item_count == 5, "five CPU levels are exposed")
+			_check(ai_selector != null and ai_selector.item_count == 6, "six CPU levels are exposed")
+			_check(ai_selector != null and ai_selector.get_item_text(5).begins_with("地狱"),
+				"Hell is the sixth CPU level")
 			var prefs := root.get_node("GameInput")
 			var original_ai := int(prefs.ai_level)
-			menu.call("_on_ai_level_changed", 4)
-			_check(int(prefs.ai_level) == 4, "AI level selection applies immediately")
+			menu.call("_on_ai_level_changed", 5)
+			_check(int(prefs.ai_level) == 5, "Hell difficulty applies immediately")
 			menu.call("_on_ai_level_changed", original_ai)
 			menu.call("_close_settings")
 

@@ -96,6 +96,7 @@ func _ready() -> void:
 	prefs.xuanling = [true, false]
 	prefs.map_id = 0
 	arena = ArenaScene.instantiate()
+	arena.record_mode_override = "tutorial"
 	add_child(arena)
 	arena.set_physics_process(false)
 	arena.set_process_input(false)

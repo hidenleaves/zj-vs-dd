@@ -1,0 +1,3404 @@
+{
+  "version": 1,
+  "scope": "xuanling_pso_minimal_validation",
+  "fixed_notes": {
+    "reaction_frames": 5,
+    "reaction_ms_at_60hz": 83,
+    "difficulty": "single profile; difficulty index ignored when xuanling params are active"
+  },
+  "params": {
+    "profile.reaction": {
+      "default": 5,
+      "type": "int",
+      "min": 5,
+      "max": 5,
+      "group": "profile",
+      "optimize": false,
+      "note": "固定反应力：5帧/60Hz≈83ms"
+    },
+    "profile.decision_min": {
+      "default": 5,
+      "type": "int",
+      "min": 3,
+      "max": 15,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.decision_max": {
+      "default": 7,
+      "type": "int",
+      "min": 3,
+      "max": 20,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.defense": {
+      "default": 0.9,
+      "type": "float",
+      "min": 0.35,
+      "max": 1.0,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.combo": {
+      "default": 0.98,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.punish": {
+      "default": 0.9,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.mistake": {
+      "default": 0.02,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.35,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.habit": {
+      "default": 0.85,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "profile.aggression": {
+      "default": 0.8,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "profile",
+      "optimize": true,
+      "note": ""
+    },
+    "perfect.chance": {
+      "default": 0.45,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "perfect",
+      "optimize": "基础完美防御尝试概率",
+      "note": ""
+    },
+    "perfect.weight": {
+      "default": 0.5,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "perfect",
+      "optimize": "防御力参数对完美防御概率的权重",
+      "note": ""
+    },
+    "behavior.reaction": {
+      "default": 6,
+      "type": "int",
+      "min": 3,
+      "max": 24,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本的反应延迟"
+    },
+    "behavior.decision_min": {
+      "default": 5,
+      "type": "int",
+      "min": 3,
+      "max": 15,
+      "group": "behavior",
+      "optimize": false,
+      "note": ""
+    },
+    "behavior.decision_max": {
+      "default": 7,
+      "type": "int",
+      "min": 3,
+      "max": 20,
+      "group": "behavior",
+      "optimize": false,
+      "note": ""
+    },
+    "behavior.defense": {
+      "default": 0.9,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本基础行为参数"
+    },
+    "behavior.combo": {
+      "default": 0.98,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本基础行为参数"
+    },
+    "behavior.punish": {
+      "default": 0.9,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本基础行为参数"
+    },
+    "behavior.mistake": {
+      "default": 0.02,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本基础行为参数"
+    },
+    "behavior.habit": {
+      "default": 0.85,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本基础行为参数"
+    },
+    "behavior.aggression": {
+      "default": 0.8,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "behavior",
+      "optimize": false,
+      "note": "随机对手脚本基础行为参数"
+    },
+    "role.ideal_min": {
+      "default": 92.0,
+      "type": "float",
+      "min": 20.0,
+      "max": 300.0,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.ideal_max": {
+      "default": 210.0,
+      "type": "float",
+      "min": 40.0,
+      "max": 400.0,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.approach_bias": {
+      "default": 0.02,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.retreat_bias": {
+      "default": 0.08,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.dash_bias": {
+      "default": 0.03,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.attack_bias": {
+      "default": -0.04,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.skill_bias": {
+      "default": 0.12,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.ranged_bias": {
+      "default": 0.08,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "role.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "role",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.approach_base": {
+      "default": 0.42,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.approach_far_gap_scale": {
+      "default": 420.0,
+      "type": "float",
+      "min": 100.0,
+      "max": 800.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.approach_far_gap_cap": {
+      "default": 0.3,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.approach_in_range_penalty": {
+      "default": 0.16,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.approach_threat_penalty": {
+      "default": 0.2,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.6,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.retreat_max_gap": {
+      "default": 210.0,
+      "type": "float",
+      "min": 50.0,
+      "max": 400.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.retreat_hp_weight": {
+      "default": 0.22,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.6,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.retreat_threat_weight": {
+      "default": 0.46,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.retreat_cap": {
+      "default": 0.78,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.dash_base": {
+      "default": 0.38,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.dash_far_threshold": {
+      "default": 145.0,
+      "type": "float",
+      "min": 50.0,
+      "max": 300.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.dash_far_gap_scale": {
+      "default": 500.0,
+      "type": "float",
+      "min": 100.0,
+      "max": 800.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.dash_far_gap_cap": {
+      "default": 0.32,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_reach_margin": {
+      "default": 28.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 80.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_base": {
+      "default": 0.48,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_aggression_weight": {
+      "default": 0.34,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_proximity_denom_margin": {
+      "default": 30.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_proximity_weight": {
+      "default": 0.12,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_vs_guard_penalty": {
+      "default": 0.22,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_punish_bonus_base": {
+      "default": 0.22,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.attack_punish_bonus_vuln": {
+      "default": 0.18,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.skill_energy_min": {
+      "default": 50,
+      "type": "int",
+      "min": 50,
+      "max": 100,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.skill_range_other_extra": {
+      "default": 42.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.skill_base": {
+      "default": 0.4,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.skill_vulnerable_weight": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.4,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ultimate_energy_min": {
+      "default": 100,
+      "type": "int",
+      "min": 50,
+      "max": 100,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ultimate_reach_margin": {
+      "default": 48.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ultimate_base": {
+      "default": 0.48,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ultimate_aggression_weight": {
+      "default": 0.15,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ultimate_vulnerable_base": {
+      "default": 0.12,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ultimate_vulnerable_weight": {
+      "default": 0.1,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.4,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.defense_habit_base": {
+      "default": 0.78,
+      "type": "float",
+      "min": 0.3,
+      "max": 1.2,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.defense_chance_cap": {
+      "default": 0.98,
+      "type": "float",
+      "min": 0.5,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.defense_guard_score_base": {
+      "default": 0.62,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.defense_guard_score_threat": {
+      "default": 0.32,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.6,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ranged_jump_gap_min": {
+      "default": 78.0,
+      "type": "float",
+      "min": 30.0,
+      "max": 160.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ranged_jump_score_base": {
+      "default": 0.48,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.ranged_jump_score_threat": {
+      "default": 0.18,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.anticipation_reach_margin": {
+      "default": 42.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.anticipation_base": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.03,
+      "max": 0.4,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.anticipation_defense_weight": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.03,
+      "max": 0.4,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.anticipation_guard_score": {
+      "default": 0.36,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.wait_base": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.4,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.threat_key_tick_div": {
+      "default": 6,
+      "type": "int",
+      "min": 1,
+      "max": 12,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.repeat_action_bonus": {
+      "default": 0.06,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.2,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.mistake_noise_neg": {
+      "default": 0.52,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.8,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "utility.mistake_noise_pos": {
+      "default": 0.68,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.8,
+      "group": "utility",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.guard_hold_frames": {
+      "default": 12,
+      "type": "int",
+      "min": 4,
+      "max": 30,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.dash_frames": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.jump_frames": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.attack_frames": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.skill_frames": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.ultimate_frames": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.ranged_frames": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "intent.default_frames": {
+      "default": 6,
+      "type": "int",
+      "min": 1,
+      "max": 15,
+      "group": "intent",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.age_before_start": {
+      "default": 3,
+      "type": "int",
+      "min": 0,
+      "max": 10,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.age_after_active": {
+      "default": 2,
+      "type": "int",
+      "min": 0,
+      "max": 10,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.reach_margin": {
+      "default": 44.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.pre_start_base": {
+      "default": 0.62,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.pre_start_rate": {
+      "default": 0.035,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.2,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.pre_start_cap": {
+      "default": 0.9,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.active_base": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.5,
+      "max": 1.5,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.active_window_pad": {
+      "default": 3,
+      "type": "int",
+      "min": 0,
+      "max": 12,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.active_min": {
+      "default": 0.45,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.active_max": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.5,
+      "max": 1.5,
+      "group": "threat",
+      "optimize": true,
+      "note": ""
+    },
+    "threat.default_reach": {
+      "default": 58,
+      "type": "int",
+      "min": 1,
+      "max": 200,
+      "group": "threat",
+      "optimize": false,
+      "note": ""
+    },
+    "threat.default_start": {
+      "default": 1,
+      "type": "int",
+      "min": 1,
+      "max": 30,
+      "group": "threat",
+      "optimize": false,
+      "note": ""
+    },
+    "threat.default_active": {
+      "default": 1,
+      "type": "int",
+      "min": 1,
+      "max": 60,
+      "group": "threat",
+      "optimize": false,
+      "note": ""
+    },
+    "vulnerable.stun_block": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "vulnerable",
+      "optimize": true,
+      "note": ""
+    },
+    "vulnerable.down_rise": {
+      "default": 0.65,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "vulnerable",
+      "optimize": true,
+      "note": ""
+    },
+    "vulnerable.recovery_pad": {
+      "default": 12.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 30.0,
+      "group": "vulnerable",
+      "optimize": true,
+      "note": ""
+    },
+    "vulnerable.recovery_divisor": {
+      "default": 12.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 40.0,
+      "group": "vulnerable",
+      "optimize": true,
+      "note": ""
+    },
+    "vulnerable.recovery_min": {
+      "default": 0.35,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "vulnerable",
+      "optimize": true,
+      "note": ""
+    },
+    "vulnerable.recovery_max": {
+      "default": 0.9,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "vulnerable",
+      "optimize": true,
+      "note": ""
+    },
+    "vulnerable.default_end": {
+      "default": 24,
+      "type": "int",
+      "min": 1,
+      "max": 60,
+      "group": "vulnerable",
+      "optimize": false,
+      "note": ""
+    },
+    "vulnerable.default_start": {
+      "default": 1,
+      "type": "int",
+      "min": 1,
+      "max": 20,
+      "group": "vulnerable",
+      "optimize": false,
+      "note": ""
+    },
+    "vulnerable.default_active": {
+      "default": 1,
+      "type": "int",
+      "min": 1,
+      "max": 40,
+      "group": "vulnerable",
+      "optimize": false,
+      "note": ""
+    },
+    "master.forecast_reach_margin": {
+      "default": 38.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.forecast_default_reach": {
+      "default": 58,
+      "type": "int",
+      "min": 1,
+      "max": 200,
+      "group": "master",
+      "optimize": false,
+      "note": ""
+    },
+    "master.in_range_active_in_max": {
+      "default": 3,
+      "type": "int",
+      "min": 0,
+      "max": 10,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.boxer_guard_chance": {
+      "default": 0.88,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.confirm_reach_margin": {
+      "default": 18.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 80.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.ranged_jump_gap": {
+      "default": 76.0,
+      "type": "float",
+      "min": 20.0,
+      "max": 200.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.pierce_jump_gap": {
+      "default": 48.0,
+      "type": "float",
+      "min": 10.0,
+      "max": 150.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.defense_roll": {
+      "default": 0.92,
+      "type": "float",
+      "min": 0.5,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.threat_threshold": {
+      "default": 0.72,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.anticipate_gap": {
+      "default": 92.0,
+      "type": "float",
+      "min": 20.0,
+      "max": 200.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.prediction_attack_min": {
+      "default": 0.28,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.anticipate_roll": {
+      "default": 0.78,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_roll": {
+      "default": 0.94,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_attack_reach_margin": {
+      "default": 28.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 80.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_skill_reach_margin": {
+      "default": 42.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ultimate_reach_margin": {
+      "default": 48.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 120.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_start_margin": {
+      "default": 1,
+      "type": "int",
+      "min": 0,
+      "max": 8,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ultimate_start_margin": {
+      "default": 3,
+      "type": "int",
+      "min": 0,
+      "max": 12,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_attack_score_base": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.5,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_attack_boxer_base": {
+      "default": 1.42,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.5,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_attack_time_weight": {
+      "default": 0.015,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.1,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_attack_time_cap": {
+      "default": 12.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 30.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_skill_score_base": {
+      "default": 1.35,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.5,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_skill_boxer_base": {
+      "default": 1.08,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.5,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_skill_time_weight": {
+      "default": 0.02,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.1,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_skill_time_cap": {
+      "default": 18.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 40.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ultimate_score_base": {
+      "default": 1.85,
+      "type": "float",
+      "min": 0.2,
+      "max": 3.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ultimate_time_weight": {
+      "default": 0.025,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.1,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ultimate_time_cap": {
+      "default": 28.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 60.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ranged_score_base": {
+      "default": 1.1,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.5,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ranged_time_weight": {
+      "default": 0.012,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.1,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ranged_time_cap": {
+      "default": 20.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 40.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ranged_gap_min": {
+      "default": 90.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 200.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.punish_ranged_gap_max": {
+      "default": 360.0,
+      "type": "float",
+      "min": 100.0,
+      "max": 500.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.move8_jump_chance": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "master.pierce_jump_chance": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "master",
+      "optimize": true,
+      "note": ""
+    },
+    "punish.default_start": {
+      "default": 1,
+      "type": "int",
+      "min": 1,
+      "max": 30,
+      "group": "master",
+      "optimize": false,
+      "note": ""
+    },
+    "punish.default_active": {
+      "default": 1,
+      "type": "int",
+      "min": 1,
+      "max": 60,
+      "group": "master",
+      "optimize": false,
+      "note": ""
+    },
+    "habit.observed_gap_ema": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.01,
+      "max": 0.5,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.observed_gap_init": {
+      "default": 320.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 600.0,
+      "group": "habit",
+      "optimize": false,
+      "note": ""
+    },
+    "habit.approach_retreat_sample_interval": {
+      "default": 8,
+      "type": "int",
+      "min": 1,
+      "max": 30,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.approach_retreat_min_dx": {
+      "default": 2,
+      "type": "int",
+      "min": 1,
+      "max": 10,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.distance_bucket_0": {
+      "default": 55.0,
+      "type": "float",
+      "min": 10.0,
+      "max": 150.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.distance_bucket_1": {
+      "default": 90.0,
+      "type": "float",
+      "min": 20.0,
+      "max": 200.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.distance_bucket_2": {
+      "default": 130.0,
+      "type": "float",
+      "min": 30.0,
+      "max": 300.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.distance_bucket_3": {
+      "default": 220.0,
+      "type": "float",
+      "min": 40.0,
+      "max": 500.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_attack": {
+      "default": 1.35,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_skill": {
+      "default": 0.85,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_ultimate": {
+      "default": 0.18,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_ranged": {
+      "default": 0.75,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_guard": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_jump": {
+      "default": 0.55,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_dash": {
+      "default": 0.55,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_approach": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.prior_retreat": {
+      "default": 0.6,
+      "type": "float",
+      "min": 0.05,
+      "max": 3.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.confidence_denom": {
+      "default": 12.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 40.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.attack_rate_scale": {
+      "default": 10.0,
+      "type": "float",
+      "min": 1.0,
+      "max": 30.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.pattern_attack_weight": {
+      "default": 0.55,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.pattern_guard_weight": {
+      "default": 0.25,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.pattern_cap": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.1,
+      "max": 2.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_approach_retreat_weight": {
+      "default": 0.12,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_approach_attack_weight": {
+      "default": 0.45,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_guard_attack_weight": {
+      "default": 0.18,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_attack_retreat_weight": {
+      "default": 0.1,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_ranged_attack_weight": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_boxer_attack_bonus": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.3,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_boxer_guard_penalty": {
+      "default": 0.04,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.3,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_ranged_jump_threshold": {
+      "default": 0.2,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.6,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_ranged_jump_base": {
+      "default": 0.34,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "habit.habit_ranged_jump_weight": {
+      "default": 0.35,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.8,
+      "group": "habit",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.skill_range": {
+      "default": 150.0,
+      "type": "float",
+      "min": 40.0,
+      "max": 300.0,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.skill_spirit_bonus": {
+      "default": 0.08,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.4,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.ranged_gap_min": {
+      "default": 92.0,
+      "type": "float",
+      "min": 20.0,
+      "max": 250.0,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.ranged_gap_max": {
+      "default": 218.0,
+      "type": "float",
+      "min": 80.0,
+      "max": 400.0,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.ranged_score": {
+      "default": 0.66,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.2,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.wolves_pressure_weight": {
+      "default": 0.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.wolves_keep_range_weight": {
+      "default": 0.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "xuanling.move3_chain_chance_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.0,
+      "max": 1.5,
+      "group": "xuanling",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.melee.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.melee.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.melee.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.melee.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.melee.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.melee.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.rush.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.rush.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.rush.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.rush.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.rush.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.rush.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.pierce.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.pierce.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.pierce.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.pierce.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.pierce.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.pierce.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.projectile.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.projectile.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.projectile.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.projectile.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.projectile.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.projectile.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.low_wave.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.low_wave.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.low_wave.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.low_wave.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.low_wave.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.low_wave.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.air.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.air.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.air.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.air.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.air.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.air.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.multi_hit.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.multi_hit.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.multi_hit.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.multi_hit.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.multi_hit.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.multi_hit.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.ultimate.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.ultimate.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.ultimate.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.ultimate.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.ultimate.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.ultimate.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.summon.guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.1,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.summon.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.summon.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.summon.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.summon.guard_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.6,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "reaction.summon.jump_prob_scale": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.25,
+      "max": 1.5,
+      "group": "reaction",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.ideal_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.ideal_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.approach_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.dash_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.skill_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.defense_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.anti_projectile_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.anti_rush_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.anti_summon_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.default.combo_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.2,
+      "max": 0.2,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.ideal_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.ideal_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.approach_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.dash_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.skill_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.defense_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.anti_projectile_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.anti_rush_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.anti_summon_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.zj.combo_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.2,
+      "max": 0.2,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.ideal_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.ideal_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.approach_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.dash_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.skill_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.defense_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.anti_projectile_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.anti_rush_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.anti_summon_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.boxer.combo_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.2,
+      "max": 0.2,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.ideal_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.ideal_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.approach_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.dash_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.skill_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.defense_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.anti_projectile_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.anti_rush_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.anti_summon_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.naruto.combo_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.2,
+      "max": 0.2,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.ideal_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.ideal_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.approach_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.dash_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.skill_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.defense_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.anti_projectile_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.anti_rush_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.anti_summon_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.yanqiu.combo_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.2,
+      "max": 0.2,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.ideal_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.ideal_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.approach_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.dash_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.skill_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.ultimate_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.defense_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.anti_projectile_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.anti_rush_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.anti_summon_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "matchup.xuanling.combo_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.2,
+      "max": 0.2,
+      "group": "matchup",
+      "optimize": true,
+      "note": ""
+    },
+    "map.platform_seek_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.stay_ground_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.high_ground_advantage_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.high_ground_attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.high_ground_ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.edge_retreat_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.edge_jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.under_platform_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.corner_escape_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.corner_counter_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.corner_guard_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.air_attack_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.anti_air_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.landing_punish_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.platform_cover_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.5,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.spacing_offset_min": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.spacing_offset_max": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.jump_weight": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.ranged_weight": {
+      "default": 1.0,
+      "type": "float",
+      "min": 0.2,
+      "max": 2.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.0.spacing_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.0.spacing_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.0.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.0.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.1.spacing_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.1.spacing_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.1.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.1.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.2.spacing_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.2.spacing_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.2.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.2.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.3.spacing_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.3.spacing_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.3.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.3.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.4.spacing_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.4.spacing_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.4.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.4.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.5.spacing_min_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -80.0,
+      "max": 80.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.5.spacing_max_offset": {
+      "default": 0.0,
+      "type": "float",
+      "min": -120.0,
+      "max": 120.0,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.5.jump_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    },
+    "map.5.ranged_bias": {
+      "default": 0.0,
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "group": "map",
+      "optimize": true,
+      "note": ""
+    }
+  }
+}

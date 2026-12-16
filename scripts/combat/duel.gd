@@ -21,11 +21,15 @@ var result := ""
 var pending_result := ""
 var ko_slow_clock := 0
 var impacts: Array = []
+# Headless diagnostics only; normal games leave this disabled.
+var matrix_audit := false
+var matrix_pre: Array[Dictionary] = []
 var cinematic := {}
 var ultimate_event := 0
 var ultimate_event_player := -1
 var guard_held := [false,false]
 var platforms: Array = []
+var map_id := 0
 
 const CINEMATIC_SLOW_FRAMES := 24
 const CINEMATIC_SLOW_STEP := 3
@@ -59,6 +63,8 @@ func advance(inputs: Array) -> void:
 	inputs=prepared
 	tick += 1
 	impacts.clear()
+	if matrix_audit:
+		matrix_pre.clear()
 	var side := 1 if players[0].x <= players[1].x else -1
 	var was_dashing := [
 		players[0].state==Fighter.State.DASH or players[0].dash>0,
@@ -98,6 +104,11 @@ func advance(inputs: Array) -> void:
 		var a: Fighter = players[i]
 		var b: Fighter = players[1-i]
 		var box := a.strike()
+		if matrix_audit:
+			matrix_pre.append({"move": a.move, "age": a.age, "state": a.state,
+				"grounded": a.grounded, "support": a.support_y, "y": a.y,
+				"target_grounded": b.grounded, "target_support": b.support_y, "target_y": b.y,
+				"strike": box, "hurt": b.hurt(), "eligible": not a.contact})
 		if not a.contact and box.has_area() and box.intersects(b.hurt()):
 			var point:=Pixels.contact(a,b,poses[i],poses[1-i],tick,box.intersection(b.hurt()))
 			if point==Pixels.MISS: continue
@@ -205,6 +216,10 @@ func _resolve_contacts() -> void:
 		var defender:Fighter=players[1-event.source]
 		var before:=defender.health
 		defender.receive(spec,event.side,event.blocked,event.get("perfect",false))
+		if matrix_audit:
+			# Contact-scoped feedback only. Armor can take damage without entering STUN.
+			event["matrix_damage"] = before-defender.health
+			event["matrix_stun"] = defender.lock if defender.state == Fighter.State.STUN else 0
 		a.dealt+=before-defender.health
 		if poses[1-event.source]!=null:
 			poses[1-event.source].advance(players[1-event.source])

@@ -14,7 +14,7 @@ static func read(i: int) -> Dictionary:
 		ranged=Input.is_action_just_pressed(prefix+"ranged"), skill=skill, ultimate=skill and guard}
 
 static func cpu(duel, level := 1) -> Dictionary:
-	var wanted := clampi(level, 0, 4)
+	var wanted := clampi(level, 0, AIController.PROFILE.size() - 1)
 	if _legacy_ai == null or _legacy_level != wanted:
 		_legacy_ai = AIController.new(1, wanted, 41000 + wanted)
 		_legacy_level = wanted
