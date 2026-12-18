@@ -2,7 +2,7 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 15
+const VERSION := 16
 const MAP_COUNT := 6
 const PORT := 24760
 const PANEL_PORT := 8080
@@ -48,7 +48,13 @@ static func valid(bits: int) -> bool:
 static func digest(d) -> int:
 	var data := [d.tick,d.freeze,d.result,d.pending_result,d.ko_slow_clock,d.cinematic,d.ultimate_event,d.ultimate_event_player,d.guard_held]
 	for p in d.players:
-		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.confirmed,p.last_hit]
+		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.cooldown,p.sword_intent,p.intent_ttl,p.cast_intent,p.confirmed,p.last_hit]
+		if p.kind in [4, 5]:
+			row.append(p.rush_cooldown)
+		if p.kind == 5 and p.state == p.State.ATTACK and p.move == 8:
+			row.append(p.sword_mark)
+		if not p.fan.is_empty():
+			row.append(p.fan)
 		data.append(row)
 	data.append(d.wolves)
 	return hash(data)

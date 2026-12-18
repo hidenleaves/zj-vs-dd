@@ -1,5 +1,7 @@
 ﻿param(
-    [string]$GodotBin = $env:GODOT_BIN
+    [string]$GodotBin = $env:GODOT_BIN,
+    [ValidateSet('enet', 'ws')]
+    [string]$Transport = 'enet'
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
@@ -22,7 +24,8 @@ Remove-Item -LiteralPath $codeFile -ErrorAction SilentlyContinue
 
 $serverPort = 32477
 $panelPort = 32478
-$serverArgs = '--headless --path "{0}" --log-file "{1}" -- --server --port {2} --panel {3} --panel-bind 127.0.0.1' -f $project, $serverLog, $serverPort, $panelPort
+$clientHost = if ($Transport -eq 'ws') { 'ws://127.0.0.1' } else { '127.0.0.1' }
+$serverArgs = '--headless --path "{0}" --log-file "{1}" -- --server --port {2} --panel {3} --panel-bind 127.0.0.1 --transport {4}' -f $project, $serverLog, $serverPort, $panelPort, $Transport
 $server = Start-Process -FilePath $GodotBin -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
 $clientA = $null
 $clientB = $null
@@ -40,8 +43,8 @@ try {
         throw 'server did not print SERVER_READY within 20s'
     }
 
-    $aArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client a --host 127.0.0.1 --port {2}' -f $project, $clientALog, $serverPort
-    $bArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client b --host 127.0.0.1 --port {2}' -f $project, $clientBLog, $serverPort
+    $aArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client a --host {3} --port {2}' -f $project, $clientALog, $serverPort, $clientHost
+    $bArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client b --host {3} --port {2}' -f $project, $clientBLog, $serverPort, $clientHost
     $clientA = Start-Process -FilePath $GodotBin -ArgumentList $aArgs -PassThru -WindowStyle Hidden
     Start-Sleep -Milliseconds 900
     $clientB = Start-Process -FilePath $GodotBin -ArgumentList $bArgs -PassThru -WindowStyle Hidden

@@ -3,10 +3,12 @@ extends Node2D
 const Duel = preload("res://scripts/combat/duel.gd")
 const Controls = preload("res://scripts/combat/controls.gd")
 const FX = preload("res://scripts/presentation/combat_fx.gd")
+const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
 const Stage = preload("res://scripts/presentation/skyline.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
+const SkySword = preload("res://scripts/presentation/qingya_sky_sword.gd")
 const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
 const AIController = preload("res://scripts/combat/ai_controller.gd")
 const BoxerGoal6AI = preload("res://scripts/combat/boxer_six_frame_guard_ai.gd")
@@ -36,11 +38,19 @@ const FIGHTER_STATE_NAMES := ["FREE", "DASH", "GUARD", "ATTACK", "STUN", "BLOCK"
 var duel := Duel.new()
 var players := duel.players
 var debug_boxes := false
+var debug_current_hits: Array = [Rect2(), Rect2()]
+var debug_history_hits: Array = [Rect2(), Rect2()]
+var debug_history_ttl: Array = [0, 0]
+## Test-capture switch only: suppresses combat VFX while leaving fighter
+## animation and duel simulation untouched. Never enabled by player input.
+var debug_suppress_combat_fx := false
+## Test-capture switch only: hides the independent entity weapon rig.
+var debug_suppress_weapons := false
 var hud := HUD.new()
 var menu := PauseMenu.new()
 var paused := false
 var sparks: Array = []
-var costumes: Array[XuanlingMotion] = [null,null]
+var costumes: Array = [null,null]
 var cinematic := {}
 var result_sound_played := false
 var last_ultimate_event := 0
@@ -63,6 +73,63 @@ var match_capture_stats: Array = []
 var match_frame_recorder = null
 var match_raw_input_events: Array = []
 
+var _night_layer: ColorRect
+var _night_material: ShaderMaterial
+
+
+func _setup_blood_night() -> void:
+	var enabled := false
+	for fighter in players:
+		if fighter.kind == 4:
+			enabled = true
+			break
+	set_process(enabled)
+	if _night_layer != null:
+		_night_layer.visible = false
+		if not enabled:
+			_night_layer.queue_free()
+			_night_layer = null
+			_night_material = null
+		return
+	if not enabled:
+		return
+	_night_material = ShaderMaterial.new()
+	_night_material.shader = load("res://scripts/presentation/xuanyi_night.gdshader")
+	_night_material.set_shader_parameter("night", load("res://assets/vfx/xuanyi_blood_night.png"))
+	_night_layer = ColorRect.new()
+	_night_layer.name = "XuanyiBloodNight"
+	_night_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_night_layer.z_index = -1
+	_night_layer.material = _night_material
+	_night_layer.position = Vector2(-640, 0)
+	_night_layer.size = Vector2(1920, 360)
+	_night_material.set_shader_parameter("stage_id", AdventureRun.stage_index + 1 if adventure_battle else GameInput.map_id)
+	_night_layer.visible = false
+	add_child(_night_layer)
+
+
+func _process(_delta: float) -> void:
+	var level := 0.0
+	var progress := 0.0
+	if not debug_suppress_combat_fx:
+		for caster in players:
+			if caster.kind != 4 or caster.state != State.ATTACK or caster.move != 5:
+				continue
+			var spec: Dictionary = caster.moves[5]
+			var age := float(caster.age)
+			var fade := smoothstep(0.0, 10.0, age) * (1.0 - smoothstep(float(spec.start + spec.active - 2), float(spec.end), age))
+			if fade > level:
+				level = fade
+				progress = age / float(spec.end)
+	_night_layer.visible = level > 0.0
+	if not _night_layer.visible:
+		return
+	_night_material.set_shader_parameter("strength", level)
+	_night_material.set_shader_parameter("progress", progress)
+
+	_night_material.set_shader_parameter("motion_scale", 0.0 if hud.reduced or not GameInput.flash else 1.0)
+
+
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	NetDuel.arena_loaded()
@@ -81,6 +148,7 @@ func _ready() -> void:
 			stage.position.x = offset
 			stage.z_index = -1
 			add_child(stage)
+	_setup_blood_night()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud.duel = duel
@@ -137,6 +205,8 @@ func _advance_match(inputs: Array) -> void:
 		if costumes[int(cinematic.player)]!=null:
 			costumes[int(cinematic.player)].advance(caster)
 	var advanced := before != duel.tick
+	if advanced:
+		_update_debug_hit_boxes()
 	if advanced and duel.result != "" and not result_sound_played:
 		result_sound_played = true
 		_play_system_sound(KO_SOUND,-1.0)
@@ -161,10 +231,68 @@ func _advance_match(inputs: Array) -> void:
 		for contact in duel.impacts:
 			hud.register_hit(contact)
 			var source: Duel.Fighter = players[contact.source]
-			play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),4 if source.spirit else source.kind,contact.move==5)
+			var sound_fighter := 5 if source.kind == 4 else 6 if source.kind == 5 else 4 if source.spirit else source.kind
+			play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),sound_fighter,contact.move==5)
 			if contact.blocked or players[contact.source].kind != 2 or contact.move not in [4,5]:
-				sparks.append({event=contact,age=0})
+				var spark_event: Dictionary = contact.duplicate()
+				spark_event["source_kind"] = int(source.kind)
+				if source.kind in [4,5] and contact.move == 5:
+					spark_event["strike_index"] = source.hits
+				if contact.blocked and players[1 - int(contact.source)].kind in [4, 5]:
+					spark_event["weapon_guard"] = true
+				sparks.append({event=spark_event,age=0})
 	queue_redraw()
+
+
+func _update_debug_hit_boxes() -> void:
+	for i in 2:
+		var live := Rect2(players[i].strike())
+		if live.has_area():
+			live.position.y += 280.0
+			if debug_current_hits[i].has_area() and debug_current_hits[i] != live:
+				debug_history_hits[i] = debug_current_hits[i]
+				debug_history_ttl[i] = 6
+			debug_current_hits[i] = live
+		else:
+			if debug_current_hits[i].has_area():
+				debug_history_hits[i] = debug_current_hits[i]
+				debug_history_ttl[i] = 6
+			debug_current_hits[i] = Rect2()
+			debug_history_ttl[i] = maxi(0, debug_history_ttl[i] - 1)
+
+
+func _draw_dashed_rect(
+	rect: Rect2,
+	color: Color,
+	dash: float = 5.0,
+	gap: float = 4.0,
+	width: float = 1.0
+) -> void:
+	if not rect.has_area():
+		return
+	var corners := [
+		rect.position,
+		Vector2(rect.end.x, rect.position.y),
+		rect.end,
+		Vector2(rect.position.x, rect.end.y),
+		rect.position,
+	]
+	for edge in 4:
+		var start: Vector2 = corners[edge]
+		var finish: Vector2 = corners[edge + 1]
+		var length := start.distance_to(finish)
+		if length <= 0.0:
+			continue
+		var offset := 0.0
+		while offset < length:
+			var end_offset := minf(length, offset + dash)
+			draw_line(
+				start.lerp(finish, offset / length),
+				start.lerp(finish, end_offset / length),
+				color,
+				width
+			)
+			offset += dash + gap
 
 func _input(event: InputEvent) -> void:
 	if match_capture_active and not match_recorded:
@@ -275,6 +403,7 @@ func _restart() -> void:
 	duel = Duel.new()
 	players = duel.players
 	configure()
+	_setup_blood_night()
 	camera_x = 0.0
 	camera_y = 0.0
 	camera_zoom = 1.0
@@ -291,14 +420,19 @@ func _draw() -> void:
 	var tick := duel.tick
 	var font := ThemeDB.fallback_font
 	# Ground sigils sit behind both fighters, including during the chase.
-	for caster in players:
-		if caster.spirit and caster.state==State.ATTACK and caster.move==5:
-			FX.summon_fire(self,caster,hud.reduced or not GameInput.flash)
-		if caster.spirit and caster.state==State.ATTACK and caster.move in [3,7]:
-			FX.rune(self,caster.summon_x,caster.age+(caster.summon_age if caster.move==7 else 0),hud.reduced)
+	if not debug_suppress_combat_fx:
+		for caster in players:
+			if caster.spirit and caster.state==State.ATTACK and caster.move==5:
+				FX.summon_fire(self,caster,hud.reduced or not GameInput.flash)
+			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,7]:
+				FX.rune(self,caster.summon_x,caster.age+(caster.summon_age if caster.move==7 else 0),hud.reduced)
+		for i in 2:
+			var caster: Duel.Fighter = players[i]
+			if caster.kind in [4,5] and caster.state==State.ATTACK and caster.move==5 and costumes[i]!=null:
+				FX.character_ultimate(self,caster,costumes[i].drawing_pose(caster),hud.reduced or not GameInput.flash)
 	for i in 2:
 		var p: Duel.Fighter = players[i]
-		var motion := costumes[i]
+		var motion: Variant = costumes[i]
 		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
 		draw_set_transform(Vector2(screen_x,280+p.y),0,Vector2(1,0.18))
 		draw_circle(Vector2.ZERO,24,Color("17203999"))
@@ -310,7 +444,50 @@ func _draw() -> void:
 			var tint := Color.WHITE
 			if p.state == State.STUN and GameInput.flash and not hud.reduced and motion.time < 4:
 				tint = Color(1.22,0.76,0.76)
-			if p.kind==1 and p.state==State.ATTACK and p.move==9:
+			if motion.get("is_atlas_motion"):
+				if p.kind in [4, 5]:
+					motion = motion.drawing_pose(p)
+				if p.kind in [4,5] and p.state == State.DASH and not debug_suppress_combat_fx:
+					FX.character_dash(self,p,motion,hud.reduced or not GameInput.flash)
+				var character_scale := float(motion.pose_scale)
+				var draw_feet: Vector2 = feet + motion.visual_offset
+				var draw_angle: float = 0.0
+				var weapon_face := float(motion.facing_scale(int(motion.facing)))
+				if not debug_suppress_weapons:
+					EquippedWeapons.draw_behind(
+						self,
+						p,
+						motion,
+						draw_feet,
+						draw_angle,
+						weapon_face,
+						character_scale,
+						tint
+					)
+				draw_set_transform(
+					draw_feet,
+					draw_angle,
+					Vector2(weapon_face * character_scale, character_scale)
+				)
+				if p.kind == 5 and p.state == State.ATTACK and p.move == 8:
+					SkySword.draw_seal(self, motion, p.age, tint, not debug_suppress_combat_fx)
+				else:
+					draw_texture(motion.texture(),-motion.anchor,tint)
+				draw_set_transform(Vector2.ZERO)
+				if not debug_suppress_weapons:
+					EquippedWeapons.draw_front(
+						self,
+						p,
+						motion,
+						draw_feet,
+						draw_angle,
+						weapon_face,
+						character_scale,
+						tint
+					)
+				if p.kind in [4, 5] and p.state in [State.GUARD, State.BLOCK] and not debug_suppress_combat_fx:
+					FX.duelist_guard(self, p, motion, draw_feet, hud.reduced or not GameInput.flash)
+			elif p.kind==1 and p.state==State.ATTACK and p.move==9:
 				var angle:=p.face*TAU*minf(1,(p.age-1)/12.0)
 				draw_set_transform(feet-Vector2(0,30),angle)
 				draw_texture(motion.texture(),Vector2(-40,-28),tint)
@@ -320,7 +497,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 		var center := Vector2(p.x,p.y+250)
 		var angle := 0.0 if p.face > 0 else PI
-		if p.state == State.DASH and not hud.reduced:
+		if p.state == State.DASH and not hud.reduced and p.kind not in [4,5]:
 			for k in 5:
 				var origin := center + Vector2(0,k*8-15)
 				draw_line(origin,origin-Vector2(p.direction*(35+8*(k%3)),0),Color(COLORS[i],0.55),2)
@@ -334,25 +511,47 @@ func _draw() -> void:
 		elif p.kind == 2 and p.state == State.ATTACK and p.move in [4,5]:
 			if p.move == 5 and hit.has_area():
 				draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
-		elif p.state==State.ATTACK and not duel.result and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
-			FX.swing(self,p,COLORS[i],hud.reduced or not GameInput.flash)
+		elif p.state==State.ATTACK and not duel.result and not debug_suppress_combat_fx and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
+			FX.swing(self,p,COLORS[i],hud.reduced or not GameInput.flash,motion)
 		if debug_boxes:
 			draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
 			var hurt := p.hurt()
-			hurt.position.y += 280
-			hit.position.y += 280
-			draw_rect(hurt,Color.GREEN,false,1)
-			draw_rect(hit,Color.RED,false,2)
-	for i in 2:
-		var caster: Duel.Fighter = players[i]
-		if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
-			FX.swing(self,caster,COLORS[i],hud.reduced or not GameInput.flash)
-		if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
-			FX.spirit(self,caster,costumes[i],hud.reduced or not GameInput.flash)
-	for w in duel.wolves:
-		if not w.is_empty(): FX.wolf(self,w)
-	for spark in sparks:
-		FX.impact(self,spark.event,spark.age,hud.reduced or not GameInput.flash)
+			if hurt.has_area():
+				hurt.position.y += 280
+				draw_rect(hurt,Color.GREEN,false,1)
+			var live_hit: Rect2 = debug_current_hits[i]
+			if live_hit.has_area():
+				draw_rect(live_hit,Color.RED,false,2)
+			elif debug_history_ttl[i] > 0 and debug_history_hits[i].has_area():
+				_draw_dashed_rect(debug_history_hits[i],Color(0.78,0.80,0.84,0.95),5.0,4.0,1.5)
+			elif p.state == State.ATTACK and p.move > 0 and p.age < int(p.moves[p.move].start):
+				var configured: Rect2 = FX.attack_bounds(p)
+				if configured.has_area():
+					_draw_dashed_rect(configured,Color(0.56,0.58,0.62,0.38),3.0,3.0,1.0)
+	if not debug_suppress_weapons:
+		for i in 2:
+			var owner: Duel.Fighter = players[i]
+			if owner.fan.is_empty() or costumes[i] == null:
+				continue
+			var petals: bool = not debug_suppress_combat_fx and not hud.reduced
+			if owner.fan_visible_in_flight():
+				EquippedWeapons.draw_flying_fan(self, owner, costumes[i].drawing_pose(owner), petals)
+			elif petals and owner.fan.lost > owner.FAN_LOST_TICKS - 16:
+				var art = costumes[i].drawing_pose(owner)
+				FX.settle_fan_petals(self, art.fan_path, owner.fan, owner.FAN_LOST_TICKS - owner.fan.lost)
+	if not debug_suppress_combat_fx:
+		for i in 2:
+			var caster: Duel.Fighter = players[i]
+			if caster.kind == 5 and caster.state == State.ATTACK and caster.move == 8:
+				SkySword.draw(self, caster, hud.reduced or not GameInput.flash)
+			if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
+				FX.swing(self,caster,COLORS[i],hud.reduced or not GameInput.flash,costumes[i])
+			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
+				FX.spirit(self,caster,costumes[i],hud.reduced or not GameInput.flash)
+		for w in duel.wolves:
+			if not w.is_empty(): FX.wolf(self,w)
+		for spark in sparks:
+			FX.impact(self,spark.event,spark.age,hud.reduced or not GameInput.flash)
 
 	# Player tags stay readable above flame, smoke and hit sparks.
 	for i in 2:
@@ -370,7 +569,7 @@ func _draw() -> void:
 		screen_x=clampi(screen_x+offset*(-1 if p.x<other.x else 1),17,623)
 		draw_rect(Rect2(screen_x-16,tag_y,32,17),Color("172039"))
 		draw_string(font,Vector2(screen_x-8,tag_y+13),"P%d"%(i+1),0,-1,11,COLORS[i])
-		draw_rect(Rect2(screen_x-16,tag_y+17,32*(1-p.cooldown/30.0),2),COLORS[i])
+		draw_rect(Rect2(screen_x-16,tag_y+17,32*(1-p.cooldown/float(p.DASH_COOLDOWN)),2),COLORS[i])
 	_draw_ultimate_cinematic(font)
 	if NetRoom.phase == NetRoom.OVER and duel.result == "":
 		draw_rect(Rect2(0,140,640,72),Color("0a0a20d8"))
@@ -386,6 +585,9 @@ func _draw_ultimate_cinematic(font: Font) -> void:
 	var total: int = maxi(1,int(cinematic.total))
 	var u := clampf(float(age)/total,0.0,1.0)
 	var fade := 1.0-smoothstep(0.72,1.0,u)
+	if players[index].kind in [4, 5]:
+		# These two portraits feather into the arena without the rectangular cut-in.
+		return
 	var hue: Color = COLORS[index]
 	draw_rect(Rect2(0,0,640,360),Color(0.02,0.025,0.07,0.16*fade))
 	var focus := Vector2(320,250)
@@ -411,9 +613,10 @@ func _draw_robot(i: int,p: Duel.Fighter,tick: int) -> void:
 	if p.state in [State.DOWN,State.KO,State.RISE]:
 		lean = -1.48 * (p.lock/10.0 if p.state == State.RISE else 1.0)
 	var base := Vector2(p.x,280+p.y)
+	var visual_face := int(p.visual_facing)
 	if lean < -0.4:
-		base += Vector2(28*p.face,-16)*absf(lean)/1.48
-	draw_set_transform(base,lean*p.face,Vector2(p.face,1))
+		base += Vector2(28*visual_face,-16)*absf(lean)/1.48
+	draw_set_transform(base,lean*visual_face,Vector2(visual_face,1))
 	draw_texture_rect_region(BOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),tint)
 	if p.kind:
 		draw_rect(Rect2(-13,-53,25,8),Color("211b34"))
@@ -633,9 +836,13 @@ func _fighter_frame_record(fighter: Duel.Fighter) -> Dictionary:
 		"command": int(fighter.command),
 		"ttl": int(fighter.ttl),
 		"cooldown": int(fighter.cooldown),
+		"rush_cooldown": int(fighter.rush_cooldown),
 		"dash": int(fighter.dash),
 		"face": int(fighter.face),
 		"guard_window": int(fighter.guard_window),
+		"sword_intent": int(fighter.sword_intent),
+		"intent_ttl": int(fighter.intent_ttl),
+		"cast_intent": int(fighter.cast_intent),
 		"confirmed": bool(fighter.confirmed),
 		"contact": bool(fighter.contact),
 		"fallen": bool(fighter.fallen),
@@ -802,7 +1009,11 @@ func _fighter_character_id(fighter: Duel.Fighter) -> String:
 		return "boxer"
 	if fighter.kind == 2:
 		return "naruto"
-	return "yanqiu"
+	if fighter.kind == 3:
+		return "yanqiu"
+	if fighter.kind == 4:
+		return "xuanyi"
+	return "qingya"
 
 
 func _participant_record(side: int, mode: String, winner_side: int) -> Dictionary:
@@ -1008,8 +1219,20 @@ func _update_camera() -> void:
 	camera_x = move_toward(camera_x,target_x,speed)
 	camera_y = move_toward(camera_y,target_y,speed)
 	var shake := duel.freeze > 0 and cinematic.is_empty() and GameInput.shake and not hud.reduced
-	var shake_x := 2.0*(1 if duel.freeze%2 else -1) if shake else 0.0
-	var shake_y := 1.0*(1 if duel.freeze%3 else -1) if shake else 0.0
+	var shake_scale := 1.0
+	if shake and not sparks.is_empty():
+		var event: Dictionary = sparks.back().get("event", {}) as Dictionary
+		var spec: Dictionary = event.get("spec", {}) as Dictionary
+		var source := int(event.get("source", -1))
+		if source >= 0 and int(players[source].kind) in [4, 5]:
+			if bool(event.get("blocked", false)):
+				shake_scale = 1.2 if bool(event.get("perfect", false)) else 0.65
+			elif int(spec.get("damage", 0)) >= 12 or bool(spec.get("knockdown", false)):
+				shake_scale = 1.45
+			else:
+				shake_scale = 0.9
+	var shake_x := 2.0*shake_scale*(1 if duel.freeze%2 else -1) if shake else 0.0
+	var shake_y := 1.0*shake_scale*(1 if duel.freeze%3 else -1) if shake else 0.0
 	position = Vector2(roundi(camera_x+shake_x),roundi(camera_y+shake_y))
 	scale = Vector2.ONE*camera_zoom
 

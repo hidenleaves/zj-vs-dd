@@ -20,6 +20,7 @@ var _auto_toggle: CheckButton
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = SystemFont.new()
+	_font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
 	_font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"])
 	_build_ui()
 	fx.selection_changed.connect(_on_selection_changed)

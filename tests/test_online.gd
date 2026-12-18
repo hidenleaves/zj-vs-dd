@@ -58,12 +58,12 @@ func run():
 		lobby._change_map(1)
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
-	lobby._pick(4 if host else 1)
+	lobby._pick(4 if host else 5)
 	await create_timer(0.32).timeout
 	await shot("room")
 	lobby._toggle()
 	if not await until_phase(net.PLAY): return
-	check(net.choices==[4,1],"selection")
+	check(net.choices==[4,5],"selection includes new character")
 	var a=current_scene
 	check(net.map_id==5 and root.get_node("GameInput").map_id==5,"selected map applied to both peers")
 	check(a.duel.platforms==StagePlatforms.for_map(5),"online terminal installs its deck surfaces")

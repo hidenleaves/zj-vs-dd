@@ -1,0 +1,10 @@
+{
+  "source": "user-supplied animated main-menu background",
+  "original_filename": "制作动态图.mp4",
+  "original_location": "C:/Users/admin/Desktop/新建文件夹/背景/",
+  "derived_asset": "main_menu_background.ogv",
+  "transcode": "FFmpeg libtheora q8 + libvorbis q6; cropped from 1470x630 to 16:9 and scaled to 1280x720",
+  "watermark_cleanup": "Top-left mark excluded by the crop; bottom-right mark removed with FFmpeg delogo interpolation before scaling.",
+  "audio": "Original background music retained from the source audio track and played on the game's Music bus.",
+  "usage": "Looping bottom-layer main-menu background with the landscape PNG as a still fallback."
+}

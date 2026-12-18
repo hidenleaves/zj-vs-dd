@@ -134,33 +134,94 @@ func _draw() -> void:
 			var shadow_shift := Vector2(3.0, 2.0 + pulse * 0.5)
 			draw_colored_polygon(_translated(box, shadow_shift), CORAL)
 			draw_colored_polygon(box, CYAN_BRIGHT if has_focus() else CYAN)
-			draw_polyline(_closed(box), INK, 2.0, true)
-			_draw_selected_burst(Vector2(center_x, center_y), half_width, pulse)
-			draw_circle(Vector2(left + 17.0, center_y), 3.2, INK)
-			_draw_centered_text(active_font, title, Vector2(center_x + 3.0, center_y + 6.8), 20, INK)
+			draw_polyline(_closed(box), INK, 1.8, true)
+			draw_line(Vector2(right - 20.0, center_y - half_height), Vector2(right - 1.0, center_y - half_height),
+				Color(CORAL, 0.96), 2.0)
+			draw_colored_polygon(
+				PackedVector2Array([
+					Vector2(left - 12.0, center_y),
+					Vector2(left - 1.5, center_y - 6.0),
+					Vector2(left - 1.5, center_y + 6.0),
+				]),
+				PAPER
+			)
+			_draw_mode_icon(index, Vector2(left + 19.5, center_y), INK, 1.0)
+			_draw_centered_text(active_font, title, Vector2(center_x - 15.0, center_y + 6.8), 20, INK)
 			_draw_centered_text(active_font, "%02d" % (index + 1), Vector2(right - 15.0, center_y + 2.8), 6, Color(INK, 0.70))
 			continue
 
-		draw_colored_polygon(_translated(box, Vector2(1.5, 1.5)), Color(INK, 0.20))
-		draw_colored_polygon(box, Color("202331"))
-		draw_polyline(_closed(box), Color(PAPER, 0.82), 1.0, true)
+		draw_colored_polygon(_translated(box, Vector2(2.0, 2.0)), Color(0.015, 0.045, 0.09, 0.48))
+		draw_colored_polygon(box, Color("10273f"))
+		draw_polyline(_closed(box), Color(PAPER, 0.90), 1.1, true)
 		draw_line(
-			Vector2(right - 21.0, center_y - half_height + 1.0),
-			Vector2(right - 3.0, center_y - half_height + 1.0),
-			Color(marker, 0.92),
-			2.0
+			Vector2(right - 19.0, center_y - half_height + 1.0),
+			Vector2(right - 2.0, center_y - half_height + 1.0),
+			Color(marker.lerp(CORAL, 0.35), 0.86),
+			1.5
 		)
-		draw_colored_polygon(
-			PackedVector2Array([
-				Vector2(left + 8.0, center_y - 3.0),
-				Vector2(left + 13.0, center_y),
-				Vector2(left + 8.0, center_y + 3.0),
-				Vector2(left + 3.0, center_y),
-			]),
-			marker
-		)
-		_draw_centered_text(active_font, title, Vector2(center_x + 3.0, center_y + 4.6), 13, PAPER)
-		_draw_centered_text(active_font, "%02d" % (index + 1), Vector2(right - 15.0, center_y + 2.4), 6, Color(CYAN, 0.72))
+		_draw_mode_icon(index, Vector2(left + 19.5, center_y), Color(PAPER, 0.96), 0.86)
+		_draw_centered_text(active_font, title, Vector2(center_x - 4.0, center_y + 5.2), 15, PAPER)
+		_draw_centered_text(active_font, "%02d" % (index + 1), Vector2(right - 15.0, center_y + 2.4), 6, Color("a9bdd1"))
+
+
+func _draw_mode_icon(index: int, center: Vector2, color: Color, icon_scale: float) -> void:
+	var c := center
+	var s := icon_scale
+	match index:
+		0:
+			# Crossed swords for solo play.
+			draw_line(c + Vector2(-7, -7) * s, c + Vector2(7, 7) * s, color, 1.7 * s, true)
+			draw_line(c + Vector2(7, -7) * s, c + Vector2(-7, 7) * s, color, 1.7 * s, true)
+			draw_line(c + Vector2(-8, 3) * s, c + Vector2(-4, 8) * s, color, 2.0 * s, true)
+			draw_line(c + Vector2(8, 3) * s, c + Vector2(4, 8) * s, color, 2.0 * s, true)
+		1:
+			# Two-player group.
+			draw_circle(c + Vector2(-4.5, -4.5) * s, 2.5 * s, color)
+			draw_circle(c + Vector2(4.5, -4.5) * s, 2.5 * s, color)
+			draw_arc(c + Vector2(-4.5, 5.0) * s, 5.0 * s, PI, TAU, 10, color, 1.8 * s, true)
+			draw_arc(c + Vector2(4.5, 5.0) * s, 5.0 * s, PI, TAU, 10, color, 1.8 * s, true)
+		2:
+			# Globe.
+			draw_arc(c, 7.4 * s, 0.0, TAU, 24, color, 1.5 * s, true)
+			draw_line(c + Vector2(-7.2, 0) * s, c + Vector2(7.2, 0) * s, color, 1.2 * s, true)
+			draw_arc(c, 7.2 * s, -1.25, 1.25, 12, color, 1.1 * s, true)
+			draw_arc(c, 7.2 * s, PI - 1.25, PI + 1.25, 12, color, 1.1 * s, true)
+			draw_line(c + Vector2(-6.2, -3.5) * s, c + Vector2(6.2, -3.5) * s, color, 1.0 * s, true)
+			draw_line(c + Vector2(-6.2, 3.5) * s, c + Vector2(6.2, 3.5) * s, color, 1.0 * s, true)
+		3:
+			# Open tutorial book.
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-8, -6) * s, c + Vector2(-1, -4.5) * s,
+				c + Vector2(-1, 6.5) * s, c + Vector2(-8, 4.5) * s,
+			]), color)
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(8, -6) * s, c + Vector2(1, -4.5) * s,
+				c + Vector2(1, 6.5) * s, c + Vector2(8, 4.5) * s,
+			]), color)
+		4:
+			# Challenge flag.
+			draw_line(c + Vector2(-5.5, -8) * s, c + Vector2(-5.5, 8) * s, color, 1.8 * s, true)
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-4.5, -7) * s, c + Vector2(8, -3.5) * s,
+				c + Vector2(-4.5, 1) * s,
+			]), color)
+		5:
+			# Adventure mountain range.
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-9, 7) * s, c + Vector2(-3, -7) * s, c + Vector2(3, 7) * s,
+			]), color)
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-2, 7) * s, c + Vector2(5, -4) * s, c + Vector2(10, 7) * s,
+			]), color)
+		6:
+			# Keyboard.
+			draw_arc(c + Vector2(0, 1) * s, 8.8 * s, PI, TAU, 14, color, 1.6 * s, true)
+			draw_line(c + Vector2(-8.5, 1) * s, c + Vector2(8.5, 1) * s, color, 1.4 * s, true)
+			draw_line(c + Vector2(-8.5, 1) * s, c + Vector2(-7.0, 6.5) * s, color, 1.4 * s, true)
+			draw_line(c + Vector2(8.5, 1) * s, c + Vector2(7.0, 6.5) * s, color, 1.4 * s, true)
+			draw_line(c + Vector2(-7.0, 6.5) * s, c + Vector2(7.0, 6.5) * s, color, 1.4 * s, true)
+			for k in 4:
+				draw_circle(c + Vector2(-4.8 + float(k) * 3.2, 4.0) * s, 0.9 * s, color)
 
 
 func _draw_centered_text(

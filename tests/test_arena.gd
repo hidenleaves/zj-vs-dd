@@ -24,7 +24,12 @@ func run():
 	a.step(-1,false,true,1)
 	for i in 7:
 		a.step(0,false,true,1)
-	assert(a.x == 230 and a.cooldown > 0)
+	assert(a.x == 230 and a.cooldown == 5)
+	for i in 4:
+		a.step(0,false,true,1)
+	assert(a.x == 230 and a.cooldown == 1)
+	a.step(0,false,true,-1)
+	assert(a.x == 220 and a.cooldown == 12)
 	for i in 90:
 		a.step(-1,false,false,1)
 		b.step(1,false,false,-1)

@@ -1,0 +1,86 @@
+{
+  "image": "equipped_weapons.png",
+  "cell_size": [
+    64,
+    64
+  ],
+  "columns": 6,
+  "pixel_grid": 1,
+  "filter": "nearest",
+  "palette": {
+    "ink": "#190f21",
+    "wine": "#551329",
+    "red": "#8e1832",
+    "coral": "#c7394a",
+    "gold": "#c08a55",
+    "light_gold": "#f5d6a2",
+    "bronze": "#82502d",
+    "black": "#261627",
+    "blue": "#33355c",
+    "teal": "#52496b",
+    "ice": "#bbc4df",
+    "white": "#fff4df",
+    "steel": "#8996b6",
+    "navy": "#19162f",
+    "fan_lacquer": "#201321",
+    "fan_plum": "#461528",
+    "fan_mulberry": "#721831",
+    "fan_berry": "#9e2241",
+    "fan_silk": "#c2364c",
+    "fan_rose": "#df6665",
+    "fan_champagne": "#e4b578",
+    "fan_pale": "#ffe6b4",
+    "fan_brown": "#93513b",
+    "fan_peach": "#ffb79b",
+    "fan_light": "#ffe3c3"
+  },
+  "cells": {
+    "xuanyi": {
+      "closed": {
+        "cell": 0,
+        "pivot": [
+          10,
+          32
+        ]
+      },
+      "half": {
+        "cell": 1,
+        "pivot": [
+          10,
+          32
+        ]
+      },
+      "open": {
+        "cell": 2,
+        "pivot": [
+          10,
+          32
+        ]
+      }
+    },
+    "qingya": {
+      "drawn": {
+        "cell": 3,
+        "pivot": [
+          7,
+          32
+        ]
+      },
+      "sheathed": {
+        "cell": 4,
+        "pivot": [
+          44,
+          32
+        ]
+      },
+      "scabbard": {
+        "cell": 5,
+        "pivot": [
+          44,
+          32
+        ]
+      }
+    }
+  },
+  "fan_radius": 30
+}

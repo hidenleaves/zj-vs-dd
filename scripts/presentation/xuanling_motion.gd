@@ -26,9 +26,7 @@ var time := 0
 var facing := 1
 var _was_airborne := false
 var _last_lock := 0
-var _last_x := 0
 var _landing := 0
-var _running_back := false
 
 # Prefix sums are short (25 cells maximum). Cache both the timing and the selected cell.
 static var _frames_at_tick: Dictionary = {}
@@ -52,7 +50,7 @@ func _pose(key: StringName, at: int, loop: bool = false) -> void:
 func _next(key: StringName) -> int:
 	return time + 1 if clip == key else 0
 
-func _free(p: Fighter,dx: int) -> void:
+func _free(p: Fighter) -> void:
 	if not p.grounded:
 		_landing = 0
 		# The first visible ascent follows the jump impulse. Switch at the actual apex.
@@ -62,10 +60,7 @@ func _free(p: Fighter,dx: int) -> void:
 			_pose(&"jump_fall", p.vy-1)
 	elif p.moving:
 		_landing = 0
-		if dx != 0:
-			_running_back = dx * p.face < 0
-		var stride := (-1 if _running_back else 1) if dx else 0
-		_pose(&"run",time+stride if clip==&"run" else 0,true)
+		_pose(&"run",time+1 if clip==&"run" else 0,true)
 	elif _landing > 0:
 		_pose(&"land", 6-_landing)
 		_landing -= 1
@@ -74,9 +69,7 @@ func _free(p: Fighter,dx: int) -> void:
 
 func advance(p: Fighter) -> void:
 	using_sheet=false
-	facing = p.face
-	var dx := p.x-_last_x
-	_last_x = p.x
+	facing = p.visual_facing
 	if p.grounded and _was_airborne:
 		_landing = 6
 	_was_airborne = not p.grounded
@@ -124,7 +117,7 @@ func advance(p: Fighter) -> void:
 		State.KO:
 			_pose(&"down",23)
 		_:
-			_free(p,dx)
+			_free(p)
 	_last_lock = p.lock
 
 func texture() -> Texture2D:

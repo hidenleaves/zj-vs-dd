@@ -52,7 +52,7 @@ func _basic_attack_frame(p: Fighter) -> int:
 var previous_lock := 0
 
 func advance(p: Fighter) -> void:
-	facing = p.face
+	facing = p.visual_facing
 	var next := &"pose"
 	if p.state in [State.GUARD, State.BLOCK]:
 		next = &"guard"

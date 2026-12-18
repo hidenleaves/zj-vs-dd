@@ -34,6 +34,7 @@ var port := Protocol.PORT
 var panel_port := Protocol.PANEL_PORT
 var panel_bind := "127.0.0.1"
 var bind_ip := "::"
+var transport := "enet"
 var server_name := "zj vs dd 房间服"
 var greeted := {}
 var connected := {}
@@ -48,24 +49,39 @@ func _ready() -> void:
 	panel_port = _arg_int("--panel", Protocol.PANEL_PORT)
 	panel_bind = _arg("--panel-bind", "127.0.0.1")
 	bind_ip = _arg("--bind", "::")
+	transport = _arg("--transport", "enet").to_lower()
 	server_name = _arg("--name", "zj vs dd 房间服")
 	# RPC polling runs faster than the 60 Hz simulation so input commits are picked up
 	# and flushed with less main-loop wait; the server only advances on real intents.
 	Engine.max_fps = 120
 	rooms = Rooms.new()
-	var peer := ENetMultiplayerPeer.new()
-	if bind_ip != "":
-		peer.set_bind_ip(bind_ip)
-	var err := peer.create_server(port, Protocol.MAX_PLAYERS)
-	if err != OK and bind_ip == "::":
-		printerr("SERVER_WARN ipv6 bind failed, falling back to ipv4")
-		peer = ENetMultiplayerPeer.new()
-		bind_ip = "0.0.0.0"
-		err = peer.create_server(port, Protocol.MAX_PLAYERS)
-	if err != OK:
-		printerr("SERVER_ERROR port %d: %s" % [port, error_string(err)])
-		get_tree().quit(1)
-		return
+	var peer: MultiplayerPeer
+	if transport == "ws":
+		# Browser clients cannot use UDP/ENet; they connect with WebSocketMultiplayerPeer.
+		var ws_bind := "*" if bind_ip in ["::", "0.0.0.0", ""] else bind_ip
+		var ws := WebSocketMultiplayerPeer.new()
+		var werr := ws.create_server(port, ws_bind)
+		if werr != OK:
+			printerr("SERVER_ERROR ws port %d: %s" % [port, error_string(werr)])
+			get_tree().quit(1)
+			return
+		bind_ip = ws_bind
+		peer = ws
+	else:
+		var enet := ENetMultiplayerPeer.new()
+		if bind_ip != "":
+			enet.set_bind_ip(bind_ip)
+		var err := enet.create_server(port, Protocol.MAX_PLAYERS)
+		if err != OK and bind_ip == "::":
+			printerr("SERVER_WARN ipv6 bind failed, falling back to ipv4")
+			enet = ENetMultiplayerPeer.new()
+			bind_ip = "0.0.0.0"
+			err = enet.create_server(port, Protocol.MAX_PLAYERS)
+		if err != OK:
+			printerr("SERVER_ERROR port %d: %s" % [port, error_string(err)])
+			get_tree().quit(1)
+			return
+		peer = enet
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_connected.connect(_peer_connected)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
@@ -80,8 +96,8 @@ func _ready() -> void:
 			ips.append(ip)
 		elif ":" in ip and not ip.begins_with("fe80") and ip != "::1" and ip != "0:0:0:0:0:0:0:1" and not ip.begins_with("::ffff:"):
 			v6.append(ip)
-	print("SERVER_READY name=%s port=%d bind=%s panel=%s:%d lan=%s ipv6=%s version=%d" % [
-		server_name, port, bind_ip, panel_bind, panel_port, ",".join(ips), ",".join(v6), Protocol.VERSION])
+	print("SERVER_READY name=%s port=%d bind=%s transport=%s panel=%s:%d lan=%s ipv6=%s version=%d" % [
+		server_name, port, bind_ip, transport, panel_bind, panel_port, ",".join(ips), ",".join(v6), Protocol.VERSION])
 
 # ---------------------------------------------------------------- client API
 
@@ -265,7 +281,7 @@ func _c_choose(code: int, choice: int, locked: bool) -> void:
 	var room = rooms.room_of(id)
 	if room == null or room.code != code: return
 	if room.phase not in ["waiting", "room"]: return
-	if choice < 0 or choice > 4: return
+	if choice < 0 or choice > 6: return
 	var seat = room.seat_of(id)
 	if seat < 0: return
 	room.choices[seat] = choice
@@ -509,6 +525,9 @@ func _enet_peer(id: int):
 # ----------------------------------------------------------- signals & loop
 
 func _peer_connected(id: int) -> void:
+	if multiplayer.get_peers().size() > Protocol.MAX_PLAYERS:
+		_kick(id)
+		return
 	connected[id] = Time.get_ticks_msec()
 	print("PEER_CONNECT id=%d" % id)
 
@@ -564,6 +583,8 @@ func _kick(id: int) -> void:
 	var p := multiplayer.multiplayer_peer
 	if p is ENetMultiplayerPeer and p.has_method("disconnect_peer"):
 		(p as ENetMultiplayerPeer).disconnect_peer(id)
+	elif p is WebSocketMultiplayerPeer:
+		(p as WebSocketMultiplayerPeer).disconnect_peer(id)
 
 # --------------------------------------------------------------- admin panel
 

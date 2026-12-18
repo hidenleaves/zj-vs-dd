@@ -34,6 +34,8 @@ func current_version() -> String:
 func check_latest(force := false) -> void:
 	if DisplayServer.get_name()=="headless" or _http==null:
 		return
+	if OS.has_feature("web"):
+		return
 	if busy or (checked and not force):
 		return
 	checked=true

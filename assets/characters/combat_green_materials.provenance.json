@@ -1,0 +1,62 @@
+{
+  "source": "Approved GAM-v2 designs, generated action key art and cleaned run poses. Original green-screen sources below apply to legacy masks and effects.",
+  "source_images": [
+    {
+      "file": "codex-clipboard-cc8fb275-37e3-40a9-a624-f75696ad7128.png",
+      "character": "xuanyi",
+      "size": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "file": "codex-clipboard-e253f3ca-9a81-4825-b2f9-16df9ac665c7.png",
+      "character": "qingya",
+      "size": [
+        1536,
+        1024
+      ]
+    }
+  ],
+  "processing": "192x128 render cells at 0.5x. GAM palette reduction, pose sequencing, cloth motion and wrist registration. 12 run poses per 24 ticks. Legacy contact atlas and effects unchanged.",
+  "character_atlas": {
+    "image": "combat_green_atlas.png",
+    "catalog": "combat_green_atlas.json",
+    "xuanyi_frames": 202,
+    "qingya_frames": 199,
+    "notes": "Playback entries include holds and shared cells. Fan recovery and sword draw/return revised. Linked startup poses are selected only by the rendering sampler."
+  },
+  "effect_atlas": {
+    "image": "combat_green_fx_atlas.png",
+    "catalog": "combat_green_fx_atlas.json",
+    "xuanyi_clips": 8,
+    "xuanyi_frames": 48,
+    "qingya_clips": 9,
+    "qingya_frames": 52
+  },
+  "effect_cleanup": [
+    {
+      "clip": "xuanyi/ultimate_burst",
+      "frame_indices_zero_based": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "reason": "Removed residual human-shaped pixels from the burst center by radially reflecting adjacent fan-burst pixels; no silhouette remains."
+    }
+  ],
+  "original_processing": "Connected-component slicing from the green-screen sheets, chroma-key removal, green-spill cleanup, transparent edge color bleed, upper-body-centred run alignment, optical-flow key-pose interpolation, local Xuanyi leg-rig pixel redraw and deterministic atlas packing.",
+  "legacy_notes": [
+    "The final three illustration slots in Qingya's source ranged row are projectile-only images; they are exported from the dedicated ranged effect row instead of the character clip.",
+    "Character action frames and effect frames are separate RGBA atlases. All gameplay effects for these two characters are sampled from the supplied effect atlas.",
+    "Each character's run clip keeps the source key poses in original left-to-right order and aligns them to a stable upper-body centre. Xuanyi adds five motion-guided in-betweens to all seven key poses and replaces the obscured lower body with a two-leg pixel rig using boot pixels from the same run frame; Qingya adds six in-betweens to all six key poses. The resulting cycles are 12 produced frames, sampled with nearest-neighbour motion rather than colour blending.",
+    "Xuanyi holds each run frame for 3 ticks (36 ticks per loop) and uses a thickened near/far leg rig. Qingya uses a 2/1/2/1/2/2 half-cycle hold schedule: 10 ticks per step and 20 ticks per loop, with longer holds on key poses and single-tick fast in-betweens. Both use the same two-cycle vertical bob and gameplay logic is unchanged.",
+    "Attack VFX now follows explicit startup, active, hit and recovery phases with uniform scaling inside strike bounds. Recovery fades and shrinks the final active frame; Qingya ultimate never draws the character-clone effect. In the second pass, move 04 uses a continuous staggered ground surge across the existing multi-hit strip without changing its logic, and both ultimates use one core, differently sized staggered secondary layers, and one finisher instead of tiling identical giant fans or bursts.",
+    "Character attack cells still contain locally baked arc effects. Disabling the separate CombatFX layer is therefore not a fully clean pure-body preview; clean attack-body source frames remain a requested art asset."
+  ],
+  "notes": [
+    "Both render cycles use 12 poses over 24 ticks. Legacy schedules apply only to collision masks. Render cells contain neither attack energy nor equipped weapons."
+  ]
+}

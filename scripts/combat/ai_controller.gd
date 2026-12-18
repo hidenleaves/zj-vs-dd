@@ -481,6 +481,10 @@ func _opponent_role_id(snapshot: Dictionary) -> String:
 			return "naruto"
 		3:
 			return "yanqiu"
+		4:
+			return "xuanyi"
+		5:
+			return "qingya"
 		_:
 			return "default"
 
@@ -495,6 +499,8 @@ func _opponent_attack_type(snapshot: Dictionary) -> String:
 	var spirit := bool(opponent.get("spirit", false))
 	if bool(spec.get("pierce", false)):
 		return "pierce"
+	if kind in [4,5] and move == 8:
+		return "rush"
 	if move == 8:
 		return "low_wave" if spirit else "projectile"
 	if spirit and move == 4:
@@ -579,6 +585,7 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 		"guard_window": p.guard_window,
 		"ink_cooldown": p.ink_cooldown,
 		"ink": p.ink.duplicate(true),
+		"sword_intent": p.sword_intent,
 		"can_ranged": p.can_ranged(),
 		"attack_reach": int(p.moves.get(1, {}).get("reach", 50)),
 		"attack_start": int(p.moves.get(1, {}).get("start", 4)),
@@ -843,6 +850,8 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 		var skill_score := _pf("utility.skill_base")
 		if int(me["kind"]) == 3 or bool(me["spirit"]):
 			skill_score += _pf("xuanling.skill_spirit_bonus")
+		if int(me["kind"]) == 5:
+			skill_score += 0.08 * float(me.get("sword_intent", 0))
 		if vulnerable > 0.0:
 			skill_score += vulnerable * _pf("utility.skill_vulnerable_weight")
 		skill_score += float(role["skill_bias"]) + _matchup_value(snapshot, "skill_bias")
@@ -1007,6 +1016,30 @@ func _role_strategy(me: Dictionary) -> Dictionary:
 				"attack_bias": 0.03,
 				"skill_bias": 0.07,
 				"ranged_bias": 0.11,
+			}
+		4:
+			return {
+				"id": "xuanyi",
+				"ideal_min": 76.0,
+				"ideal_max": 182.0,
+				"approach_bias": 0.03,
+				"retreat_bias": 0.05,
+				"dash_bias": 0.05,
+				"attack_bias": 0.04,
+				"skill_bias": 0.10,
+				"ranged_bias": 0.11,
+			}
+		5:
+			return {
+				"id": "qingya",
+				"ideal_min": 42.0,
+				"ideal_max": 126.0,
+				"approach_bias": 0.05,
+				"retreat_bias": 0.03,
+				"dash_bias": 0.06,
+				"attack_bias": 0.08,
+				"skill_bias": 0.08,
+				"ranged_bias": 0.10,
 			}
 		_:
 			return {
@@ -1331,6 +1364,14 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 		if gap >= 105.0 and gap <= 360.0:
 			return 0.72
 		return 0.0
+	if int(me["kind"]) == 4:
+		if bool(me["can_ranged"]) and gap >= 38.0 and gap <= 168.0:
+			return 0.74
+		return 0.0
+	if int(me["kind"]) == 5:
+		if bool(me["can_ranged"]) and gap >= 32.0 and gap <= 142.0:
+			return 0.76
+		return 0.0
 	if bool(me["spirit"]) and gap > _pf("xuanling.ranged_gap_min") \
 			and gap < _pf("xuanling.ranged_gap_max"):
 		return _pf("xuanling.ranged_score")
@@ -1367,6 +1408,8 @@ func _chain_input(snapshot: Dictionary) -> Dictionary:
 	if int(me["kind"]) == 2 and move in [1, 2, 3]:
 		return {"attack": true}
 	if int(me["kind"]) == 3 and move in [1, 2]:
+		return {"attack": true}
+	if int(me["kind"]) in [4, 5] and move in [1, 2]:
 		return {"attack": true}
 	return {}
 

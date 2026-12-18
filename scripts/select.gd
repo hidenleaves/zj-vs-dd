@@ -1,355 +1,541 @@
-extends Node2D
+extends Control
 
-const Hud = preload("res://scripts/presentation/duel_hud.gd")
-const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")
 const SKY = preload("res://scripts/presentation/skyline.gd")
-const INK_BURST = preload("res://assets/ui/select_ink_burst.png")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
-const NarutoMotion = preload("res://scripts/presentation/naruto.gd")
-const Fighter = preload("res://scripts/combat/fighter.gd")
+const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")
+const ROSTER_BUTTON = preload("res://scripts/select/select_roster_button.gd")
+const HERO_CARD = preload("res://scripts/select/select_hero_card.gd")
+const VS_MARK = preload("res://scripts/select/select_vs_mark.gd")
+const ACTION_BUTTON = preload("res://scripts/select/select_action_button.gd")
+const PLAYER_TAG = preload("res://scripts/select/select_player_tag.gd")
+const TRANSITION = preload("res://scripts/select/select_transition.gd")
+
 const PAPER := Color("fff7e9")
-const GOLD := Color("25d9d4")
-const INK := Color("171824")
 const CYAN := Color("25d9d4")
+const CYAN_BRIGHT := Color("8ffff8")
 const CORAL := Color("ff765f")
-const NAMES := ["ZJ","拳术师","玄铃","鸣人","砚秋"]
-const TYPES := ["速攻型","拳术型","召唤型","忍术型","墨影型"]
-const TRAITS := ["近身连击","浮空连拳","通灵追踢","分身突击","留影换位"]
+const INK := Color("071426")
+const NAMES := ["ZJ", "拳术师", "玄铃", "鸣人", "砚秋", "玄一", "青崖剑使"]
+const CYCLE_ORDER := [0, 1, 3, 4, 5, 6, 2]
+const PLAYER_COLORS: Array[Color] = [CYAN, CORAL]
+const HEADSHOTS: Array[Texture2D] = [
+	preload("res://assets/ui/headshots/zj.png"),
+	preload("res://assets/ui/headshots/boxer.png"),
+	preload("res://assets/ui/headshots/xuanling.png"),
+	preload("res://assets/ui/headshots/naruto.png"),
+	preload("res://assets/ui/headshots/yanqiu.png"),
+	preload("res://assets/ui/headshots/xuanyi.png"),
+	preload("res://assets/ui/headshots/qingya.png"),
+]
+const HEADSHOT_ANCHORS: Array[Vector2] = [
+	Vector2(0.50, 0.40),
+	Vector2(0.57, 0.28),
+	Vector2(0.58, 0.38),
+	Vector2(0.62, 0.32),
+	Vector2(0.58, 0.34),
+	Vector2(0.50, 0.00),
+	Vector2(0.58, 0.00),
+]
+const MAP_THUMBNAILS: Array[Texture2D] = [
+	preload("res://assets/ui/map_thumbs/rooftop.png"),
+	preload("res://assets/arena/adventure/backgrounds/liuhunjie_640x360.png"),
+	preload("res://assets/arena/adventure/backgrounds/zoulang_640x360.png"),
+	preload("res://assets/arena/adventure/backgrounds/louding_640x360.png"),
+	preload("res://assets/arena/adventure/backgrounds/pubu_640x360.png"),
+	preload("res://assets/arena/adventure/backgrounds/shuangji_640x360.png"),
+]
+const HERO_PORTRAIT_ASPECT := 250.0 / 142.0
+const AVATAR_ASPECT := 55.0 / 27.0
+const ROW_START := Vector2(84, 188)
+const ROW_GAP := 44.0
+const WHEEL_ROW_WIDTH := 473.0
+const WHEEL_STEP := 68.0
+const WHEEL_CENTER_INDEX := 3
+const WHEEL_VERTICAL_PADDING := 2.0
+
 var cards: Array[Button] = []
 var skins: Array[Button] = []
 var previews: Array[AnimatedSprite2D] = []
-var naruto_motions: Array[NarutoMotion] = [null,null]
-var naruto_probes: Array[Fighter] = []
-var portraits := [[],[]]
+var portraits: Array[Array] = [[], []]
+var hero_cards: Array[Control] = []
+var vs_mark: Control
 var fight_button: Button
 var back_button: Button
 var map_button: Button
 var _sky: Node2D
 var _map_backdrop: Node2D
+var _roster_rows: Array[Control] = []
+var _wheel_slots: Array[Array] = [[], []]
+var _wheel_active: Array[int] = [-1, -1]
+var _wheel_tweens: Array[Array] = [[], []]
+var _transition: Control
 var _display_font: SystemFont
-var age := 0.0
-var reveal := [0.0,0.0]
-var animation_accumulator := 0.0
+var _body_font: SystemFont
+var _roster_theme: Theme
+var _starting_fight: bool = false
+
 
 func _ready() -> void:
-	texture_filter = TEXTURE_FILTER_NEAREST
-	_display_font = SystemFont.new()
-	_display_font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"])
-	_display_font.font_weight = 900
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_display_font = _make_font(900)
+	_body_font = _make_font(600)
+	_roster_theme = _build_theme()
+	theme = _roster_theme
+	_build_background()
+	_build_header()
+	_build_roster()
+	_build_actions()
+	_build_transition()
+	_wire_focus()
+	for i in 2:
+		refresh(i, false, false)
+	_refresh_map_preview(false)
+	fight_button.grab_focus.call_deferred()
+	print("SELECT_READY fighters=%d maps=%d" % [NAMES.size(), MAP_THUMBNAILS.size()])
+
+
+func _make_font(weight: int) -> SystemFont:
+	var font := SystemFont.new()
+	font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
+	font.font_names = PackedStringArray([
+		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Black", "sans-serif",
+	])
+	font.font_weight = weight
+	return font
+
+
+func _build_theme() -> Theme:
+	var interface_theme := Theme.new()
+	interface_theme.default_font = _body_font
+	interface_theme.default_font_size = 10
+	interface_theme.set_color(&"font_color", &"Label", Color("f4f8ff"))
+	interface_theme.set_font(&"font", &"Label", _body_font)
+	interface_theme.set_color(&"font_color", &"Button", Color("f4f8ff"))
+	interface_theme.set_font(&"font", &"Button", _body_font)
+	return interface_theme
+
+
+func _build_background() -> void:
 	_sky = SKY.new()
-	_sky.z_index = -1
+	_sky.name = "RooftopBackdrop"
+	_sky.z_index = -3
+	_sky.modulate = Color(0.62, 0.67, 0.80, 1.0)
 	add_child(_sky)
 	_map_backdrop = AdventureBackdrop.new()
-	_map_backdrop.z_index = -1
+	_map_backdrop.name = "SelectedMapBackdrop"
+	_map_backdrop.z_index = -3
+	_map_backdrop.modulate = Color(0.66, 0.70, 0.82, 1.0)
 	_map_backdrop.visible = false
 	add_child(_map_backdrop)
-	back_button = _button(Rect2(14,7,94,28),"返回主菜单",back)
-	map_button = _button(Rect2(466,8,160,29),"切换地图",cycle_map)
-	fight_button = _button(Rect2(246,300,148,39),"开始对决",fight)
+
+	var grade := ColorRect.new()
+	grade.name = "BackdropColorGrade"
+	grade.color = Color(0.018, 0.032, 0.085, 0.40)
+	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grade.z_index = -2
+	add_child(grade)
+	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.50, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(0.015, 0.03, 0.085, 0.08),
+		Color(0.015, 0.03, 0.08, 0.16),
+		Color(0.012, 0.024, 0.065, 0.72),
+	])
+	var gradient_texture := GradientTexture2D.new()
+	gradient_texture.gradient = gradient
+	gradient_texture.width = 4
+	gradient_texture.height = 64
+	gradient_texture.fill_from = Vector2(0, 0)
+	gradient_texture.fill_to = Vector2(0, 1)
+	var shade := TextureRect.new()
+	shade.name = "BottomReadabilityShade"
+	shade.texture = gradient_texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.z_index = -1
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _build_header() -> void:
+	back_button = ACTION_BUTTON.new()
+	back_button.call("configure", "back", CYAN, _display_font, _body_font)
+	back_button.position = Vector2(18, 10)
+	back_button.pressed.connect(back)
+	back_button.gui_input.connect(_pointer_focus.bind(back_button))
+	add_child(back_button)
+
+	var title := _label("角色选择", 21, _display_font, Color("f8fbff"))
+	title.name = "SelectTitle"
+	title.position = Vector2(96, 5)
+	title.size = Vector2(190, 29)
+	title.add_theme_color_override(&"font_outline_color", Color(0.025, 0.05, 0.11, 0.92))
+	title.add_theme_constant_override(&"outline_size", 2)
+	add_child(title)
+
+	var subtitle := _label("CHARACTER SELECT  /  07 FIGHTERS", 7, _display_font, CYAN_BRIGHT)
+	subtitle.name = "SelectSubtitle"
+	subtitle.position = Vector2(98, 30)
+	subtitle.size = Vector2(240, 11)
+	add_child(subtitle)
+
+	var accent := ColorRect.new()
+	accent.name = "TitleAccent"
+	accent.color = CYAN
+	accent.position = Vector2(98, 41)
+	accent.size = Vector2(138, 2)
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(accent)
+	var accent_tip := ColorRect.new()
+	accent_tip.color = CORAL
+	accent_tip.position = Vector2(238, 41)
+	accent_tip.size = Vector2(20, 2)
+	accent_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(accent_tip)
+
+
+func _build_roster() -> void:
+	vs_mark = VS_MARK.new()
+	vs_mark.call("configure", _display_font)
+	add_child(vs_mark)
+
 	for i in 2:
-		var probe := Fighter.new(0)
-		probe.select(2)
-		probe.face=1 if i==0 else -1
-		naruto_probes.append(probe)
-		naruto_motions[i]=NarutoMotion.new()
-		naruto_motions[i].advance(probe)
-		var card := _button(Rect2(66,52,210,244) if i == 0 else Rect2(364,52,210,244),"切换角色",pick_next.bind(i))
+		var hero: Control = HERO_CARD.new()
+		hero.call("configure", i, _display_font)
+		add_child(hero)
+		hero_cards.append(hero)
+		var card := _button(
+			Rect2(hero.position, hero.size),
+			"切换%s角色" % ("P1" if i == 0 else ("电脑" if GameInput.solo else "P2")),
+			pick_next.bind(i),
+			"HeroCardButtonP%d" % [i + 1]
+		)
 		cards.append(card)
+
 		var spirit := AnimatedSprite2D.new()
+		spirit.name = "LegacyXuanlingPreview%d" % [i + 1]
 		spirit.sprite_frames = SPIRIT
-		spirit.offset = Vector2(0,-104)
-		spirit.scale = Vector2.ONE * 0.68
+		spirit.animation = &"idle_left" if i == 1 else &"idle"
+		spirit.visible = false
 		add_child(spirit)
 		previews.append(spirit)
+
+		var tag: Control = PLAYER_TAG.new()
+		tag.call("configure", i, _display_font)
+		add_child(tag)
+
+		var row := Control.new()
+		row.name = "RosterRowP%d" % [i + 1]
+		row.position = ROW_START + Vector2(0, ROW_GAP * float(i) - WHEEL_VERTICAL_PADDING)
+		row.size = Vector2(WHEEL_ROW_WIDTH, 46)
+		row.clip_contents = true
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(row)
+		_roster_rows.append(row)
+
 		for id in NAMES.size():
-			var b := _button(Rect2(11,54+54*id,52,50) if i==0 else Rect2(577,54+54*id,52,50),NAMES[id],pick.bind(i,id))
-			portraits[i].append(b)
-			b.focus_neighbor_top = card.get_path()
-			b.focus_neighbor_bottom = fight_button.get_path()
+			var slot := ROSTER_BUTTON.new()
+			slot.call(
+				"configure",
+				i,
+				id,
+				NAMES[id],
+				HEADSHOTS[id],
+				_crop_region(HEADSHOTS[id], AVATAR_ASPECT, HEADSHOT_ANCHORS[id]),
+				PLAYER_COLORS[i],
+				_display_font
+			)
+			slot.pressed.connect(pick.bind(i, id))
+			slot.gui_input.connect(_pointer_focus.bind(slot))
+			row.add_child(slot)
+			portraits[i].append(slot)
 		skins.append(portraits[i][2])
-		card.focus_neighbor_bottom = skins[i].get_path()
-		card.focus_neighbor_top = map_button.get_path()
-		refresh(i)
-	map_button.focus_neighbor_left = back_button.get_path()
-	map_button.focus_neighbor_bottom = cards[1].get_path()
-	var row := [portraits[0][0],portraits[0][1],portraits[0][3],portraits[0][4],skins[0],skins[1],portraits[1][4],portraits[1][3],portraits[1][1],portraits[1][0]]
-	for j in row.size():
-		row[j].focus_neighbor_left = row[posmod(j-1,row.size())].get_path()
-		row[j].focus_neighbor_right = row[(j+1)%row.size()].get_path()
-	fight_button.focus_neighbor_top = skins[1].get_path()
-	fight_button.focus_neighbor_left = skins[0].get_path()
-	fight_button.focus_neighbor_right = skins[1].get_path()
-	fight_button.grab_focus()
-	_refresh_map_preview()
 
-func _button(rect: Rect2,title: String,action: Callable) -> Button:
-	var b := Button.new()
-	add_child(b)
-	b.position = rect.position
-	b.size = rect.size
-	b.accessibility_name = title
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for key in ["normal","pressed","focus","hover","hover_pressed"]:
-		b.add_theme_stylebox_override(key,StyleBoxEmpty.new())
-	b.pressed.connect(action)
-	b.gui_input.connect(_pointer_focus.bind(b))
-	return b
 
-func _pointer_focus(event: InputEvent,b: Button) -> void:
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-		if b != back_button and b != fight_button:
+func _build_actions() -> void:
+	fight_button = ACTION_BUTTON.new()
+	fight_button.call("configure", "fight", CORAL, _display_font, _body_font)
+	fight_button.position = Vector2(168, 307)
+	fight_button.pressed.connect(fight)
+	fight_button.gui_input.connect(_pointer_focus.bind(fight_button))
+	add_child(fight_button)
+
+	map_button = ACTION_BUTTON.new()
+	map_button.call("configure", "map", CYAN, _display_font, _body_font)
+	map_button.position = Vector2(408, 307)
+	map_button.pressed.connect(cycle_map)
+	map_button.gui_input.connect(_pointer_focus.bind(map_button))
+	add_child(map_button)
+
+
+func _build_transition() -> void:
+	_transition = TRANSITION.new()
+	_transition.call("configure")
+	add_child(_transition)
+	_transition.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _label(text: String, font_size: int, font: Font, color: Color) -> Label:
+	var result := Label.new()
+	result.text = text
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.add_theme_font_override(&"font", font)
+	result.add_theme_font_size_override(&"font_size", font_size)
+	result.add_theme_color_override(&"font_color", color)
+	result.add_theme_color_override(&"font_shadow_color", Color(0.01, 0.025, 0.06, 0.86))
+	result.add_theme_constant_override(&"shadow_offset_x", 1)
+	result.add_theme_constant_override(&"shadow_offset_y", 1)
+	return result
+
+
+func _button(rect: Rect2, title: String, action: Callable, node_name: String = "") -> Button:
+	var button := Button.new()
+	if not node_name.is_empty():
+		button.name = node_name
+	add_child(button)
+	button.position = rect.position
+	button.size = rect.size
+	button.accessibility_name = title
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for key: StringName in [&"normal", &"hover", &"pressed", &"focus", &"hover_pressed", &"disabled"]:
+		button.add_theme_stylebox_override(key, StyleBoxEmpty.new())
+	button.pressed.connect(action)
+	button.gui_input.connect(_pointer_focus.bind(button))
+	return button
+
+
+func _pointer_focus(event: InputEvent, button: Button) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if button != back_button and button != fight_button:
 			fight_button.grab_focus.call_deferred()
 
-func selected(i: int) -> int:
-	return 2 if GameInput.xuanling[i] and GameInput.roster[i]==0 else [0,1,3,4][GameInput.roster[i]]
 
-func pick(i: int,id: int) -> void:
-	GameInput.roster[i] = [0,1,0,2,3][id]
-	GameInput.xuanling[i] = id==2
-	refresh(i)
+func selected(i: int) -> int:
+	return 2 if GameInput.xuanling[i] and GameInput.roster[i] == 0 else [0, 1, 3, 4, 5, 6][GameInput.roster[i]]
+
+
+func pick(i: int, id: int) -> void:
+	if _starting_fight:
+		return
+	GameInput.roster[i] = [0, 1, 0, 2, 3, 4, 5][id]
+	GameInput.xuanling[i] = id == 2
+	refresh(i, true, true)
+
 
 func pick_next(i: int) -> void:
-	pick(i,[1,3,0,4,2][selected(i)])
+	pick(i, CYCLE_ORDER[posmod(CYCLE_ORDER.find(selected(i)) + 1, CYCLE_ORDER.size())])
+
 
 func cycle(i: int) -> void:
-	pick(i,int(GameInput.roster[i]==0))
+	pick(i, int(GameInput.roster[i] == 0))
+
 
 func toggle_skin(i: int) -> void:
-	pick(i,0 if selected(i)==2 else 2)
+	pick(i, 0 if selected(i) == 2 else 2)
+
+
+func refresh(i: int, animate: bool = true, flash: bool = false) -> void:
+	if i < 0 or i >= 2 or hero_cards.size() != 2:
+		return
+	var id := selected(i)
+	var hero: Control = hero_cards[i]
+	hero.call(
+		"set_character",
+		id,
+		NAMES[id],
+		HEADSHOTS[id],
+		_crop_region(HEADSHOTS[id], HERO_PORTRAIT_ASPECT, HEADSHOT_ANCHORS[id]),
+		animate
+	)
+	for k in NAMES.size():
+		var slot: Button = portraits[i][k]
+		slot.call("set_active", k == id, animate)
+	_update_wheel(i, id, animate)
+	if flash:
+		var active_slot: Button = portraits[i][id]
+		active_slot.call("play_flash")
+		hero.call("play_lock_flash")
+	if cards.size() == 2:
+		var card: Button = cards[i]
+		card.focus_neighbor_bottom = portraits[i][id].get_path()
+	if i == 1 and skins.size() == 2 and fight_button != null:
+		fight_button.focus_neighbor_left = skins[0].get_path()
+		fight_button.focus_neighbor_right = map_button.get_path()
+	for preview: AnimatedSprite2D in previews:
+		preview.visible = false
+		preview.stop()
+
+
+func _update_wheel(player_index: int, active_id: int, animate: bool) -> void:
+	var slots: Array = _wheel_slots[player_index]
+	if slots.size() != NAMES.size():
+		slots.clear()
+		for _id in NAMES.size():
+			slots.append(-1)
+	var running: Array = _wheel_tweens[player_index]
+	for tween: Tween in running:
+		if tween != null and tween.is_valid():
+			tween.kill()
+	running.clear()
+
+	var targets: Array[int] = []
+	for id in NAMES.size():
+		targets.append(posmod(id - active_id + WHEEL_CENTER_INDEX, NAMES.size()))
+	var old_active: int = _wheel_active[player_index]
+	var had_layout := old_active >= 0 and int(slots[old_active]) == WHEEL_CENTER_INDEX
+	if not animate or not had_layout:
+		for id in NAMES.size():
+			var slot: Button = portraits[player_index][id]
+			slot.position = Vector2(float(targets[id]) * WHEEL_STEP, WHEEL_VERTICAL_PADDING)
+			slot.modulate.a = 1.0
+			slots[id] = targets[id]
+		_wheel_active[player_index] = active_id
+		return
+
+	# If another input interrupted a scroll, snap it to its committed end state
+	# before starting the next short rotation.
+	for id in NAMES.size():
+		var slot: Button = portraits[player_index][id]
+		slot.position = Vector2(float(int(slots[id])) * WHEEL_STEP, WHEEL_VERTICAL_PADDING)
+		slot.modulate.a = 1.0
+	if old_active == active_id:
+		return
+
+	var forward := posmod(active_id - old_active, NAMES.size())
+	var delta := forward if forward <= 3 else forward - NAMES.size()
+	for id in NAMES.size():
+		var slot: Button = portraits[player_index][id]
+		var old_index: int = int(slots[id])
+		var unwrapped_target := old_index - delta
+		var target_x := float(targets[id]) * WHEEL_STEP
+		var tween := create_tween()
+		if unwrapped_target >= 0 and unwrapped_target < NAMES.size():
+			tween.tween_property(slot, "position:x", target_x, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			var exit_x := float(unwrapped_target) * WHEEL_STEP
+			var entry_index := targets[id] + delta
+			var entry_x := float(entry_index) * WHEEL_STEP
+			tween.tween_property(slot, "position:x", exit_x, 0.075).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tween.tween_callback(_place_wheel_slot.bind(slot, entry_x))
+			tween.tween_property(slot, "position:x", target_x, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		running.append(tween)
+		slots[id] = targets[id]
+	_wheel_active[player_index] = active_id
+
+
+func _place_wheel_slot(slot: Control, x_position: float) -> void:
+	slot.position.x = x_position
+
+
+func _crop_region(texture: Texture2D, target_ratio: float, anchor: Vector2) -> Rect2:
+	var source := texture.get_size()
+	var source_ratio := source.x / source.y
+	var region := Rect2(Vector2.ZERO, source)
+	if source_ratio > target_ratio:
+		region.size.x = source.y * target_ratio
+		region.position.x = (source.x - region.size.x) * anchor.x
+	else:
+		region.size.y = source.x / target_ratio
+		region.position.y = (source.y - region.size.y) * anchor.y
+	return region
+
 
 func cycle_map() -> void:
+	if _starting_fight:
+		return
 	GameInput.map_id = (GameInput.map_id + 1) % GameInput.MAP_NAMES.size()
-	_refresh_map_preview()
-	queue_redraw()
+	_refresh_map_preview(true)
 
-func _refresh_map_preview() -> void:
-	var custom := GameInput.map_id > 0
+
+func _refresh_map_preview(animate: bool) -> void:
+	var map_id := clampi(GameInput.map_id, 0, MAP_THUMBNAILS.size() - 1)
+	var custom := map_id > 0
 	_sky.visible = not custom
 	_map_backdrop.visible = custom
 	if custom:
-		_map_backdrop.call("configure", GameInput.map_id - 1)
+		_map_backdrop.call("configure", map_id - 1)
+	map_button.call("set_map", GameInput.map_name(), MAP_THUMBNAILS[map_id], animate)
 
-func refresh(i: int) -> void:
-	var spirit := previews[i]
-	spirit.visible = selected(i)==2
-	if spirit.visible:
-		spirit.play(&"idle" if i==0 else &"idle_left")
-	else:
-		spirit.stop()
-	reveal[i] = 0.16
-	queue_redraw()
 
-func _process(delta: float) -> void:
-	age += delta
-	animation_accumulator += delta
-	var ticks := mini(4,int(animation_accumulator*60.0))
-	if ticks>0:
-		animation_accumulator -= ticks/60.0
-		for i in 2:
-			for tick in ticks:
-				naruto_motions[i].advance(naruto_probes[i])
+func _wire_focus() -> void:
+	back_button.focus_neighbor_right = cards[0].get_path()
+	back_button.focus_neighbor_bottom = portraits[0][selected(0)].get_path()
 	for i in 2:
-		reveal[i] = maxf(0.0,reveal[i]-delta)
-		previews[i].position = Vector2(_x(i),252)
-	queue_redraw()
+		var card: Button = cards[i]
+		card.focus_neighbor_top = back_button.get_path()
+		card.focus_neighbor_bottom = portraits[i][selected(i)].get_path()
+		card.focus_neighbor_left = back_button.get_path() if i == 0 else cards[0].get_path()
+		card.focus_neighbor_right = cards[1].get_path() if i == 0 else map_button.get_path()
+		for id in NAMES.size():
+			var slot: Button = portraits[i][id]
+			slot.focus_neighbor_left = portraits[i][(id + NAMES.size() - 1) % NAMES.size()].get_path()
+			slot.focus_neighbor_right = portraits[i][(id + 1) % NAMES.size()].get_path()
+			if i == 0:
+				slot.focus_neighbor_top = cards[0].get_path()
+				slot.focus_neighbor_bottom = portraits[1][id].get_path()
+			else:
+				slot.focus_neighbor_top = portraits[0][id].get_path()
+				slot.focus_neighbor_bottom = fight_button.get_path()
+	# Preserve the established controller shortcut into the Xuanling cards.
+	skins[1].focus_neighbor_left = skins[0].get_path()
+	skins[0].focus_neighbor_right = skins[1].get_path()
+	fight_button.focus_neighbor_top = skins[1].get_path()
+	fight_button.focus_neighbor_left = skins[0].get_path()
+	fight_button.focus_neighbor_right = map_button.get_path()
+	map_button.focus_neighbor_left = fight_button.get_path()
+	map_button.focus_neighbor_right = back_button.get_path()
+	map_button.focus_neighbor_top = skins[1].get_path()
+	map_button.focus_neighbor_bottom = portraits[1][selected(1)].get_path()
 
-func _x(i: int) -> float:
-	var offset := roundf(14.0*pow(reveal[i]/0.16,2))
-	var origin := 214.0 if selected(i)==2 else 202.0
-	return origin-offset*0.42 if i==0 else 640-origin+offset*0.42
-
-func _hot(b: Button) -> bool:
-	return b.has_focus() or b.is_hovered()
-
-func _plate(x: float,y: float,w: float,h: float,slant: float,c: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([Vector2(x,y),Vector2(x+w,y),Vector2(x+w+slant,y+h),Vector2(x+slant,y+h)]),c)
-
-func _text(s: String,x: float,y: float,px: int,c: Color,span: float) -> void:
-	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER,span,px,c)
-
-
-func _display_text(s: String,center: Vector2,px: int,color: Color) -> void:
-	var font: Font = _display_font if _display_font != null else ThemeDB.fallback_font
-	var span := font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px)
-	draw_string(font,Vector2(center.x-span.x*0.5,center.y+span.y*0.34),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
-
-
-func _draw() -> void:
-	if cards.size()!=2:
-		return
-	# The selected stage remains the lowest visual layer. A warm translucent
-	# paper wash preserves comic readability while letting the map show through.
-	draw_rect(Rect2(0,0,640,360),Color(PAPER,0.68))
-	_draw_paper_texture()
-	# VS and its ink burst are extracted from the approved local Qwen concept.
-	draw_texture_rect(INK_BURST,Rect2(211,43,218,275),false)
-	# Header: orange back, black title capsule, teal map capsule.
-	_plate(15,8,86,27,-4,CORAL if _hot(back_button) else Color("ff815f"))
-	draw_polyline(PackedVector2Array([Vector2(15,8),Vector2(96,8),Vector2(92,35),Vector2(11,35),Vector2(15,8)]),INK,2,true)
-	_display_text("‹ 返回",Vector2(55,21),12,INK)
-	_plate(99,8,158,27,-4,INK)
-	_display_text("角色选择  /  热血对战",Vector2(178,21),13,PAPER)
-	var map_hot := _hot(map_button)
-	_plate(469,8,157,27,-4,Color("8ffff8") if map_hot else CYAN)
-	draw_polyline(PackedVector2Array([Vector2(472,8),Vector2(625,8),Vector2(621,35),Vector2(468,35),Vector2(472,8)]),INK,2,true)
-	_display_text("‹  地图 · "+GameInput.map_name()+"  ›",Vector2(548,21),10,INK)
-	for i in 2:
-		_side(i)
-	var lit := _hot(fight_button)
-	_plate(242,304,156,37,-8,INK)
-	_plate(246,300,152,37,-8,Color("ff9678") if lit else Color("ff6e55"))
-	draw_polyline(PackedVector2Array([Vector2(250,300),Vector2(397,300),Vector2(389,337),Vector2(242,337),Vector2(250,300)]),INK,2,true)
-	_display_text("开始对决",Vector2(321,318),22,PAPER)
-	draw_rect(Rect2(0,342,640,18),INK)
-	draw_line(Vector2(0,342),Vector2(640,342),CYAN,1)
-	_text("← → / A D   选择 P1",8,355,10,Hud.COLORS[0],142)
-	_text("点击左右头像选择角色 · 双方可选同一角色",146,355,10,PAPER,350)
-	var opponent_label := "CPU %s" % GameInput.ai_level_name() if GameInput.solo else "← → 选择 P2"
-	_text(opponent_label,486,355,10,Hud.COLORS[1],140)
-
-
-func _draw_paper_texture() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7331
-	for index in 26:
-		var x := rng.randf_range(8.0,632.0)
-		var y := rng.randf_range(42.0,330.0)
-		var length := rng.randf_range(4.0,16.0)
-		draw_line(Vector2(x,y),Vector2(x+length,y+rng.randf_range(-1.2,1.2)),Color(INK,rng.randf_range(0.025,0.055)),0.6)
-	for row in 15:
-		for column in 11:
-			draw_circle(Vector2(9+column*4.2,225+row*5.2),0.55,Color(INK,0.035))
-			draw_circle(Vector2(574+column*4.0,60+row*8.0),0.52,Color(CORAL,0.045))
-
-
-func _draw_center_impact() -> void:
-	# Broken brush fragments frame the VS without joining into a continuous slab.
-	var fragments := [
-		PackedVector2Array([Vector2(307,43),Vector2(316,42),Vector2(325,112),Vector2(315,132),Vector2(305,91)]),
-		PackedVector2Array([Vector2(334,58),Vector2(340,67),Vector2(337,139),Vector2(329,154),Vector2(327,109)]),
-		PackedVector2Array([Vector2(337,213),Vector2(351,201),Vector2(347,263),Vector2(333,307),Vector2(316,308),Vector2(326,271)]),
-		PackedVector2Array([Vector2(301,235),Vector2(313,221),Vector2(316,265),Vector2(307,300),Vector2(294,310)]),
-		PackedVector2Array([Vector2(281,272),Vector2(298,286),Vector2(286,307),Vector2(268,318),Vector2(276,296)]),
-	]
-	for index in fragments.size():
-		var paint := Color("171824") if index%2==0 else Color("292a34")
-		draw_colored_polygon(fragments[index],paint)
-	# Broken paper cuts make the ink feel torn rather than ruler-drawn.
-	draw_colored_polygon(PackedVector2Array([Vector2(318,82),Vector2(323,89),Vector2(320,119),Vector2(314,126)]),Color("eee8da"))
-	draw_colored_polygon(PackedVector2Array([Vector2(336,236),Vector2(341,228),Vector2(338,277),Vector2(332,291)]),Color("eee8da"))
-	draw_colored_polygon(PackedVector2Array([Vector2(302,254),Vector2(307,249),Vector2(307,278),Vector2(302,286)]),Color("eee8da"))
-	draw_line(Vector2(313,61),Vector2(320,131),Color(CORAL,0.78),2)
-	draw_line(Vector2(341,224),Vector2(331,289),Color(CYAN,0.80),2)
-	# Fine flying splinters around the central brush mark.
-	for splinter in [
-		[Vector2(292,159),Vector2(276,148),Color(CYAN)],
-		[Vector2(350,164),Vector2(368,151),Color(CORAL)],
-		[Vector2(293,206),Vector2(270,216),Color(CORAL)],
-		[Vector2(350,207),Vector2(373,217),Color(CYAN)],
-	]:
-		draw_line(splinter[0],splinter[1],splinter[2],2)
-
-
-func _side(i: int) -> void:
-	var hue: Color = Hud.COLORS[i]
-	var side := "P1" if i==0 else ("CPU" if GameInput.solo else "P2")
-	var tag_side := "P1" if i==0 else ("CPU·%s" % GameInput.ai_level_name() if GameInput.solo else "P2")
-	var id := selected(i)
-	var x := _x(i)
-	# Fighter spotlight and the current character tag.
-	draw_set_transform(Vector2(x,273),0,Vector2(1,0.15))
-	draw_circle(Vector2.ZERO,72,Color(INK,0.19))
-	draw_arc(Vector2.ZERO,78,0,TAU,48,Color(hue,0.86),2)
-	draw_set_transform(Vector2.ZERO)
-	var tag_x := 72.0 if i==0 else 406.0
-	_plate(tag_x,288,164,25,-5,Color(hue,0.94))
-	draw_polyline(PackedVector2Array([Vector2(tag_x+3,288),Vector2(tag_x+164,288),Vector2(tag_x+159,313),Vector2(tag_x-2,313),Vector2(tag_x+3,288)]),INK,2,true)
-	_display_text("%s · %s  /  %s" % [tag_side,NAMES[id],TYPES[id]],Vector2(tag_x+80,300),11,INK)
-	if cards[i].has_focus():
-		draw_rect(cards[i].get_rect(),Color(hue,0.72),false,2)
-	if id==4:
-		var key := &"idle" if i==0 else &"idle_left"
-		var pose := Hud.InkMotion.sample_frame(key,int(age*60))
-		draw_texture_rect(Hud.InkMotion.INK.get_frame_texture(key,pose),Rect2(x-136,63,272,230),false)
-	if id==3:
-		var motion := naruto_motions[i].texture() as AtlasTexture
-		if motion != null:
-			var source:=Rect2(motion.region.position+Vector2(80,16),Vector2(80,80))
-			draw_texture_rect_region(motion.atlas,Rect2(x-116,71,232,215),source)
-	if id==1:
-		var img:=Hud.BOX.get_frame_texture("idle" if i==0 else "idle_left",int(age*8)%16)
-		draw_texture_rect(img,Rect2(x-116,72,232,220),false)
-	if id==0:
-		var frame := 30 + int(age*5)%4
-		draw_set_transform(Vector2(x,289),0,Vector2(3.0*(1-2*i),3.0))
-		draw_texture_rect_region(Hud.BOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),hue)
-		draw_set_transform(Vector2.ZERO)
-	for k in NAMES.size():
-		var b: Button = portraits[i][k]
-		var r := b.get_rect()
-		var active := id==k
-		var col := hue if active else Color("6c7076")
-		draw_rect(r.grow(2),INK)
-		draw_rect(r.grow(1),col)
-		draw_rect(r,Color("252833"))
-		draw_rect(Rect2(r.position,Vector2(52,37)),Color(hue,0.32 if active else 0.07))
-		draw_set_transform(r.position+Vector2(26,0),0,Vector2(1-2*i,1))
-		if k==4:
-			draw_set_transform(Vector2.ZERO)
-			Hud.ink_icon(self,i,Rect2(r.position+Vector2(2,0),Vector2(48,37)))
-		elif k==3:
-			draw_set_transform(Vector2.ZERO)
-			Hud.nar_icon(self,i,Rect2(r.position+Vector2(2,0),Vector2(48,37)))
-		elif k==1:
-			draw_set_transform(Vector2.ZERO)
-			Hud.boxer_icon(self,i,Rect2(r.position+Vector2(3,0),Vector2(46,37)))
-		elif k==2:
-			draw_set_transform(r.position,0,Vector2.ONE)
-			draw_texture_rect_region(Hud.HERO_PORTRAITS[i],Rect2(2,0,48,37),Rect2(122 if i==0 else 106,28,92,73))
-		else:
-			draw_texture_rect_region(Hud.BOT,Rect2(-24,0,48,37),Rect2(397,195,32,31),hue)
-		draw_set_transform(Vector2.ZERO)
-		draw_rect(Rect2(r.position.x,r.position.y+37,52,13),hue if active else Color("11131b"))
-		_text(NAMES[k],r.position.x,r.position.y+47,9,INK if active else PAPER,52)
-		if active:
-			_plate(r.position.x+4,52,43,15,-4,hue)
-			draw_polyline(PackedVector2Array([Vector2(r.position.x+7,52),Vector2(r.position.x+47,52),Vector2(r.position.x+43,67),Vector2(r.position.x+3,67),Vector2(r.position.x+7,52)]),INK,2,true)
-			_text(side,r.position.x+4,63,10,INK,40)
-		if _hot(b):
-			draw_rect(r.grow(4),hue,false,2)
-
-func _vs() -> void:
-	# Offset ink strokes imitate a rough printed brush mark.
-	_draw_vs_spray(Vector2(315,177),Color(CYAN,0.92))
-	_draw_vs_spray(Vector2(326,183),Color(CORAL,0.94))
-	_draw_vs_spray(Vector2(320,180),INK)
-	draw_circle(Vector2(320,279),13,Color("d8392f"))
-	draw_arc(Vector2(320,279),13,0,TAU,24,Color("8c1c1c"),2,true)
-	_text("战",307,284,12,PAPER,26)
-
-
-func _draw_vs_spray(center: Vector2,paint: Color) -> void:
-	_display_text("VS",center,72,paint)
-	draw_colored_polygon(PackedVector2Array([center+Vector2(-47,10),center+Vector2(-26,-24),center+Vector2(-33,-2)]),paint)
-	draw_colored_polygon(PackedVector2Array([center+Vector2(38,-16),center+Vector2(62,-9),center+Vector2(45,1)]),paint)
-	draw_line(center+Vector2(-33,32),center+Vector2(22,25),paint,5.0)
-	draw_line(center+Vector2(-25,33),center+Vector2(57,30),paint,2.0)
 
 func fight() -> void:
-	get_tree().change_scene_to_file("res://scenes/arena.tscn")
+	if _starting_fight:
+		return
+	_starting_fight = true
+	for i in 2:
+		var id := selected(i)
+		var active_slot: Button = portraits[i][id]
+		active_slot.call("play_flash")
+		var hero: Control = hero_cards[i]
+		hero.call("play_lock_flash")
+	_transition.visible = true
+	_transition.mouse_filter = Control.MOUSE_FILTER_STOP
+	_transition.set("progress", 0.0)
+	var sweep := create_tween()
+	sweep.tween_property(_transition, "progress", 1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await sweep.finished
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/arena.tscn")
+
 
 func back() -> void:
+	if _starting_fight:
+		return
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
+
 func _input(event: InputEvent) -> void:
+	if _starting_fight:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.keycode
-		if key in [KEY_A,KEY_D] or (fight_button.has_focus() and key in [KEY_LEFT,KEY_RIGHT]):
-			var i := 0 if key in [KEY_A,KEY_D] else 1
-			pick(i,[0,1,3,4,2][posmod([0,1,3,4,2].find(selected(i))+(1 if key in [KEY_D,KEY_RIGHT] else -1),5)])
+		if key in [KEY_A, KEY_D] or (fight_button.has_focus() and key in [KEY_LEFT, KEY_RIGHT]):
+			var i := 0 if key in [KEY_A, KEY_D] else 1
+			var current := CYCLE_ORDER.find(selected(i))
+			var direction := 1 if key in [KEY_D, KEY_RIGHT] else -1
+			pick(i, CYCLE_ORDER[posmod(current + direction, CYCLE_ORDER.size())])
 			get_viewport().set_input_as_handled()
 
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _starting_fight:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()

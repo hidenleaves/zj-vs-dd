@@ -87,6 +87,16 @@ static func body(p,m,tick:int) -> Callable:
 		var tex:AtlasTexture=m.texture()
 		var bits:=mask(tex.atlas)
 		var region:=Rect2i(tex.region)
+		if m.get("is_atlas_motion"):
+			var scale:=float(m.pose_scale)
+			var anchor:Vector2=m.anchor
+			var horizontal:=float(m.facing_scale(int(m.facing)))
+			var origin:=Vector2(Motion.pose_x(p),p.y)+Vector2(m.visual_offset)
+			return func(pt:Vector2i):
+				var screen:=Vector2(pt)+Vector2(0.5,0.5)-origin
+				var local:=Vector2(screen.x/(scale*horizontal),screen.y/scale)+anchor
+				var uv:=Vector2i(local.floor())+region.position
+				return region.has_point(uv) and bits.get_bitv(uv)
 		var pivot:=Vector2i(48,66) if p.kind==3 else Vector2i(120,96) if p.kind==2 and m.using_sheet else Vector2i(40,58)
 		var offset:=Vector2i(Motion.pose_x(p),p.y)-pivot
 		return func(pt:Vector2i):
@@ -95,9 +105,10 @@ static func body(p,m,tick:int) -> Callable:
 	var bits:=mask(BOT)
 	var f:=robot_frame(p,tick)
 	var base:=Vector2i(f%8*64,f/8*64)
-	var angle:float=-lean(p)*p.face
+	var visual_face := int(p.visual_facing)
+	var angle:float=-lean(p)*visual_face
 	var origin:=Vector2(p.x,p.y)
-	var flip:=Vector2(p.face,1)
+	var flip:=Vector2(visual_face,1)
 	return func(pt:Vector2i):
 		var uv:=Vector2i(((Vector2(pt)+Vector2(0.5,0.5)-origin).rotated(angle)*flip).floor())+Vector2i(32,61)
 		return uv.x>=0 and uv.y>=0 and uv.x<64 and uv.y<64 and bits.get_bitv(base+uv)
@@ -158,6 +169,9 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 		var origin: Vector2i = a.strike().position
 		var bits := mask(RASEN[a.age % 2])
 		attack = func(pt: Vector2i): return bits.get_bitv(pt - origin)
+	elif a.kind in [4, 5]:
+		# The authored fan/blade sweep is the visible silhouette; the strike rectangle is exact.
+		attack=func(_pt): return true
 	elif a.kind in [1,2] and a.move==4:
 		attack=body(a,ma,tick)
 	elif a.move in [4,5]:

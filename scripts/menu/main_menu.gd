@@ -1,7 +1,9 @@
 extends Control
 
 const CAROUSEL_SCRIPT := preload("res://scripts/menu/mode_carousel.gd")
-const MANGA_BACKDROP := preload("res://scripts/menu/manga_menu_backdrop.gd")
+const REFERENCE_BACKDROP := preload("res://scripts/menu/reference_menu_backdrop.gd")
+const MENU_BACKGROUND := preload("res://assets/ui/main_menu_landscape.png")
+const MENU_BACKGROUND_VIDEO := preload("res://assets/ui/main_menu_background.ogv")
 const GAME_SCENE := "res://scenes/select.tscn"
 const SETTINGS_PATH := "user://menu_settings.cfg"
 
@@ -24,7 +26,7 @@ const MODES := [
 		"title": "单人模式",
 		"english": "SOLO",
 		"meta": "单人 · 对战电脑",
-		"description": "选择机体挑战电脑。满能量时按住防御再按技能释放大招。",
+		"description": "选择单人对战电脑。可调整对手难度并练习连招。",
 		"action": "选择角色",
 	},
 	{
@@ -98,6 +100,8 @@ const BINDING_ROWS := [
 
 var _font: SystemFont
 var _display_font: SystemFont
+var _background_poster: TextureRect
+var _background_video: VideoStreamPlayer
 var _carousel: Control
 var _mode_meta: Label
 var _mode_description: Label
@@ -157,6 +161,7 @@ func _ready() -> void:
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/select.tscn")
 		return
 	_font = SystemFont.new()
+	_font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
 	_font.font_names = PackedStringArray([
 		"Microsoft YaHei UI",
 		"Microsoft YaHei",
@@ -165,6 +170,7 @@ func _ready() -> void:
 	])
 	_font.font_weight = 600
 	_display_font = SystemFont.new()
+	_display_font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
 	_display_font.font_names = PackedStringArray([
 		"Microsoft YaHei UI",
 		"Microsoft YaHei",
@@ -182,34 +188,18 @@ func _ready() -> void:
 	_build_carousel()
 	_build_footer()
 	_build_toast()
-	var dev := Button.new()
-	dev.name = "DeveloperModeButton"
-	dev.text = "F8  调校"
-	dev.position = Vector2(25, 122)
-	dev.custom_minimum_size = Vector2(52, 18)
-	dev.add_theme_font_size_override("font_size", 7)
-	dev.add_theme_color_override("font_color", COMIC_INK)
-	dev.add_theme_color_override("font_hover_color", COMIC_INK)
-	dev.add_theme_color_override("font_focus_color", COMIC_INK)
-	dev.add_theme_stylebox_override("normal", _compact_button_style(Color(PAPER, 0.72), Color(COMIC_INK, 0.35)))
-	dev.add_theme_stylebox_override("hover", _compact_button_style(CYAN, COMIC_INK))
-	dev.add_theme_stylebox_override("pressed", _compact_button_style(CORAL, COMIC_INK))
-	dev.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/tuning.tscn"))
-	add_child(dev)
-	var records := Button.new()
-	records.name = "MatchHistoryButton"
-	records.text = "F9  数据"
-	records.position = Vector2(82, 122)
-	records.custom_minimum_size = Vector2(60, 18)
-	records.add_theme_font_size_override("font_size", 7)
-	records.add_theme_color_override("font_color", COMIC_INK)
-	records.add_theme_color_override("font_hover_color", COMIC_INK)
-	records.add_theme_color_override("font_focus_color", COMIC_INK)
-	records.add_theme_stylebox_override("normal", _compact_button_style(Color(PAPER, 0.72), Color(COMIC_INK, 0.35)))
-	records.add_theme_stylebox_override("hover", _compact_button_style(CYAN, COMIC_INK))
-	records.add_theme_stylebox_override("pressed", _compact_button_style(CORAL, COMIC_INK))
-	records.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/history.tscn"))
-	add_child(records)
+	_add_sidebar_button(
+		"F8   调校", Vector2(20, 119), "DeveloperModeButton",
+		func(): get_tree().change_scene_to_file("res://scenes/tuning.tscn")
+	)
+	_add_sidebar_button(
+		"F9   数据", Vector2(20, 147), "MatchHistoryButton",
+		func(): get_tree().change_scene_to_file("res://scenes/history.tscn")
+	)
+	_add_sidebar_button(
+		"⚙   设置", Vector2(20, 175), "GeneralSettingsButton",
+		_open_settings.bind("audio")
+	)
 	_build_settings_overlay()
 	_wire_focus()
 	_on_mode_changed(_carousel.selected_index)
@@ -263,17 +253,15 @@ func _on_mode_changed(index: int) -> void:
 	if index < 0 or index >= MODES.size():
 		return
 	var mode: Dictionary = MODES[index]
-	_mode_meta.text = "%02d  /  %s  ·  %s" % [
+	_mode_meta.text = "%02d  /  %s    %s" % [
 		index + 1,
+		String(mode["title"]),
 		String(mode["english"]),
-		String(mode["meta"]),
 	]
 	_mode_description.text = String(mode["description"])
-	if String(mode["id"]) == "single":
-		_mode_description.text += "\n当前电脑难度：%s。可在右上角 AI 设置中调整。" % GameInput.ai_level_name()
 	if String(mode["id"]) == "adventure":
 		_mode_description.text += "\n历史最佳：已通过 %d / %d 关。" % [AdventureRun.best_cleared, AdventureRun.STAGES.size()]
-	_enter_button.text = String(mode["action"])
+	_enter_button.text = String(mode["action"]) + "   ▶"
 
 
 func _on_mode_activated(index: int) -> void:
@@ -311,11 +299,54 @@ func _on_mode_activated(index: int) -> void:
 
 
 func _build_background() -> void:
-	var backdrop: Control = MANGA_BACKDROP.new()
+	_background_poster = TextureRect.new()
+	_background_poster.name = "LandscapeBackground"
+	_background_poster.texture = MENU_BACKGROUND
+	_background_poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_background_poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_background_poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_background_poster.z_index = -3
+	add_child(_background_poster)
+	_background_poster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_background_video = VideoStreamPlayer.new()
+	_background_video.name = "AnimatedBackground"
+	_background_video.stream = MENU_BACKGROUND_VIDEO
+	_background_video.expand = true
+	_background_video.autoplay = true
+	_background_video.loop = true
+	_background_video.audio_track = 0
+	_background_video.bus = &"Music"
+	_background_video.volume_db = 0.0
+	_background_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_background_video.z_index = -2
+	# Keep the still visible until the decoder presents its first frame.
+	_background_video.visible = false
+	add_child(_background_video)
+	_background_video.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var backdrop: Control = REFERENCE_BACKDROP.new()
 	backdrop.name = "Backdrop"
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.z_index = -1
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _process(_delta: float) -> void:
+	if (
+		is_instance_valid(_background_video)
+		and not _background_video.visible
+		and _background_video.is_playing()
+		and _background_video.stream_position > 0.0
+	):
+		_background_video.show()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_background_video):
+		_background_video.stop()
+		_background_video.stream = null
 
 
 func _build_decorative_type() -> void:
@@ -355,60 +386,28 @@ func _build_decorative_type() -> void:
 
 
 func _build_header() -> void:
-	var title := _make_label("ZJ\nVS\nDD", 27, COMIC_INK)
-	title.add_theme_font_override(&"font", _display_font)
-	title.add_theme_constant_override(&"line_spacing", -9)
-	title.add_theme_color_override(&"font_shadow_color", Color(CORAL, 0.92))
-	title.add_theme_constant_override(&"shadow_offset_x", 2)
-	title.add_theme_constant_override(&"shadow_offset_y", 2)
-	title.add_theme_color_override(&"font_outline_color", Color(CYAN, 0.92))
-	title.add_theme_constant_override(&"outline_size", 1)
-	title.anchor_left = 0.0
-	title.anchor_top = 0.0
-	title.offset_left = 20.0
-	title.offset_top = 10.0
-	title.offset_right = 126.0
-	title.offset_bottom = 104.0
-
-	var subtitle := _make_label("SPIRIT DUEL PROTOCOL", 7, COMIC_INK)
-	subtitle.add_theme_font_override(&"font", _display_font)
-	subtitle.anchor_left = 0.0
-	subtitle.anchor_top = 0.0
-	subtitle.offset_left = 25.0
-	subtitle.offset_top = 100.0
-	subtitle.offset_right = 180.0
-	subtitle.offset_bottom = 111.0
-
-	var build := _make_label("ARCADE · VOL. 02", 6, COMIC_INK)
-	build.anchor_left = 0.0
-	build.anchor_top = 0.0
-	build.offset_left = 25.0
-	build.offset_top = 110.0
-	build.offset_right = 168.0
-	build.offset_bottom = 120.0
-
 	var settings_bar := HBoxContainer.new()
 	settings_bar.name = "TopSettings"
-	settings_bar.add_theme_constant_override(&"separation", 5)
+	settings_bar.add_theme_constant_override(&"separation", 4)
 	add_child(settings_bar)
 	settings_bar.anchor_left = 1.0
 	settings_bar.anchor_right = 1.0
 	settings_bar.anchor_top = 0.0
 	settings_bar.anchor_bottom = 0.0
-	settings_bar.offset_left = -184.0
-	settings_bar.offset_right = -17.0
-	settings_bar.offset_top = 12.0
-	settings_bar.offset_bottom = 34.0
+	settings_bar.offset_left = -190.0
+	settings_bar.offset_right = -15.0
+	settings_bar.offset_top = 18.0
+	settings_bar.offset_bottom = 39.0
 
-	_sound_button = _make_compact_button("声 音", settings_bar)
+	_sound_button = _make_compact_button("♪ 声音", settings_bar)
 	_sound_button.name = "SoundSettingsButton"
 	_sound_button.tooltip_text = "主音量、音乐与技能音效"
 	_sound_button.pressed.connect(_open_settings.bind("audio"))
-	_video_button = _make_compact_button("画 面", settings_bar)
+	_video_button = _make_compact_button("▣ 画面", settings_bar)
 	_video_button.name = "VideoSettingsButton"
 	_video_button.tooltip_text = "全屏、画面震动与强闪光"
 	_video_button.pressed.connect(_open_settings.bind("video"))
-	_ai_button = _make_compact_button("AI 难度", settings_bar)
+	_ai_button = _make_compact_button("⚙ AI 难度", settings_bar)
 	_ai_button.name = "AISettingsButton"
 	_ai_button.tooltip_text = "六档电脑观察延迟、防御、连招和惩罚能力"
 	_ai_button.pressed.connect(_open_settings.bind("ai"))
@@ -426,10 +425,10 @@ func _build_carousel() -> void:
 	_carousel.anchor_right = 0.5
 	_carousel.anchor_top = 0.5
 	_carousel.anchor_bottom = 0.5
-	_carousel.offset_left = -174.0
-	_carousel.offset_right = 40.0
-	_carousel.offset_top = -143.0
-	_carousel.offset_bottom = 49.0
+	_carousel.offset_left = -150.0
+	_carousel.offset_right = 46.0
+	_carousel.offset_top = -120.0
+	_carousel.offset_bottom = 72.0
 	_carousel.selection_changed.connect(_on_mode_changed)
 	_carousel.mode_activated.connect(_on_mode_activated)
 
@@ -442,10 +441,10 @@ func _build_footer() -> void:
 	_mode_meta.anchor_right = 0.0
 	_mode_meta.anchor_top = 0.0
 	_mode_meta.anchor_bottom = 0.0
-	_mode_meta.offset_left = 38.0
+	_mode_meta.offset_left = 72.0
 	_mode_meta.offset_right = 348.0
-	_mode_meta.offset_top = 243.0
-	_mode_meta.offset_bottom = 257.0
+	_mode_meta.offset_top = 259.0
+	_mode_meta.offset_bottom = 274.0
 
 	_mode_description = _make_label("", 8, Color("fff7e9"))
 	_mode_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -454,34 +453,46 @@ func _build_footer() -> void:
 	_mode_description.anchor_right = 0.0
 	_mode_description.anchor_top = 0.0
 	_mode_description.anchor_bottom = 0.0
-	_mode_description.offset_left = 38.0
-	_mode_description.offset_right = 340.0
-	_mode_description.offset_top = 256.0
-	_mode_description.offset_bottom = 300.0
+	_mode_description.offset_left = 82.0
+	_mode_description.offset_right = 334.0
+	_mode_description.offset_top = 278.0
+	_mode_description.offset_bottom = 305.0
 
 	_enter_button = _make_button("进入模式", Vector2(132, 28), "EnterModeButton")
 	_enter_button.anchor_left = 0.0
 	_enter_button.anchor_right = 0.0
 	_enter_button.anchor_top = 0.0
 	_enter_button.anchor_bottom = 0.0
-	_enter_button.offset_left = 34.0
-	_enter_button.offset_right = 348.0
-	_enter_button.offset_top = 301.0
-	_enter_button.offset_bottom = 322.0
+	_enter_button.offset_left = 372.0
+	_enter_button.offset_right = 582.0
+	_enter_button.offset_top = 286.0
+	_enter_button.offset_bottom = 313.0
 	_enter_button.add_theme_font_override(&"font", _display_font)
-	_enter_button.add_theme_font_size_override(&"font_size", 12)
+	_enter_button.add_theme_font_size_override(&"font_size", 16)
 	_enter_button.add_theme_color_override(&"font_color", COMIC_INK)
 	_enter_button.add_theme_color_override(&"font_hover_color", COMIC_INK)
 	_enter_button.add_theme_color_override(&"font_focus_color", COMIC_INK)
 	_enter_button.add_theme_color_override(&"font_pressed_color", PAPER)
-	_enter_button.add_theme_stylebox_override(&"normal", _comic_button_style(CYAN, COMIC_INK, 2))
-	_enter_button.add_theme_stylebox_override(&"hover", _comic_button_style(CYAN_BRIGHT, COMIC_INK, 2))
-	_enter_button.add_theme_stylebox_override(&"pressed", _comic_button_style(CORAL, COMIC_INK, 2))
+	var enter_normal := _comic_button_style(CYAN, COMIC_INK, 2)
+	enter_normal.shadow_color = Color(CORAL, 0.95)
+	enter_normal.shadow_offset = Vector2(4, 3)
+	var enter_hover := _comic_button_style(CYAN_BRIGHT, COMIC_INK, 2)
+	enter_hover.shadow_color = Color(CORAL, 0.95)
+	enter_hover.shadow_offset = Vector2(4, 3)
+	var enter_pressed := _comic_button_style(CORAL, COMIC_INK, 2)
+	enter_pressed.shadow_color = Color(CYAN, 0.90)
+	enter_pressed.shadow_offset = Vector2(3, 2)
+	_enter_button.add_theme_stylebox_override(&"normal", enter_normal)
+	_enter_button.add_theme_stylebox_override(&"hover", enter_hover)
+	_enter_button.add_theme_stylebox_override(&"pressed", enter_pressed)
 	_enter_button.add_theme_stylebox_override(&"focus", _comic_focus_style())
 	_enter_button.pressed.connect(_activate_selected_mode)
 	add_child(_enter_button)
 
 	var hint := _make_label("↑ ↓ / 滚轮切换   ·   ENTER / 点击进入   ·   ESC 退出", 7, Color(COMIC_INK, 0.86))
+	hint.add_theme_color_override(&"font_color", PAPER)
+	hint.add_theme_color_override(&"font_outline_color", COMIC_INK)
+	hint.add_theme_constant_override(&"outline_size", 2)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.anchor_left = 0.5
 	hint.anchor_right = 0.5
@@ -493,6 +504,9 @@ func _build_footer() -> void:
 	hint.offset_bottom = -3.0
 
 	var left_footer := _make_label("P1   /   P2    ·    LOCAL", 7, Color(CYAN.darkened(0.38), 0.94))
+	left_footer.add_theme_color_override(&"font_color", CYAN_BRIGHT)
+	left_footer.add_theme_color_override(&"font_outline_color", COMIC_INK)
+	left_footer.add_theme_constant_override(&"outline_size", 2)
 	left_footer.anchor_left = 0.0
 	left_footer.anchor_top = 1.0
 	left_footer.anchor_bottom = 1.0
@@ -502,6 +516,9 @@ func _build_footer() -> void:
 	left_footer.offset_bottom = -6.0
 
 	var right_footer := _make_label("60 HZ   /   VS", 7, Color(CYAN.darkened(0.38), 0.94))
+	right_footer.add_theme_color_override(&"font_color", CYAN_BRIGHT)
+	right_footer.add_theme_color_override(&"font_outline_color", COMIC_INK)
+	right_footer.add_theme_constant_override(&"outline_size", 2)
 	right_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right_footer.anchor_left = 1.0
 	right_footer.anchor_right = 1.0
@@ -511,6 +528,9 @@ func _build_footer() -> void:
 	right_footer.offset_top = -19.0
 	right_footer.offset_right = -25.0
 	right_footer.offset_bottom = -6.0
+	hint.visible = false
+	left_footer.visible = false
+	right_footer.visible = false
 
 
 func _build_toast() -> void:
@@ -1038,6 +1058,52 @@ func _make_button(text: String, minimum_size: Vector2, node_name: String) -> But
 	return button
 
 
+func _add_sidebar_button(text: String, at: Vector2, node_name: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.position = at
+	button.size = Vector2(76, 25)
+	button.custom_minimum_size = Vector2(76, 25)
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override(&"font", _display_font)
+	button.add_theme_font_size_override(&"font_size", 10)
+	button.add_theme_color_override(&"font_color", PAPER)
+	button.add_theme_color_override(&"font_hover_color", PAPER)
+	button.add_theme_color_override(&"font_focus_color", PAPER)
+	button.add_theme_color_override(&"font_pressed_color", COMIC_INK)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.025, 0.085, 0.16, 0.78)
+	normal.border_color = Color(PAPER, 0.92)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(12)
+	normal.content_margin_left = 5
+	normal.content_margin_right = 5
+	normal.content_margin_top = 2
+	normal.content_margin_bottom = 2
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.045, 0.17, 0.27, 0.94)
+	hover.border_color = CYAN_BRIGHT
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = CYAN
+	pressed.border_color = PAPER
+	var focus := normal.duplicate() as StyleBoxFlat
+	focus.border_color = CYAN_BRIGHT
+	focus.set_border_width_all(2)
+	focus.expand_margin_left = 1.5
+	focus.expand_margin_right = 1.5
+	focus.expand_margin_top = 1.5
+	focus.expand_margin_bottom = 1.5
+	button.add_theme_stylebox_override(&"normal", normal)
+	button.add_theme_stylebox_override(&"hover", hover)
+	button.add_theme_stylebox_override(&"pressed", pressed)
+	button.add_theme_stylebox_override(&"focus", focus)
+	button.pressed.connect(action)
+	add_child(button)
+	return button
+
+
 func _make_compact_button(text: String, parent: HBoxContainer) -> Button:
 	var button := Button.new()
 	button.text = text
@@ -1045,7 +1111,8 @@ func _make_compact_button(text: String, parent: HBoxContainer) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override(&"font_size", 8)
+	button.add_theme_font_override(&"font", _display_font)
+	button.add_theme_font_size_override(&"font_size", 9)
 	parent.add_child(button)
 	return button
 

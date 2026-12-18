@@ -58,4 +58,22 @@ static func profile(kind: int, spirit := false) -> Dictionary:
 		data[4]={start=4,active=12,end=30,damage=10,stun=23,push=0,reach=52,link=0,pause=3,launch=-11}
 		data[9]={start=5,active=6,end=27,damage=12,stun=18,push=38,reach=54,link=0,pause=4,knockdown=true}
 		data[5]={start=61,active=28,end=101,damage=42,stun=32,push=70,reach=640,link=0,pause=7,knockdown=true,pierce=true,cinematic=false}
+	elif kind == 4:
+		# 赤宸公子·玄一：扇术中距离压制，技能可多段命中，旋扇掷出后沿空中弧线返回。
+		data[1]={start=4,active=3,end=17,damage=6,stun=14,push=4,reach=58,link=2,pause=3}
+		data[2]={start=5,active=4,end=21,damage=8,stun=16,push=6,reach=64,link=3,pause=4}
+		data[3]={start=7,active=5,end=31,damage=12,stun=21,push=36,reach=74,link=0,pause=5}
+		data[4]={start=10,active=12,end=39,damage=6,hits=3,interval=4,stun=13,push=10,reach=178,link=0,pause=3}
+		data[5]={start=14,active=58,end=86,damage=8,hits=5,interval=12,knockdown=true,stun=16,push=30,reach=248,link=0,pause=4,cinematic=true}
+		data[6]={start=4,active=6,end=22,damage=9,stun=14,push=18,reach=62,link=0,pause=4}
+		data[8]={start=7,active=16,end=33,damage=14,stun=60,fixed_stun=true,push=34,reach=294,link=0,pause=5,cooldown=72}
+	elif kind == 5:
+		# 青崖剑使：三段连击积累剑意，风回斩消耗剑意强化；剑诀锁定落点后召下巨剑。
+		data[1]={start=4,active=3,end=16,damage=6,stun=14,push=3,reach=60,link=2,pause=3}
+		data[2]={start=5,active=3,end=20,damage=8,stun=16,push=4,reach=68,link=3,pause=4}
+		data[3]={start=7,active=4,end=29,damage=12,stun=20,push=34,reach=78,link=0,pause=5}
+		data[4]={start=9,active=6,end=32,damage=18,stun=23,push=46,reach=122,link=0,pause=6}
+		data[5]={start=13,active=62,end=90,damage=10,hits=5,interval=12,knockdown=true,stun=16,push=28,reach=246,link=0,pause=4,cinematic=true}
+		data[6]={start=4,active=6,end=22,damage=9,stun=14,push=18,reach=64,link=0,pause=4}
+		data[8]={start=18,active=5,end=32,damage=14,stun=22,push=36,reach=640,link=0,pause=5,cooldown=54}
 	return data

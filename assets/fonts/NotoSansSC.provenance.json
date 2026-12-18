@@ -1,0 +1,10 @@
+{
+  "asset_id": "noto_sans_sc_web_fallback",
+  "file": "NotoSansSC-VF.ttf",
+  "font_family": "Noto Sans SC",
+  "license": "SIL Open Font License 1.1",
+  "license_file": "OFL.txt",
+  "source": "Google Fonts / Noto CJK upstream open-source distribution",
+  "purpose": "Bundled CJK fallback for Web exports where Windows system fonts are unavailable.",
+  "modifications": "None; unmodified variable TTF."
+}

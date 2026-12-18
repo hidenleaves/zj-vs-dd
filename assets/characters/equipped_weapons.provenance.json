@@ -1,0 +1,41 @@
+{
+  "asset_id": "equipped_weapons",
+  "files": [
+    "equipped_weapons.png",
+    "equipped_weapons.json"
+  ],
+  "source": {
+    "kind": "project-authored-programmatic-pixel-art",
+    "author": "Project Codex repair pass",
+    "date": "2026-12-18",
+    "generator": "weapon-v2.py"
+  },
+  "license": "Same license as the host game project; no external art or font bytes are embedded.",
+  "specification": {
+    "image_size": [
+      384,
+      64
+    ],
+    "cell_size": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "filter": "nearest",
+    "mipmaps": false,
+    "transparent_background": true,
+    "palette_colors": 24
+  },
+  "edits": [
+    "Added Xuanyi closed, half-open, and fully open red/black/gold folding fans.",
+    "Added Qingya slender gentleman-sword draw state, full back-mounted sword/sheath state, and empty scabbard state.",
+    "Reduced Qingya drawn sword to approximately 70 percent of the preceding repair width and shortened the back scabbard to remain only slightly beyond the shoulder line.",
+    "The runtime rig uses per-frame hand anchors, angles, front/behind slots, and mirrored facing without changing character or combat data.",
+    "New red lacquered fan ribs, gold rim, short cord, slender blade, bindings and sheath furniture. Updated grip pivots; reach and collision data are untouched.",
+    "Constant 13.8 world-unit silk fan radius. Fine gilt edge and petal pattern, soft rose folds, shortened silk knot. Sword cells not changed.",
+    "GAM-v2 weapons. World scales 0.46 fan, 0.5275 sword and 0.625 scabbard. Wrist overlay from the body cell."
+  ],
+  "approval": {
+    "technical_checks": "Source atlas and in-engine render checks. No external artwork used for weapons."
+  }
+}

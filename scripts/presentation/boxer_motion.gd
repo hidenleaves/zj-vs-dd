@@ -3,7 +3,7 @@ const BOX=preload("res://assets/characters/boxer/Boxer_native.tres")
 const INDEX=[&"idle",&"attack_1",&"attack_2",&"attack_3",&"cast",&"ultimate",&"air_kick",&"ultimate",&"idle",&"attack_3"]
 
 func advance(p:Fighter)->void:
-	facing=p.face
+	facing=p.visual_facing
 	var key:StringName=&"idle"
 	match p.state:
 		State.ATTACK: key=INDEX[p.move]

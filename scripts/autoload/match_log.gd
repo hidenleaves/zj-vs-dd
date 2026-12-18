@@ -19,6 +19,8 @@ const CHARACTER_NAMES := {
 	"boxer": "拳术师",
 	"naruto": "鸣人",
 	"yanqiu": "砚秋",
+	"xuanyi": "玄一",
+	"qingya": "青崖剑使",
 }
 
 var history_path := DEFAULT_PATH

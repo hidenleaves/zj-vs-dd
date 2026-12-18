@@ -11,6 +11,14 @@ static func nar_icon(c:CanvasItem,i:int,r:Rect2):
 const BOX=preload("res://assets/characters/boxer/Boxer_native.tres")
 static func boxer_icon(c:CanvasItem,i:int,r:Rect2):
 	c.draw_texture_rect_region(BOX.get_frame_texture("idle" if i==0 else "idle_left",0),r,Rect2(29,6,22,23))
+const XUANYI_AVATAR=preload("res://assets/characters/xuanyi/avatar.png")
+const QINGYA_AVATAR=preload("res://assets/characters/qingya/avatar.png")
+const XUANYI_PORTRAIT=preload("res://assets/characters/xuanyi/portrait.png")
+const QINGYA_PORTRAIT=preload("res://assets/characters/qingya/portrait.png")
+static func xuanyi_icon(c:CanvasItem,i:int,r:Rect2):
+	c.draw_texture_rect(XUANYI_AVATAR,r,false)
+static func qingya_icon(c:CanvasItem,i:int,r:Rect2):
+	c.draw_texture_rect(QINGYA_AVATAR,r,false)
 const BOT = preload("res://assets/arena/robot.webp")
 const HERO_PORTRAITS := [
 	preload("res://assets/characters/xuanling/hd/idle.png"),
@@ -108,12 +116,65 @@ func advance_portraits(started: bool):
 		else:
 			portrait_ticks[i]=maxi(0,portrait_ticks[i]-1)
 
+func _fighter_title(i:int,p) -> String:
+	if xuanling[i] and p.kind==0:
+		return "玄铃"
+	match int(p.kind):
+		0: return "ZJ"
+		1: return "拳术师"
+		2: return "鸣人"
+		3: return "砚秋"
+		4: return "玄一"
+		_: return "青崖剑使"
+
+# The original portraits are opaque squares. Build a soft, irregular outline once,
+# leaving the avatar textures and all other fighters' cut-ins untouched.
+var _cutin_meshes := {}
+
+func _soft_portrait(kind: int) -> ArrayMesh:
+	if _cutin_meshes.has(kind):
+		return _cutin_meshes[kind]
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var coords := PackedVector2Array()
+	var indices := PackedInt32Array()
+	const N := 44
+	for row in range(N+1):
+		for col in range(N+1):
+			var uv := Vector2(col,row)/float(N)
+			var pos := uv - Vector2(0.52,0.44)
+			var distance_to_edge := minf(minf(uv.x,1.0-uv.x),minf(uv.y,1.0-uv.y))
+			var noise := 0.036*sin(uv.y*34.0+uv.x*13.0)+0.026*sin(uv.x*28.0-uv.y*17.0)
+			var alpha := 1.0-smoothstep(0.28,0.53,pos.length()+noise)
+			alpha *= smoothstep(0.035,0.155,distance_to_edge)
+			alpha *= 1.0-smoothstep(0.64,0.96,uv.y+noise)
+			vertices.append(Vector3(uv.x*176,(uv.y-1)*176,0))
+			colors.append(Color(1,1,1,alpha))
+			coords.append(uv)
+			if row<N and col<N:
+				var k := row*(N+1)+col
+				indices.append_array(PackedInt32Array([k,k+1,k+N+1,k+1,k+N+2,k+N+1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = coords
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_cutin_meshes[kind] = mesh
+	return mesh
+
+
+
 func _portrait(i:int):
 	var t:int = portrait_ticks[i]
 	if t<=0: return
 	var p=duel.players[i]
-	var cell:int = 2 if p.spirit else [3,1,-1,0][p.kind]
-	if cell<0: return
+	var cell:int = -1
+	if p.kind < 4:
+		cell = 2 if p.spirit else [3,1,-1,0][p.kind]
+	if cell<0 and p.kind not in [4,5]: return
 	var dual:bool = portrait_ticks[1-i]>0
 	var size:=112.0 if dual else 160.0
 	var opacity:=minf(1.0,t/7.0)
@@ -121,6 +182,16 @@ func _portrait(i:int):
 	opacity *= 1.0-0.68*smoothstep(600.0-size*(2 if dual else 1),650.0-size*(2 if dual else 1),rightmost_x)
 	var slide:=0.0 if reduced else pow(maxf(0.0,(t-30)/6.0),2)*size
 	var x:=640.0+slide-(size if dual and i==0 else 0.0)
+	if p.kind in [4,5]:
+		var texture := XUANYI_PORTRAIT if p.kind == 4 else QINGYA_PORTRAIT
+		var extent := 152.0 if dual else 224.0
+		var inset := 14.0 + (extent*0.86 if dual and i==0 else 0.0)
+		var drift := 0.0 if reduced else 26.0 * smoothstep(24,36,t)
+		var origin := Vector2(640.0 - inset + drift, 302.0)
+		var blend := opacity * smoothstep(0,7,37-t)
+		var transform := Transform2D(0.0,Vector2(-1,1)*extent/176.0,0.0,origin)
+		draw_mesh(_soft_portrait(p.kind),texture,transform,Color(1,1,1,blend))
+		return
 	draw_set_transform(Vector2(x,304),0,Vector2(-1,1)*size/176)
 	bar(0,-100,180,94,-43,Color(INK,opacity*0.85))
 	bar(0,-104,187,4,-3,Color(COLORS[i],opacity))
@@ -158,6 +229,12 @@ func _draw() -> void:
 		elif p.kind==1:
 			draw_set_transform(Vector2.ZERO)
 			boxer_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+		elif p.kind==4:
+			draw_set_transform(Vector2.ZERO)
+			xuanyi_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+		elif p.kind==5:
+			draw_set_transform(Vector2.ZERO)
+			qingya_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
 		elif xuanling[i]:
 			draw_set_transform(Vector2.ZERO)
 			draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
@@ -165,8 +242,13 @@ func _draw() -> void:
 		else:
 			draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
 			draw_set_transform(Vector2.ZERO)
-		var title := "玄铃" if xuanling[i] else ("ZJ" if p.kind==0 else "拳术师" if p.kind==1 else "鸣人" if p.kind==2 else "砚秋")
-		label(title,65 if i==0 else 537,26,12 if p.kind else 15,hue,38)
+		if p.kind == 5:
+			var intent_x := 214 if i == 0 else 362
+			label("剑意",intent_x,55,8,PAPER,22)
+			for j in 2:
+				bar(intent_x+23+j*10,50,7,5,-1,Color("ffe08a") if j<p.sword_intent else Color("39334f"))
+		var title := _fighter_title(i,p)
+		label(title,65 if i==0 else 520,26,12 if p.kind or title.length()>2 else 15,hue,60)
 		label("P1" if i==0 else ("敌方" if adventure_mode else ("CPU" if GameInput.solo else "P2")),108 if i==0 else 503,25,10,PAPER,30)
 		_draw_chain(i,hue)
 		label("%3d HP"%p.health,241 if i==0 else 354,26,11)
@@ -174,13 +256,13 @@ func _draw() -> void:
 			_draw_breath(i,p)
 		elif p.spirit and p.energy==100 and not duel.result:
 			label("焚息可用",216 if i==0 else 366,55,10,Color("ffbd64"),58)
-		elif p.energy>=50 and not duel.result:
+		elif p.energy>=50 and p.kind != 5 and not duel.result:
 			label("MAX" if p.energy==100 else "READY",220 if i==0 else 381,55,9,Color("ffea91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(320,5),Vector2(349,30),Vector2(320,58),Vector2(291,30)]),Color("ffda91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
 	label("VS",290,37,17,PAPER,60)
 	for i in 2:
-		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3]
+		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5]
 		if duel.players[i].kind == 3 and duel.players[i].ink_cooldown > 0:
 			var width: float = 22.0 * (1.0-duel.players[i].ink_cooldown/float(duel.players[i].moves[8].cooldown))
 			bar(201+i*405,347,width,2,0,COLORS[i])
@@ -194,6 +276,10 @@ func _draw() -> void:
 				var action: String = ACTIONS[j]
 				if j==7 and duel.players[i].kind==3 and not duel.players[i].ink.is_empty() and duel.players[i].can_ranged():
 					action="换位"
+				elif j==6 and duel.players[i].kind==4: action="扇阵"
+				elif j==7 and duel.players[i].kind==4: action="血步"
+				elif j==6 and duel.players[i].kind==5: action="风斩"
+				elif j==7 and duel.players[i].kind==5: action="云突"
 				label(action,(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
 	var hint:="Tab 帮助   /   满能量 防御 + 技能"
 	if adventure_mode:

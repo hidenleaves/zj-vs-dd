@@ -35,7 +35,8 @@ func advance(p: Fighter) -> void:
 			elif p.moving: name = "run"
 	time = time+1 if clip == StringName(name) else 0
 	clip = StringName(name)
-	animation = StringName(name + ("_left" if p.face < 0 else ""))
+	facing = p.visual_facing
+	animation = StringName(name + ("_left" if facing < 0 else ""))
 	frame = clampi(pose,0,3) if pose >= 0 else sample_frame(animation,time)
 
 static func sample_frame(key: StringName, ticks: int) -> int:

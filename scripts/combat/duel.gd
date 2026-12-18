@@ -4,8 +4,11 @@ const Fighter = preload("res://scripts/combat/fighter.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
 const Naruto=preload("res://scripts/presentation/naruto.gd")
 const Yanqiu = preload("res://scripts/presentation/yanqiu.gd")
+const CharacterAtlasMotion = preload("res://scripts/presentation/character_atlas_motion.gd")
 
 static func motion_for(p: Fighter):
+	if p.kind == 4: return CharacterAtlasMotion.new("xuanyi")
+	if p.kind == 5: return CharacterAtlasMotion.new("qingya")
 	if p.kind == 3: return Yanqiu.new()
 	if p.kind == 2: return Naruto.new()
 	if p.kind == 1: return Boxer.new()
@@ -73,6 +76,13 @@ func advance(inputs: Array) -> void:
 	for i in 2:
 		players[i].aim_x = players[1-i].x
 		players[i].aim_y = players[1-i].y
+		if players[i].kind == 5:
+			# Project the target onto the nearest floor below their feet.
+			var target: Fighter = players[1-i]
+			players[i].aim_y = target.support_y if target.grounded else 0
+			for ledge: Dictionary in platforms:
+				if target.x > ledge.x_from and target.x < ledge.x_to and ledge.y >= target.y:
+					players[i].aim_y = mini(players[i].aim_y, int(ledge.y))
 	for i in 2:
 		players[i].advance(inputs[i],side if i == 0 else -side,platforms)
 	# Exchanges can cross the opponent without a dash.
@@ -104,12 +114,14 @@ func advance(inputs: Array) -> void:
 		var a: Fighter = players[i]
 		var b: Fighter = players[1-i]
 		var box := a.strike()
+		# Dash evades the ranged button only, through the final movement tick.
+		var evaded := a.move == 8 and b.state == Fighter.State.DASH
 		if matrix_audit:
 			matrix_pre.append({"move": a.move, "age": a.age, "state": a.state,
 				"grounded": a.grounded, "support": a.support_y, "y": a.y,
 				"target_grounded": b.grounded, "target_support": b.support_y, "target_y": b.y,
-				"strike": box, "hurt": b.hurt(), "eligible": not a.contact})
-		if not a.contact and box.has_area() and box.intersects(b.hurt()):
+				"strike": box, "hurt": b.hurt(), "eligible": not a.contact and not evaded})
+		if not evaded and not a.contact and box.has_area() and box.intersects(b.hurt()):
 			var point:=Pixels.contact(a,b,poses[i],poses[1-i],tick,box.intersection(b.hurt()))
 			if point==Pixels.MISS: continue
 			var guard:bool= not a.moves[a.move].get("pierce",false) and b.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and b.face == -a.face
@@ -128,6 +140,7 @@ func advance(inputs: Array) -> void:
 		wolves = [{},{}]
 		for p in players:
 			p.ink.clear()
+			p.fan.clear()
 			p.command = 0
 			p.ttl = 0
 		pending_result = "DRAW" if players[0].health == players[1].health else ("P1 WINS" if players[0].health else "P2 WINS")
@@ -169,6 +182,8 @@ func _collect_ink() -> void:
 	for i in 2:
 		var owner: Fighter = players[i]
 		var target: Fighter = players[1-i]
+		if target.state == Fighter.State.DASH:
+			continue
 		var area := owner.ink_box().intersection(target.hurt())
 		if not area.has_area(): continue
 		var direct := false
@@ -196,18 +211,27 @@ func _resolve_contacts() -> void:
 		var a: Fighter = players[event.source]
 		if event.get("echo",false): continue
 		a.contact = true
+		if a.kind == 4 and event.move == 8:
+			a.resolve_fan_contact(event.blocked)
 		a.confirmed = not event.blocked
 		a.hits += 1
 		a.last_hit = a.age
 		if a.move not in [4,5] and (a.kind!=1 or a.hits==1):
 			a.energy = mini(100,a.energy+10)
+		if not event.blocked and a.kind == 5 and event.move in [1, 2, 3]:
+			a.sword_intent = mini(2, a.sword_intent + 1)
+			a.intent_ttl = 180
 	for event in impacts:
 		var a: Fighter = players[event.source]
 		var spec: Dictionary = event.spec
+		if a.kind == 5 and event.move == 4 and a.cast_intent > 0:
+			spec = spec.duplicate()
+			spec.damage = int(spec.damage) + 6 * int(a.cast_intent)
 		if not event.get("echo",false) and a.hits < spec.get("hits",1):
 			spec = spec.duplicate()
 			spec.push = 0
-			if (a.kind==3 and event.move==5) or (a.spirit and event.move==5) or (a.kind==1 and event.move==7):
+			if (a.kind==3 and event.move==5) or (a.kind in [4,5] and event.move==5) \
+					or (a.spirit and event.move==5) or (a.kind==1 and event.move==7):
 				spec.knockdown = false
 		elif a.spirit and event.move==5:
 			spec = spec.duplicate()

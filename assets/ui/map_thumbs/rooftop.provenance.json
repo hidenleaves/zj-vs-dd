@@ -1,0 +1,6 @@
+{
+  "source": "Project procedural stage res://scripts/presentation/skyline.gd",
+  "output": "rooftop.png",
+  "method": "Rendered from the existing 640x360 Skyline node in a Godot SubViewport.",
+  "usage": "Thumbnail for the default 霓虹天台 map in the character-select map button."
+}

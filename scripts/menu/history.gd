@@ -11,7 +11,7 @@ const MUTED := Color("92a9bd")
 const CYAN := Color("25d9d4")
 const CORAL := Color("ff765f")
 const GOLD := Color("ffd27d")
-const CHARACTER_ORDER := ["xuanling", "zj", "boxer", "naruto", "yanqiu"]
+const CHARACTER_ORDER := ["xuanling", "zj", "boxer", "naruto", "yanqiu", "xuanyi", "qingya"]
 
 var _player_picker: OptionButton
 var _mode_picker: OptionButton
@@ -60,6 +60,7 @@ func _draw() -> void:
 func _install_theme() -> void:
 	var ui_theme := Theme.new()
 	var font := SystemFont.new()
+	font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
 	font.font_names = PackedStringArray([
 		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "sans-serif",
 	])

@@ -111,7 +111,7 @@ func run() -> void:
 		check(net.map_id == 3, "guest map change rejected")
 	await create_timer(0.25).timeout
 
-	var pick := 4 if role == "a" else 2
+	var pick := 4 if role == "a" else 6
 	net.choose(pick, false)
 	await create_timer(0.35).timeout
 	net.choose(pick, true)

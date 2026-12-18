@@ -132,7 +132,9 @@ func _ready():
 	tab_direct=button("直连",173,84,80,_set_tab.bind("direct"))
 	back=button("返回",523,25,76,_back)
 	for i in NetDuel.NAMES.size():
-		cards.append(button(NetDuel.NAMES[i],62+104*i,181,100,_pick.bind(i)))
+		var card:=button(NetDuel.NAMES[i],17+86*i,181,82,_pick.bind(i))
+		card.add_theme_font_size_override("font_size",11)
+		cards.append(card)
 	lock=button("准备",192,254,256,_toggle)
 	map_prev=button("‹",106,220,36,_change_map.bind(-1))
 	map_next=button("›",498,220,36,_change_map.bind(1))
@@ -152,6 +154,9 @@ func _ready():
 		if not NetRoom.auto_connect():
 			_refresh()
 
+func _web_client()->bool:
+	return OS.has_feature("web")
+
 func _copy():
 	DisplayServer.clipboard_set(addresses[0])
 	copied=Time.get_ticks_msec()+1600
@@ -161,6 +166,8 @@ func _copy_code():
 	copied=Time.get_ticks_msec()+1600
 
 func _enter(host:bool):
+	if _web_client():
+		return
 	if NetRoom.phase!=NetRoom.OFF:
 		NetRoom.stop("已切换到直连")
 	NetDuel.open(host,ip.text.strip_edges(),port.text.to_int())
@@ -191,6 +198,8 @@ func _disconnect():
 	_refresh()
 
 func _set_tab(which:String):
+	if _web_client() and which=="direct":
+		return
 	if NetDuel.phase!=NetDuel.OFF or NetRoom.phase!=NetRoom.OFF:
 		return
 	tab=which
@@ -240,6 +249,7 @@ func _process(_dt):
 	_refresh()
 
 func _refresh():
+	if _web_client() and tab=="direct": tab="lobby"
 	if NetDuel.phase!=NetDuel.OFF: tab="direct"
 	elif NetRoom.phase!=NetRoom.OFF: tab="lobby"
 	var dp:=NetDuel.phase
@@ -253,7 +263,7 @@ func _refresh():
 		for c in cards: c.visible=false
 
 	tab_lobby.visible=dp==NetDuel.OFF and rp==NetRoom.OFF
-	tab_direct.visible=tab_lobby.visible
+	tab_direct.visible=tab_lobby.visible and not _web_client()
 	tab_lobby.modulate=GOLD if tab=="lobby" else Color.WHITE
 	tab_direct.modulate=GOLD if tab=="direct" else Color.WHITE
 
@@ -279,7 +289,10 @@ func _refresh():
 	else:
 		if rp==NetRoom.OFF:
 			back.text="返回"
-			for c in [sip,sport,connect_btn]: c.visible=true
+			connect_btn.visible=true
+			if not _web_client():
+				sip.visible=true
+				sport.visible=true
 		elif rp==NetRoom.CONNECTING:
 			back.text="取消"
 		elif rp==NetRoom.LOBBY:
@@ -356,7 +369,11 @@ func _draw_cards(picks:Array,seat:int,votes:Array,present:Array):
 		draw_rect(Rect2(x,88,180,68),hue,false,2.0)
 		draw_rect(Rect2(x,88,4,68),hue)
 		var id:int=int(picks[i])
-		if id==4:
+		if id==6:
+			HUD.qingya_icon(self,i,Rect2(x+8,95,58,54))
+		elif id==5:
+			HUD.xuanyi_icon(self,i,Rect2(x+8,95,58,54))
+		elif id==4:
 			HUD.ink_icon(self,i,Rect2(x+8,95,58,54))
 		elif id==3:
 			HUD.nar_icon(self,i,Rect2(x+8,95,58,54))
@@ -468,19 +485,22 @@ func _draw_lobby():
 		label("房间已创建   /   等待对手",0,116,19,GOLD,640)
 		label("房间号",0,152,12,MUTED,640)
 		label(Protocol.code_text(NetRoom.code),0,202,36,GOLD,640)
-		label("服务器 %s    ·    让对手在大厅输入房间号"%NetRoom.address,0,226,12,MUTED,640)
+		label("让对手打开同一网址并进入大厅，输入房间号" if _web_client() else "服务器 %s    ·    让对手在大厅输入房间号"%NetRoom.address,0,226,12,MUTED,640)
 	elif rp==NetRoom.LOBBY:
-		label("服务器  %s:%d" % [NetRoom.address,NetRoom.port],90,112,13)
+		label("网页版房间服务器" if _web_client() else "服务器  %s:%d" % [NetRoom.address,NetRoom.port],90,112,13)
 		label("在线 %d 人   ·   开放房间 %d" % [NetRoom.online_players,NetRoom.open_rooms],90,131,12,MUTED)
 		label("房间码",90,190,12,GOLD)
 		label(NetRoom.note,55,258,12,MUTED,530)
 	elif rp==NetRoom.CONNECTING:
 		label("正在连接服务器…",60,168,18,GOLD,520)
 		label(NetRoom.note,55,198,12,MUTED,530)
-		label("UDP "+str(NetRoom.port),55,228,11,MUTED,530)
+		label("WebSocket" if _web_client() else "UDP "+str(NetRoom.port),55,228,11,MUTED,530)
 	elif rp==NetRoom.LOADING:
 		label("双方就绪，正在载入…",60,188,18,GOLD,520)
 	else:
-		label("服务器地址",90,132,14)
-		label("端口",427,132,14,GOLD)
+		if _web_client():
+			label("网页版自动连接房间服务器",90,132,14)
+		else:
+			label("服务器地址",90,132,14)
+			label("端口",427,132,14,GOLD)
 		label(NetRoom.note,55,263,13,MUTED,530)

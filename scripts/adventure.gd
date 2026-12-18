@@ -33,6 +33,7 @@ var _announce_key := ""
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	_font = SystemFont.new()
+	_font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
 	_font.font_names = PackedStringArray([
 		"Microsoft YaHei UI",
 		"Microsoft YaHei",

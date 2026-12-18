@@ -8,6 +8,9 @@ const Protocol = preload("res://scripts/net/protocol.gd")
 const LOBBY_SCENE := "res://scenes/online.tscn"
 const ARENA := "res://scenes/arena.tscn"
 const CONFIG_PATH := "user://server.cfg"
+## Browser builds cannot open UDP sockets; they reach the room server over a
+## WebSocket on the same origin as the web page (`wss://<host>/ws`).
+const WEB_WS_PATH := "/ws"
 
 enum { OFF, CONNECTING, LOBBY, WAITING, ROOM, LOADING, PLAY, OVER }
 
@@ -45,7 +48,7 @@ var ending := false
 var block_auto := false
 var saved := []
 var world = null
-var peer_ref: ENetMultiplayerPeer = null
+var peer_ref: MultiplayerPeer = null
 
 func _ready() -> void:
 	NetServer.welcome.connect(_on_welcome)
@@ -67,8 +70,19 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ connection
 
+func is_web_client() -> bool:
+	return OS.has_feature("web")
+
 func connect_server(host: String, number: int) -> bool:
 	if phase != OFF:
+		return true
+	if is_web_client():
+		block_auto = false
+		address = "web"
+		port = number
+		rejoin_pending = false
+		retries = 0
+		_open_peer()
 		return true
 	var text := host.strip_edges()
 	if text.is_empty():
@@ -86,7 +100,11 @@ func connect_server(host: String, number: int) -> bool:
 	return true
 
 func auto_connect() -> bool:
-	if block_auto or phase != OFF or address.strip_edges().is_empty():
+	if block_auto or phase != OFF:
+		return false
+	if is_web_client():
+		return connect_server("web", port)
+	if address.strip_edges().is_empty():
 		return false
 	return connect_server(address, port)
 
@@ -95,14 +113,55 @@ func _open_peer() -> void:
 	_close_peer()
 	phase = CONNECTING
 	deadline = Time.get_ticks_msec() + 8000
-	note = "正在连接 %s:%d…" % [address, port]
-	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, port)
-	if err != OK:
-		_failed()
-		return
+	var peer: MultiplayerPeer
+	if is_web_client():
+		note = "正在连接服务器…"
+		var ws := WebSocketMultiplayerPeer.new()
+		var err := ws.create_client(_web_socket_url())
+		if err != OK:
+			_failed()
+			return
+		peer = ws
+	elif address.begins_with("ws://") or address.begins_with("wss://"):
+		var url := address
+		if not _url_has_port(url):
+			url = "%s:%d" % [url, port]
+		note = "正在连接 %s…" % url
+		var ws := WebSocketMultiplayerPeer.new()
+		var err := ws.create_client(url)
+		if err != OK:
+			_failed()
+			return
+		peer = ws
+	else:
+		note = "正在连接 %s:%d…" % [address, port]
+		var enet := ENetMultiplayerPeer.new()
+		var err := enet.create_client(address, port)
+		if err != OK:
+			_failed()
+			return
+		peer = enet
 	peer_ref = peer
 	multiplayer.multiplayer_peer = peer
+
+func _web_socket_url() -> String:
+	var page := ""
+	if Engine.has_singleton("JavaScriptBridge"):
+		page = String(JavaScriptBridge.eval("location.protocol + '//' + location.host", true))
+	var host := page.trim_prefix("https://").trim_prefix("http://")
+	if host.is_empty():
+		return "ws://127.0.0.1:24762" + WEB_WS_PATH
+	var scheme := "wss://" if page.begins_with("https://") else "ws://"
+	return scheme + host + WEB_WS_PATH
+
+func _url_has_port(url: String) -> bool:
+	# A ws/wss URL is complete if the authority already carries a port or a path.
+	var rest := url
+	for prefix in ["wss://", "ws://"]:
+		if rest.begins_with(prefix):
+			rest = rest.substr(prefix.length())
+			break
+	return rest.contains("/") or rest.contains(":")
 
 func _close_peer() -> void:
 	if peer_ref == null:
@@ -219,7 +278,7 @@ func refresh_lobby() -> void:
 func choose(id: int, locked: bool) -> void:
 	if phase not in [WAITING, ROOM] or seat < 0 or not _has_peer():
 		return
-	if id < 0 or id > 4:
+	if id < 0 or id > 6:
 		return
 	NetServer.request_choose(code, id, locked)
 
@@ -346,9 +405,13 @@ func _process(_dt: float) -> void:
 			leave_room("同步超时，已离开房间")
 		return
 	if phase >= WAITING and _has_peer():
-		var ep := peer_ref.get_peer(1)
-		if ep != null:
-			latency = roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+		if peer_ref is ENetMultiplayerPeer:
+			var ep := (peer_ref as ENetMultiplayerPeer).get_peer(1)
+			if ep != null:
+				latency = roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+		else:
+			# WebSocket has no RTT statistic; 0 keeps the safe maximum lookahead.
+			latency = 0
 
 # ------------------------------------------------------------------- callbacks
 
@@ -557,6 +620,8 @@ func _go_lobby_scene() -> void:
 		get_tree().call_deferred("change_scene_to_file", LOBBY_SCENE)
 
 func _load_config() -> void:
+	if is_web_client():
+		return
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) != OK:
 		return
@@ -566,6 +631,8 @@ func _load_config() -> void:
 		port = value
 
 func _save_config() -> void:
+	if is_web_client():
+		return
 	if address.strip_edges().is_empty():
 		return
 	var cfg := ConfigFile.new()

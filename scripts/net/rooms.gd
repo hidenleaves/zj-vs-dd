@@ -170,10 +170,16 @@ func quick(peer: int, token: String, now: int) -> Dictionary:
 	var current = room_of(peer)
 	if current != null:
 		return _result(true, current, current.seat_of(peer))
+	# Pick a random waiting room instead of always the first inserted room,
+	# otherwise quick match reuses the same bot room every time.
+	var candidates: Array = []
 	for code in rooms:
 		var room = rooms[code]
 		if room.phase == "waiting" and room.occupied() == 1 and room.online_count() == 1:
-			return join(peer, token, code, now)
+			candidates.append(code)
+	if not candidates.is_empty():
+		var picked: int = int(candidates[rng.randi_range(0, candidates.size() - 1)])
+		return join(peer, token, picked, now)
 	return create(peer, token, now)
 
 ## Explicit leave: frees the seat and its token. keep=false.

@@ -10,6 +10,7 @@ var moving := false
 var grounded := true
 var support_y := 0
 
+const DASH_COOLDOWN := 12 # 0.2 s at 60 physics ticks/s
 const NO_LANDING := 2147483647
 
 func _init(start: int):
@@ -24,7 +25,7 @@ func step(axis: int, jump: bool, burst: bool, facing: int, platforms: Array = []
 		grounded = false
 	elif burst and cooldown == 0 and grounded:
 		dash = 7
-		cooldown = 30
+		cooldown = DASH_COOLDOWN
 		direction = axis if axis else facing
 	var dx := direction * 10 if dash else axis * 3
 	x = clampi(x + dx, 32, 608)

@@ -48,7 +48,7 @@ func _compare(bare, cmds: Array) -> void:
 			if p.move!=6 or p.y<0:
 				var expected = Motion.CHAIN[p.move] if Motion.CHAIN.has(p.move) else Motion.MOVES[p.move]
 				check(v.clip==expected and v.time==p.age-1,"attack sync")
-		var face: int = p.direction if p.state==State.DASH else p.face
+		var face: int = p.visual_facing
 		check(String(v.animation).ends_with("_left")==bool(face<0),"wrong direction")
 		check(v.texture().get_size()==Vector2(80,64),"texture not cropped")
 
