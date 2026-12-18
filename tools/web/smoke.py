@@ -1,0 +1,104 @@
+"""Exercise the actual exported Web build with HTTP caching disabled."""
+import functools
+import http.server
+import sys
+import tempfile
+import threading
+import zipfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+requests = []
+errors = []
+mounts = []
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_GET(self):
+        if self.path.endswith(".bin"):
+            requests.append(self.path)
+        super().do_GET()
+
+
+def log(message):
+    if message.type == "error":
+        errors.append(message.text)
+        print(message.text[:200], flush=True)
+    if message.text.startswith("WEB_MOUNT "):
+        mounts.append(message.text.split()[-1])
+
+
+def wait_for(page, marker):
+    return page.expect_console_message(predicate=lambda m: marker in m.text, timeout=30000)
+
+
+def test(root):
+    handler = functools.partial(Handler, directory=root)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(channel="msedge", headless=True, args=["--enable-unsafe-swiftshader"])
+        page = browser.new_page()
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.on("console", log)
+        url = f"http://127.0.0.1:{server.server_port}/"
+        for attempt, (left, right, expected) in enumerate([
+            (0, 0, {"boxer"}), (0, 0, {"boxer"}), (4, 4, {"duelists", "night"}),
+            (2, 2, {"naruto", "ink"}), (6, 5, {"fox"})
+        ]):
+            requests.clear()
+            mounts.clear()
+            with wait_for(page, "MENU_READY"):
+                page.goto(url)
+            assert not mounts
+            assert bool(requests) == (attempt == 0), requests
+            start = len(requests)
+            with wait_for(page, "SELECT_READY"):
+                page.keyboard.press("Enter")
+            assert mounts == ["select"], mounts
+            selection = len(requests) - start
+            for key, times in (("d", left), ("ArrowRight", right)):
+                for _ in range(times):
+                    page.keyboard.press(key)
+                    page.wait_for_timeout(70)
+            if attempt == 4:
+                with wait_for(page, "WEB_MOUNT map1"):
+                    page.mouse.click(900, 650)
+                page.wait_for_timeout(250)
+                expected.add("map1")
+            with wait_for(page, "WEB_ARENA_READY"):
+                if attempt == 4:
+                    page.mouse.click(450, 653)
+                else:
+                    page.keyboard.press("Enter")
+            page.wait_for_timeout(1200)
+            print("chunks", start, selection, len(requests)-start-selection, "mounted", mounts, flush=True)
+            assert set(mounts) == expected | {"select", "battle"}, mounts
+            if attempt == 1:
+                assert not requests, requests
+            assert not errors, errors[:3]
+        mounts.clear()
+        with wait_for(page, "WEB_MOUNT video"):
+            page.goto(url)
+        page.wait_for_timeout(1000)
+        assert mounts == ["video"], mounts
+        assert not errors, errors[:3]
+        print("Idle menu video OK")
+        browser.close()
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        test(sys.argv[1])
+    else:
+        with tempfile.TemporaryDirectory() as folder:
+            with zipfile.ZipFile("build/web-fast.zip") as archive:
+                archive.extractall(folder)
+            test(folder)
