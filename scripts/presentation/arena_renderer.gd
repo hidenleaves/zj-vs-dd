@@ -1,0 +1,263 @@
+extends RefCounted
+## Draw synchronously on the arena canvas. Never retain a match or advance simulation.
+
+const Duel = preload("res://scripts/combat/duel.gd")
+const FX = preload("res://scripts/presentation/combat_fx.gd")
+const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
+const HUD = preload("res://scripts/presentation/duel_hud.gd")
+const SkySword = preload("res://scripts/presentation/qingya_sky_sword.gd")
+const XuanlingMotion = preload("res://scripts/characters/xuanling/motion.gd")
+const State = Duel.Fighter.State
+const COLORS = HUD.COLORS
+const BOT = HUD.BOT
+
+static func draw(canvas: Node2D) -> void:
+	var duel: Duel = canvas.duel
+	var tick := duel.tick
+	var font := ThemeDB.fallback_font
+	# Ground sigils sit behind both fighters, including during the chase.
+	if not canvas.debug_suppress_combat_fx:
+		for caster in canvas.players:
+			if caster.spirit and caster.state==State.ATTACK and caster.move==5:
+				FX.summon_fire(canvas,caster,canvas.hud.reduced or not GameInput.flash)
+			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,7]:
+				FX.rune(canvas,caster.summon_x,caster.age+(caster.summon_age if caster.move==7 else 0),canvas.hud.reduced)
+		for i in 2:
+			var caster: Duel.Fighter = canvas.players[i]
+			if caster.kind in [4,5] and caster.state==State.ATTACK and caster.move==5 and canvas.costumes[i]!=null:
+				FX.character_ultimate(canvas,caster,canvas.costumes[i].drawing_pose(caster),canvas.hud.reduced or not GameInput.flash)
+	for i in 2:
+		var p: Duel.Fighter = canvas.players[i]
+		var motion: Variant = canvas.costumes[i]
+		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
+		canvas.draw_set_transform(Vector2(screen_x,280+p.y),0,Vector2(1,0.18))
+		canvas.draw_circle(Vector2.ZERO,24,Color("17203999"))
+		if motion == null:
+			_draw_robot(canvas, i,p,tick)
+		else:
+			canvas.draw_set_transform(Vector2.ZERO)
+			var feet := Vector2(screen_x, XuanlingMotion.Y_GROUND + p.y)
+			var tint := Color.WHITE
+			if p.state == State.STUN and GameInput.flash and not canvas.hud.reduced and motion.time < 4:
+				tint = Color(1.22,0.76,0.76)
+			if motion.get("is_atlas_motion"):
+				if p.kind in [4, 5]:
+					motion = motion.drawing_pose(p)
+				if p.kind in [4,5] and p.state == State.DASH and not canvas.debug_suppress_combat_fx:
+					FX.character_dash(canvas,p,motion,canvas.hud.reduced or not GameInput.flash)
+				var character_scale := float(motion.pose_scale)
+				var draw_feet: Vector2 = feet + motion.visual_offset
+				var draw_angle: float = 0.0
+				var weapon_face := float(motion.facing_scale(int(motion.facing)))
+				if not canvas.debug_suppress_weapons:
+					EquippedWeapons.draw_behind(
+						canvas,
+						p,
+						motion,
+						draw_feet,
+						draw_angle,
+						weapon_face,
+						character_scale,
+						tint
+					)
+				canvas.draw_set_transform(
+					draw_feet,
+					draw_angle,
+					Vector2(weapon_face * character_scale, character_scale)
+				)
+				if p.kind == 5 and p.state == State.ATTACK and p.move == 8:
+					SkySword.draw_seal(canvas, motion, p.age, tint, not canvas.debug_suppress_combat_fx)
+				else:
+					canvas.draw_texture(motion.texture(),-motion.anchor,tint)
+				canvas.draw_set_transform(Vector2.ZERO)
+				if not canvas.debug_suppress_weapons:
+					EquippedWeapons.draw_front(
+						canvas,
+						p,
+						motion,
+						draw_feet,
+						draw_angle,
+						weapon_face,
+						character_scale,
+						tint
+					)
+				if p.kind in [4, 5] and p.state in [State.GUARD, State.BLOCK] and not canvas.debug_suppress_combat_fx:
+					FX.duelist_guard(canvas, p, motion, draw_feet, canvas.hud.reduced or not GameInput.flash)
+			elif p.kind==1 and p.state==State.ATTACK and p.move==9:
+				var angle:=p.face*TAU*minf(1,(p.age-1)/12.0)
+				canvas.draw_set_transform(feet-Vector2(0,30),angle)
+				canvas.draw_texture(motion.texture(),Vector2(-40,-28),tint)
+			else:
+				var pivot := Vector2(48,66) if p.kind==3 else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
+				canvas.draw_texture(motion.texture(),feet-pivot,tint)
+		canvas.draw_set_transform(Vector2.ZERO)
+		var center := Vector2(p.x,p.y+250)
+		var angle := 0.0 if p.face > 0 else PI
+		if p.state == State.DASH and not canvas.hud.reduced and p.kind not in [4,5]:
+			for k in 5:
+				var origin := center + Vector2(0,k*8-15)
+				canvas.draw_line(origin,origin-Vector2(p.direction*(35+8*(k%3)),0),Color(COLORS[i],0.55),2)
+		# Imported fighters already carry their own guard pose; keep the arc only for base ZJ.
+		if p.state in [State.GUARD,State.BLOCK] and p.kind==0 and not p.spirit:
+			for k in 3:
+				canvas.draw_arc(center,34-k*3,angle-1.3,angle+1.3,18,Color(COLORS[i],1.0-k*0.36),2)
+		var hit := p.strike()
+		if p.kind == 3:
+			FX.ink(canvas,p,canvas.debug_boxes)
+		elif p.kind == 2 and p.state == State.ATTACK and p.move in [4,5]:
+			if p.move == 5 and hit.has_area():
+				canvas.draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
+		elif p.state==State.ATTACK and not duel.result and not canvas.debug_suppress_combat_fx and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
+			FX.swing(canvas,p,COLORS[i],canvas.hud.reduced or not GameInput.flash,motion)
+		if canvas.debug_boxes:
+			canvas.draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
+			var hurt := p.hurt()
+			if hurt.has_area():
+				hurt.position.y += 280
+				canvas.draw_rect(hurt,Color.GREEN,false,1)
+			var live_hit: Rect2 = canvas.debug_current_hits[i]
+			if live_hit.has_area():
+				canvas.draw_rect(live_hit,Color.RED,false,2)
+			elif canvas.debug_history_ttl[i] > 0 and canvas.debug_history_hits[i].has_area():
+				_draw_dashed_rect(canvas, canvas.debug_history_hits[i],Color(0.78,0.80,0.84,0.95),5.0,4.0,1.5)
+			elif p.state == State.ATTACK and p.move > 0 and p.age < int(p.moves[p.move].start):
+				var configured: Rect2 = FX.attack_bounds(p)
+				if configured.has_area():
+					_draw_dashed_rect(canvas, configured,Color(0.56,0.58,0.62,0.38),3.0,3.0,1.0)
+	if not canvas.debug_suppress_weapons:
+		for i in 2:
+			var owner: Duel.Fighter = canvas.players[i]
+			if owner.fan.is_empty() or canvas.costumes[i] == null:
+				continue
+			var petals: bool = not canvas.debug_suppress_combat_fx and not canvas.hud.reduced
+			if owner.fan_visible_in_flight():
+				EquippedWeapons.draw_flying_fan(canvas, owner, canvas.costumes[i].drawing_pose(owner), petals)
+			elif petals and owner.fan.lost > owner.FAN_LOST_TICKS - 16:
+				var art = canvas.costumes[i].drawing_pose(owner)
+				FX.settle_fan_petals(canvas, art.fan_path, owner.fan, owner.FAN_LOST_TICKS - owner.fan.lost)
+	if not canvas.debug_suppress_combat_fx:
+		for i in 2:
+			var caster: Duel.Fighter = canvas.players[i]
+			if caster.kind == 5 and caster.state == State.ATTACK and caster.move == 8:
+				SkySword.draw(canvas, caster, canvas.hud.reduced or not GameInput.flash)
+			if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
+				FX.swing(canvas,caster,COLORS[i],canvas.hud.reduced or not GameInput.flash,canvas.costumes[i])
+			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
+				FX.spirit(canvas,caster,canvas.costumes[i],canvas.hud.reduced or not GameInput.flash)
+		for w in duel.wolves:
+			if not w.is_empty(): FX.wolf(canvas,w)
+		for spark in canvas.sparks:
+			FX.impact(canvas,spark.event,spark.age,canvas.hud.reduced or not GameInput.flash)
+
+	# Player tags stay readable above flame, smoke and hit canvas.sparks.
+	for i in 2:
+		var p:Duel.Fighter=canvas.players[i]
+		var screen_x:=XuanlingMotion.pose_x(p) if p.spirit else p.x
+		var tag_y:int=196+p.y
+		if p.kind == 2 and p.state == State.ATTACK and p.move == 5:
+			tag_y -= roundi(22 * smoothstep(1,7,p.age) * (1 - smoothstep(11,17,p.age)))
+		if p.spirit and p.state==State.ATTACK and p.move==5:
+			tag_y-=roundi(21*smoothstep(1,15,p.age)*(1-smoothstep(88,103,p.age)))
+		var other=canvas.players[1-i]
+		if other.spirit and other.state==State.ATTACK and other.move==5 and absi(other.x-p.x)<260:
+			tag_y-=roundi(22*smoothstep(10,22,other.age)*(1-smoothstep(87,99,other.age)))
+		var offset:=roundi(11*(1-smoothstep(42,64,absi(other.x-p.x)))*(1-smoothstep(6,28,absi(other.y-p.y))))
+		screen_x=clampi(screen_x+offset*(-1 if p.x<other.x else 1),17,623)
+		canvas.draw_rect(Rect2(screen_x-16,tag_y,32,17),Color("172039"))
+		canvas.draw_string(font,Vector2(screen_x-8,tag_y+13),"P%d"%(i+1),0,-1,11,COLORS[i])
+		canvas.draw_rect(Rect2(screen_x-16,tag_y+17,32*(1-p.cooldown/float(p.DASH_COOLDOWN)),2),COLORS[i])
+	_draw_ultimate_cinematic(canvas, font)
+	if NetRoom.phase == NetRoom.OVER and duel.result == "":
+		canvas.draw_rect(Rect2(0,140,640,72),Color("0a0a20d8"))
+		canvas.draw_rect(Rect2(0,140,640,1),Color("ffda9199"))
+		canvas.draw_string(font,Vector2(0,168),NetRoom.note,HORIZONTAL_ALIGNMENT_CENTER,640,14,Color("ffda91"))
+		canvas.draw_string(font,Vector2(0,194),"ESC 返回大厅     R 申请再战",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("f5eee6"))
+
+static func _draw_ultimate_cinematic(canvas: Node2D, font: Font) -> void:
+	if canvas.cinematic.is_empty():
+		return
+	var index: int = int(canvas.cinematic.player)
+	var age: int = int(canvas.cinematic.age)
+	var total: int = maxi(1,int(canvas.cinematic.total))
+	var u := clampf(float(age)/total,0.0,1.0)
+	var fade := 1.0-smoothstep(0.72,1.0,u)
+	if canvas.players[index].kind in [4, 5]:
+		# These two portraits feather into the arena without the rectangular cut-in.
+		return
+	var hue: Color = COLORS[index]
+	canvas.draw_rect(Rect2(0,0,640,360),Color(0.02,0.025,0.07,0.16*fade))
+	var focus := Vector2(320,250)
+	var rays := 8 if canvas.hud.reduced else 16
+	for ray in rays:
+		var angle := TAU*ray/rays+age*0.025*(1 if ray%2 else -1)
+		var near := focus+Vector2.from_angle(angle)*(104+(ray%3)*9)
+		var far := focus+Vector2.from_angle(angle)*(230+(ray%5)*22)
+		canvas.draw_line(near,far,Color(hue,0.10*fade),1)
+	canvas.draw_circle(focus,88,Color(hue,0.05*fade))
+	canvas.draw_rect(Rect2(0,34,640,2),Color(hue,0.82*fade))
+	canvas.draw_rect(Rect2(0,322,640,2),Color(hue,0.82*fade))
+	var title := "奥义"
+	canvas.draw_string(font,Vector2(32,70),title,0,-1,20,Color(hue,0.86*fade))
+	canvas.draw_string(font,Vector2(0,344),"ULTIMATE",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("fff5df",0.62*fade))
+	if age<2 and GameInput.flash and not canvas.hud.reduced:
+		canvas.draw_rect(Rect2(0,0,640,360),Color(1,1,1,0.08))
+
+static func _draw_robot(canvas: Node2D, i: int,p: Duel.Fighter,tick: int) -> void:
+	var frame := Duel.Pixels.robot_frame(p,tick)
+	var tint: Color = Color(2,1,1) if p.state == State.STUN and GameInput.flash and not canvas.hud.reduced else COLORS[i]
+	var lean := Duel.Pixels.lean(p)
+	if p.state in [State.DOWN,State.KO,State.RISE]:
+		lean = -1.48 * (p.lock/10.0 if p.state == State.RISE else 1.0)
+	var base := Vector2(p.x,280+p.y)
+	var visual_face := int(p.visual_facing)
+	if lean < -0.4:
+		base += Vector2(28*visual_face,-16)*absf(lean)/1.48
+	canvas.draw_set_transform(base,lean*visual_face,Vector2(visual_face,1))
+	canvas.draw_texture_rect_region(BOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),tint)
+	if p.kind:
+		canvas.draw_rect(Rect2(-13,-53,25,8),Color("211b34"))
+		canvas.draw_rect(Rect2(-10,-51,20,3),COLORS[i])
+	if p.state == State.ATTACK:
+		var hand := Duel.Pixels.robot_hand(p)
+		var ext := hand.x
+		var h := hand.y
+		if p.move == 3 or p.move == 6:
+			canvas.draw_line(Vector2(0,-14),Vector2(ext+3,h+8),Color("242337"),11)
+			canvas.draw_rect(Rect2(ext-3,h+4,14,9),COLORS[i])
+		canvas.draw_line(Vector2(2,-30),Vector2(ext,h),Color("242337"),12)
+		canvas.draw_rect(Rect2(ext-6,h-6,13,12),COLORS[i])
+		if p.move == 5:
+			canvas.draw_arc(Vector2(12,-30),12+p.age%12,0,TAU,20,Color.GOLD,3)
+
+static func _draw_dashed_rect(canvas: Node2D,
+	rect: Rect2,
+	color: Color,
+	dash: float = 5.0,
+	gap: float = 4.0,
+	width: float = 1.0
+) -> void:
+	if not rect.has_area():
+		return
+	var corners := [
+		rect.position,
+		Vector2(rect.end.x, rect.position.y),
+		rect.end,
+		Vector2(rect.position.x, rect.end.y),
+		rect.position,
+	]
+	for edge in 4:
+		var start: Vector2 = corners[edge]
+		var finish: Vector2 = corners[edge + 1]
+		var length := start.distance_to(finish)
+		if length <= 0.0:
+			continue
+		var offset := 0.0
+		while offset < length:
+			var end_offset := minf(length, offset + dash)
+			canvas.draw_line(
+				start.lerp(finish, offset / length),
+				start.lerp(finish, end_offset / length),
+				color,
+				width
+			)
+			offset += dash + gap

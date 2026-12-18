@@ -2,19 +2,13 @@ extends RefCounted
 
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
-const Naruto=preload("res://scripts/presentation/naruto.gd")
-const Yanqiu = preload("res://scripts/presentation/yanqiu.gd")
-const CharacterAtlasMotion = preload("res://scripts/presentation/character_atlas_motion.gd")
+const Poses = preload("res://scripts/characters/pose_factory.gd")
+const Contacts = preload("res://scripts/combat/hit_resolution.gd")
+const Wolf = preload("res://scripts/characters/xuanling/wolf.gd")
 
 static func motion_for(p: Fighter):
-	if p.kind == 4: return CharacterAtlasMotion.new("xuanyi")
-	if p.kind == 5: return CharacterAtlasMotion.new("qingya")
-	if p.kind == 3: return Yanqiu.new()
-	if p.kind == 2: return Naruto.new()
-	if p.kind == 1: return Boxer.new()
-	return Pixels.Motion.new() if p.spirit else null
+	return Poses.create(p.kind, p.spirit)
 
-const Boxer=preload("res://scripts/presentation/boxer_motion.gd")
 var wolves:=[{},{}]
 var poses := [null,null]
 var players := [Fighter.new(160), Fighter.new(480)]
@@ -105,36 +99,11 @@ func advance(inputs: Array) -> void:
 	if pending_result != "":
 		_settle_ko()
 		return
-	for i in 2:
-		var owner:Fighter=players[i]
-		if owner.spirit and owner.state==Fighter.State.ATTACK and owner.move==4 and owner.age==11:
-			wolves[i]={x=owner.x,face=owner.face,hp=30,age=0,count=0,hit=-1,attack=0,spec=owner.moves[4]}
-	# Snapshot both contacts before mutating either defender.
-	for i in 2:
-		var a: Fighter = players[i]
-		var b: Fighter = players[1-i]
-		var box := a.strike()
-		# Dash evades the ranged button only, through the final movement tick.
-		var evaded := a.move == 8 and b.state == Fighter.State.DASH
-		if matrix_audit:
-			matrix_pre.append({"move": a.move, "age": a.age, "state": a.state,
-				"grounded": a.grounded, "support": a.support_y, "y": a.y,
-				"target_grounded": b.grounded, "target_support": b.support_y, "target_y": b.y,
-				"strike": box, "hurt": b.hurt(), "eligible": not a.contact and not evaded})
-		if not evaded and not a.contact and box.has_area() and box.intersects(b.hurt()):
-			var point:=Pixels.contact(a,b,poses[i],poses[1-i],tick,box.intersection(b.hurt()))
-			if point==Pixels.MISS: continue
-			var guard:bool= not a.moves[a.move].get("pierce",false) and b.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and b.face == -a.face
-			var perfect_block:bool=guard and b.guard_window>0
-			impacts.append({source=i, pos=point, blocked=guard,
-				continued=b.state==Fighter.State.STUN,
-				spec=a.moves[a.move], side=a.face, move=a.move, spirit=a.spirit,
-				boxer=a.kind==1, shuriken=a.kind==2 and a.move==8, perfect=perfect_block})
-	_collect_ink()
-	_resolve_contacts()
+	Wolf.spawn(self)
+	Contacts.resolve(self)
 	for i in 2:
 		if not wolves[i].is_empty():
-			_wolf(i)
+			Wolf.advance(self, i)
 	if not players[0].health or not players[1].health:
 		cinematic = {}
 		wolves = [{},{}]
@@ -176,78 +145,6 @@ func _clock_ready() -> bool:
 		freeze -= 1
 		return false
 	return true
-
-func _collect_ink() -> void:
-	# A direct hit wins over the same player's echo. Resolve both sides from one snapshot.
-	for i in 2:
-		var owner: Fighter = players[i]
-		var target: Fighter = players[1-i]
-		if target.state == Fighter.State.DASH:
-			continue
-		var area := owner.ink_box().intersection(target.hurt())
-		if not area.has_area(): continue
-		var direct := false
-		for e in impacts:
-			if e.source == i: direct = true
-		var mask := Pixels.body(target,poses[1-i],tick)
-		var point := Pixels.MISS
-		for y in range(area.position.y,area.end.y):
-			for x in range(area.position.x,area.end.x):
-				if mask.call(Vector2i(x,y)):
-					point = Vector2i(x,y)
-					break
-			if point != Pixels.MISS: break
-		if point == Pixels.MISS: continue
-		owner.ink.hit = true
-		if direct: continue
-		var block := target.state in [Fighter.State.GUARD,Fighter.State.BLOCK]
-		impacts.append({source=i,pos=point,blocked=block,perfect=block and target.guard_window>0,
-			continued=target.state==Fighter.State.STUN,spec=owner.moves[8],side=owner.ink.face,
-			move=8,spirit=false,echo=true})
-
-func _resolve_contacts() -> void:
-	# Commit both hit records before either receive() evaluates armor.
-	for event in impacts:
-		var a: Fighter = players[event.source]
-		if event.get("echo",false): continue
-		a.contact = true
-		if a.kind == 4 and event.move == 8:
-			a.resolve_fan_contact(event.blocked)
-		a.confirmed = not event.blocked
-		a.hits += 1
-		a.last_hit = a.age
-		if a.move not in [4,5] and (a.kind!=1 or a.hits==1):
-			a.energy = mini(100,a.energy+10)
-		if not event.blocked and a.kind == 5 and event.move in [1, 2, 3]:
-			a.sword_intent = mini(2, a.sword_intent + 1)
-			a.intent_ttl = 180
-	for event in impacts:
-		var a: Fighter = players[event.source]
-		var spec: Dictionary = event.spec
-		if a.kind == 5 and event.move == 4 and a.cast_intent > 0:
-			spec = spec.duplicate()
-			spec.damage = int(spec.damage) + 6 * int(a.cast_intent)
-		if not event.get("echo",false) and a.hits < spec.get("hits",1):
-			spec = spec.duplicate()
-			spec.push = 0
-			if (a.kind==3 and event.move==5) or (a.kind in [4,5] and event.move==5) \
-					or (a.spirit and event.move==5) or (a.kind==1 and event.move==7):
-				spec.knockdown = false
-		elif a.spirit and event.move==5:
-			spec = spec.duplicate()
-			spec.stun = 17
-			spec.pause = 4
-		var defender:Fighter=players[1-event.source]
-		var before:=defender.health
-		defender.receive(spec,event.side,event.blocked,event.get("perfect",false))
-		if matrix_audit:
-			# Contact-scoped feedback only. Armor can take damage without entering STUN.
-			event["matrix_damage"] = before-defender.health
-			event["matrix_stun"] = defender.lock if defender.state == Fighter.State.STUN else 0
-		a.dealt+=before-defender.health
-		if poses[1-event.source]!=null:
-			poses[1-event.source].advance(players[1-event.source])
-		freeze = maxi(freeze,spec.pause)
 
 func _settle_ko() -> void:
 	for p in players:
@@ -297,41 +194,3 @@ func _begin_time_stop() -> void:
 	cinematic.start_age=caster.age
 	cinematic.release=maxi(caster.age,int(caster.moves[caster.move].start))
 	freeze=maxi(freeze,duration)
-
-func _wolf(i:int):
-	var w:Dictionary=wolves[i]
-	var enemy:Fighter=players[1-i]
-	w.age+=1
-	var hitbox:=enemy.strike()
-	if hitbox.has_area() and w.hit!=tick-enemy.age and hitbox.intersects(Rect2i(w.x-20,-32,40,32)):
-		var area:=hitbox.intersection(Rect2i(w.x-20,-32,40,32))
-		if Pixels.contact(enemy,players[i],poses[1-i],poses[i],tick,area,true)!=Pixels.MISS:
-			w.hit=tick-enemy.age
-			w.hp-=enemy.moves[enemy.move].damage
-	if w.hp<=0 or (w.count==3 and w.attack>=23):
-		wolves[i]={}
-		return
-	var gap:int=enemy.x-w.x
-	if w.attack==0:
-		w.face=1 if gap>=0 else -1
-		w.x+=clampi(gap-w.face*32,-5,5)
-		if absi(gap)<82 and w.age>=10: w.attack=1
-	else:
-		w.attack+=1
-		if w.attack<=10: w.x+=clampi(gap-w.face*16,-7,7)
-		if w.attack==11:
-			w.count+=1
-			var jaw:=Rect2i(w.x+(5 if w.face==1 else -34),-39,29,24)
-			var area:=jaw.intersection(enemy.hurt())
-			var target:=Pixels.body(enemy,poses[1-i],tick)
-			for y in range(area.position.y,area.end.y):
-				for x in range(area.position.x,area.end.x):
-					if not target.call(Vector2i(x,y)): continue
-					var blocked:bool=enemy.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and enemy.face==-w.face
-					var perfect_block:bool=blocked and enemy.guard_window>0
-					impacts.append({source=i,pos=Vector2i(x,y),blocked=blocked,perfect=perfect_block,continued=enemy.state==Fighter.State.STUN,spec=w.spec,side=w.face,move=4,spirit=true})
-					enemy.receive(w.spec,w.face,blocked,perfect_block)
-					freeze=maxi(freeze,w.spec.pause)
-					return
-		if w.attack>=15 and w.attack<=24: w.x=clampi(w.x-w.face*4,20,620)
-		if w.attack>=36: w.attack=0

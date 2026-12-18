@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Teardown = preload("res://tests/support/arena_teardown.gd")
+
 const AIController = preload("res://scripts/combat/ai_controller.gd")
 const BoxerGoal6AI = preload("res://scripts/combat/boxer_six_frame_guard_ai.gd")
 
@@ -94,9 +96,7 @@ func _run() -> void:
 	arena.combat_ai._refresh_active_mode(arena.duel)
 	_check(not arena.combat_ai._params_injected and not arena.combat_ai._is_xuanling_active,
 		"Master Xuanling keeps the ordinary controller unless weights are explicitly supplied")
-	arena.stop_audio()
-	arena.queue_free()
-	await process_frame
+	await Teardown.release(arena, arena)
 	prefs.solo = original[0]
 	prefs.roster = original[1]
 	prefs.xuanling = original[2]

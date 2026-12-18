@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Teardown = preload("res://tests/support/arena_teardown.gd")
+
 var checks := 0
 var failures := 0
 
@@ -96,8 +98,5 @@ func run() -> void:
 	check(stream_name(arena.ultimate_sound)=="ultimate_cue.wav","charged ultimate still plays cue")
 
 	print("ULTIMATE_AUDIO checks=%d failures=%d" % [checks,failures])
-	arena.stop_audio()
-	arena.queue_free()
-	arena = null
-	await create_timer(0.15).timeout
+	await Teardown.release(arena, arena)
 	quit(1 if failures else 0)

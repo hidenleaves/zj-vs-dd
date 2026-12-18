@@ -12,7 +12,7 @@
 
 ## 动作与身高
 
-运行时由 `scripts/presentation/character_atlas_motion.gd` 采样 `idle / run / dash / guard / jump / attack_1-3 / cast / ranged / hurt / down / rise / ko / ultimate_pose / ultimate_fx`。`ultimate_pose` 用于大招蓄势，`ultimate_fx` 现在只保存人物爆发动作；两者都来自修复版角色动作表。
+运行时由 `scripts/characters/shared/character_atlas_motion.gd` 采样 `idle / run / dash / guard / jump / attack_1-3 / cast / ranged / hurt / down / rise / ko / ultimate_pose / ultimate_fx`。`ultimate_pose` 用于大招蓄势，`ultimate_fx` 现在只保存人物爆发动作；两者都来自修复版角色动作表。
 
 特效由 `scripts/presentation/combat_fx.gd` 从 `combat_green_fx_atlas` 采样，不再使用原来的程序化弧线、残影或旧版奥义特效。可用序列为 `fan_arc / fan_afterimage / fan_impact / ranged_blade / ground_wave / cast_ring / fan_formation / ultimate_burst`：分别用于普攻弧光、残影与突进、普攻终结冲击、远程扇刃、技能地面波、施法与奥义阵纹、扇阵展开、大招爆发。
 

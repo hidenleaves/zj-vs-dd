@@ -300,7 +300,7 @@ func effect_frame(next_clip: StringName, progress: float) -> Dictionary:
 
 # This object remains the original contact silhouette for the deterministic simulation.
 # The separate drawing sample is never assigned back to Duel.poses.
-var _art := preload("res://scripts/presentation/duelist_art.gd").new()
+var _art := preload("res://scripts/characters/shared/duelist_art.gd").new()
 
 func drawing_pose(p: Fighter):
 	_art.sample(self, p)

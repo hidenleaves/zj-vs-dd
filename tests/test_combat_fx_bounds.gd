@@ -2,7 +2,7 @@ extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
 const CombatFx = preload("res://scripts/presentation/combat_fx.gd")
-const CharacterMotion = preload("res://scripts/presentation/character_atlas_motion.gd")
+const CharacterMotion = preload("res://scripts/characters/shared/character_atlas_motion.gd")
 
 var checks := 0
 var failures := 0
@@ -106,7 +106,7 @@ func run() -> void:
 			var dest_ratio := dest.x / maxf(1.0, dest.y)
 			check(absf(source_ratio - dest_ratio) <= maxf(0.08, source_ratio * 0.08), "kind %d %s keeps uniform pixel aspect" % [kind, clip])
 
-	var fx_source := FileAccess.get_file_as_string("res://scripts/presentation/combat_fx.gd")
+	var fx_source := FileAccess.get_file_as_string("res://scripts/presentation/fx/duelist_ultimate.gd")
 	check(not fx_source.contains("sword_clone"), "Qingya ultimate no longer draws the extra character-clone layer")
 
 	for kind in [4, 5]:

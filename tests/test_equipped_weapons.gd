@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
-const CharacterMotion = preload("res://scripts/presentation/character_atlas_motion.gd")
+const CharacterMotion = preload("res://scripts/characters/shared/character_atlas_motion.gd")
 const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
 
 var checks := 0

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Teardown = preload("res://tests/support/arena_teardown.gd")
+
 const MatchLogScript = preload("res://scripts/autoload/match_log.gd")
 
 var checks := 0
@@ -197,8 +199,7 @@ func _test_arena_hook() -> void:
 			_check(saw_impact, "contact events are stored on the frame where they occur")
 	arena._advance_match([{}, {}])
 	_check(global_log.get_records().size() == 1, "same result is not stored twice")
-	arena.queue_free()
-	await process_frame
+	await Teardown.release(arena, arena)
 	prefs.solo = original_solo
 	prefs.roster = original_roster
 	prefs.xuanling = original_spirit

@@ -1,4 +1,4 @@
-extends "res://scripts/presentation/xuanling_motion.gd"
+extends "res://scripts/characters/xuanling/motion.gd"
 const ART=[preload("res://assets/characters/naruto/right.png"),preload("res://assets/characters/naruto/left.png")]
 const MOTION = [
 	preload("res://assets/characters/naruto/motion.png"),

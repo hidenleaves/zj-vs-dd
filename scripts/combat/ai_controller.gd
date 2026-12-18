@@ -3,80 +3,10 @@ extends RefCounted
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const AIParams = preload("res://scripts/combat/ai_params.gd")
 
-const PROFILE := [
-	{
-		"name": "简单",
-		"reaction": 24,
-		"decision_min": 10,
-		"decision_max": 14,
-		"defense": 0.20,
-		"combo": 0.25,
-		"punish": 0.10,
-		"mistake": 0.35,
-		"habit": 0.0,
-		"aggression": 0.48,
-	},
-	{
-		"name": "普通",
-		"reaction": 18,
-		"decision_min": 8,
-		"decision_max": 11,
-		"defense": 0.40,
-		"combo": 0.50,
-		"punish": 0.30,
-		"mistake": 0.20,
-		"habit": 0.15,
-		"aggression": 0.55,
-	},
-	{
-		"name": "困难",
-		"reaction": 13,
-		"decision_min": 6,
-		"decision_max": 9,
-		"defense": 0.60,
-		"combo": 0.75,
-		"punish": 0.55,
-		"mistake": 0.12,
-		"habit": 0.35,
-		"aggression": 0.63,
-	},
-	{
-		"name": "专家",
-		"reaction": 9,
-		"decision_min": 5,
-		"decision_max": 7,
-		"defense": 0.75,
-		"combo": 0.90,
-		"punish": 0.75,
-		"mistake": 0.06,
-		"habit": 0.60,
-		"aggression": 0.72,
-	},
-	{
-		"name": "大师",
-		"reaction": 6,
-		"decision_min": 5,
-		"decision_max": 7,
-		"defense": 0.90,
-		"combo": 0.98,
-		"punish": 0.90,
-		"mistake": 0.02,
-		"habit": 0.85,
-		"aggression": 0.80,
-	},
-	{
-		"name": "地狱",
-		"reaction": 4,
-		"decision_min": 3,
-		"decision_max": 4,
-		"defense": 0.96,
-		"combo": 1.0,
-		"punish": 0.98,
-		"mistake": 0.0,
-		"habit": 1.0,
-		"aggression": 0.90,
-	},
-]
+const Roster = preload("res://scripts/characters/roster.gd")
+const Profiles = preload("res://scripts/combat/ai/profiles.gd")
+const Habits = preload("res://scripts/combat/ai/opponent_habits.gd")
+const PROFILE := Profiles.PROFILE
 
 var seat := 1
 var difficulty := 1
@@ -90,18 +20,7 @@ var _last_axis := 0
 var _intent_until := 0
 var _chain_key := ""
 var _chain_allowed := false
-var _observed_frames := 0
-var _observed_attacks := 0
-var _observed_guards := 0
-var _observed_gap := 320.0
-var _common_move_counts: Dictionary = {}
-var _last_learned_attack_tick := -1
-var _habit_by_bucket: Dictionary = {}
-var _last_observed_x := 0
-var _last_observed_gap := 0
-var _last_observed_state := -1
-var _last_observed_move := -1
-var _last_observed_y := 0
+var habits := Habits.new()
 var last_trace: Dictionary = {}
 var decision_counts: Dictionary = {}
 var trace_counts: Dictionary = {}
@@ -125,10 +44,12 @@ func _init(p_seat := 1, p_difficulty := 1, seed_value := 1) -> void:
 	difficulty = clampi(p_difficulty, 0, PROFILE.size() - 1)
 	rng.seed = maxi(1, seed_value)
 	_params = AIParams.defaults().duplicate(true)
+	habits.params = _params
 
 
 func configure_params(overrides: Dictionary, generic_profile := false) -> void:
 	_params = AIParams.merge(overrides)
+	habits.params = _params
 	_params_injected = true
 	_generic_profile_active = generic_profile
 	_active_profile_cache = {}
@@ -136,6 +57,7 @@ func configure_params(overrides: Dictionary, generic_profile := false) -> void:
 
 func clear_params() -> void:
 	_params = AIParams.defaults().duplicate(true)
+	habits.params = _params
 	_params_injected = false
 	_generic_profile_active = false
 	_is_xuanling_active = false
@@ -201,18 +123,7 @@ func reset(seed_value := 1) -> void:
 	_intent_until = 0
 	_chain_key = ""
 	_chain_allowed = false
-	_observed_frames = 0
-	_observed_attacks = 0
-	_observed_guards = 0
-	_observed_gap = _pf("habit.observed_gap_init")
-	_common_move_counts.clear()
-	_last_learned_attack_tick = -1
-	_habit_by_bucket.clear()
-	_last_observed_x = 0
-	_last_observed_gap = 0
-	_last_observed_state = -1
-	_last_observed_move = -1
-	_last_observed_y = 0
+	habits.reset()
 	last_trace.clear()
 	decision_counts.clear()
 	trace_counts.clear()
@@ -472,21 +383,8 @@ func _opponent_role_id(snapshot: Dictionary) -> String:
 	var opponent: Dictionary = snapshot["opponent"]
 	if bool(opponent.get("spirit", false)):
 		return "xuanling"
-	match int(opponent.get("kind", -1)):
-		0:
-			return "zj"
-		1:
-			return "boxer"
-		2:
-			return "naruto"
-		3:
-			return "yanqiu"
-		4:
-			return "xuanyi"
-		5:
-			return "qingya"
-		_:
-			return "default"
+	var id := Roster.character_id(int(opponent.get("kind", -1)), false)
+	return "default" if id == "unknown" else id
 
 
 func _opponent_attack_type(snapshot: Dictionary) -> String:
@@ -599,121 +497,7 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 
 
 func _learn(snapshot: Dictionary) -> void:
-	var opponent: Dictionary = snapshot["opponent"]
-	_observed_frames += 1
-	_observed_gap = lerpf(
-		_observed_gap,
-		absf(float(snapshot["gap"])),
-		_pf("habit.observed_gap_ema")
-	)
-	if int(opponent["state"]) in [Fighter.State.GUARD, Fighter.State.BLOCK]:
-		_observed_guards += 1
-	if int(opponent["state"]) == Fighter.State.ATTACK \
-			and int(opponent["age"]) == 1 \
-			and int(snapshot["tick"]) != _last_learned_attack_tick:
-		_observed_attacks += 1
-		_last_learned_attack_tick = int(snapshot["tick"])
-		var move := int(opponent["move"])
-		_common_move_counts[move] = int(_common_move_counts.get(move, 0)) + 1
-	_record_observed_habit(snapshot)
-
-
-func _record_observed_habit(snapshot: Dictionary) -> void:
-	var opponent: Dictionary = snapshot["opponent"]
-	var state := int(opponent["state"])
-	var move := int(opponent["move"])
-	var y := int(opponent["y"])
-	var x := int(opponent["x"])
-	var gap := int(snapshot["gap"])
-	var event: StringName = &""
-	if state == Fighter.State.ATTACK and int(opponent["age"]) == 1:
-		if move == 5:
-			event = &"ultimate"
-		elif move == 4:
-			event = &"skill"
-		elif move == 8:
-			event = &"ranged"
-		else:
-			event = &"attack"
-	elif state in [Fighter.State.GUARD, Fighter.State.BLOCK] \
-			and _last_observed_state not in [Fighter.State.GUARD, Fighter.State.BLOCK]:
-		event = &"guard"
-	elif state == Fighter.State.DASH and _last_observed_state != Fighter.State.DASH:
-		event = &"dash"
-	elif y < 0 and _last_observed_y >= 0:
-		event = &"jump"
-	elif state == Fighter.State.FREE and absi(x - _last_observed_x) >= _pi("habit.approach_retreat_min_dx") \
-			and _observed_frames % maxi(1, _pi("habit.approach_retreat_sample_interval")) == 0:
-		var toward := signi(_last_observed_gap)
-		if signi(x - _last_observed_x) == toward:
-			event = &"approach"
-		elif toward != 0:
-			event = &"retreat"
-	if event != &"":
-		_record_habit_event(snapshot, event)
-	_last_observed_x = x
-	_last_observed_gap = gap
-	_last_observed_state = state
-	_last_observed_move = move
-	_last_observed_y = y
-
-
-func _record_habit_event(snapshot: Dictionary, event: StringName) -> void:
-	var opponent: Dictionary = snapshot["opponent"]
-	var bucket := _distance_bucket(absf(float(snapshot["gap"])))
-	var key := "%d:%d:%d" % [int(opponent["kind"]), int(bool(opponent["spirit"])), bucket]
-	if not _habit_by_bucket.has(key):
-		_habit_by_bucket[key] = {}
-	var counts: Dictionary = _habit_by_bucket[key]
-	counts[event] = int(counts.get(event, 0)) + 1
-
-
-func _distance_bucket(gap: float) -> int:
-	if gap <= _pf("habit.distance_bucket_0"):
-		return 0
-	if gap <= _pf("habit.distance_bucket_1"):
-		return 1
-	if gap <= _pf("habit.distance_bucket_2"):
-		return 2
-	if gap <= _pf("habit.distance_bucket_3"):
-		return 3
-	return 4
-
-
-func _opponent_probabilities(snapshot: Dictionary) -> Dictionary:
-	var opponent: Dictionary = snapshot["opponent"]
-	var bucket := _distance_bucket(absf(float(snapshot["gap"])))
-	var key := "%d:%d:%d" % [int(opponent["kind"]), int(bool(opponent["spirit"])), bucket]
-	var counts: Dictionary = _habit_by_bucket.get(key, {})
-	var priors := {
-		&"attack": _pf("habit.prior_attack"),
-		&"skill": _pf("habit.prior_skill"),
-		&"ultimate": _pf("habit.prior_ultimate"),
-		&"ranged": _pf("habit.prior_ranged"),
-		&"guard": _pf("habit.prior_guard"),
-		&"jump": _pf("habit.prior_jump"),
-		&"dash": _pf("habit.prior_dash"),
-		&"approach": _pf("habit.prior_approach"),
-		&"retreat": _pf("habit.prior_retreat"),
-	}
-	var total := 0.0
-	var observed := 0
-	for action: StringName in priors:
-		var count := int(counts.get(action, 0))
-		observed += count
-		total += float(count) + float(priors[action])
-	var probabilities: Dictionary = {}
-	var top_action: StringName = &"attack"
-	var top_probability := 0.0
-	for action: StringName in priors:
-		var value := (float(counts.get(action, 0)) + float(priors[action])) / maxf(total, 0.001)
-		probabilities[action] = value
-		if value > top_probability:
-			top_probability = value
-			top_action = action
-	probabilities[&"confidence"] = clampf(float(observed) / maxf(1.0, _pf("habit.confidence_denom")), 0.0, 1.0)
-	probabilities[&"top"] = top_action
-	return probabilities
+	habits.learn(snapshot)
 
 
 func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
@@ -745,7 +529,7 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 		+ _pf("map.spacing_offset_max") + _pf("map.%d.spacing_max_offset" % map_id)
 	if ideal_max <= ideal_min:
 		ideal_max = ideal_min + 1.0
-	var prediction := _opponent_probabilities(snapshot) if master_mode else {}
+	var prediction := habits.opponent_probabilities(snapshot) if master_mode else {}
 	if master_mode:
 		var tactical := _master_tactical_action(snapshot, now_tick, gap, threat)
 		if tactical != &"":
@@ -895,7 +679,7 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 
 	if threat > 0.0:
 		var defense_chance := clampf(
-			float(profile_data["defense"]) * (_pf("utility.defense_habit_base") + _habit_bonus())
+			float(profile_data["defense"]) * (_pf("utility.defense_habit_base") + habits.bonus(float(profile()["habit"])))
 				* _reaction_scale(reaction_type, "guard_prob_scale") * defense_scale,
 			0.0,
 			_pf("utility.defense_chance_cap")
@@ -937,7 +721,7 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 
 	scores[&"wait"] = _pf("utility.wait_base")
 	if master_mode:
-		_apply_habit_scores(scores, prediction, role)
+		habits.apply_habit_scores(scores, prediction, role)
 	if scores.is_empty():
 		return &"approach"
 
@@ -968,91 +752,7 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 
 
 func _role_strategy(me: Dictionary) -> Dictionary:
-	if bool(me["spirit"]):
-		return {
-			"id": "xuanling",
-			"ideal_min": _pf("role.ideal_min"),
-			"ideal_max": _pf("role.ideal_max"),
-			"approach_bias": _pf("role.approach_bias"),
-			"retreat_bias": _pf("role.retreat_bias"),
-			"dash_bias": _pf("role.dash_bias"),
-			"attack_bias": _pf("role.attack_bias"),
-			"skill_bias": _pf("role.skill_bias"),
-			"ranged_bias": _pf("role.ranged_bias"),
-		}
-	match int(me["kind"]):
-		1:
-			return {
-				"id": "boxer",
-				"ideal_min": 28.0,
-				"ideal_max": 82.0,
-				"approach_bias": 0.09,
-				"retreat_bias": -0.03,
-				"dash_bias": 0.07,
-				"attack_bias": 0.16,
-				"skill_bias": 0.03,
-				"ranged_bias": 0.0,
-			}
-		2:
-			return {
-				"id": "naruto",
-				"ideal_min": 105.0,
-				"ideal_max": 350.0,
-				"approach_bias": -0.02,
-				"retreat_bias": 0.04,
-				"dash_bias": 0.02,
-				"attack_bias": 0.02,
-				"skill_bias": 0.04,
-				"ranged_bias": 0.14,
-			}
-		3:
-			return {
-				"id": "yanqiu",
-				"ideal_min": 55.0,
-				"ideal_max": 150.0,
-				"approach_bias": 0.03,
-				"retreat_bias": 0.05,
-				"dash_bias": 0.04,
-				"attack_bias": 0.03,
-				"skill_bias": 0.07,
-				"ranged_bias": 0.11,
-			}
-		4:
-			return {
-				"id": "xuanyi",
-				"ideal_min": 76.0,
-				"ideal_max": 182.0,
-				"approach_bias": 0.03,
-				"retreat_bias": 0.05,
-				"dash_bias": 0.05,
-				"attack_bias": 0.04,
-				"skill_bias": 0.10,
-				"ranged_bias": 0.11,
-			}
-		5:
-			return {
-				"id": "qingya",
-				"ideal_min": 42.0,
-				"ideal_max": 126.0,
-				"approach_bias": 0.05,
-				"retreat_bias": 0.03,
-				"dash_bias": 0.06,
-				"attack_bias": 0.08,
-				"skill_bias": 0.08,
-				"ranged_bias": 0.10,
-			}
-		_:
-			return {
-				"id": "zj",
-				"ideal_min": 45.0,
-				"ideal_max": 118.0,
-				"approach_bias": 0.0,
-				"retreat_bias": 0.0,
-				"dash_bias": 0.0,
-				"attack_bias": 0.0,
-				"skill_bias": 0.0,
-				"ranged_bias": 0.0,
-			}
+	return Profiles.role_strategy(me, _params)
 
 
 func _master_tactical_action(
@@ -1140,7 +840,7 @@ func _master_tactical_action(
 	if threat >= _pf("master.threat_threshold") and gap < _pf("master.anticipate_gap"):
 		if role_id == "boxer":
 			return &""
-		var prediction := _opponent_probabilities(snapshot)
+		var prediction := habits.opponent_probabilities(snapshot)
 		if float(prediction.get(&"attack", 0.0)) > _pf("master.prediction_attack_min"):
 			if _roll_once(
 				"master_anticipate:%d" % (now_tick / 6),
@@ -1255,48 +955,7 @@ func _project_age(snapshot: Dictionary, now_tick: int) -> int:
 
 
 func _now_distance_bucket(snapshot: Dictionary) -> int:
-	return _distance_bucket(absf(float(snapshot["gap"])))
-
-
-func _apply_habit_scores(
-	scores: Dictionary,
-	prediction: Dictionary,
-	role: Dictionary
-) -> void:
-	if prediction.is_empty():
-		return
-	var confidence := float(prediction.get(&"confidence", 0.0))
-	if confidence <= 0.0:
-		return
-	var attack_habit := float(prediction.get(&"attack", 0.0))
-	var guard_habit := float(prediction.get(&"guard", 0.0))
-	var retreat_habit := float(prediction.get(&"retreat", 0.0))
-	var ranged_habit := float(prediction.get(&"ranged", 0.0))
-	var jump_habit := float(prediction.get(&"jump", 0.0))
-	scores[&"approach"] = float(scores.get(&"approach", 0.0)) \
-		+ (retreat_habit - attack_habit * _pf("habit.habit_approach_attack_weight")) \
-		* confidence * _pf("habit.habit_approach_retreat_weight")
-	scores[&"guard"] = float(scores.get(&"guard", 0.0)) \
-		+ attack_habit * confidence * _pf("habit.habit_guard_attack_weight")
-	scores[&"attack"] = float(scores.get(&"attack", 0.0)) \
-		+ (retreat_habit + jump_habit - guard_habit) * confidence \
-		* _pf("habit.habit_attack_retreat_weight")
-	scores[&"ranged"] = float(scores.get(&"ranged", 0.0)) \
-		+ attack_habit * confidence * _pf("habit.habit_ranged_attack_weight")
-	if String(role["id"]) == "boxer":
-		scores[&"attack"] = float(scores.get(&"attack", 0.0)) \
-			+ _pf("habit.habit_boxer_attack_bonus") * confidence
-		scores[&"guard"] = maxf(
-			0.0,
-			float(scores.get(&"guard", 0.0)) \
-				- _pf("habit.habit_boxer_guard_penalty") * confidence
-		)
-	if ranged_habit > _pf("habit.habit_ranged_jump_threshold"):
-		scores[&"jump"] = maxf(
-			float(scores.get(&"jump", 0.0)),
-			_pf("habit.habit_ranged_jump_base") \
-				+ ranged_habit * confidence * _pf("habit.habit_ranged_jump_weight")
-		)
+	return habits.distance_bucket(absf(float(snapshot["gap"])))
 
 
 func _threat_strength(snapshot: Dictionary, now_tick := -1) -> float:
@@ -1484,20 +1143,6 @@ func _roll_once(key: String, chance: float) -> bool:
 		return _chain_allowed
 	# Reuse the combo cache only for combo keys. Other decisions remain independent.
 	return rng.randf() < chance
-
-
-func _habit_bonus() -> float:
-	if _observed_frames <= 0:
-		return 0.0
-	var attack_rate := float(_observed_attacks) * _pf("habit.attack_rate_scale") / float(_observed_frames)
-	var guard_rate := float(_observed_guards) / float(_observed_frames)
-	var pattern := clampf(
-		attack_rate * _pf("habit.pattern_attack_weight") \
-			+ guard_rate * _pf("habit.pattern_guard_weight"),
-		0.0,
-		_pf("habit.pattern_cap")
-	)
-	return float(profile()["habit"]) * pattern
 
 
 func _is_guard(snapshot: Dictionary) -> bool:

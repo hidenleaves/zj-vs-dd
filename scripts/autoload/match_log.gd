@@ -13,15 +13,8 @@ const MODE_LABELS := {
 	"adventure": "冒险模式",
 	"tutorial": "新手教程",
 }
-const CHARACTER_NAMES := {
-	"zj": "ZJ",
-	"xuanling": "玄铃",
-	"boxer": "拳术师",
-	"naruto": "鸣人",
-	"yanqiu": "砚秋",
-	"xuanyi": "玄一",
-	"qingya": "青崖剑使",
-}
+const Roster = preload("res://scripts/characters/roster.gd")
+const CHARACTER_NAMES := Roster.CHARACTER_NAMES
 
 var history_path := DEFAULT_PATH
 var frame_directory := DEFAULT_FRAME_DIR

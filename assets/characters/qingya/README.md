@@ -12,7 +12,7 @@
 
 ## 动作与身高
 
-运行时由 `scripts/presentation/character_atlas_motion.gd` 采样 `idle / run / dash / guard / jump / attack_1-3 / cast / ranged / hurt / down / rise / ko / ultimate_pose / ultimate_fx`。`ultimate_pose` 用于大招蓄势，`ultimate_fx` 现在只保存人物爆发动作。修复版“投剑”行后三格实际是飞行剑气而非人物姿势，因此角色 `ranged` 只取前三张人物帧，飞行特效由独立特效表提供。
+运行时由 `scripts/characters/shared/character_atlas_motion.gd` 采样 `idle / run / dash / guard / jump / attack_1-3 / cast / ranged / hurt / down / rise / ko / ultimate_pose / ultimate_fx`。`ultimate_pose` 用于大招蓄势，`ultimate_fx` 现在只保存人物爆发动作。修复版“投剑”行后三格实际是飞行剑气而非人物姿势，因此角色 `ranged` 只取前三张人物帧，飞行特效由独立特效表提供。
 
 特效由 `scripts/presentation/combat_fx.gd` 从 `combat_green_fx_atlas` 采样，不再使用原来的程序化弧线、残影或旧版奥义特效。可用序列为 `sword_arc / sword_afterimage / step_impact / ranged_sword_qi / ground_sword_wave / sword_clone / cast_mark / sword_rain / formation_burst`：分别用于普攻剑气、残影与突进、踏步冲击、远程剑气、技能地面剑波、剑影分身、剑阵标记、剑雨和大招剑阵爆发。
 

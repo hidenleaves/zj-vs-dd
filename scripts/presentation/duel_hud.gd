@@ -1,11 +1,11 @@
 extends Control
 
-const InkMotion = preload("res://scripts/presentation/yanqiu.gd")
+const InkMotion = preload("res://scripts/characters/yanqiu/motion.gd")
 static func ink_icon(c:CanvasItem,i:int,r:Rect2):
 	var tex: AtlasTexture = InkMotion.INK.get_frame_texture("idle" if i==0 else "idle_left",0)
 	c.draw_texture_rect_region(tex.atlas,r,Rect2(37 if i==0 else 35,7,24,23))
 
-const NAR=preload("res://scripts/presentation/naruto.gd").ART
+const NAR=preload("res://scripts/characters/naruto/motion.gd").ART
 static func nar_icon(c:CanvasItem,i:int,r:Rect2):
 	c.draw_texture_rect_region(NAR[i],r,Rect2(26,6,28,27))
 const BOX=preload("res://assets/characters/boxer/Boxer_native.tres")
@@ -13,6 +13,7 @@ static func boxer_icon(c:CanvasItem,i:int,r:Rect2):
 	c.draw_texture_rect_region(BOX.get_frame_texture("idle" if i==0 else "idle_left",0),r,Rect2(29,6,22,23))
 const XUANYI_AVATAR=preload("res://assets/characters/xuanyi/avatar.png")
 const QINGYA_AVATAR=preload("res://assets/characters/qingya/avatar.png")
+const XUANLING_PORTRAIT=preload("res://assets/ui/headshots/xuanling.png")
 const XUANYI_PORTRAIT=preload("res://assets/characters/xuanyi/portrait.png")
 const QINGYA_PORTRAIT=preload("res://assets/characters/qingya/portrait.png")
 static func xuanyi_icon(c:CanvasItem,i:int,r:Rect2):
@@ -172,10 +173,21 @@ func _portrait(i:int):
 	if t<=0: return
 	var p=duel.players[i]
 	var cell:int = -1
-	if p.kind < 4:
-		cell = 2 if p.spirit else [3,1,-1,0][p.kind]
-	if cell<0 and p.kind not in [4,5]: return
+	if p.kind < 4 and not p.spirit:
+		cell = [3,1,-1,0][p.kind]
+	if cell<0 and not p.spirit and p.kind not in [4,5]: return
 	var dual:bool = portrait_ticks[1-i]>0
+	if p.spirit:
+		# The selection portrait is widescreen. Keep the fox beside the face.
+		var width := 174.0 if dual else 264.0
+		var height := width * XUANLING_PORTRAIT.get_height() / float(XUANLING_PORTRAIT.get_width())
+		var drift := 0.0 if reduced else 26.0 * smoothstep(24,36,t)
+		var origin := Vector2(640.0+width*0.075+drift-(145.0 if dual and i==0 else 0.0),304)
+		var blend := smoothstep(0,7,37-t)*smoothstep(0,7,t)
+		blend *= 1.0-0.62*smoothstep(origin.x-width*0.80,origin.x-width*0.49,rightmost_x)
+		var transform := Transform2D(0.0,Vector2(-width,height)/176.0,0.0,origin)
+		draw_mesh(_soft_portrait(p.kind),XUANLING_PORTRAIT,transform,Color(1,1,1,blend))
+		return
 	var size:=112.0 if dual else 160.0
 	var opacity:=minf(1.0,t/7.0)
 	# Leave fighters near the right wall visible through the cut-in.

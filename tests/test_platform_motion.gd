@@ -1,10 +1,10 @@
 extends SceneTree
 
 const Fighter = preload("res://scripts/combat/fighter.gd")
-const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
-const BoxerMotion = preload("res://scripts/presentation/boxer_motion.gd")
-const NarutoMotion = preload("res://scripts/presentation/naruto.gd")
-const YanqiuMotion = preload("res://scripts/presentation/yanqiu.gd")
+const XuanlingMotion = preload("res://scripts/characters/xuanling/motion.gd")
+const BoxerMotion = preload("res://scripts/characters/boxer/motion.gd")
+const NarutoMotion = preload("res://scripts/characters/naruto/motion.gd")
+const YanqiuMotion = preload("res://scripts/characters/yanqiu/motion.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
 
 var checks := 0

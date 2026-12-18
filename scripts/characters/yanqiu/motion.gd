@@ -1,4 +1,4 @@
-extends "res://scripts/presentation/xuanling_motion.gd"
+extends "res://scripts/characters/xuanling/motion.gd"
 
 const INK: SpriteFrames = preload("res://assets/characters/yanqiu/Yanqiu.tres")
 const ATTACKS = {1:"attack_1",2:"attack_2",3:"attack_3",4:"cast",6:"air_kick",8:"ranged"}

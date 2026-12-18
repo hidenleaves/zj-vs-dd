@@ -128,11 +128,11 @@ func run() -> void:
 	var boxer_snapshot := _snapshot_for(4, 1)
 	var naruto_snapshot := _snapshot_for(4, 3)
 	for event in 18:
-		habit_ai._record_habit_event(boxer_snapshot, &"guard")
+		habit_ai.habits.record_habit_event(boxer_snapshot, &"guard")
 	for event in 18:
-		habit_ai._record_habit_event(naruto_snapshot, &"attack")
-	var boxer_prediction := habit_ai._opponent_probabilities(boxer_snapshot)
-	var naruto_prediction := habit_ai._opponent_probabilities(naruto_snapshot)
+		habit_ai.habits.record_habit_event(naruto_snapshot, &"attack")
+	var boxer_prediction := habit_ai.habits.opponent_probabilities(boxer_snapshot)
+	var naruto_prediction := habit_ai.habits.opponent_probabilities(naruto_snapshot)
 	check(StringName(boxer_prediction[&"top"]) == &"guard", "habit model distinguishes boxer guard pattern")
 	check(StringName(naruto_prediction[&"top"]) == &"attack", "habit model distinguishes Naruto attack pattern")
 

@@ -3,7 +3,7 @@ extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
 const Moves = preload("res://scripts/combat/moves.gd")
-const CharacterMotion = preload("res://scripts/presentation/character_atlas_motion.gd")
+const CharacterMotion = preload("res://scripts/characters/shared/character_atlas_motion.gd")
 const AI = preload("res://scripts/combat/ai_controller.gd")
 const HitBank = preload("res://scripts/presentation/hit_audio.gd")
 const State = Duel.Fighter.State

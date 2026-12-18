@@ -1,6 +1,6 @@
 extends SceneTree
 const Fighter = preload("res://scripts/combat/fighter.gd")
-const Motion = preload("res://scripts/presentation/naruto.gd")
+const Motion = preload("res://scripts/characters/naruto/motion.gd")
 
 func _initialize():
 	for id in [1,2]:

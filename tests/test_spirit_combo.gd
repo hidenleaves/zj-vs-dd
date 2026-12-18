@@ -1,4 +1,6 @@
 extends SceneTree
+
+const Teardown = preload("res://tests/support/arena_teardown.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
 var failures := 0
 var arena
@@ -172,8 +174,5 @@ func run():
 	arena._open_menu("controls")
 	await shot("keys")
 	print("SPIRIT_COMBO failures=",failures)
-	arena.stop_audio()
-	arena.queue_free()
-	arena = null
-	await create_timer(0.15).timeout
+	await Teardown.release(arena, arena)
 	quit(1 if failures else 0)

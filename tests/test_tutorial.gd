@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Teardown = preload("res://tests/support/arena_teardown.gd")
+
 var tutorial
 var checks := 0
 var failures := 0
@@ -181,8 +183,7 @@ func run() -> void:
 	check(tutorial.phase == "practice" and tutorial.practice_runs == 2, "practice can restart")
 	check(arena.players[0].health == 100 and arena.players[1].health == 100 and arena.duel.result == "", "practice restart resets health and result")
 
-	tutorial.queue_free()
-	await process_frame
+	await Teardown.release(tutorial, tutorial.arena)
 	check(prefs.solo == original.solo, "leaving tutorial restores solo preference")
 	check(prefs.roster == original.roster and prefs.xuanling == original.xuanling, "leaving tutorial restores character selection")
 	check(prefs.map_id == original.map_id, "leaving tutorial restores selected map")
@@ -191,14 +192,13 @@ func run() -> void:
 	await scene_changed
 	await process_frame
 	var menu = current_scene
-	check(String(menu._carousel.modes[3]["id"]) == "tutorial", "main menu exposes tutorial entry")
-	menu._carousel.select_index(3)
-	menu._carousel.activate_selected()
+	var tutorial_button := menu.get_node("TutorialButton") as Button
+	check(tutorial_button != null, "main menu exposes tutorial entry")
+	tutorial_button.pressed.emit()
 	await scene_changed
 	await process_frame
 	check(current_scene.scene_file_path == "res://scenes/tutorial.tscn", "menu action opens the tutorial scene")
-	current_scene.queue_free()
-	await process_frame
+	await Teardown.release(current_scene, current_scene.arena)
 
 	print("TUTORIAL checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

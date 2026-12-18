@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
-const NarutoMotion = preload("res://scripts/presentation/naruto.gd")
+const NarutoMotion = preload("res://scripts/characters/naruto/motion.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
 const Controls = preload("res://scripts/combat/controls.gd")
 

@@ -1,4 +1,4 @@
-extends "res://scripts/presentation/xuanling_motion.gd"
+extends "res://scripts/characters/xuanling/motion.gd"
 const BOX=preload("res://assets/characters/boxer/Boxer_native.tres")
 const INDEX=[&"idle",&"attack_1",&"attack_2",&"attack_3",&"cast",&"ultimate",&"air_kick",&"ultimate",&"idle",&"attack_3"]
 

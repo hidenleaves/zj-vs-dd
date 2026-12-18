@@ -1,7 +1,9 @@
 extends SceneTree
+
+const Teardown = preload("res://tests/support/arena_teardown.gd")
 ## Integration and invariance tests. Run after import with --fixed-fps 60.
 const Duel = preload("res://scripts/combat/duel.gd")
-const Motion = preload("res://scripts/presentation/xuanling_motion.gd")
+const Motion = preload("res://scripts/characters/xuanling/motion.gd")
 const State = Duel.Fighter.State
 
 var checks := 0
@@ -198,8 +200,5 @@ func _run() -> void:
 	_all_poses()
 	_exercise_match()
 	print("XUANLING_MATCH checks=",checks," paired_steps=",ticks_compared," failures=",failures)
-	arena.stop_audio()
-	arena.queue_free()
-	arena = null
-	await create_timer(0.15).timeout
+	await Teardown.release(arena, arena)
 	quit(1 if failures else 0)

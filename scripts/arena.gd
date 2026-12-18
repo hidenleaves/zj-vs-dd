@@ -1,15 +1,13 @@
 extends Node2D
 
+const XuanlingMotion = preload("res://scripts/characters/xuanling/motion.gd")
+const ArenaRenderer = preload("res://scripts/presentation/arena_renderer.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
 const Controls = preload("res://scripts/combat/controls.gd")
-const FX = preload("res://scripts/presentation/combat_fx.gd")
-const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
 const Stage = preload("res://scripts/presentation/skyline.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
-const SkySword = preload("res://scripts/presentation/qingya_sky_sword.gd")
-const XuanlingMotion = preload("res://scripts/presentation/xuanling_motion.gd")
 const AIController = preload("res://scripts/combat/ai_controller.gd")
 const BoxerGoal6AI = preload("res://scripts/combat/boxer_six_frame_guard_ai.gd")
 const AIParams = preload("res://scripts/combat/ai_params.gd")
@@ -33,8 +31,7 @@ const ADVENTURE_BGM := [
 ]
 const State = Duel.Fighter.State
 const COLORS = HUD.COLORS
-const BOT = HUD.BOT
-const FIGHTER_STATE_NAMES := ["FREE", "DASH", "GUARD", "ATTACK", "STUN", "BLOCK", "KO", "DOWN", "RISE"]
+const MatchCapture = preload("res://scripts/recording/match_capture.gd")
 var duel := Duel.new()
 var players := duel.players
 var debug_boxes := false
@@ -65,13 +62,9 @@ var adventure_battle := false
 var adventure_resolved := false
 var adventure_won := false
 var record_mode_override := ""
-var match_capture_active := false
-var match_recorded := false
-var match_capture_started_unix := 0
-var match_capture_start_health := [100, 100]
-var match_capture_stats: Array = []
-var match_frame_recorder = null
-var match_raw_input_events: Array = []
+var capture := MatchCapture.new()
+var match_capture_active: bool:
+	get: return capture.match_capture_active
 
 var _night_layer: ColorRect
 var _night_material: ShaderMaterial
@@ -188,8 +181,7 @@ func _advance_match(inputs: Array) -> void:
 	var cpu_hp_before := int(players[1].health)
 	duel.advance(inputs)
 	if match_capture_active and before != duel.tick:
-		_capture_match_tick(health_before)
-		_write_match_frame(inputs, health_before)
+		capture.record_tick(inputs, health_before)
 	if before != duel.tick and duel.matrix_audit and duel.matrix_pre.size() == 2 \
 			and combat_ai != null and combat_ai.has_method("record"):
 		combat_ai.record(duel, cpu_hp_before)
@@ -216,8 +208,8 @@ func _advance_match(inputs: Array) -> void:
 			AdventureRun.resolve_battle(adventure_won, players[0].health)
 			hud.adventure_result = true
 			hud.adventure_won = adventure_won
-		if match_capture_active and not match_recorded:
-			_record_completed_match()
+		if match_capture_active and not capture.match_recorded:
+			capture.finish()
 	_update_camera()
 	hud.rightmost_x=maxf(players[0].x,players[1].x)*camera_zoom+position.x
 	if advanced:
@@ -261,42 +253,9 @@ func _update_debug_hit_boxes() -> void:
 			debug_history_ttl[i] = maxi(0, debug_history_ttl[i] - 1)
 
 
-func _draw_dashed_rect(
-	rect: Rect2,
-	color: Color,
-	dash: float = 5.0,
-	gap: float = 4.0,
-	width: float = 1.0
-) -> void:
-	if not rect.has_area():
-		return
-	var corners := [
-		rect.position,
-		Vector2(rect.end.x, rect.position.y),
-		rect.end,
-		Vector2(rect.position.x, rect.end.y),
-		rect.position,
-	]
-	for edge in 4:
-		var start: Vector2 = corners[edge]
-		var finish: Vector2 = corners[edge + 1]
-		var length := start.distance_to(finish)
-		if length <= 0.0:
-			continue
-		var offset := 0.0
-		while offset < length:
-			var end_offset := minf(length, offset + dash)
-			draw_line(
-				start.lerp(finish, offset / length),
-				start.lerp(finish, end_offset / length),
-				color,
-				width
-			)
-			offset += dash + gap
-
 func _input(event: InputEvent) -> void:
-	if match_capture_active and not match_recorded:
-		_capture_raw_input(event)
+	if match_capture_active and not capture.match_recorded:
+		capture.raw_input(event)
 	if NetRoom.phase>=NetRoom.LOADING:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.keycode:
@@ -417,221 +376,8 @@ func _restart() -> void:
 	_start_round()
 
 func _draw() -> void:
-	var tick := duel.tick
-	var font := ThemeDB.fallback_font
-	# Ground sigils sit behind both fighters, including during the chase.
-	if not debug_suppress_combat_fx:
-		for caster in players:
-			if caster.spirit and caster.state==State.ATTACK and caster.move==5:
-				FX.summon_fire(self,caster,hud.reduced or not GameInput.flash)
-			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,7]:
-				FX.rune(self,caster.summon_x,caster.age+(caster.summon_age if caster.move==7 else 0),hud.reduced)
-		for i in 2:
-			var caster: Duel.Fighter = players[i]
-			if caster.kind in [4,5] and caster.state==State.ATTACK and caster.move==5 and costumes[i]!=null:
-				FX.character_ultimate(self,caster,costumes[i].drawing_pose(caster),hud.reduced or not GameInput.flash)
-	for i in 2:
-		var p: Duel.Fighter = players[i]
-		var motion: Variant = costumes[i]
-		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
-		draw_set_transform(Vector2(screen_x,280+p.y),0,Vector2(1,0.18))
-		draw_circle(Vector2.ZERO,24,Color("17203999"))
-		if motion == null:
-			_draw_robot(i,p,tick)
-		else:
-			draw_set_transform(Vector2.ZERO)
-			var feet := Vector2(screen_x, XuanlingMotion.Y_GROUND + p.y)
-			var tint := Color.WHITE
-			if p.state == State.STUN and GameInput.flash and not hud.reduced and motion.time < 4:
-				tint = Color(1.22,0.76,0.76)
-			if motion.get("is_atlas_motion"):
-				if p.kind in [4, 5]:
-					motion = motion.drawing_pose(p)
-				if p.kind in [4,5] and p.state == State.DASH and not debug_suppress_combat_fx:
-					FX.character_dash(self,p,motion,hud.reduced or not GameInput.flash)
-				var character_scale := float(motion.pose_scale)
-				var draw_feet: Vector2 = feet + motion.visual_offset
-				var draw_angle: float = 0.0
-				var weapon_face := float(motion.facing_scale(int(motion.facing)))
-				if not debug_suppress_weapons:
-					EquippedWeapons.draw_behind(
-						self,
-						p,
-						motion,
-						draw_feet,
-						draw_angle,
-						weapon_face,
-						character_scale,
-						tint
-					)
-				draw_set_transform(
-					draw_feet,
-					draw_angle,
-					Vector2(weapon_face * character_scale, character_scale)
-				)
-				if p.kind == 5 and p.state == State.ATTACK and p.move == 8:
-					SkySword.draw_seal(self, motion, p.age, tint, not debug_suppress_combat_fx)
-				else:
-					draw_texture(motion.texture(),-motion.anchor,tint)
-				draw_set_transform(Vector2.ZERO)
-				if not debug_suppress_weapons:
-					EquippedWeapons.draw_front(
-						self,
-						p,
-						motion,
-						draw_feet,
-						draw_angle,
-						weapon_face,
-						character_scale,
-						tint
-					)
-				if p.kind in [4, 5] and p.state in [State.GUARD, State.BLOCK] and not debug_suppress_combat_fx:
-					FX.duelist_guard(self, p, motion, draw_feet, hud.reduced or not GameInput.flash)
-			elif p.kind==1 and p.state==State.ATTACK and p.move==9:
-				var angle:=p.face*TAU*minf(1,(p.age-1)/12.0)
-				draw_set_transform(feet-Vector2(0,30),angle)
-				draw_texture(motion.texture(),Vector2(-40,-28),tint)
-			else:
-				var pivot := Vector2(48,66) if p.kind==3 else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
-				draw_texture(motion.texture(),feet-pivot,tint)
-		draw_set_transform(Vector2.ZERO)
-		var center := Vector2(p.x,p.y+250)
-		var angle := 0.0 if p.face > 0 else PI
-		if p.state == State.DASH and not hud.reduced and p.kind not in [4,5]:
-			for k in 5:
-				var origin := center + Vector2(0,k*8-15)
-				draw_line(origin,origin-Vector2(p.direction*(35+8*(k%3)),0),Color(COLORS[i],0.55),2)
-		# Imported fighters already carry their own guard pose; keep the arc only for base ZJ.
-		if p.state in [State.GUARD,State.BLOCK] and p.kind==0 and not p.spirit:
-			for k in 3:
-				draw_arc(center,34-k*3,angle-1.3,angle+1.3,18,Color(COLORS[i],1.0-k*0.36),2)
-		var hit := p.strike()
-		if p.kind == 3:
-			FX.ink(self,p,debug_boxes)
-		elif p.kind == 2 and p.state == State.ATTACK and p.move in [4,5]:
-			if p.move == 5 and hit.has_area():
-				draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
-		elif p.state==State.ATTACK and not duel.result and not debug_suppress_combat_fx and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
-			FX.swing(self,p,COLORS[i],hud.reduced or not GameInput.flash,motion)
-		if debug_boxes:
-			draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
-			var hurt := p.hurt()
-			if hurt.has_area():
-				hurt.position.y += 280
-				draw_rect(hurt,Color.GREEN,false,1)
-			var live_hit: Rect2 = debug_current_hits[i]
-			if live_hit.has_area():
-				draw_rect(live_hit,Color.RED,false,2)
-			elif debug_history_ttl[i] > 0 and debug_history_hits[i].has_area():
-				_draw_dashed_rect(debug_history_hits[i],Color(0.78,0.80,0.84,0.95),5.0,4.0,1.5)
-			elif p.state == State.ATTACK and p.move > 0 and p.age < int(p.moves[p.move].start):
-				var configured: Rect2 = FX.attack_bounds(p)
-				if configured.has_area():
-					_draw_dashed_rect(configured,Color(0.56,0.58,0.62,0.38),3.0,3.0,1.0)
-	if not debug_suppress_weapons:
-		for i in 2:
-			var owner: Duel.Fighter = players[i]
-			if owner.fan.is_empty() or costumes[i] == null:
-				continue
-			var petals: bool = not debug_suppress_combat_fx and not hud.reduced
-			if owner.fan_visible_in_flight():
-				EquippedWeapons.draw_flying_fan(self, owner, costumes[i].drawing_pose(owner), petals)
-			elif petals and owner.fan.lost > owner.FAN_LOST_TICKS - 16:
-				var art = costumes[i].drawing_pose(owner)
-				FX.settle_fan_petals(self, art.fan_path, owner.fan, owner.FAN_LOST_TICKS - owner.fan.lost)
-	if not debug_suppress_combat_fx:
-		for i in 2:
-			var caster: Duel.Fighter = players[i]
-			if caster.kind == 5 and caster.state == State.ATTACK and caster.move == 8:
-				SkySword.draw(self, caster, hud.reduced or not GameInput.flash)
-			if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
-				FX.swing(self,caster,COLORS[i],hud.reduced or not GameInput.flash,costumes[i])
-			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
-				FX.spirit(self,caster,costumes[i],hud.reduced or not GameInput.flash)
-		for w in duel.wolves:
-			if not w.is_empty(): FX.wolf(self,w)
-		for spark in sparks:
-			FX.impact(self,spark.event,spark.age,hud.reduced or not GameInput.flash)
+	ArenaRenderer.draw(self)
 
-	# Player tags stay readable above flame, smoke and hit sparks.
-	for i in 2:
-		var p:Duel.Fighter=players[i]
-		var screen_x:=XuanlingMotion.pose_x(p) if p.spirit else p.x
-		var tag_y:int=196+p.y
-		if p.kind == 2 and p.state == State.ATTACK and p.move == 5:
-			tag_y -= roundi(22 * smoothstep(1,7,p.age) * (1 - smoothstep(11,17,p.age)))
-		if p.spirit and p.state==State.ATTACK and p.move==5:
-			tag_y-=roundi(21*smoothstep(1,15,p.age)*(1-smoothstep(88,103,p.age)))
-		var other=players[1-i]
-		if other.spirit and other.state==State.ATTACK and other.move==5 and absi(other.x-p.x)<260:
-			tag_y-=roundi(22*smoothstep(10,22,other.age)*(1-smoothstep(87,99,other.age)))
-		var offset:=roundi(11*(1-smoothstep(42,64,absi(other.x-p.x)))*(1-smoothstep(6,28,absi(other.y-p.y))))
-		screen_x=clampi(screen_x+offset*(-1 if p.x<other.x else 1),17,623)
-		draw_rect(Rect2(screen_x-16,tag_y,32,17),Color("172039"))
-		draw_string(font,Vector2(screen_x-8,tag_y+13),"P%d"%(i+1),0,-1,11,COLORS[i])
-		draw_rect(Rect2(screen_x-16,tag_y+17,32*(1-p.cooldown/float(p.DASH_COOLDOWN)),2),COLORS[i])
-	_draw_ultimate_cinematic(font)
-	if NetRoom.phase == NetRoom.OVER and duel.result == "":
-		draw_rect(Rect2(0,140,640,72),Color("0a0a20d8"))
-		draw_rect(Rect2(0,140,640,1),Color("ffda9199"))
-		draw_string(font,Vector2(0,168),NetRoom.note,HORIZONTAL_ALIGNMENT_CENTER,640,14,Color("ffda91"))
-		draw_string(font,Vector2(0,194),"ESC 返回大厅     R 申请再战",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("f5eee6"))
-
-func _draw_ultimate_cinematic(font: Font) -> void:
-	if cinematic.is_empty():
-		return
-	var index: int = int(cinematic.player)
-	var age: int = int(cinematic.age)
-	var total: int = maxi(1,int(cinematic.total))
-	var u := clampf(float(age)/total,0.0,1.0)
-	var fade := 1.0-smoothstep(0.72,1.0,u)
-	if players[index].kind in [4, 5]:
-		# These two portraits feather into the arena without the rectangular cut-in.
-		return
-	var hue: Color = COLORS[index]
-	draw_rect(Rect2(0,0,640,360),Color(0.02,0.025,0.07,0.16*fade))
-	var focus := Vector2(320,250)
-	var rays := 8 if hud.reduced else 16
-	for ray in rays:
-		var angle := TAU*ray/rays+age*0.025*(1 if ray%2 else -1)
-		var near := focus+Vector2.from_angle(angle)*(104+(ray%3)*9)
-		var far := focus+Vector2.from_angle(angle)*(230+(ray%5)*22)
-		draw_line(near,far,Color(hue,0.10*fade),1)
-	draw_circle(focus,88,Color(hue,0.05*fade))
-	draw_rect(Rect2(0,34,640,2),Color(hue,0.82*fade))
-	draw_rect(Rect2(0,322,640,2),Color(hue,0.82*fade))
-	var title := "奥义"
-	draw_string(font,Vector2(32,70),title,0,-1,20,Color(hue,0.86*fade))
-	draw_string(font,Vector2(0,344),"ULTIMATE",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("fff5df",0.62*fade))
-	if age<2 and GameInput.flash and not hud.reduced:
-		draw_rect(Rect2(0,0,640,360),Color(1,1,1,0.08))
-
-func _draw_robot(i: int,p: Duel.Fighter,tick: int) -> void:
-	var frame := Duel.Pixels.robot_frame(p,tick)
-	var tint: Color = Color(2,1,1) if p.state == State.STUN and GameInput.flash and not hud.reduced else COLORS[i]
-	var lean := Duel.Pixels.lean(p)
-	if p.state in [State.DOWN,State.KO,State.RISE]:
-		lean = -1.48 * (p.lock/10.0 if p.state == State.RISE else 1.0)
-	var base := Vector2(p.x,280+p.y)
-	var visual_face := int(p.visual_facing)
-	if lean < -0.4:
-		base += Vector2(28*visual_face,-16)*absf(lean)/1.48
-	draw_set_transform(base,lean*visual_face,Vector2(visual_face,1))
-	draw_texture_rect_region(BOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),tint)
-	if p.kind:
-		draw_rect(Rect2(-13,-53,25,8),Color("211b34"))
-		draw_rect(Rect2(-10,-51,20,3),COLORS[i])
-	if p.state == State.ATTACK:
-		var hand := Duel.Pixels.robot_hand(p)
-		var ext := hand.x
-		var h := hand.y
-		if p.move == 3 or p.move == 6:
-			draw_line(Vector2(0,-14),Vector2(ext+3,h+8),Color("242337"),11)
-			draw_rect(Rect2(ext-3,h+4,14,9),COLORS[i])
-		draw_line(Vector2(2,-30),Vector2(ext,h),Color("242337"),12)
-		draw_rect(Rect2(ext-6,h-6,13,12),COLORS[i])
-		if p.move == 5:
-			draw_arc(Vector2(12,-30),12+p.age%12,0,TAU,20,Color.GOLD,3)
 
 var hit_voices: Array[AudioStreamPlayer] = []
 var hit_sound: AudioStreamPlayer
@@ -723,7 +469,7 @@ func configure():
 				])
 	else:
 		combat_ai = null
-	_begin_match_capture()
+	capture.begin(duel, combat_ai, _recording_mode())
 
 
 func _user_arg_value(prefix: String) -> String:
@@ -731,250 +477,6 @@ func _user_arg_value(prefix: String) -> String:
 		if argument.begins_with(prefix):
 			return argument.substr(prefix.length())
 	return ""
-
-
-func _begin_match_capture() -> void:
-	if not MatchLog.recording_enabled:
-		match_capture_active = false
-		match_recorded = true
-		return
-	if match_frame_recorder != null:
-		match_frame_recorder.abort()
-		match_frame_recorder = null
-	match_raw_input_events.clear()
-	match_recorded = false
-	match_capture_active = true
-	match_capture_started_unix = int(Time.get_unix_time_from_system())
-	match_capture_start_health = [int(players[0].health), int(players[1].health)]
-	match_capture_stats = [
-		{"damage_dealt": 0, "hits": 0, "blocks": 0, "perfect_blocks": 0},
-		{"damage_dealt": 0, "hits": 0, "blocks": 0, "perfect_blocks": 0},
-	]
-	if combat_ai != null and "collect_telemetry" in combat_ai:
-		combat_ai.collect_telemetry = true
-	var mode := _recording_mode()
-	var header := {
-		"created_unix": match_capture_started_unix,
-		"physics_fps": Engine.physics_ticks_per_second,
-		"mode": mode,
-		"map_id": clampi(GameInput.map_id, 0, GameInput.MAP_NAMES.size() - 1),
-		"players": [
-			{
-				"side": 0,
-				"player_id": _recording_player_id(0, mode),
-				"character_id": _fighter_character_id(players[0]),
-				"kind": int(players[0].kind),
-				"spirit": bool(players[0].spirit),
-			},
-			{
-				"side": 1,
-				"player_id": _recording_player_id(1, mode),
-				"character_id": _fighter_character_id(players[1]),
-				"kind": int(players[1].kind),
-				"spirit": bool(players[1].spirit),
-			},
-		],
-	}
-	match_frame_recorder = MatchLog.create_frame_recorder(header)
-
-
-func _capture_raw_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		match_raw_input_events.append({
-			"device": "keyboard",
-			"physical": OS.get_keycode_string(key.physical_keycode),
-			"key": OS.get_keycode_string(key.keycode),
-			"pressed": key.pressed,
-			"echo": key.echo,
-		})
-	elif event is InputEventJoypadButton:
-		var button := event as InputEventJoypadButton
-		match_raw_input_events.append({
-			"device": "gamepad_button",
-			"button": int(button.button_index),
-			"pressed": button.pressed,
-			"pressure": snappedf(button.pressure, 0.01),
-		})
-	elif event is InputEventJoypadMotion:
-		var motion := event as InputEventJoypadMotion
-		match_raw_input_events.append({
-			"device": "gamepad_axis",
-			"axis": int(motion.axis),
-			"value": snappedf(motion.axis_value, 0.01),
-		})
-
-
-func _canonical_input(value: Variant) -> Dictionary:
-	var input: Dictionary = value as Dictionary if typeof(value) == TYPE_DICTIONARY else {}
-	return {
-		"axis": int(input.get("axis", 0)),
-		"jump": bool(input.get("jump", false)),
-		"burst": bool(input.get("burst", false)),
-		"attack": bool(input.get("attack", false)),
-		"guard": bool(input.get("guard", false)),
-		"skill": bool(input.get("skill", false)),
-		"ranged": bool(input.get("ranged", false)),
-		"ultimate": bool(input.get("ultimate", false)),
-	}
-
-
-func _fighter_frame_record(fighter: Duel.Fighter) -> Dictionary:
-	var state_index := clampi(int(fighter.state), 0, FIGHTER_STATE_NAMES.size() - 1)
-	return {
-		"x": int(fighter.x),
-		"y": int(fighter.y),
-		"vy": int(fighter.vy),
-		"grounded": bool(fighter.grounded),
-		"state": FIGHTER_STATE_NAMES[state_index],
-		"state_id": int(fighter.state),
-		"move": int(fighter.move),
-		"age": int(fighter.age),
-		"lock": int(fighter.lock),
-		"health": int(fighter.health),
-		"energy": int(fighter.energy),
-		"command": int(fighter.command),
-		"ttl": int(fighter.ttl),
-		"cooldown": int(fighter.cooldown),
-		"rush_cooldown": int(fighter.rush_cooldown),
-		"dash": int(fighter.dash),
-		"face": int(fighter.face),
-		"guard_window": int(fighter.guard_window),
-		"sword_intent": int(fighter.sword_intent),
-		"intent_ttl": int(fighter.intent_ttl),
-		"cast_intent": int(fighter.cast_intent),
-		"confirmed": bool(fighter.confirmed),
-		"contact": bool(fighter.contact),
-		"fallen": bool(fighter.fallen),
-		"hits": int(fighter.hits),
-	}
-
-
-func _impact_frame_record(event: Dictionary) -> Dictionary:
-	var spec: Dictionary = event.get("spec", {})
-	var point: Variant = event.get("pos", Vector2i.ZERO)
-	return {
-		"source": int(event.get("source", -1)),
-		"target": 1 - int(event.get("source", -1)),
-		"move": int(event.get("move", 0)),
-		"blocked": bool(event.get("blocked", false)),
-		"perfect": bool(event.get("perfect", false)),
-		"continued": bool(event.get("continued", false)),
-		"spirit": bool(event.get("spirit", false)),
-		"echo": bool(event.get("echo", false)),
-		"nominal_damage": int(spec.get("damage", 0)),
-		"nominal_stun": int(spec.get("stun", 0)),
-		"nominal_push": int(spec.get("push", 0)),
-		"pos_x": int(point.x) if point is Vector2i else 0,
-		"pos_y": int(point.y) if point is Vector2i else 0,
-	}
-
-
-func _json_safe(value: Variant) -> Variant:
-	match typeof(value):
-		TYPE_DICTIONARY:
-			var output: Dictionary = {}
-			for key: Variant in value as Dictionary:
-				output[str(key)] = _json_safe((value as Dictionary)[key])
-			return output
-		TYPE_ARRAY:
-			var output: Array = []
-			for item: Variant in value as Array:
-				output.append(_json_safe(item))
-			return output
-		TYPE_STRING_NAME:
-			return String(value)
-		TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_COLOR:
-			return str(value)
-		TYPE_FLOAT:
-			var number := float(value)
-			return number if is_finite(number) else str(number)
-		_:
-			return value
-
-
-func _ai_frame_record() -> Dictionary:
-	if combat_ai == null or not ("last_reaction" in combat_ai):
-		return {}
-	return {
-		"side": 1,
-		"reaction": _json_safe(combat_ai.last_reaction),
-		"last_action": String(combat_ai._last_action),
-		"queue_size": combat_ai._queue.size(),
-		"next_decision_tick": int(combat_ai._next_decision_tick),
-		"intent_until": int(combat_ai._intent_until),
-		"perfect_guard_attempt": bool(combat_ai._pg_attempt),
-		"decision_counts": _json_safe(combat_ai.decision_counts),
-		"trace_counts": _json_safe(combat_ai.trace_counts),
-	}
-
-
-func _write_match_frame(inputs: Array, health_before: Array) -> void:
-	if match_frame_recorder == null or not match_frame_recorder.is_open():
-		return
-	var impacts: Array = []
-	for event: Variant in duel.impacts:
-		if typeof(event) == TYPE_DICTIONARY:
-			impacts.append(_impact_frame_record(event as Dictionary))
-	var cinematic_phase := ""
-	var cinematic_player := -1
-	if not duel.cinematic.is_empty():
-		cinematic_phase = String(duel.cinematic.get("phase", ""))
-		cinematic_player = int(duel.cinematic.get("player", -1))
-	var frame := {
-		"type": "frame",
-		"frame": int(duel.tick),
-		"inputs": {
-			"p1": _canonical_input(inputs[0] if inputs.size() > 0 else {}),
-			"p2": _canonical_input(inputs[1] if inputs.size() > 1 else {}),
-		},
-		"raw_input_events": match_raw_input_events.duplicate(true),
-		"players": [
-			_fighter_frame_record(players[0]),
-			_fighter_frame_record(players[1]),
-		],
-		"damage_taken": [
-			maxi(0, int(health_before[0]) - int(players[0].health)),
-			maxi(0, int(health_before[1]) - int(players[1].health)),
-		],
-		"impacts": impacts,
-		"duel": {
-			"tick": int(duel.tick),
-			"freeze": int(duel.freeze),
-			"pending_result": String(duel.pending_result),
-			"result": String(duel.result),
-			"cinematic_phase": cinematic_phase,
-			"cinematic_player": cinematic_player,
-		},
-		"ai": _ai_frame_record(),
-	}
-	if not match_frame_recorder.write_frame(frame):
-		push_warning("MATCH_LOG 逐帧写入失败：" + String(match_frame_recorder.last_error))
-	match_raw_input_events.clear()
-
-
-func _capture_match_tick(health_before: Array) -> void:
-	for side in 2:
-		var damage := maxi(0, int(health_before[1 - side]) - int(players[1 - side].health))
-		var own: Dictionary = match_capture_stats[side]
-		own["damage_dealt"] = int(own["damage_dealt"]) + damage
-	for event_value: Variant in duel.impacts:
-		if typeof(event_value) != TYPE_DICTIONARY:
-			continue
-		var event: Dictionary = event_value as Dictionary
-		if bool(event.get("echo", false)):
-			continue
-		var source := int(event.get("source", -1))
-		if source not in [0, 1]:
-			continue
-		if bool(event.get("blocked", false)):
-			var defender: Dictionary = match_capture_stats[1 - source]
-			defender["blocks"] = int(defender["blocks"]) + 1
-			if bool(event.get("perfect", false)):
-				defender["perfect_blocks"] = int(defender["perfect_blocks"]) + 1
-		else:
-			var attacker: Dictionary = match_capture_stats[source]
-			attacker["hits"] = int(attacker["hits"]) + 1
 
 
 func _recording_mode() -> String:
@@ -991,117 +493,13 @@ func _recording_mode() -> String:
 	return "local"
 
 
-func _recording_player_id(side: int, mode: String) -> String:
-	if mode in ["online_direct", "online_room"]:
-		var local_seat := NetDuel.seat if mode == "online_direct" else NetRoom.seat
-		return "local_p1" if side == local_seat else "remote"
-	if mode == "local":
-		return "local_p2" if side == 1 else "local_p1"
-	if mode == "tutorial":
-		return "tutorial" if side == 1 else "local_p1"
-	return "cpu" if side == 1 else "local_p1"
-
-
 func _fighter_character_id(fighter: Duel.Fighter) -> String:
-	if fighter.kind == 0:
-		return "xuanling" if fighter.spirit else "zj"
-	if fighter.kind == 1:
-		return "boxer"
-	if fighter.kind == 2:
-		return "naruto"
-	if fighter.kind == 3:
-		return "yanqiu"
-	if fighter.kind == 4:
-		return "xuanyi"
-	return "qingya"
-
-
-func _participant_record(side: int, mode: String, winner_side: int) -> Dictionary:
-	var fighter: Duel.Fighter = players[side]
-	var player_id := "local_p1"
-	var player_label := "本地玩家"
-	var control := "human"
-	player_id = _recording_player_id(side, mode)
-	if player_id == "remote":
-		player_label = "联网对手"
-		control = "remote"
-	elif player_id == "local_p2":
-		player_label = "本地玩家 P2"
-	elif player_id == "tutorial":
-		player_label = "教程对手"
-		control = "tutorial"
-	elif player_id == "cpu":
-		player_label = "电脑"
-		control = "cpu"
-	var character_id := _fighter_character_id(fighter)
-	var combat: Dictionary = match_capture_stats[side]
-	var outcome := "draw"
-	if winner_side >= 0:
-		outcome = "win" if winner_side == side else "loss"
-	return {
-		"side": side,
-		"player_id": player_id,
-		"player_label": player_label,
-		"control": control,
-		"character_id": character_id,
-		"character_name": String(MatchLog.CHARACTER_NAMES.get(character_id, character_id)),
-		"kind": int(fighter.kind),
-		"spirit": bool(fighter.spirit),
-		"ai_level": int(GameInput.ai_level) if control == "cpu" else -1,
-		"outcome": outcome,
-		"health_start": int(match_capture_start_health[side]),
-		"health_remaining": int(fighter.health),
-		"energy_remaining": int(fighter.energy),
-		"damage_dealt": int(combat["damage_dealt"]),
-		"damage_taken": int(match_capture_stats[1 - side]["damage_dealt"]),
-		"hits": int(combat["hits"]),
-		"blocks": int(combat["blocks"]),
-		"perfect_blocks": int(combat["perfect_blocks"]),
-	}
-
-
-func _record_completed_match() -> void:
-	match_recorded = true
-	var frame_temp_path := ""
-	var frame_count := 0
-	if match_frame_recorder != null:
-		frame_temp_path = String(match_frame_recorder.path)
-		frame_count = int(match_frame_recorder.frame_count)
-		if not match_frame_recorder.finish():
-			push_warning("MATCH_LOG 逐帧文件收尾失败：" + String(match_frame_recorder.last_error))
-			frame_temp_path = ""
-		match_frame_recorder = null
-	var mode := _recording_mode()
-	var winner_side := -1
-	if duel.result == "P1 WINS":
-		winner_side = 0
-	elif duel.result == "P2 WINS":
-		winner_side = 1
-	var map_id := clampi(GameInput.map_id, 0, GameInput.MAP_NAMES.size() - 1)
-	var finished_at := maxi(match_capture_started_unix, int(Time.get_unix_time_from_system()))
-	var payload := {
-		"timestamp_unix": finished_at,
-		"started_unix": match_capture_started_unix,
-		"mode": mode,
-		"map_id": map_id,
-		"map_name": GameInput.map_name(map_id),
-		"duration_frames": int(duel.tick),
-		"duration_seconds": float(duel.tick) / 60.0,
-		"result": String(duel.result),
-		"winner_side": winner_side,
-		"participants": [
-			_participant_record(0, mode, winner_side),
-			_participant_record(1, mode, winner_side),
-		],
-	}
-	if MatchLog.record_match(payload, frame_temp_path, frame_count).is_empty():
-		push_warning("MATCH_LOG 对局已结束，但未能保存：" + MatchLog.last_error)
+	return MatchCapture.character_id(fighter)
 
 
 func _exit_tree() -> void:
-	if match_frame_recorder != null:
-		match_frame_recorder.abort()
-		match_frame_recorder = null
+	capture.abort()
+
 
 func _setup_audio() -> void:
 	# Independent voices keep simultaneous hits from replacing each other's streams.

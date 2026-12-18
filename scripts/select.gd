@@ -15,7 +15,8 @@ const CYAN := Color("25d9d4")
 const CYAN_BRIGHT := Color("8ffff8")
 const CORAL := Color("ff765f")
 const INK := Color("071426")
-const NAMES := ["ZJ", "拳术师", "玄铃", "鸣人", "砚秋", "玄一", "青崖剑使"]
+const Roster = preload("res://scripts/characters/roster.gd")
+static var NAMES := Roster.display_names()
 const CYCLE_ORDER := [0, 1, 3, 4, 5, 6, 2]
 const PLAYER_COLORS: Array[Color] = [CYAN, CORAL]
 const HEADSHOTS: Array[Texture2D] = [
@@ -317,14 +318,14 @@ func _pointer_focus(event: InputEvent, button: Button) -> void:
 
 
 func selected(i: int) -> int:
-	return 2 if GameInput.xuanling[i] and GameInput.roster[i] == 0 else [0, 1, 3, 4, 5, 6][GameInput.roster[i]]
+	return Roster.slot_for(GameInput.roster[i], GameInput.xuanling[i])
 
 
 func pick(i: int, id: int) -> void:
 	if _starting_fight:
 		return
-	GameInput.roster[i] = [0, 1, 0, 2, 3, 4, 5][id]
-	GameInput.xuanling[i] = id == 2
+	GameInput.roster[i] = Roster.KINDS[id]
+	GameInput.xuanling[i] = id == Roster.SPIRIT_SLOT
 	refresh(i, true, true)
 
 

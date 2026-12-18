@@ -1,120 +1,111 @@
 extends Control
-## Layered blue comic frame matching the approved landscape main-menu reference.
-
-const INK := Color("0b1b2e")
-const NAVY := Color("102a43")
-const PAPER := Color("f7dfb0")
-const CYAN := Color("20e4e0")
-const CYAN_BRIGHT := Color("83fff7")
-const CORAL := Color("ff766d")
-const XUANLING_IDLE := preload("res://assets/characters/xuanling/hd/idle.png")
-
-var _pulse := 0.0
-
+const Hero=preload("res://scripts/menu/lobby_fighter.gd")
+const INK:=Color("08182d")
+const PAPER:=Color("fff6de")
+const RED:=Color("ff6254")
+var font:Font
+var accent:=Color("41ebda")
+var target:=accent
+var clock:=0.0
+var mode:=-1
+var slot:=0
+var timer:=0.0
+var fade:=0.0
+var first:=Hero.new()
+var second:=Hero.new()
+var look:=Vector2.ZERO
+var paused:=false
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	resized.connect(queue_redraw)
+	add_child(first)
+	add_child(second)
+	second.hide()
 
+func choose(index:int,hue:Color) -> void:
+	if index==mode: return
+	mode=index
+	target=hue
+	second.visible=index==1
+	swap([0,1,2,4,3][index])
 
-func _process(delta: float) -> void:
-	_pulse = fmod(_pulse + delta, TAU)
+func swap(index:int) -> void:
+	slot=posmod(index,Hero.ORDER.size())
+	timer=0
+	fade=0
+	first.show_slot(slot,1)
+	if second.visible: second.show_slot((slot+1)%Hero.ORDER.size(),-1)
+
+func _process(delta:float) -> void:
+	if mode<0: return
+	clock+=delta
+	if not paused:
+		timer+=delta
+		if timer>=10: swap(slot+1)
+	fade=minf(1,fade+delta*3.8)
+	accent=accent.lerp(target,1-exp(-delta*7))
+	look=look.lerp((get_local_mouse_position()/size-Vector2(0.5,0.5)).clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5)),1-exp(-delta*4))
+	var base:=size*Vector2(0.5,0.62)
+	for hero in [first,second]:
+		if not hero.visible: continue
+		var side:=1 if hero==first else -1
+		hero.position=base+Vector2(-side*((84 if second.visible else 0)+32*pow(1-fade,2)),0)+look*4
+		hero.scale=Vector2.ONE*(2.66 if second.visible else 3.08)*minf(size.y/360,1.14)
+		hero.modulate.a=fade
 	queue_redraw()
 
-
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(size.x / 640.0, size.y / 360.0))
-	_draw_color_grade()
-	_draw_action_frame()
-	_draw_character()
-	_draw_detail_card()
-
-
-func _draw_color_grade() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color(0.025, 0.075, 0.15, 0.25))
-	for band in 10:
-		var t := float(band) / 9.0
-		draw_rect(
-			Rect2(0, 270.0 + float(band) * 9.0, 640, 9.0),
-			Color(0.025, 0.085, 0.17, lerpf(0.04, 0.28, t))
-		)
-	for band in 5:
-		var t := float(band) / 4.0
-		draw_rect(
-			Rect2(0, float(band) * 22.0, 640, 22.0),
-			Color(0.02, 0.07, 0.15, lerpf(0.22, 0.0, t))
-		)
-
-
-func _draw_action_frame() -> void:
-	var outer := PackedVector2Array([
-		Vector2(373, 69), Vector2(606, 60),
-		Vector2(590, 282), Vector2(354, 272),
-	])
-	draw_colored_polygon(_translated(outer, Vector2(5, 5)), CORAL)
-	draw_colored_polygon(_translated(outer, Vector2(-5, 4)), CYAN)
-	draw_colored_polygon(outer, INK)
-
-	var inner := PackedVector2Array([
-		Vector2(381, 75), Vector2(596, 67),
-		Vector2(581, 273), Vector2(364, 264),
-	])
-	draw_colored_polygon(inner, PAPER)
-	for row in range(34):
-		var y := 76.0 + float(row) * 5.7
-		var offset := 0.0 if row % 2 == 0 else 2.8
-		for column in range(37):
-			var point := Vector2(365.0 + offset + float(column) * 6.1, y)
-			if Geometry2D.is_point_in_polygon(point, inner):
-				draw_circle(point, 0.62, Color("b57445", 0.34))
-	draw_polyline(_closed(inner), Color(INK, 0.95), 2.2, true)
-	draw_line(Vector2(384, 80), Vector2(446, 77), Color(CYAN, 0.92), 2.0)
-	draw_line(Vector2(535, 61), Vector2(599, 58), CORAL, 2.0)
-	draw_line(Vector2(573, 277), Vector2(591, 282), CYAN, 2.0)
-
-
-func _draw_character() -> void:
-	draw_texture_rect_region(
-		XUANLING_IDLE,
-		Rect2(377, 64, 225, 222),
-		Rect2(0, 0, 320, 256),
-		Color.WHITE
-	)
-
-
-func _draw_detail_card() -> void:
-	var card := PackedVector2Array([
-		Vector2(28, 250), Vector2(337, 251),
-		Vector2(347, 278), Vector2(335, 314),
-		Vector2(25, 311), Vector2(33, 277),
-	])
-	draw_colored_polygon(_translated(card, Vector2(4, 3)), Color(CORAL, 0.94))
-	draw_colored_polygon(_translated(card, Vector2(-3, 2)), Color(CYAN, 0.78))
-	draw_colored_polygon(card, Color(NAVY, 0.95))
-	draw_polyline(
-		PackedVector2Array([card[0], card[1], card[2]]),
-		Color(CYAN_BRIGHT, 0.88), 1.6, true
-	)
-	draw_polyline(
-		PackedVector2Array([card[2], card[3], card[4]]),
-		Color(CORAL, 0.90), 1.6, true
-	)
-	draw_line(Vector2(45, 278), Vector2(119, 278), Color(CYAN, 0.26), 1.0)
-	# Controller glyph beside the mode description.
-	draw_arc(Vector2(62, 291), 6.8, 0.25, PI - 0.25, 14, PAPER, 1.5, true)
-	draw_circle(Vector2(58.5, 291), 1.15, PAPER)
-	draw_circle(Vector2(65.5, 291), 1.15, PAPER)
-	draw_line(Vector2(60, 296), Vector2(64, 296), Color(PAPER, 0.8), 1.0)
-
-
-func _translated(points: PackedVector2Array, offset: Vector2) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	for point in points:
-		result.append(point + offset)
-	return result
-
-
-func _closed(points: PackedVector2Array) -> PackedVector2Array:
-	var result := PackedVector2Array(points)
-	result.append(points[0])
-	return result
+	draw_rect(Rect2(Vector2.ZERO,size),Color(INK,0.16))
+	var bottom:=Color(INK,0.95)
+	var clear:=Color(INK,0)
+	draw_polygon([Vector2(0,size.y*0.52),size*Vector2(1,0.52),size,Vector2(0,size.y)],[clear,clear,bottom,bottom])
+	draw_polygon([Vector2.ZERO,Vector2(size.x,0),size*Vector2(1,0.32),size*Vector2(0,0.32)],[Color(INK,0.45),Color(INK,0.45),clear,clear])
+	var base:=size*Vector2(0.5,0.62)+look*4
+	var width:=159 if second.visible else 108
+	draw_set_transform(base,0,Vector2(1,0.145))
+	for i in 12:
+		draw_circle(Vector2.ZERO,width+20-i*6,Color(INK,0.11))
+	for j in 3:
+		var u:=fposmod(clock*0.31+j/3.0,1)
+		draw_arc(Vector2.ZERO,width*(0.6+u*0.7),0,TAU,104,Color(accent,(1-u)*0.82),2.3,true)
+	for j in 9:
+		var angle:=j*TAU/9+clock*0.25
+		draw_arc(Vector2.ZERO,width,angle,angle+0.54,16,Color(accent,0.83),3,true)
+	draw_set_transform(Vector2.ZERO)
+	for i in 42:
+		var u:=fposmod(i*0.618+clock*(0.065+i%4*0.02),1)
+		var q:=base+Vector2(sin(i*42.1)*width*1.38+12*sin(clock+i),4-u*(70+i%8*14))
+		var tint:=RED if slot==1 and i%2 else accent
+		draw_circle(q,0.65+i%3*0.23,Color(tint,sin(u*PI)))
+		if i%6==0:
+			draw_line(q-Vector2.UP*3,q+Vector2.UP*3,Color(PAPER,sin(u*PI)),0.7)
+	for i in 15:
+		var u:=fposmod(i*0.731+clock*(0.038+i%3*0.012),1)
+		var q:=Vector2(fposmod(i*139.1+u*146,size.x),u*size.y)+look*12
+		var v:=Vector2.from_angle(clock*1.3+i)*float(2+i%4)
+		draw_colored_polygon([q-v,q+v.orthogonal()*0.38,q+v,q-v.orthogonal()*0.19],Color(accent if mode!=4 else Color("ff9c49"),0.63))
+	if mode==2:
+		for i in 4:
+			var start:=base+Vector2(-92+i*51,0)
+			var line:=PackedVector2Array([start])
+			for j in 9: line.append(start+Vector2(12*sin(i*38+j*7+floor(clock*6)), -j*8))
+			draw_polyline(line,Color(accent,0.32+0.28*sin(clock*6+i)),1,true)
+	# Lobby wordmark and seal.
+	draw_set_transform(Vector2(24,44),-0.085)
+	draw_colored_polygon([Vector2(-9,-7),Vector2(118,-13),Vector2(98,3),Vector2(-6,8)],INK)
+	draw_colored_polygon([Vector2(-6,7),Vector2(98,1),Vector2(78,6),Vector2(6,9)],accent)
+	for i in 4:
+		var q:=Vector2(i*25,1 if i%2 else 0)
+		var glyph:="灵契对决"[i]
+		draw_string_outline(font,q,glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,26,4,INK)
+		draw_string(font,q,glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,26,PAPER if i<2 else accent)
+	draw_set_transform(Vector2.ZERO)
+	if not second.visible:
+		var label:String=first.display_title()
+		var at:=base+Vector2(119,-114)
+		var h:=label.length()*17+18
+		draw_colored_polygon([at+Vector2(-13,-12),at+Vector2(13,-15),at+Vector2(10,h),at+Vector2(-11,h+6)],Color(INK,0.84*fade))
+		draw_line(at+Vector2(-12,-12),at+Vector2(-12,h),Color(accent,fade),1.2)
+		for i in label.length():
+			draw_string(font,at+Vector2(-7,6+i*17),label[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color(PAPER,fade))
+		draw_rect(Rect2(at+Vector2(-7,h-13),Vector2(13,13)),Color(RED,fade))
+		draw_string(font,at+Vector2(-5,h-2),"武",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(PAPER,fade))

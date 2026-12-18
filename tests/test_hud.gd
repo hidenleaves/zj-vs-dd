@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Teardown = preload("res://tests/support/arena_teardown.gd")
+
 var checks := 0
 var failures := 0
 
@@ -74,8 +76,5 @@ func run() -> void:
 	check(arena.hud.duel == arena.duel and arena.players[1].health == 100, "r rebuilds duel")
 	check(arena.sparks.is_empty() and arena.hud.reduced, "reset keeps fx setting")
 	print("HUD checks=%d failures=%d" % [checks, failures])
-	arena.stop_audio()
-	arena.queue_free()
-	arena = null
-	await create_timer(0.15).timeout
+	await Teardown.release(arena, arena)
 	quit(failures)

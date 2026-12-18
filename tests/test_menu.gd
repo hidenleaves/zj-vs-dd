@@ -61,14 +61,14 @@ func _run() -> void:
 		var sound_button := menu.get("_sound_button") as Button
 		var video_button := menu.get("_video_button") as Button
 		var ai_button := menu.get("_ai_button") as Button
-		var enter_button := menu.get("_enter_button") as Button
+		var tutorial_button := menu.get_node("TutorialButton") as Button
 		var history_button := menu.find_child("MatchHistoryButton", true, false) as Button
-		var mode_meta := menu.get("_mode_meta") as Label
+		var controls_button := menu.get_node("ControlsButton") as Button
 		var mode_description := menu.get("_mode_description") as Label
-		_check(carousel != null and carousel.get("modes").size() == 7, "carousel has seven modes at %s" % size)
+		_check(carousel != null and carousel.get("modes").size() == 5, "carousel has five modes at %s" % size)
 		_check(
-			carousel != null and String(carousel.get("modes")[3]["id"]) == "tutorial",
-			"fourth mode is the interactive Xuanling tutorial at %s" % size
+			tutorial_button != null and controls_button != null and String(carousel.get("modes")[3]["id"]) == "challenge",
+			"tutorial and controls are separate from the five modes at %s" % size
 		)
 		_check(viewport.gui_get_focus_owner() == carousel, "carousel owns initial focus at %s" % size)
 
@@ -78,9 +78,9 @@ func _run() -> void:
 			sound_button,
 			video_button,
 			ai_button,
-			enter_button,
+			tutorial_button,
 			history_button,
-			mode_meta,
+			controls_button,
 			mode_description,
 		]:
 			_check(
@@ -90,36 +90,54 @@ func _run() -> void:
 
 		if size_index == 0:
 			carousel.select_relative(-1)
-			_check(carousel.selected_index == 6, "mode carousel wraps upward")
-			_check(mode_meta.text.begins_with("07"), "mode metadata follows wrapped selection")
+			_check(carousel.selected_index == 4, "mode carousel wraps upward")
+			_check(mode_description.text.contains("五重试炼"), "mode metadata follows wrapped selection")
 			carousel.select_relative(1)
 			_check(carousel.selected_index == 0, "mode carousel wraps downward")
 
-			menu.call("_open_settings", "audio")
+			for key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W,KEY_RIGHT,KEY_DOWN,KEY_D,KEY_S]:
+				var before:int=carousel.selected_index
+				var input:=InputEventKey.new()
+				input.keycode=key
+				input.pressed=true
+				menu._input(input)
+				var step:= -1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1
+				_check(carousel.selected_index==posmod(before+step,5),"direction key changes mode")
+			var wheel:=InputEventMouseButton.new()
+			wheel.pressed=true
+			wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+			menu._input(wheel)
+			_check(carousel.selected_index==4,"wheel cycles backwards")
+			var pad:=InputEventJoypadButton.new()
+			pad.button_index=JOY_BUTTON_DPAD_RIGHT
+			pad.pressed=true
+			menu._input(pad)
+			_check(carousel.selected_index==0,"gamepad cycles forward")
+			sound_button.pressed.emit()
 			await process_frame
 			await process_frame
 			var overlay := menu.get("_settings_overlay") as Control
-			var content := menu.get("_settings_content") as VBoxContainer
+			var content := overlay.get("_settings_content") as VBoxContainer
 			_check(overlay.visible, "audio settings opens")
 			_check(content.get_child_count() >= 4, "audio settings builds its controls")
 			var focused := viewport.gui_get_focus_owner()
 			_check(focused != null and overlay.is_ancestor_of(focused), "modal keeps focus inside")
-			menu.call("_close_settings")
+			overlay.call("close")
 			_check(not overlay.visible, "settings overlay closes")
 			_check(viewport.gui_get_focus_owner() == carousel, "carousel focus restores after close")
 
 			menu.call("_open_settings", "video")
 			await process_frame
 			_check(
-				(menu.get("_settings_title") as Label).text == "画面设置",
+				(overlay.get("_settings_title") as Label).text == "画面设置",
 				"video settings content is selected"
 			)
-			menu.call("_close_settings")
+			overlay.call("close")
 
 			menu.call("_open_settings", "ai")
 			await process_frame
 			_check(
-				(menu.get("_settings_title") as Label).text == "电脑难度",
+				(overlay.get("_settings_title") as Label).text == "电脑难度",
 				"AI settings content is selected"
 			)
 			var ai_selector := content.find_child("AILevelSelector", true, false) as OptionButton
@@ -128,16 +146,16 @@ func _run() -> void:
 				"Hell is the sixth CPU level")
 			var prefs := root.get_node("GameInput")
 			var original_ai := int(prefs.ai_level)
-			menu.call("_on_ai_level_changed", 5)
+			overlay.call("_on_ai_level_changed", 5)
 			_check(int(prefs.ai_level) == 5, "Hell difficulty applies immediately")
-			menu.call("_on_ai_level_changed", original_ai)
-			menu.call("_close_settings")
+			overlay.call("_on_ai_level_changed", original_ai)
+			overlay.call("close")
 
-			menu.call("_open_settings", "controls")
+			controls_button.pressed.emit()
 			await process_frame
-			var binding_buttons := menu.get("_binding_buttons") as Dictionary
+			var binding_buttons := overlay.get("_binding_buttons") as Dictionary
 			_check(binding_buttons.size() == 16, "sixteen gameplay bindings are exposed")
-			menu.call("_close_settings")
+			overlay.call("close")
 
 		viewport.queue_free()
 		await process_frame

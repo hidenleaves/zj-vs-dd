@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Motion = preload("res://scripts/presentation/xuanling_motion.gd")
+const Motion = preload("res://scripts/characters/xuanling/motion.gd")
 const BOT = preload("res://assets/arena/robot.webp")
 const MISS := Vector2i(-1000,-1000)
 static var masks := {}
