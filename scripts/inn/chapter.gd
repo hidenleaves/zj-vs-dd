@@ -10,18 +10,21 @@ const SET = {
 	room=["bed 142 歇息 bed","letter 330 枕边信 sign","jade 767 窗棂微光 box","painting 990 墙上的画 sign"],
 	hall=["host 205 掌柜 npc","stairs 389 上楼 door","boxer 495 拳术师 npc","board 640 告示 sign","guest 835 湿衣客 npc","med 1030 药柜 box"],
 	town=["trader 175 茶娘 npc","child 414 阿满 npc","kite 632 纸鸢 loot","sword 820 青崖剑使 npc","bridge 1030 桥下刻痕 stone"],
-	path=["brook 170 泉碑 stone","herb 363 灵草 loot","ridge 550 沿石阶上山 door","shade 815 竹影 npc","tracks 1070 抓痕 sign"],
+	path=["brook 170 泉碑 stone","herb 363 灵草 loot","ridge 927 登上石桥 door","shade 815 竹影 npc","tracks 1070 抓痕 sign"],
 	grove=["fox 266 受伤的灵狐 fox","girl 629 画中少女 npc","bell 757 玄铃 npc","altar 1050 灵泉 bed"],
-	temple=["monk 151 守寺人 npc","scroll 324 碑文 stone","wind 481 风像 stone","water 642 泉像 stone","chime 791 钟像 stone","vault 1124 石门 door","page2 945 经箱 box"],
+	temple=["monk 151 守寺人 npc","scroll 324 碑文 stone","wind 481 风像 stone","water 642 泉像 stone","chime 791 钟像 stone","vault 1154 石门 door","page2 945 经箱 box"],
 	shrine=["statue 205 残像 stone","guard 605 无相守卫 npc","key 890 钟心 gear","well 1060 供灯 bed"],
 	vault=["record 204 铜壁 sign","trial 436 守夜残影 npc","gear 844 逆刻机芯 gear","cache 616 铁匣 box"],
 	roof=["scar 205 剑痕 stone","fan 898 玄一 npc"]}
+static func bridge_y(x:float)->float:
+	return 137.+.0016*(x-1075.)*(x-1075.)
+
 static func objects(room:String)->Array:
 	var out := []
 	var index := ROAD.find(room)
 	var entries:Array = SET[room].duplicate()
 	if index>0 or room=="vault": entries.append("prev 63 回去 door")
-	if index>=0 and index<ROAD.size()-1: entries.append("next 1210 "+ROOMS[ROAD[index+1]].replace(" ","")+" door")
+	if index>=0 and index<ROAD.size()-1: entries.append(("next 1248 " if room=="temple" else "next 1210 ")+ROOMS[ROAD[index+1]].replace(" ","")+" door")
 	for raw in entries:
 		var f=raw.split(" ")
 		assert(f.size() in [4,5] and (f.size()==4 or f[4].is_valid_int()))

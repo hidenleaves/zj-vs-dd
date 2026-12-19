@@ -18,7 +18,21 @@ var notice=""
 var left=0.
 var cam=0.
 var upper=false
+var lock_times={}
+func high_path():
+	return r.flags.get("high_path",false) and r.room=="path"
+
+func cross_bridge(east:bool):
+	lane(false)
+	r.flags.high_path=true
+	r.x=1180 if east else 898
+	r.y=C.bridge_y(r.x)
+	cam=640
+	objects=[{id="foot",x=898,y=C.bridge_y(898),label="回到主路",type="door"},
+		{id="cavern",x=1180,y=C.bridge_y(1180),label="穿过瀑帘",type="door"}]
+
 func lane(on:bool):
+	r.flags.erase("high_path")
 	upper=on
 	if r.room=="hall":
 		r.x=245 if on else 389
@@ -27,7 +41,7 @@ func lane(on:bool):
 		if on:
 			objects.append_array([{id="down",x=245,y=98,label="下楼",type="door"},{id="tea",x=456,y=98,label="留给谁的糕",type="box"},{id="ledger",x=848,y=98,label="翻看账簿",type="box"}])
 	else:
-		r.x=153 if on else 550
+		r.x=153 if on else 927
 		r.y=280
 		objects=[{id="descent",x=153,y=280,label="返回竹径",type="door"},{id="page1",x=991,y=280,label="水帘后的旧拳谱",type="box"}] if on else C.objects("path")
 		music.play("grove" if on else "path")
@@ -108,8 +122,14 @@ func resume_run():
 		music.play("end")
 		return
 	var resume_lane=r.flags.get("upper_room","")==r.room and r.room in ["hall","path"]
+	var was_high=high_path()
 	var saved_x=r.x
 	travel(r.room,r.x,r.y)
+	if was_high:
+		cross_bridge(false)
+		r.x=clampf(saved_x,877,1200)
+		r.y=C.bridge_y(r.x)
+		save()
 	if resume_lane:
 		lane(true)
 		r.x=saved_x
@@ -126,6 +146,8 @@ func rewind():
 	toast("第一日 · 窗外那只鸟又叫了三声","bell")
 
 func travel(room:String,x,_y=280):
+	r.flags.erase("high_path")
+	lock_times.clear()
 	r.room=room
 	r.x=x
 	r.y=280
@@ -162,6 +184,7 @@ func interact(id:String):
 	for obj in objects:
 		if obj.id!=id or absf(obj.x-r.x)>44 or absf(obj.y-r.y)>28:continue
 		music.cue("ok")
+		if id in ["water","chime","wind"] and not r.flags.has("seal"):lock_times[id]=t
 		if obj.type=="box" and not r.flags.has(id):opened_at[id]=t
 		story.act(id)
 		save()
@@ -268,6 +291,10 @@ func _physics_process(dt):
 	if upper and r.room=="hall":
 		r.x=clampf(r.x,110,1150)
 		floor_y=98.
+	if high_path():
+		r.x=clampf(r.x,877,1200)
+		floor_y=C.bridge_y(r.x)
+		if grounded:r.y=floor_y
 	for pl in C.PLAT[r.room]:
 		if r.x>=pl[0] and r.x<=pl[1] and r.y<=pl[2]+.1:floor_y=minf(floor_y,pl[2])
 	r.y+=vy*dt
@@ -280,10 +307,12 @@ func _physics_process(dt):
 			last_step=t
 	cam=lerpf(cam,clampf(r.x-320+face*40,0,640),dt*7)
 	near=""
+	var closest=44.
 	for obj in objects:
-		if absf(obj.x-r.x)<=44 and absf(obj.y-r.y)<=28:
+		var distance=absf(obj.x-r.x)
+		if distance<=closest and absf(obj.y-r.y)<=28:
 			near=obj.id
-			break
+			closest=distance
 	if r.room=="roof" and r.x>=775 and not r.flags.has("arrival"):
 		r.flags.arrival=true
 		panel("arrival")
@@ -400,7 +429,7 @@ func _input(e):
 		match k:
 			KEY_W,KEY_SPACE,KEY_UP:
 				if grounded:
-					vy=-207. if upper and r.room=="hall" else -405.
+					vy=-207. if upper or high_path() else -405.
 					grounded=false
 					music.cue("jump")
 			KEY_B:panel("bag")

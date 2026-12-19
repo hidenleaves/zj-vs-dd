@@ -39,8 +39,10 @@ func _draw():
 	if bridge.warning=="fan":
 		var axis:=Vector2(b.face,0)
 		var start:=world*Vector2(b.x,280+b.y-31)
+		var target:=world*Vector2(a.players[0].x,280+a.players[0].y-31)
 		for i in range(32,294,13):
 			var p:=start+axis*i*world.get_scale().x
+			if p.distance_to(target)<33.:continue
 			draw_line(p,p+axis*7,Color("200a1e"),3)
 			draw_line(p,p+axis*7,Color(GOLD,.85),1)
 	else:

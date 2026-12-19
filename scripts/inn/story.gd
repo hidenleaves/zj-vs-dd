@@ -76,15 +76,19 @@ func act(id:String):
 		give(item)
 		return
 	match id:
-		"stairs","down","ridge","descent":
-			a.lane(id in ["stairs","ridge"])
+		"ridge","descent":
+			a.cross_bridge(id=="descent")
+			a.music.cue("grass")
+			a.fade=.24
+		"stairs","down","foot","cavern":
+			a.lane(id in ["stairs","cavern"])
 			a.music.cue("door")
 			a.fade=.32
 		"tea":
 			found("tea","fish","碟底压着一张字条。『给桥边的孩子留一块。他还在等他爹。』")
 		"ledger":
 			found("ledger","qi","房钱已结，落款却是明天。账本里夹着一包回气散，纸上有半道扇痕。")
-		"prev":a.travel("temple" if r.room=="vault" else C.ROAD[C.ROAD.find(r.room)-1],1124 if r.room=="vault" else 1156)
+		"prev":a.travel("temple" if r.room=="vault" else C.ROAD[C.ROAD.find(r.room)-1],1154 if r.room=="vault" else 1156)
 		"next":
 			if GATES.has(r.room) and not f.has(GATES[r.room]):say("行记",C.goal(f))
 			else:a.travel(C.ROAD[C.ROAD.find(r.room)+1],109)
@@ -168,6 +172,8 @@ func act(id:String):
 			a.spark()
 			if r.sequence.size()==3:
 				f.seal=true
+				a.lock_times.seal=a.t
+				a.music.cue("stone")
 				a.toast("老树下传来石门滑动声","secret")
 			else:a.toast("铭文亮起  %d / 3"%r.sequence.size(),"bell")
 		"vault":

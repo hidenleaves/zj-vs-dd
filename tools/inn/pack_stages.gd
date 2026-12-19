@@ -42,4 +42,23 @@ func _initialize():
   var tile=sheet.get_region(Rect2i(w*(i%3),rows[r],w,rows[r+1]-rows[r]))
   tile.resize(64,64,Image.INTERPOLATE_LANCZOS)
   tile.save_webp("res://assets/inn/stages/prop"+str(i)+".webp",false)
+ for id in ["waiter","gate"]:
+  var im=Image.load_from_file(src+"/"+id+".png")
+  im.convert(Image.FORMAT_RGBA8)
+  if id=="waiter":
+   im.resize(192,128,Image.INTERPOLATE_LANCZOS)
+   for y in 128:
+    for x in 192:
+     var px=im.get_pixel(x,y)
+     px.a=smoothstep(.63,.88,px.a)
+     im.set_pixel(x,y,px)
+  else:im.resize(96,96,Image.INTERPOLATE_LANCZOS)
+  im.save_webp("res://assets/inn/stages/"+id+".webp",false)
+ var portal=Image.load_from_file("res://assets/inn/stages/vault_far.webp").get_region(Rect2i(532,115,216,134))
+ portal.convert(Image.FORMAT_RGBA8)
+ portal.resize(82,82,Image.INTERPOLATE_LANCZOS)
+ for y in 82:
+  for x in 82:
+   if Vector2(x-40.5,y-40.5).length()>40.5:portal.set_pixel(x,y,Color.TRANSPARENT)
+ portal.save_webp("res://assets/inn/stages/passage.webp",false)
  quit()

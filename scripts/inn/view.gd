@@ -92,7 +92,9 @@ func paint(scene):
 			for i in 2:button(170+i*160,190,140,34,c.entries()[i],i)
 	else:
 		var actor={x=c.r.x,y=c.r.y,face=c.face,hero=r.hero,moving=absf(c.speed)>8 and mode=="walk",air=not c.grounded}
-		c.world.paint(c,r.room,c.cam,c.t,c.objects,C.PLAT[r.room],actor,r.flags.merged({sequence=r.sequence}))
+		var scene_cam=c.cam
+		if mode=="arrival":scene_cam+=55.*sin(PI*clampf(time/3.2,0.,1.))
+		c.world.paint(c,r.room,scene_cam,c.t,c.objects,C.PLAT[r.room],actor,r.flags.merged({sequence=r.sequence}))
 		if c.burst>0:
 			for j in 24:
 				var p=Vector2(r.x-c.cam,r.y-28)+Vector2.from_angle(j*2.4)*(1-c.burst)*56
@@ -103,12 +105,22 @@ func paint(scene):
 			"arrival":
 				rect(0,0,640,21,INK)
 				rect(0,290,640,70,INK)
-				var slide=smoothstep(.42,1.2,time)
+				var slide=smoothstep(.65,1.45,time)*(1.-smoothstep(2.6,3.2,time))
+				if time<.65:
+					var light=sin(PI*time/.65)
+					c.draw_texture_rect(c.world.tex("halo"),Rect2(840-scene_cam-131,-67,262,262),false,Color(1,.17,.14,light*.66))
 				c.draw_colored_polygon(PackedVector2Array([Vector2(0,21),Vector2(slide*306,21),Vector2(slide*249,290),Vector2(0,290)]),NIGHT)
 				face_panel(4,140-320*(1.-slide),171,282,false)
 				center(329,"「没想到吧。」" if time<1.5 else ("扇面里的人先笑了。" if r.hero==4 else "笑声停了，檐下的风也停了。"),15,GOLD)
 			"cards":cards()
 			_:menu()
+		if mode=="walk" and r.room=="temple" and c.lock_times.has("seal"):
+			var age=c.t-c.lock_times.seal
+			if age<2.35 and c.cam<536:
+				frame(424,89,191,144)
+				c.draw_texture_rect_region(c.world.layer("temple_far"),Rect2(428,93,183,111),Rect2(1063,128,183,111))
+				c.world.gate(c,519,149,age)
+				txt(429,222,"东侧 · 月门开启",12,JADE,181,1)
 		if c.fade>0:rect(0,0,640,360,Color(INK,c.fade*2.35))
 	if c.left>0 and mode in ["walk","bag","cards","pause","title","select"]:
 		rect(140,57,360,24,NIGHT)
@@ -200,9 +212,9 @@ func hud():
 	rect(21,35,r.hp*1.66,6,RED)
 	txt(125,28,"%d 文"%r.coins,11,GOLD)
 	rect(366,11,263,38,NIGHT)
-	txt(376,26,("水帘洞 · 高径" if r.room=="path" else "无名客栈 · 二楼") if c.upper else C.ROOMS[r.room],11,GOLD)
+	txt(376,26,"听泉竹径 · 石桥" if c.high_path() else ("水帘洞 · 高径" if r.room=="path" else "无名客栈 · 二楼") if c.upper else C.ROOMS[r.room],11,GOLD)
 	txt(376,41,C.goal(r.flags),11)
-	var guide=(["down","下楼"] if r.room=="hall" else ["descent","下山"]) if c.upper else E.lead(r)
+	var guide=(["foot","回主路"] if r.flags.has("page1") else ["cavern","寻水声"]) if c.high_path() else (["down","下楼"] if r.room=="hall" else ["descent","下山"]) if c.upper else E.lead(r)
 	for o in c.objects:
 		if o.id!=guide[0]:continue
 		var dx=o.x-r.x
@@ -215,12 +227,15 @@ func hud():
 		rect(10,53,185,20,NIGHT)
 		txt(20,67,"再醒 · "+("红线已解" if r.flags.has("echo") else "床边有东西在发亮"),11,GOLD)
 	if balcony:c.draw_set_transform(Vector2.ZERO)
-	if c.near!="":
+	if c.near!="" and c.t-c.lock_times.get("seal",-10.)>2.35:
 		for o in c.objects:
 			if o.id==c.near:
 				var x=clampf(o.x-c.cam-68,5,499)
-				frame(x,107 if balcony else o.y-102,136,24)
-				txt(x,124 if balcony else o.y-85,"E   "+o.label,11,GOLD,136,1)
+				var label_y=107 if balcony else o.y+14 if c.high_path() else o.y-102
+				if o.id in ["vault","wind","water","chime"]:label_y=101
+				if o.id in ["prev","next"]:label_y=287
+				frame(x,label_y,136,24)
+				txt(x,label_y+17,"E   "+o.label,11,GOLD,136,1)
 	rect(0,327,640,33,NIGHT)
 	txt(12,348,"A D 移动　Shift 跑　W 跳跃　E 调查",11)
 	for i in 4:

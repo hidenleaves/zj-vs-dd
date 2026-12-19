@@ -128,12 +128,10 @@ func stage(c,room:String,cam:float,t:float,fight:=false,phase:=0.):
 	else:c.draw_texture(layer(room+"_far"),Vector2(-cam+drift,0),tint)
 	c.draw_texture(layer(room+"_mid"),Vector2(-cam,0),tint)
 	c.draw_texture(layer(room+"_floor"),Vector2(-cam,249),tint)
+	if room=="path":breeze(c,cam,t,tint)
 	if FALL.has(room):
+		currents(c,room,cam,t,drift,tint)
 		var f=FALL[room]
-		for i in 38:
-			var x:float=float(f[0]-cam)+sin(i*15.)*f[3]+drift
-			var y:float=f[1]+fposmod(t*(100+i)+i*37,f[2]-f[1]-10)
-			c.draw_line(Vector2(x,y),Vector2(x-1,y+9),Color("ccfff932"))
 		for i in 16:
 			var u:=fposmod(t*.69+i*.28,1.)
 			var origin:=Vector2(f[0]-cam+sin(i*4.)*97,f[2]+4+i%6*3)
@@ -170,6 +168,8 @@ func paint(c:CanvasItem,room:String,cam:float,t:float,objects:Array,_platforms:A
 	cam=roundf(cam)
 	stage(c,room,cam,t)
 	if room=="dream":return
+	if room=="hall":service(c,cam,t)
+	if room=="temple" and actor.has("hero"):locks(c,cam,t,flags)
 	for o in objects:
 		var x:float=o.x-cam
 		if x< -70 or x>710:continue
@@ -178,7 +178,7 @@ func paint(c:CanvasItem,room:String,cam:float,t:float,objects:Array,_platforms:A
 			# Actors yield a little space when approached; the interaction point stays fixed.
 			var distance:float=actor.get("x",-100)-o.x
 			var separation:=1.-smoothstep(24.,76.,absf(distance))
-			var offset:=Vector2(23.*separation,-20.*separation)
+			var offset:=Vector2(23.*separation,-17.*separation)
 			base+=offset
 			if not CAST.has(o.id):villager(c,o.id,t+o.x,base)
 			elif not (o.id in ["guard","shade","trial"] and flags.get(o.id,false)):
@@ -190,7 +190,7 @@ func paint(c:CanvasItem,room:String,cam:float,t:float,objects:Array,_platforms:A
 		var done:bool=flags.has(o.id)
 		if o.id in ["wind","water","chime","vault"]:
 			done=flags.has("seal") or o.id in flags.get("sequence",[])
-			if done:c.draw_texture(tex("halo"),Vector2(x-72,134),Color(.22,1,1,.94))
+			if o.id!="vault":continue
 		if PROP.has(o.id) and (not done or o.id=="board"):
 			var size:=54 if o.id=="board" else 33
 			item(c,PROP[o.id],base-Vector2(0,size*.44+4),size)
@@ -203,3 +203,80 @@ func paint(c:CanvasItem,room:String,cam:float,t:float,objects:Array,_platforms:A
 	if actor.has("hero"):
 		person(c,"hero",actor.hero,actor.x-cam,actor.y,actor.face,actor.moving,actor.air,t)
 	front(c,room,cam,Color.WHITE)
+
+# The motion samples the painted cascades, keeping the ledges and the bank fixed.
+const CASCADES={
+	path=[[598,52,60,89,10],[636,152,57,43,13]],
+	grove=[[745,71,30,61,-16],[694,144,41,39,-11]],
+	cave=[[673,16,49,68,-4],[681,94,35,67,0],[652,179,41,34,-9]]}
+func currents(c,room,cam,t,drift,tint):
+	var source=layer(room+"_far")
+	for ledge in CASCADES[room]:
+		for i in range(0,ledge[3]-2,2):
+			var x=ledge[0]+roundi(float(i)*ledge[4]/ledge[3])
+			var y=ledge[1]+i
+			var wave=sin(i*.44-t*15.)+sin(i*.23-t*8.)
+			var sy=clampi(i+roundi(wave*2),0,ledge[3]-2)
+			var col=tint*(.98+.055*wave)
+			col.a=.8
+			c.draw_texture_rect_region(source,Rect2(x-cam+drift,y,ledge[2],2),Rect2(x,ledge[1]+sy,ledge[2],2),col)
+	var pool=Rect2i(573,204,191,43) if room=="path" else Rect2i(437,213,249,34) if room=="grove" else Rect2i(513,225,170,20)
+	for y in range(pool.position.y,pool.end.y):
+		var dx=roundi(sin(y*1.6+t*3.)*2.+sin(y*.45-t*5.)*3.)
+		var dst=Rect2(pool.position.x-cam,y,pool.size.x,1)
+		c.draw_texture_rect_region(source,dst,Rect2(pool.position.x+dx,y,pool.size.x,1),tint)
+
+func breeze(c,cam,t,tint):
+	# Sample the tips of the two canopies, without moving the trunks.
+	var source=layer("path_far")
+	for area in [Rect2i(304,76,134,72),Rect2i(375,0,116,60),Rect2i(1187,28,88,65)]:
+		for x in range(area.position.x,area.end.x,2):
+			if x-cam< -2 or x-cam>640:continue
+			var u=float(x-area.position.x)/area.size.x
+			var dy=roundi(sin(PI*u)*(sin(t*2.9-x*.017)*3.+sin(t*5.-x*.03)))
+			c.draw_texture_rect_region(source,Rect2(x-cam,area.position.y,2,area.size.y),Rect2(x,maxi(0,area.position.y+dy),2,area.size.y),tint)
+
+func service(c,cam,t):
+	var beat=fposmod(t+3.,17.)
+	var east=beat<8.5
+	var local=fposmod(beat,8.5)
+	var progress=clampf(local/6.7,0.,1.)
+	var x=roundf(lerpf(342.,821.,progress if east else 1.-progress))-cam
+	if x< -36 or x>676:return
+	var frame=int(local*10.)%6 if local<6.7 else 1
+	var dip=sin(PI*clampf((local-6.7)/1.8,0.,1.))
+	c.draw_set_transform(Vector2(x,250),0,Vector2(1 if east else -1,1.))
+	c.draw_texture_rect_region(layer("waiter"),Rect2(-30,-58+dip*3,60,60-dip*3),Rect2(frame%3*64,frame/3*64,64,64))
+	for i in 4:
+		var h=fposmod(t*13+i*4,16.)
+		c.draw_line(Vector2(17+sin(t*4+h*.35),-40-h),Vector2(18+sin(t*4+h*.35),-43-h),Color(1,.94,.87,.5-h*.03))
+	c.draw_set_transform(Vector2.ZERO)
+
+func gate(c,x,y,age):
+	var opened=smoothstep(.38,1.65,age)
+	var door=layer("gate")
+	c.draw_texture(layer("passage"),Vector2(x-41,y-41),Color(.88,.93,1.))
+	var width=48.-32.*opened
+	for side in [-1,1]:
+		var dst=Rect2(x-48 if side<0 else x+48-width,y-48,width,96)
+		c.draw_texture_rect_region(door,dst,Rect2(0 if side<0 else 48,0,48,96),Color.WHITE.lerp(Color("859ba2"),opened*.4))
+	if age>=0:
+		c.draw_texture(tex("halo"),Vector2(x-72,y-72),Color(.15,1.,.92,.28+.43*sin(PI*opened)))
+		if age<1.9:
+			for j in 27:
+				var a=age-j*.031
+				if a<0 or a>1.:continue
+				var p=Vector2(x+sin(j*11.)*(20.+12.*a),y-35+80*a*a)
+				c.draw_line(p,p+Vector2(1,a*4),Color(1,.82,.52,1.-a),1.)
+
+func locks(c,cam,t,flags):
+	for id in ["wind","water","chime"]:
+		var pos=Vector2({"wind":486,"water":641,"chime":794}[id]-cam,194)
+		var lit=flags.has("seal") or id in flags.get("sequence",[])
+		var age=t-c.lock_times.get(id,-5.)
+		var spin=smoothstep(0.,.72,age) if lit else 0.
+		c.draw_set_transform(pos,spin*TAU*.375)
+		c.draw_texture_rect(layer("prop5"),Rect2(-17,-17,34,34),false,Color.WHITE if lit else Color(.67,.58,.41))
+		c.draw_set_transform(Vector2.ZERO)
+		if lit:c.draw_texture(tex("halo"),pos-Vector2(72,72),Color(.33,.96,1.,.63))
+	gate(c,1154-cam,184,t-c.lock_times.get("seal",-5.) if flags.has("seal") else -1.)
