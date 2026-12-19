@@ -151,9 +151,9 @@ func _draw() -> void:
 			draw_polyline(line,INK,5,true)
 			draw_polyline(line,accent if on or i==1 else PAPER,2.4,true)
 	for i in modes.size():
-		var q:=Vector2((i-2)*16,32)
+		var q:=Vector2((i-(modes.size()-1)*0.5)*16,32)
 		var r:=4.0 if i==selected_index else 2.5
-		if i<4: draw_line(q,q+Vector2(16,0),Color(PAPER,0.4),0.7)
+		if i<modes.size()-1: draw_line(q,q+Vector2(16,0),Color(PAPER,0.4),0.7)
 		var d:=PackedVector2Array([q+Vector2.UP*r,q+Vector2.RIGHT*r,q+Vector2.DOWN*r,q+Vector2.LEFT*r])
 		draw_colored_polygon(d,accent if i==selected_index else Color("8ba3b0"))
 		if i==selected_index: draw_circle(q,1.3,INK)

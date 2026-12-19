@@ -1,9 +1,12 @@
 extends Control
 
-const InkMotion = preload("res://scripts/characters/yanqiu/motion.gd")
+const River = preload("res://scripts/presentation/fx/ink.gd")
+static var face_ink: Texture2D
+static var cut_ink: Texture2D
 static func ink_icon(c:CanvasItem,i:int,r:Rect2):
-	var tex: AtlasTexture = InkMotion.INK.get_frame_texture("idle" if i==0 else "idle_left",0)
-	c.draw_texture_rect_region(tex.atlas,r,Rect2(37 if i==0 else 35,7,24,23))
+	if not face_ink: face_ink = load("res://assets/characters/yanqiu/face.png")
+	if i == 1: r.size.x *= -1
+	c.draw_texture_rect(face_ink,r,false)
 
 const NAR=preload("res://scripts/characters/naruto/motion.gd").ART
 static func nar_icon(c:CanvasItem,i:int,r:Rect2):
@@ -41,6 +44,7 @@ const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能","远�
 var duel
 var reduced := false
 var adventure_mode := false
+var training := false
 var adventure_result := false
 var adventure_won := false
 var counts := [0,0]
@@ -177,6 +181,14 @@ func _portrait(i:int):
 		cell = [3,1,-1,0][p.kind]
 	if cell<0 and not p.spirit and p.kind not in [4,5]: return
 	var dual:bool = portrait_ticks[1-i]>0
+	if p.kind == 3:
+		if not cut_ink: cut_ink = load("res://assets/characters/yanqiu/close.png")
+		var w := 256.0 if dual else 326.0
+		var drift := 0.0 if reduced else 36.0*smoothstep(23,36,t)
+		var origin := Vector2(-drift if i == 0 else 640+drift,209)
+		var transform := Transform2D(0.0,Vector2(w if i==0 else -w,w*.5625)/176,0.0,origin)
+		draw_mesh(_soft_portrait(3),cut_ink,transform,Color(1,1,1,smoothstep(0,8,t)*smoothstep(0,6,37-t)))
+		return
 	if p.spirit:
 		# The selection portrait is widescreen. Keep the fox beside the face.
 		var width := 174.0 if dual else 264.0
@@ -261,7 +273,7 @@ func _draw() -> void:
 				bar(intent_x+23+j*10,50,7,5,-1,Color("ffe08a") if j<p.sword_intent else Color("39334f"))
 		var title := _fighter_title(i,p)
 		label(title,65 if i==0 else 520,26,12 if p.kind or title.length()>2 else 15,hue,60)
-		label("P1" if i==0 else ("敌方" if adventure_mode else ("CPU" if GameInput.solo else "P2")),108 if i==0 else 503,25,10,PAPER,30)
+		label("P1" if i==0 else ("陪练" if training else "敌方" if adventure_mode else ("CPU" if GameInput.solo else "P2")),(125 if i==0 else 487) if training else (108 if i==0 else 503),25,10,PAPER,30)
 		_draw_chain(i,hue)
 		label("%3d HP"%p.health,241 if i==0 else 354,26,11)
 		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
@@ -272,9 +284,17 @@ func _draw() -> void:
 			label("MAX" if p.energy==100 else "READY",220 if i==0 else 381,55,9,Color("ffea91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(320,5),Vector2(349,30),Vector2(320,58),Vector2(291,30)]),Color("ffda91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
-	label("VS",290,37,17,PAPER,60)
+	label("训练" if training else "VS",290,36,14 if training else 17,PAPER,60)
 	for i in 2:
+		if training and i == 1: continue
 		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5]
+		if duel.players[i].kind == 3:
+			var painter = duel.players[i]
+			var icon_x := 77 if i==0 else 562
+			for k in 3:
+				var at := Vector2(icon_x+(1-2*i)*23*k,61)
+				var ready: bool = [painter.can_ranged(),painter.energy>=50,painter.energy>=100][k]
+				River.stamp(self,[12,6,11][k],at,Vector2(21,21),1,1.0 if ready else .35)
 		if duel.players[i].kind == 3 and duel.players[i].ink_cooldown > 0:
 			var width: float = 22.0 * (1.0-duel.players[i].ink_cooldown/float(duel.players[i].moves[8].cooldown))
 			bar(201+i*405,347,width,2,0,COLORS[i])
@@ -288,6 +308,8 @@ func _draw() -> void:
 				var action: String = ACTIONS[j]
 				if j==7 and duel.players[i].kind==3 and not duel.players[i].ink.is_empty() and duel.players[i].can_ranged():
 					action="换位"
+				elif j==7 and duel.players[i].kind==3: action="落款"
+				elif j==6 and duel.players[i].kind==3: action="泼墨"
 				elif j==6 and duel.players[i].kind==4: action="扇阵"
 				elif j==7 and duel.players[i].kind==4: action="血步"
 				elif j==6 and duel.players[i].kind==5: action="风斩"
@@ -306,7 +328,20 @@ func _draw() -> void:
 			var prompt:="等待对方" if NetDuel.stall>24 or NetDuel.phase==NetDuel.LOADING else ("开战" if NetDuel.countdown<=24 else str(ceili((NetDuel.countdown-24)/42.0)))
 			bar(250,110,150,49,-10,INK)
 			label(prompt,245,144,26,Color("ffda91"),150)
-	label(hint,233,339,10,PAPER,174)
+	if training:
+		var dummy = duel.players[1]
+		bar(240,307,391,39,-5,Color("10192cf2"))
+		bar(240,307,4,39,-5,COLORS[0])
+		var stats := [dummy.chain_hits,dummy.last_damage,dummy.chain_damage,dummy.best_damage]
+		for j in 4:
+			var sx := 250 + 95*j
+			label(["连击","本次伤害","连招伤害","最高伤害"][j],sx,323,10,PAPER,48)
+			label(str(stats[j]),sx+48,324,14,COLORS[0] if j<3 else Color("ffd478"),36)
+		label("R  复位     收招回满能量     防御 + 技能  大招     Esc  菜单",246,340,10,COLORS[0],378)
+		if dummy.idle_ticks > 0:
+			bar(235,345,391.0*dummy.idle_ticks/dummy.REFILL_TICKS,2,0,COLORS[1])
+	else:
+		label(hint,233,339,10,PAPER,174)
 	if duel.result:
 		draw_rect(Rect2(0,0,640,360),Color("0a0a204d"))
 		var hue: Color = PAPER if duel.result=="DRAW" else COLORS[0 if duel.players[0].health else 1]

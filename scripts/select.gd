@@ -1,5 +1,7 @@
 extends Control
 
+const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
+
 const SKY = preload("res://scripts/presentation/skyline.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")
@@ -93,6 +95,7 @@ func _ready() -> void:
 	for i in 2:
 		refresh(i, false, false)
 	_refresh_map_preview(false)
+	MenuSounds.selection(self, "open")
 	fight_button.grab_focus.call_deferred()
 	print("SELECT_READY fighters=%d maps=%d" % [NAMES.size(), MAP_THUMBNAILS.size()])
 
@@ -171,7 +174,7 @@ func _build_header() -> void:
 	back_button.gui_input.connect(_pointer_focus.bind(back_button))
 	add_child(back_button)
 
-	var title := _label("角色选择", 21, _display_font, Color("f8fbff"))
+	var title := _label("训练选角" if GameInput.training else "角色选择", 21, _display_font, Color("f8fbff"))
 	title.name = "SelectTitle"
 	title.position = Vector2(96, 5)
 	title.size = Vector2(190, 29)
@@ -179,7 +182,7 @@ func _build_header() -> void:
 	title.add_theme_constant_override(&"outline_size", 2)
 	add_child(title)
 
-	var subtitle := _label("CHARACTER SELECT  /  07 FIGHTERS", 7, _display_font, CYAN_BRIGHT)
+	var subtitle := _label("上排选择角色，下排选择陪练" if GameInput.training else "CHARACTER SELECT  /  07 FIGHTERS", 8 if GameInput.training else 7, _display_font, CYAN_BRIGHT)
 	subtitle.name = "SelectSubtitle"
 	subtitle.position = Vector2(98, 30)
 	subtitle.size = Vector2(240, 11)
@@ -212,7 +215,7 @@ func _build_roster() -> void:
 		hero_cards.append(hero)
 		var card := _button(
 			Rect2(hero.position, hero.size),
-			"切换%s角色" % ("P1" if i == 0 else ("电脑" if GameInput.solo else "P2")),
+			"切换%s角色" % ("P1" if i == 0 else ("陪练" if GameInput.training else "电脑" if GameInput.solo else "P2")),
 			pick_next.bind(i),
 			"HeroCardButtonP%d" % [i + 1]
 		)
@@ -324,6 +327,7 @@ func selected(i: int) -> int:
 func pick(i: int, id: int) -> void:
 	if _starting_fight:
 		return
+	MenuSounds.selection(self, Roster.IDS[id], i)
 	GameInput.roster[i] = Roster.KINDS[id]
 	GameInput.xuanling[i] = id == Roster.SPIRIT_SLOT
 	refresh(i, true, true)
@@ -450,6 +454,7 @@ func _crop_region(texture: Texture2D, target_ratio: float, anchor: Vector2) -> R
 func cycle_map() -> void:
 	if _starting_fight:
 		return
+	MenuSounds.play(self, "turn")
 	GameInput.map_id = (GameInput.map_id + 1) % GameInput.MAP_NAMES.size()
 	_refresh_map_preview(true)
 
@@ -498,6 +503,7 @@ func _wire_focus() -> void:
 func fight() -> void:
 	if _starting_fight:
 		return
+	MenuSounds.selection(self, "lock")
 	_starting_fight = true
 	for i in 2:
 		var id := selected(i)
@@ -518,6 +524,7 @@ func fight() -> void:
 func back() -> void:
 	if _starting_fight:
 		return
+	MenuSounds.play(self, "back")
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 

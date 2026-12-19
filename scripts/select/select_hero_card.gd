@@ -3,6 +3,14 @@ extends Control
 const CARD_SIZE := Vector2(250, 142)
 
 var side: int = 0
+var ink_pose: Sprite2D
+var ink_clock := 0.0
+
+func _process(delta: float) -> void:
+	if ink_pose != null and ink_pose.visible:
+		ink_clock += delta
+		ink_pose.frame = int(ink_clock*12)%18
+
 var character_id: int = 0
 var accent: Color = Color("25d9d4")
 var display_font: Font
@@ -101,6 +109,18 @@ func set_character(
 	animate: bool = true
 ) -> void:
 	character_id = id
+	if id == 4 and ink_pose == null:
+		ink_pose = Sprite2D.new()
+		ink_pose.texture = load("res://assets/ui/headshots/yanqiu_play.png")
+		ink_pose.hframes = 6
+		ink_pose.vframes = 3
+		ink_pose.texture_filter = TEXTURE_FILTER_NEAREST
+		ink_pose.position = Vector2(208 if side==0 else 42,86)
+		ink_pose.flip_h = side == 0
+		portrait_clip.add_child(ink_pose)
+	if ink_pose != null:
+		ink_pose.visible = id == 4
+		ink_clock = 0.0
 	_atlas.atlas = texture
 	_atlas.region = region
 	_atlas.emit_changed()

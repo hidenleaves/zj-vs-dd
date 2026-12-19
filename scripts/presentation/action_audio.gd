@@ -1,0 +1,122 @@
+extends RefCounted
+
+const FAN = preload("res://assets/audio/combat/fan_cast.wav")
+const SWORD = preload("res://assets/audio/combat/sky_blade.wav")
+const THUNDER = preload("res://assets/audio/combat/fox_thunder.wav")
+const DASH = preload("res://assets/audio/combat/dash_air.wav")
+const SWING = preload("res://assets/audio/combat/swing.wav")
+const LAND = preload("res://assets/audio/combat/land.wav")
+
+const FOOT = preload("res://assets/audio/combat/foot.wav")
+const LEAP = preload("res://assets/audio/combat/leap.wav")
+const BLADE = preload("res://assets/audio/combat/blade.wav")
+const FAN_EDGE = preload("res://assets/audio/combat/fan.wav")
+const KNIFE = preload("res://assets/audio/combat/knife.wav")
+const FURY = preload("res://assets/audio/combat/fury.wav")
+const STORM = preload("res://assets/audio/combat/storm.wav")
+const FOX = preload("res://assets/audio/combat/fox.wav")
+const WIND = preload("res://assets/audio/combat/wind.wav")
+const FLURRY = preload("res://assets/audio/combat/flurry.wav")
+const BURST = preload("res://assets/audio/combat/burst.wav")
+const STEEL = preload("res://assets/audio/combat/steel.wav")
+const CATCH_FAN = preload("res://assets/audio/combat/catch_fan.wav")
+
+const FINISH = preload("res://assets/audio/combat/finisher.wav")
+const CHARGED = preload("res://assets/audio/combat/charged.wav")
+const VORTEX = preload("res://assets/audio/combat/vortex.wav")
+const MOON = preload("res://assets/audio/combat/moon.wav")
+const TEMPEST = preload("res://assets/audio/combat/tempest.wav")
+
+static func cast_accent(p) -> AudioStream:
+	if p.spirit: return THUNDER
+	match p.kind:
+		1: return CHARGED
+		2: return WIND
+		3: return load("res://assets/characters/yanqiu/audio/river.wav")
+		4: return FAN_EDGE
+		5: return BLADE
+	return BURST
+
+static func technique(p) -> AudioStream:
+	if p.move == 5:
+		if p.spirit: return FOX
+		match p.kind:
+			1: return CHARGED
+			2: return VORTEX
+			4: return MOON
+			5: return TEMPEST
+		return FINISH
+	if p.spirit:
+		return STORM
+	match p.kind:
+		1: return FLURRY
+		2: return WIND
+		4: return FURY
+		5: return STEEL
+	return BURST
+
+
+static func footstep(voice: AudioStreamPlayer, p, previous_x: int) -> void:
+	if p.kind == 3:
+		return
+	if p.kind == 4 and not p.fan.is_empty() and p.fan.back == p.FAN_RETURN_TICKS - 1:
+		voice.stream = CATCH_FAN
+		voice.volume_db = -10
+		voice.pitch_scale = 1.0
+		voice.play()
+		return
+	if p.state != p.State.FREE or not p.grounded or not p.moving or previous_x == p.x:
+		voice.set_meta("stride", 0)
+		return
+	var stride := int(voice.get_meta("stride", 0))
+	voice.set_meta("stride", (stride + 1) % 22)
+	if stride == 3 or stride == 14:
+		voice.stream = FOOT
+		voice.volume_db = -18
+		voice.pitch_scale = 1.04 if stride == 3 else 0.96
+		voice.play()
+
+
+static func advance(voice: AudioStreamPlayer, p, was_grounded: bool) -> void:
+	if p.kind == 3: # RiverSound owns her movement and brush cues.
+		return
+	var clip: AudioStream
+	var level := -13.0
+	if p.state == p.State.ATTACK:
+		var start := int(p.moves[p.move].start)
+		if p.move == 8:
+			level = -9.0
+			if p.kind == 5 and p.age == start - 5:
+				clip = SWORD
+			elif p.kind == 4 and p.age == start:
+				clip = FAN
+			elif p.spirit and p.age == start:
+				clip = THUNDER
+			elif p.kind == 2 and p.age == start:
+				clip = KNIFE
+		elif p.move == 5 and p.age == start:
+			clip = technique(p)
+			level = -7.0
+		elif p.move == 4 and p.age == maxi(1,start-3):
+			clip = technique(p)
+			level = -11.0
+		elif p.move in [1,2,3,6,7,9] and p.age == maxi(1,start-2):
+			clip = SWING
+			if p.kind == 5:
+				clip = BLADE
+			elif p.kind == 4 and p.move != 2:
+				clip = FAN_EDGE
+			elif p.spirit and p.move in [3,7]:
+				clip = STORM
+			elif p.kind == 1 and p.move == 7:
+				clip = FLURRY
+	elif p.state == p.State.DASH and p.cooldown == p.DASH_COOLDOWN:
+		clip = DASH
+	elif was_grounded and not p.grounded and p.vy < 0:
+		clip = LEAP
+	elif p.grounded and not was_grounded:
+		clip = LAND
+	if clip != null:
+		voice.stream = clip
+		voice.volume_db = level
+		voice.play()

@@ -168,5 +168,6 @@ func run() -> void:
 func finish() -> void:
 	net.phase = net.OFF
 	nd.phase = nd.OFF
+	await create_timer(0.9).timeout
 	print("ONLINE_UI checks=", checks, " failures=", failures)
 	quit(failures)

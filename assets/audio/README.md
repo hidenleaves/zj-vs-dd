@@ -6,7 +6,7 @@
 |---|---|---|
 | `combat/attack_light.wav` | `Attack10.wav` | 普通命中与格挡 |
 | `combat/attack_heavy.wav` | `Attack09.wav` | 高伤害命中 |
-| `combat/ultimate_cue.wav` | `m魔法-爆气-重-004.wav` | 大招启动提示 |
+| `combat/ultimate_cue.wav` | `m魔法-爆气-重-004.wav` | 已停用的旧提示素材 |
 | `combat/round_start.wav` | `fight.wav` | 进入战斗与重开 |
 | `combat/ko.wav` | `ko.wav` | 胜负结算 |
 | `combat/count_3.wav` | `three.wav` | 开场倒数 3 |

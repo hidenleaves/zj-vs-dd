@@ -196,6 +196,9 @@ func _run() -> void:
 		_check(ui.selected(0) == expected_cycle, "clicking the large P1 card cycles the fighter")
 		ui.pick(0, 2)
 		ui.pick(1, 2)
+		for side in 2:
+			var cue := prefs.get_node_or_null("Selection%d" % side) as AudioStreamPlayer
+			_check(cue != null and cue.bus == &"SFX" and cue.stream.resource_path.ends_with("/xuanling.wav"), "independent selection sounds")
 		await _tap(KEY_D)
 		await _tap(KEY_RIGHT)
 		_check(ui.selected(0) == 0 and ui.selected(1) == 0, "D and Right advance both sides to ZJ")
@@ -248,6 +251,8 @@ func _run() -> void:
 	prefs.map_id = original_map
 	prefs.roster = original_roster
 	prefs.xuanling = original_xuanling
+	# The selection transition plays on GameInput across scene changes.
+	await create_timer(0.8).timeout
 	print("SELECT_INPUT_OK checks=%d failures=%d" % [checks, failures.size()])
 	if not _timed_out:
 		quit(0 if failures.is_empty() else 1)

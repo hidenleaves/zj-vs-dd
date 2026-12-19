@@ -113,14 +113,14 @@ def prepare_web(stage, godot):
 
 
 def group(path):
-    if path.startswith(("assets/fonts/", "assets/ui/main_menu_landscape.", "assets/ui/web_lobby.")):
+    if path.startswith(("assets/audio/menu/", "assets/fonts/", "assets/ui/main_menu_landscape.", "assets/ui/web_lobby.")):
         return "index"
     if path.startswith("assets/ui/main_menu_background.ogv"):
         return "video"
     if path.startswith("assets/arena/adventure/backgrounds/"):
         names = ["liuhunjie", "zoulang", "louding", "pubu", "shuangji"]
         return "map" + str(1 + names.index(Path(path).stem.split("_")[0]))
-    if path.startswith(("assets/ui/headshots/", "assets/ui/map_thumbs/")):
+    if path.startswith(("assets/audio/select/", "assets/ui/headshots/", "assets/ui/map_thumbs/")):
         return "select"
     if "/xuanling/" in path and "/hd/" in path and not path.endswith("/idle.png"):
         return "legacy"
@@ -140,6 +140,8 @@ def group(path):
         return "fox"
     if path.startswith("assets/audio/adventure/voice/"):
         return "story"
+    if path.startswith("assets/audio/ambience/") and Path(path).stem in MUSIC:
+        return "map" + str(1 + MUSIC.index(Path(path).stem))
     if path.startswith("assets/audio/adventure/music/"):
         return "map" + str(1 + MUSIC.index(Path(path).stem))
     return "battle"

@@ -370,6 +370,7 @@ func _key_label(keycode: Key) -> String:
 
 
 var solo := false
+var training := false
 var roster := [0,1]
 # Session-only appearance. The fighter profile and damage table are unchanged.
 var xuanling := [false,false]

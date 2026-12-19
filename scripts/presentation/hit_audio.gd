@@ -13,10 +13,10 @@ const BANK = [
 	[preload("res://assets/audio/combat/hits/xuanling_heavy_1.wav"), preload("res://assets/audio/combat/hits/xuanling_heavy_2.wav")],
 	[preload("res://assets/audio/combat/hits/guard_light_1.wav"), preload("res://assets/audio/combat/hits/guard_light_2.wav")],
 	[preload("res://assets/audio/combat/hits/perfect_light_1.wav"), preload("res://assets/audio/combat/hits/perfect_light_2.wav")],
-	[preload("res://assets/audio/combat/hits/xuanling_light_1.wav"), preload("res://assets/audio/combat/hits/xuanling_light_2.wav")],
-	[preload("res://assets/audio/combat/hits/xuanling_heavy_1.wav"), preload("res://assets/audio/combat/hits/xuanling_heavy_2.wav")],
-	[preload("res://assets/audio/combat/hits/yanqiu_light_1.wav"), preload("res://assets/audio/combat/hits/yanqiu_light_2.wav")],
-	[preload("res://assets/audio/combat/hits/yanqiu_heavy_1.wav"), preload("res://assets/audio/combat/hits/yanqiu_heavy_2.wav")],
+	[preload("res://assets/audio/combat/hits/xuanyi_light_1.wav"), preload("res://assets/audio/combat/hits/xuanyi_light_2.wav")],
+	[preload("res://assets/audio/combat/hits/xuanyi_heavy_1.wav"), preload("res://assets/audio/combat/hits/xuanyi_heavy_2.wav")],
+	[preload("res://assets/audio/combat/hits/qingya_light_1.wav"), preload("res://assets/audio/combat/hits/qingya_light_2.wav")],
+	[preload("res://assets/audio/combat/hits/qingya_heavy_1.wav"), preload("res://assets/audio/combat/hits/qingya_heavy_2.wav")],
 ]
 
 var variants := PackedByteArray()

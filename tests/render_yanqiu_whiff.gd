@@ -37,7 +37,7 @@ func run() -> void:
 			var spec: Dictionary = p.moves[p.move]
 			var link_start := int(spec.get("link_start", spec.start + spec.active))
 			var link_end := int(spec.get("link_end", spec.start + 7))
-			attack = p.move in [1, 2, 3] and p.age >= link_start and p.age <= link_end
+			attack = p.move in [1, 2, 3, 10] and p.age >= link_start and p.age <= link_end
 		arena._advance_match([{"attack": attack}, {}])
 		label.text = "砚秋空挥连段 · 当前招式=%s 年龄=%d · 对手未受击=%s" % [
 			str(arena.players[0].move) if arena.players[0].state == Fighter.State.ATTACK else "收招",

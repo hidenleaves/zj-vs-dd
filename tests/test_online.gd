@@ -82,6 +82,7 @@ func run():
 	await shot("start")
 	var ticks:=0
 	var saw_swap:=false
+	var saw_voice_hold:=false
 	var saw_middle_deck:=false
 	var saw_intro_frames:=false
 	var intro_sync_ok:=true
@@ -98,6 +99,9 @@ func run():
 		if playing==0:
 			unlocked_cleanly=not a.intro_active and not a.battle_intro.visible
 		playing+=1
+		if not is_instance_valid(a): break
+		if a.cinematic.get("phase")==&"stop" and a.cinematic.total==38:
+			saw_voice_hold=true
 		if a.players[0].grounded and a.players[0].y==-31:
 			saw_middle_deck=true
 		if not a.players[0].ink.is_empty() and a.players[0].ink.swapped:
@@ -109,15 +113,31 @@ func run():
 			else: Input.action_release("p1_ranged")
 			if playing in [2,3]: Input.action_press("p1_jump")
 			else: Input.action_release("p1_jump")
-			if a.players[1].x-a.players[0].x>44: Input.action_press("p1_right")
+			# The ink swap can put the guest on either side of the host.
+			var gap: int = a.players[1].x - a.players[0].x
+			if gap>44: Input.action_press("p1_right")
 			else: Input.action_release("p1_right")
-			if ticks%6==0 and a.players[1].x-a.players[0].x<=52: Input.action_press("p1_attack")
+			if gap< -44: Input.action_press("p1_left")
+			else: Input.action_release("p1_left")
+			# Use the actual ultimate input so both peers exercise the extended cast.
+			var cast: bool = saw_swap and a.players[0].energy==100
+			if cast:
+				Input.action_press("p1_guard")
+			else:
+				Input.action_release("p1_guard")
+			if cast and ticks%6==0:
+				Input.action_press("p1_skill")
+			else:
+				Input.action_release("p1_skill")
+			if not cast and ticks%6==0 and absi(gap)<=52: Input.action_press("p1_attack")
 			else: Input.action_release("p1_attack")
 		else:
 			if playing in [2,3]: Input.action_press("p1_jump")
 			else: Input.action_release("p1_jump")
 			if playing<182: Input.action_press("p1_left")
 			else: Input.action_release("p1_left")
+	Input.action_release("p1_guard")
+	Input.action_release("p1_skill")
 	Input.action_release("p1_attack")
 	Input.action_release("p1_right")
 	Input.action_release("p1_ranged")
@@ -126,6 +146,7 @@ func run():
 	check(countdown_seen==["3","2","1"],"online intro emits three, two, one once each")
 	check(unlocked_cleanly and not a.intro_active,"online intro unlocks before gameplay")
 	check(saw_middle_deck,"online jump lands on terminal middle deck")
+	check(saw_voice_hold,"both peers observe the ink ultimate hold")
 	check(saw_swap,"exchange reached both peers")
 	check(net.phase==net.OVER,"finish")
 	if net.phase!=net.OVER:

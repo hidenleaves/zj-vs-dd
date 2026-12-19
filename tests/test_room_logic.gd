@@ -28,8 +28,8 @@ func run() -> void:
 	quit(failures)
 
 func protocol() -> void:
-	check(Protocol.VERSION == 16 and Protocol.MAP_COUNT == 6, "room server protocol version and maps")
-	check(nd.VERSION == 19, "direct protocol version")
+	check(Protocol.VERSION == 18 and Protocol.MAP_COUNT == 6, "room server protocol version and maps")
+	check(nd.VERSION == 21, "direct protocol version")
 	check(Protocol.COUNT_IN == 245 and Protocol.COUNT_IN == nd.COUNT_IN, "online countdown matches intro length")
 	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
 	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")

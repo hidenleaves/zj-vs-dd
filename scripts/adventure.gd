@@ -1,5 +1,7 @@
 extends Control
 
+const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
+
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const VOICES := [
 	preload("res://assets/audio/adventure/voice/street.wav"),
@@ -163,32 +165,38 @@ func _hot(key: String) -> bool:
 
 func _select_hero(index: int) -> void:
 	_selected_hero = clampi(index, 0, AdventureRun.HEROES.size() - 1)
+	MenuSounds.selection(self, AdventureRun.HEROES[_selected_hero].id)
 	queue_redraw()
 
 
 func _start_run() -> void:
+	MenuSounds.play(self, "confirm")
 	AdventureRun.new_run(_selected_hero)
 	_rebuild()
 
 
 func _start_battle() -> void:
 	if AdventureRun.begin_battle():
+		MenuSounds.play(self, "confirm")
 		GameInput.solo = true
 		get_tree().change_scene_to_file(ARENA)
 
 
 func _choose_boon(id: String) -> void:
 	if AdventureRun.choose_boon(id):
+		MenuSounds.play(self, "reward")
 		_rebuild()
 
 
 func _reset_selection() -> void:
+	MenuSounds.play(self, "back")
 	AdventureRun.prepare_for_selection()
 	_selected_hero = clampi(AdventureRun.hero_index, 0, AdventureRun.HEROES.size() - 1)
 	_rebuild()
 
 
 func _go_main_menu() -> void:
+	MenuSounds.play(self, "back")
 	get_tree().change_scene_to_file(MAIN_MENU)
 
 

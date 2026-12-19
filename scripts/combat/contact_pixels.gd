@@ -97,7 +97,7 @@ static func body(p,m,tick:int) -> Callable:
 				var local:=Vector2(screen.x/(scale*horizontal),screen.y/scale)+anchor
 				var uv:=Vector2i(local.floor())+region.position
 				return region.has_point(uv) and bits.get_bitv(uv)
-		var pivot:=Vector2i(48,66) if p.kind==3 else Vector2i(120,96) if p.kind==2 and m.using_sheet else Vector2i(40,58)
+		var pivot:=Vector2i(48,98-m.skip_height()) if p.kind==3 else Vector2i(120,96) if p.kind==2 and m.using_sheet else Vector2i(40,58)
 		var offset:=Vector2i(Motion.pose_x(p),p.y)-pivot
 		return func(pt:Vector2i):
 			var uv:=pt-offset+region.position
@@ -210,6 +210,7 @@ static func robot_hand(p) -> Vector2:
 static func ink_strip(p) -> Rect2i:
 	var box: Rect2i = p.strike()
 	if not box.has_area(): return Rect2i()
-	var height := 14 if p.move == 5 else 8
+	if p.move == 5: return box # The waterfall fills the arena.
+	var height := 8
 	var top := -17 if p.move == 6 else -43 if p.move == 3 else -35
 	return box.intersection(Rect2i(box.position.x,p.y+top,box.size.x,height))

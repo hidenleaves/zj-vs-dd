@@ -31,6 +31,9 @@ var map_id := 0
 const CINEMATIC_SLOW_FRAMES := 24
 const CINEMATIC_SLOW_STEP := 3
 const CINEMATIC_STOP_FRAMES := 18
+# Fixed 60 Hz cut-in extensions. Never derive simulation time from an audio device.
+const CAST_HOLD := {"zj":26, "naruto":65, "yanqiu":20, "xuanyi":24}
+const Roster = preload("res://scripts/characters/roster.gd")
 const KO_SLOW_STEP := 3
 
 func _init() -> void:
@@ -187,7 +190,7 @@ func _update_ultimate_event() -> void:
 
 func _begin_time_stop() -> void:
 	var caster:Fighter=players[int(cinematic.player)]
-	var duration:=CINEMATIC_STOP_FRAMES
+	var duration := CINEMATIC_STOP_FRAMES + int(CAST_HOLD.get(Roster.character_id(caster.kind,caster.spirit), 0))
 	cinematic.phase=&"stop"
 	cinematic.age=0
 	cinematic.total=duration

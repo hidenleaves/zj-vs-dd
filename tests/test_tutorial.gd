@@ -200,5 +200,7 @@ func run() -> void:
 	check(current_scene.scene_file_path == "res://scenes/tutorial.tscn", "menu action opens the tutorial scene")
 	await Teardown.release(current_scene, current_scene.arena)
 
+	# Navigation audio survives scene transitions. Drain it before quitting the mixer.
+	await create_timer(0.9).timeout
 	print("TUTORIAL checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

@@ -36,8 +36,8 @@ func configure(
 	character_id = id
 	accent = player_accent
 	name = "P%dSlot%d" % [side + 1, id + 1]
-	accessibility_name = "%s · %s" % ["P1" if side == 0 else ("CPU" if GameInput.solo else "P2"), display_name]
-	tooltip_text = "%s 选择 %s" % ["P1" if side == 0 else ("电脑" if GameInput.solo else "P2"), display_name]
+	accessibility_name = "%s · %s" % ["P1" if side == 0 else ("陪练" if GameInput.training else "CPU" if GameInput.solo else "P2"), display_name]
+	tooltip_text = "%s 选择 %s" % ["P1" if side == 0 else ("陪练" if GameInput.training else "电脑" if GameInput.solo else "P2"), display_name]
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = BASE_SIZE
@@ -75,7 +75,7 @@ func configure(
 
 	tag_label = Label.new()
 	tag_label.name = "PlayerTag"
-	tag_label.text = "P1" if side == 0 else ("CPU" if GameInput.solo else "P2")
+	tag_label.text = "P1" if side == 0 else ("陪练" if GameInput.training else "CPU" if GameInput.solo else "P2")
 	tag_label.position = Vector2(4, 3)
 	tag_label.size = Vector2(22, 11)
 	tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

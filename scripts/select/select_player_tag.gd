@@ -16,7 +16,7 @@ func configure(player_side: int, heading_font: Font) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label = Label.new()
 	label.name = "TagText"
-	label.text = "P1" if side == 0 else ("CPU" if GameInput.solo else "P2")
+	label.text = "P1" if side == 0 else ("陪练" if GameInput.training else "CPU" if GameInput.solo else "P2")
 	label.position = Vector2(0, 0)
 	label.size = size
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

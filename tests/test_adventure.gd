@@ -186,5 +186,7 @@ func run() -> void:
 	if FileAccess.file_exists(adv.save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(adv.save_path))
 	adv.save_path = original_save
+	# Navigation audio survives scene transitions. Drain it before quitting the mixer.
+	await create_timer(0.9).timeout
 	print("ADVENTURE checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

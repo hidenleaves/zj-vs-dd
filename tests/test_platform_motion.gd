@@ -37,17 +37,30 @@ func land_on_platform(p, motion, platforms: Array) -> bool:
 	return false
 
 
+# Advance only the visual sampler at the fixed support point. Simulation
+# movement and the platform endpoints are tested separately below.
+func check_landing(p, motion):
+	if motion is YanqiuMotion:
+		check(motion.clip == &"land", "Yanqiu absorbs the landing")
+		for i in 10:
+			if motion.clip == &"run": break
+			motion.advance(p)
+
 func verify_motion(title: String, p, motion, platforms: Array) -> void:
 	check(land_on_platform(p, motion, platforms), title + " lands on roof")
 	check(p.grounded and p.y == -60 and p.support_y == -60, title + " is grounded at raised height")
 	p.advance({"axis": -1}, -1, platforms)
 	motion.advance(p)
 	check(p.moving and p.grounded, title + " moves while supported by roof")
+	check_landing(p, motion)
 	check(anim(motion).begins_with("run"), title + " plays run animation on roof")
 	check(not anim(motion).contains("jump"), title + " does not show jump while running on roof")
 
 	p.advance({}, -1, platforms)
 	motion.advance(p)
+	if motion is YanqiuMotion:
+		check(motion.clip == &"stop", "Yanqiu brakes before idle")
+		for tick in 6: motion.advance(p)
 	check(anim(motion).begins_with("idle"), title + " returns to idle on roof")
 
 	p.advance({"jump": true}, -1, platforms)
@@ -61,6 +74,7 @@ func verify_motion(title: String, p, motion, platforms: Array) -> void:
 	check(p.grounded and p.y == -60, title + " lands again on roof")
 	p.advance({"axis": -1}, -1, platforms)
 	motion.advance(p)
+	check_landing(p, motion)
 	check(anim(motion).begins_with("run"), title + " resumes run after landing on roof")
 
 
@@ -81,6 +95,7 @@ func verify_walkoff(title: String, p, motion, platforms: Array) -> void:
 		p.advance({"axis": 1}, 1, platforms)
 		motion.advance(p)
 	check(p.grounded and p.y == 0 and p.moving, title + " lands on main floor while moving")
+	check_landing(p, motion)
 	check(anim(motion).begins_with("run"), title + " plays run animation after landing on main floor")
 
 

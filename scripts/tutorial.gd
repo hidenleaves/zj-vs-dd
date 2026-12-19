@@ -1,5 +1,7 @@
 extends Node
 
+const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
+
 const ArenaScene = preload("res://scenes/arena.tscn")
 const Overlay = preload("res://scripts/presentation/tutorial_overlay.gd")
 const Controls = preload("res://scripts/combat/controls.gd")
@@ -325,6 +327,7 @@ func _mark_goal(index: int) -> void:
 func _complete_lesson() -> void:
 	if phase != "lesson":
 		return
+	MenuSounds.play(self, "reward")
 	phase = "success"
 	success_clock = float(LESSONS[stage_index]["delay"])
 	_refresh_overlay()

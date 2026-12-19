@@ -1,5 +1,7 @@
 extends "res://scripts/menu/menu_view.gd"
 
+const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
+
 const CAROUSEL_SCRIPT := preload("res://scripts/menu/mode_carousel.gd")
 const REFERENCE_BACKDROP := preload("res://scripts/menu/reference_menu_backdrop.gd")
 const MENU_BACKGROUND := preload("res://assets/ui/main_menu_landscape.png")
@@ -15,6 +17,7 @@ const MODES := [
 	{id="online",title="联网模式",description="创建或加入房间，实时对决",color=Color("87baff")},
 	{id="challenge",title="挑战模式",description="连续迎战强敌 · 暂未开放",color=Color("ff7764")},
 	{id="adventure",title="冒险模式",description="踏上旅途，迎接五重试炼",color=Color("ffd174")},
+	{id="training",title="训练模式",description="自由选取陪练，测试连招与技能",color=Color("a7ed87")},
 ]
 
 var _font: SystemFont
@@ -38,6 +41,7 @@ var _toast_tween: Tween
 
 
 func _ready() -> void:
+	GameInput.training = false
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/server.tscn")
 		return
@@ -142,6 +146,7 @@ func _focus_default() -> void:
 func _on_mode_changed(index: int) -> void:
 	if index < 0 or index >= MODES.size():
 		return
+	if index != _last_mode: MenuSounds.play(self, "tick")
 	_last_mode=index
 	var mode:Dictionary=MODES[index]
 	_mode_description.text=mode.description
@@ -151,6 +156,7 @@ func _on_mode_changed(index: int) -> void:
 
 
 func _tutorial() -> void:
+	MenuSounds.play(self, "confirm")
 	AdventureRun.cancel_battle()
 	GameInput.shake=preferences.values.shake_enabled
 	GameInput.flash=preferences.values.flash_enabled
@@ -161,10 +167,13 @@ func _on_mode_activated(index: int) -> void:
 	if index < 0 or index >= MODES.size():
 		return
 	var mode: Dictionary = MODES[index]
+	if mode.id not in ["single","local","training"]:
+		MenuSounds.play(self, "confirm")
 	match String(mode["id"]):
-		"local", "single":
+		"local", "single", "training":
 			AdventureRun.cancel_battle()
-			GameInput.solo = mode.id == "single"
+			GameInput.training = mode.id == "training"
+			GameInput.solo = mode.id != "local"
 			GameInput.shake = preferences.values.shake_enabled
 			GameInput.flash = preferences.values.flash_enabled
 			get_tree().change_scene_to_file(GAME_SCENE)
@@ -339,10 +348,12 @@ func _build_toast() -> void:
 
 func _open_settings(kind:String) -> void:
 	_set_background_interactive(false)
+	MenuSounds.play(self, "turn")
 	_settings_overlay.open(kind)
 
 
 func _restore_lobby() -> void:
+	MenuSounds.play(self, "back")
 	_set_background_interactive(true)
 	_carousel.grab_focus()
 

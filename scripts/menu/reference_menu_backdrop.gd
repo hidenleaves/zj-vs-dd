@@ -26,7 +26,7 @@ func choose(index:int,hue:Color) -> void:
 	mode=index
 	target=hue
 	second.visible=index==1
-	swap([0,1,2,4,3][index])
+	swap([0,1,2,4,3,5][index])
 
 func swap(index:int) -> void:
 	slot=posmod(index,Hero.ORDER.size())

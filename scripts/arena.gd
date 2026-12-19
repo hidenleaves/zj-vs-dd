@@ -14,8 +14,8 @@ const AIParams = preload("res://scripts/combat/ai_params.gd")
 const PSO_XUANLING_CHAMPION := "res://resources/ai/xuanling_pso_champion.json"
 const BattleIntro = preload("res://scripts/presentation/battle_intro.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
+const RiverSound = preload("res://scripts/characters/yanqiu/sound.gd")
 var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
-const ULTIMATE_CUE = preload("res://assets/audio/combat/ultimate_cue.wav")
 const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
 const COUNT_3 = preload("res://assets/audio/combat/count_3.wav")
 const COUNT_2 = preload("res://assets/audio/combat/count_2.wav")
@@ -32,6 +32,8 @@ const ADVENTURE_BGM := [
 const State = Duel.Fighter.State
 const COLORS = HUD.COLORS
 const MatchCapture = preload("res://scripts/recording/match_capture.gd")
+const TrainingDummy = preload("res://scripts/combat/training_dummy.gd")
+var training := false
 var duel := Duel.new()
 var players := duel.players
 var debug_boxes := false
@@ -65,6 +67,34 @@ var record_mode_override := ""
 var capture := MatchCapture.new()
 var match_capture_active: bool:
 	get: return capture.match_capture_active
+
+var _falls: ColorRect
+
+func _update_falls() -> void:
+	if _falls != null:
+		_falls.visible = false
+	if debug_suppress_combat_fx:
+		return
+	for painter in players:
+		if painter.kind != 3 or painter.state != State.ATTACK or painter.move != 5:
+			continue
+		if _falls == null:
+			_falls = ColorRect.new()
+			_falls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_falls.z_index = -1
+			_falls.position = Vector2(-80,-30)
+			_falls.size = Vector2(800,420)
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://scripts/presentation/fx/ink_falls.gdshader")
+			mat.set_shader_parameter("painting",load("res://assets/characters/yanqiu/scene.png"))
+			mat.set_shader_parameter("strokes",load("res://assets/characters/yanqiu/strokes.png"))
+			_falls.material = mat
+			add_child(_falls)
+		_falls.material.set_shader_parameter("age",float(painter.age))
+		_falls.material.set_shader_parameter("facing",float(painter.face))
+		_falls.material.set_shader_parameter("intensity",0.48 if hud.reduced or not GameInput.flash else 1.0)
+		_falls.visible = true
+		break
 
 var _night_layer: ColorRect
 var _night_material: ShaderMaterial
@@ -173,13 +203,21 @@ func _physics_process(_dt: float) -> void:
 		return
 	if paused:
 		return
-	_advance_match([Controls.read(0),combat_ai.think(duel) if combat_ai != null else Controls.read(1)])
+	var opponent := {}
+	if not training:
+		opponent = combat_ai.think(duel) if combat_ai != null else Controls.read(1)
+	_advance_match([Controls.read(0),opponent])
 
 func _advance_match(inputs: Array) -> void:
 	var before := duel.tick
 	var health_before := [int(players[0].health), int(players[1].health)]
 	var cpu_hp_before := int(players[1].health)
-	duel.advance(inputs)
+	var releasing := int(duel.cinematic.player) if duel.cinematic.get("phase") == &"stop" else -1
+	var previous_x := [players[0].x, players[1].x]
+	var grounded_before := [players[0].grounded, players[1].grounded]
+	duel.advance([inputs[0],{}] if training else inputs)
+	if training and players[0].state == State.FREE:
+		players[0].energy = 100
 	if match_capture_active and before != duel.tick:
 		capture.record_tick(inputs, health_before)
 	if before != duel.tick and duel.matrix_audit and duel.matrix_pre.size() == 2 \
@@ -187,21 +225,51 @@ func _advance_match(inputs: Array) -> void:
 		combat_ai.record(duel, cpu_hp_before)
 	cinematic=duel.cinematic
 	hud.advance_portraits(duel.ultimate_event!=last_ultimate_event)
+	if debug_suppress_combat_fx:
+		for i in 2:
+			if players[i].kind == 3: hud.portrait_ticks[i] = 0
 	if duel.ultimate_event!=last_ultimate_event:
 		last_ultimate_event=duel.ultimate_event
-		ultimate_sound.stream=ULTIMATE_CUE
-		ultimate_sound.volume_db=-2.0
-		ultimate_sound.play()
+		var source_index: int = duel.ultimate_event_player
+		var duration := ultimate_voice.start_line(players[source_index] if source_index >= 0 else null)
+		if source_index < 0:
+			# A simultaneous cast has no cut-in. Keep both identities without talking over one another.
+			for side in 2:
+				var cue := action_voices[side]
+				cue.stream = ActionAudio.cast_accent(players[side])
+				cue.volume_db = -12.0
+				cue.pitch_scale = 1.0
+				cue.play()
+		_duck_for_ultimate(duration)
+	elif ultimate_voice.playing and ultimate_voice.ending == null:
+		var owner_index: int = duel.ultimate_event_player
+		if owner_index >= 0:
+			var owner_fighter: Duel.Fighter = players[owner_index]
+			if owner_fighter.state != State.ATTACK or owner_fighter.move != 5:
+				_finish_ultimate_audio()
 	if not cinematic.is_empty() and cinematic.phase==&"stop":
 		var caster: Duel.Fighter=players[int(cinematic.player)]
 		if costumes[int(cinematic.player)]!=null:
 			costumes[int(cinematic.player)].advance(caster)
+	if duel.result != "":
+		for i in 2:
+			if players[i].kind == 3 and players[i].health > 0:
+				costumes[i].play_pose(&"victory",players[i].face)
+	# The last cinematic frame advances attack age without advancing the combat clock.
+	if releasing >= 0 and cinematic.is_empty() and before == duel.tick:
+		var released: Duel.Fighter = players[releasing]
+		if released.state == released.State.ATTACK and released.move == 5 and released.age == released.moves[5].start:
+			if released.kind == 3:
+				RiverSound.cue(self,"crane",-10)
+			else:
+				ActionAudio.advance(action_voices[releasing],released,released.grounded)
 	var advanced := before != duel.tick
 	if advanced:
 		_update_debug_hit_boxes()
 	if advanced and duel.result != "" and not result_sound_played:
 		result_sound_played = true
-		_play_system_sound(KO_SOUND,-1.0)
+		_finish_ultimate_audio()
+		_play_system_sound(KO_SOUND,-6.0)
 		if adventure_battle and not adventure_resolved:
 			adventure_resolved = true
 			adventure_won = duel.result == "P1 WINS"
@@ -218,13 +286,24 @@ func _advance_match(inputs: Array) -> void:
 		while sparks and sparks.front().age > 13:
 			sparks.pop_front()
 		for i in 2:
+			ActionAudio.footstep(step_voices[i], players[i], previous_x[i])
+			ActionAudio.advance(action_voices[i], players[i], grounded_before[i])
 			if costumes[i] != null:
 				costumes[i] = duel.poses[i]
+				if players[i].kind == 3:
+					RiverSound.advance(self,players[i],costumes[i],step_voices[i])
 		for contact in duel.impacts:
 			hud.register_hit(contact)
 			var source: Duel.Fighter = players[contact.source]
 			var sound_fighter := 5 if source.kind == 4 else 6 if source.kind == 5 else 4 if source.spirit else source.kind
-			play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),sound_fighter,contact.move==5)
+			if source.kind == 3 and not contact.blocked:
+				if contact.move == 8:
+					# Keep the harmonic tail independent of the rotating hit pool.
+					RiverSound.cue(self,"ranged_splash",0,action_voices[contact.source])
+				else:
+					RiverSound.cue(self,"sweep" if contact.spec.damage>=12 else "point",-5)
+			else:
+				play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),sound_fighter,contact.move==5)
 			if contact.blocked or players[contact.source].kind != 2 or contact.move not in [4,5]:
 				var spark_event: Dictionary = contact.duplicate()
 				spark_event["source_kind"] = int(source.kind)
@@ -233,6 +312,7 @@ func _advance_match(inputs: Array) -> void:
 				if contact.blocked and players[1 - int(contact.source)].kind in [4, 5]:
 					spark_event["weapon_guard"] = true
 				sparks.append({event=spark_event,age=0})
+	_update_falls()
 	queue_redraw()
 
 
@@ -331,17 +411,30 @@ func _open_menu(target: String) -> void:
 		p.command = 0
 		p.ttl = 0
 	paused = true
+	_pause_ultimate(true)
 	menu.open(target)
 
 
 func _close_menu() -> void:
 	paused = false
+	_pause_ultimate(false)
 	menu.close()
 
 
+func _pause_ultimate(value: bool) -> void:
+	if not ultimate_voice.playing and not ultimate_voice.stream_paused: return
+	ultimate_voice.stream_paused = value
+	for fade in [music_fade, ambience.fade, ultimate_voice.ending]:
+		if fade != null and fade.is_valid():
+			if value: fade.pause()
+			else: fade.play()
+
 func stop_audio() -> void:
-	for player in hit_voices + [
-		ultimate_sound,
+	ultimate_voice.reset()
+	ambience.silence()
+	if music_fade != null: music_fade.kill()
+	battle_music.volume_db = 0.0
+	for player in hit_voices + action_voices + step_voices + [
 		system_sound,
 		count_3_sound,
 		count_2_sound,
@@ -353,6 +446,8 @@ func stop_audio() -> void:
 
 func _restart() -> void:
 	stop_audio()
+	for voice in step_voices:
+		voice.set_meta("stride", 0)
 	cinematic = {}
 	result_sound_played = false
 	adventure_resolved = false
@@ -363,6 +458,7 @@ func _restart() -> void:
 	players = duel.players
 	configure()
 	_setup_blood_night()
+	_update_falls()
 	camera_x = 0.0
 	camera_y = 0.0
 	camera_zoom = 1.0
@@ -379,15 +475,39 @@ func _draw() -> void:
 	ArenaRenderer.draw(self)
 
 
+var step_voices: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
+var action_voices: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
+const ActionAudio = preload("res://scripts/presentation/action_audio.gd")
 var hit_voices: Array[AudioStreamPlayer] = []
 var hit_sound: AudioStreamPlayer
 var next_voice := 0
-var ultimate_sound := AudioStreamPlayer.new()
+var ultimate_voice := preload("res://scripts/presentation/ultimate_voice.gd").new()
 var system_sound := AudioStreamPlayer.new()
 var count_3_sound := AudioStreamPlayer.new()
 var count_2_sound := AudioStreamPlayer.new()
 var count_1_sound := AudioStreamPlayer.new()
+var ambience := preload("res://scripts/presentation/stage_ambience.gd").new()
 var battle_music := AudioStreamPlayer.new()
+var music_fade: Tween
+
+func _finish_ultimate_audio() -> void:
+	if not ultimate_voice.playing or ultimate_voice.ending != null: return
+	ultimate_voice.finish_round()
+	ambience.recover()
+	if music_fade != null: music_fade.kill()
+	music_fade = create_tween()
+	music_fade.tween_property(battle_music, "volume_db", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+
+
+func _duck_for_ultimate(duration := 0.0) -> void:
+	ambience.duck(duration)
+	if not battle_music.playing: return
+	if music_fade != null: music_fade.kill()
+	music_fade = create_tween()
+	music_fade.tween_property(battle_music,"volume_db",-11.0 if duration > 0 else -8.0,0.045)
+	music_fade.tween_interval(maxf(0.32, duration - 0.045))
+	music_fade.tween_property(battle_music,"volume_db",0.0,0.48).set_trans(Tween.TRANS_SINE)
+
 var battle_bgm_stream: AudioStreamWAV
 var selected_bgm: AudioStreamWAV = BATTLE_BGM
 
@@ -396,6 +516,12 @@ func configure():
 	if online_match:
 		AdventureRun.cancel_battle()
 	adventure_battle = AdventureRun.battle_active and not online_match
+	training = GameInput.training and not online_match and not adventure_battle and record_mode_override.is_empty()
+	hud.training = training
+	if training:
+		players[0].x = 293
+		players[1] = TrainingDummy.new(347)
+		players[1].face = -1
 	adventure_resolved = false
 	adventure_won = false
 	duel.platforms = StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
@@ -437,6 +563,11 @@ func configure():
 			int(adventure_stage.difficulty),
 			int(adventure_stage.get("seed", 1)) + AdventureRun.runs * 97 + AdventureRun.stage_index
 		)
+	elif training:
+		players[0].energy = 100
+		combat_ai = null
+		capture.abort()
+		return
 	elif GameInput.solo:
 		var cpu_seed := int(Time.get_ticks_usec() % 2147483647)
 		var hell_boxer: bool = int(GameInput.ai_level) == 5 and players[1].kind == 1 and not players[1].spirit
@@ -506,8 +637,7 @@ func _setup_audio() -> void:
 	for i in 4:
 		hit_voices.append(AudioStreamPlayer.new())
 	hit_sound = hit_voices[0]
-	for player in hit_voices + [
-		ultimate_sound,
+	for player in hit_voices + action_voices + step_voices + [
 		system_sound,
 		count_3_sound,
 		count_2_sound,
@@ -516,17 +646,19 @@ func _setup_audio() -> void:
 		add_child(player)
 		if AudioServer.get_bus_index("SFX") >= 0:
 			player.bus = "SFX"
-	ultimate_sound.max_polyphony = 1
+	add_child(ultimate_voice)
+	for player in hit_voices + action_voices + step_voices:
+		player.bus = ultimate_voice.effects_bus
 	system_sound.max_polyphony = 2
 	count_3_sound.stream = COUNT_3
 	count_2_sound.stream = COUNT_2
 	count_1_sound.stream = COUNT_1
 	for player in [count_3_sound,count_2_sound,count_1_sound]:
 		player.max_polyphony = 1
-	# The supplied "three" is about 3.5 dB louder than "two" and "one".
-	count_3_sound.volume_db = -7.5
+	count_3_sound.volume_db = -4.0
 	count_2_sound.volume_db = -4.0
 	count_1_sound.volume_db = -4.0
+	add_child(ambience)
 	add_child(battle_music)
 	battle_bgm_stream = selected_bgm.duplicate() as AudioStreamWAV
 	battle_bgm_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -548,6 +680,14 @@ func _setup_battle_intro() -> void:
 	battle_intro.countdown_changed.connect(_on_intro_countdown_changed)
 
 func _start_round() -> void:
+	ultimate_voice.prepare(players)
+	ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
+	if training:
+		intro_active = false
+		battle_intro.hide()
+		battle_music.play()
+		print("TRAINING_READY")
+		return
 	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
 	if not local_match:
 		intro_active = true
@@ -593,7 +733,8 @@ func _play_round_start() -> void:
 	if not battle_music.playing:
 		battle_music.volume_db = -15.0
 		battle_music.play()
-		create_tween().tween_property(battle_music,"volume_db",0.0,0.28)
+		music_fade = create_tween()
+		music_fade.tween_property(battle_music,"volume_db",0.0,0.28)
 	_play_system_sound(ROUND_START,-4.0)
 
 func _play_system_sound(stream: AudioStream, volume_db: float) -> void:

@@ -26,7 +26,7 @@ func configure(kind: String, player_accent: Color, heading: Font, body: Font) ->
 	heading_font = heading
 	body_font = body
 	name = {"fight": "FightButton", "map": "MapButton", "back": "BackButton"}.get(kind, "ActionButton")
-	accessibility_name = {"fight": "开始对决", "map": "地图选择，切换地图", "back": "返回主菜单"}.get(kind, "")
+	accessibility_name = {"fight": ("开始训练" if GameInput.training else "开始对决"), "map": "地图选择，切换地图", "back": "返回主菜单"}.get(kind, "")
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for style_name: StringName in [&"normal", &"hover", &"pressed", &"focus", &"hover_pressed", &"disabled"]:
@@ -47,7 +47,7 @@ func configure(kind: String, player_accent: Color, heading: Font, body: Font) ->
 		"fight":
 			custom_minimum_size = Vector2(232, 38)
 			size = custom_minimum_size
-			title_label.text = "开始对决"
+			title_label.text = ("开始训练" if GameInput.training else "开始对决")
 			title_label.add_theme_font_size_override(&"font_size", 21)
 			title_label.position = Vector2(22, 1)
 			title_label.size = Vector2(194, 36)

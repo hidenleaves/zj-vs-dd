@@ -2,6 +2,7 @@ extends RefCounted
 ## Draw synchronously on the arena canvas. Never retain a match or advance simulation.
 
 const Duel = preload("res://scripts/combat/duel.gd")
+const River = preload("res://scripts/presentation/fx/ink.gd")
 const FX = preload("res://scripts/presentation/combat_fx.gd")
 const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
@@ -17,6 +18,10 @@ static func draw(canvas: Node2D) -> void:
 	var font := ThemeDB.fallback_font
 	# Ground sigils sit behind both fighters, including during the chase.
 	if not canvas.debug_suppress_combat_fx:
+		for painter in canvas.players:
+			if painter.kind == 3 and painter.state == State.ATTACK and painter.move == 5:
+				River.scenery(canvas,painter,canvas.hud.reduced)
+				break
 		for caster in canvas.players:
 			if caster.spirit and caster.state==State.ATTACK and caster.move==5:
 				FX.summon_fire(canvas,caster,canvas.hud.reduced or not GameInput.flash)
@@ -31,7 +36,8 @@ static func draw(canvas: Node2D) -> void:
 		var motion: Variant = canvas.costumes[i]
 		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
 		canvas.draw_set_transform(Vector2(screen_x,280+p.y),0,Vector2(1,0.18))
-		canvas.draw_circle(Vector2.ZERO,24,Color("17203999"))
+		var skip_height: int = motion.skip_height() if p.kind == 3 and motion != null else 0
+		canvas.draw_circle(Vector2.ZERO,24 - skip_height * 0.3,Color("17203999"))
 		if motion == null:
 			_draw_robot(canvas, i,p,tick)
 		else:
@@ -88,12 +94,16 @@ static func draw(canvas: Node2D) -> void:
 				canvas.draw_set_transform(feet-Vector2(0,30),angle)
 				canvas.draw_texture(motion.texture(),Vector2(-40,-28),tint)
 			else:
-				var pivot := Vector2(48,66) if p.kind==3 else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
+				var pivot := Vector2(motion.pivot()) if p.kind==3 else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
+				if p.kind == 3 and not canvas.debug_suppress_combat_fx:
+					River.flourish(canvas,p,motion,feet,canvas.hud.reduced)
 				canvas.draw_texture(motion.texture(),feet-pivot,tint)
+				if p.kind == 3 and not canvas.debug_suppress_weapons:
+					River.brush(canvas,p,motion,feet)
 		canvas.draw_set_transform(Vector2.ZERO)
 		var center := Vector2(p.x,p.y+250)
 		var angle := 0.0 if p.face > 0 else PI
-		if p.state == State.DASH and not canvas.hud.reduced and p.kind not in [4,5]:
+		if p.state == State.DASH and not canvas.hud.reduced and p.kind not in [3,4,5]:
 			for k in 5:
 				var origin := center + Vector2(0,k*8-15)
 				canvas.draw_line(origin,origin-Vector2(p.direction*(35+8*(k%3)),0),Color(COLORS[i],0.55),2)
@@ -147,6 +157,9 @@ static func draw(canvas: Node2D) -> void:
 		for w in duel.wolves:
 			if not w.is_empty(): FX.wolf(canvas,w)
 		for spark in canvas.sparks:
+			if spark.event.get("source_kind",-1) == 3:
+				var pos := Vector2(spark.event.pos) + Vector2(0,280)
+				River.stamp(canvas,13,pos,Vector2(45,35),spark.event.side,1.0-spark.age/14.0,-.8)
 			FX.impact(canvas,spark.event,spark.age,canvas.hud.reduced or not GameInput.flash)
 
 	# Player tags stay readable above flame, smoke and hit canvas.sparks.
@@ -154,6 +167,8 @@ static func draw(canvas: Node2D) -> void:
 		var p:Duel.Fighter=canvas.players[i]
 		var screen_x:=XuanlingMotion.pose_x(p) if p.spirit else p.x
 		var tag_y:int=196+p.y
+		if p.kind == 3 and canvas.costumes[i] != null:
+			tag_y -= canvas.costumes[i].skip_height()
 		if p.kind == 2 and p.state == State.ATTACK and p.move == 5:
 			tag_y -= roundi(22 * smoothstep(1,7,p.age) * (1 - smoothstep(11,17,p.age)))
 		if p.spirit and p.state==State.ATTACK and p.move==5:
@@ -181,7 +196,7 @@ static func _draw_ultimate_cinematic(canvas: Node2D, font: Font) -> void:
 	var total: int = maxi(1,int(canvas.cinematic.total))
 	var u := clampf(float(age)/total,0.0,1.0)
 	var fade := 1.0-smoothstep(0.72,1.0,u)
-	if canvas.players[index].kind in [4, 5]:
+	if canvas.players[index].kind in [3, 4, 5]:
 		# These two portraits feather into the arena without the rectangular cut-in.
 		return
 	var hue: Color = COLORS[index]

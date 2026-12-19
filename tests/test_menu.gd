@@ -65,10 +65,10 @@ func _run() -> void:
 		var history_button := menu.find_child("MatchHistoryButton", true, false) as Button
 		var controls_button := menu.get_node("ControlsButton") as Button
 		var mode_description := menu.get("_mode_description") as Label
-		_check(carousel != null and carousel.get("modes").size() == 5, "carousel has five modes at %s" % size)
+		_check(carousel != null and carousel.get("modes").size() == 6, "carousel has six modes at %s" % size)
 		_check(
 			tutorial_button != null and controls_button != null and String(carousel.get("modes")[3]["id"]) == "challenge",
-			"tutorial and controls are separate from the five modes at %s" % size
+			"tutorial and controls are separate from the six modes at %s" % size
 		)
 		_check(viewport.gui_get_focus_owner() == carousel, "carousel owns initial focus at %s" % size)
 
@@ -90,8 +90,8 @@ func _run() -> void:
 
 		if size_index == 0:
 			carousel.select_relative(-1)
-			_check(carousel.selected_index == 4, "mode carousel wraps upward")
-			_check(mode_description.text.contains("五重试炼"), "mode metadata follows wrapped selection")
+			_check(carousel.selected_index == 5, "mode carousel wraps upward")
+			_check(mode_description.text.contains("陪练"), "mode metadata follows wrapped selection")
 			carousel.select_relative(1)
 			_check(carousel.selected_index == 0, "mode carousel wraps downward")
 
@@ -102,12 +102,12 @@ func _run() -> void:
 				input.pressed=true
 				menu._input(input)
 				var step:= -1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1
-				_check(carousel.selected_index==posmod(before+step,5),"direction key changes mode")
+				_check(carousel.selected_index==posmod(before+step,6),"direction key changes mode")
 			var wheel:=InputEventMouseButton.new()
 			wheel.pressed=true
 			wheel.button_index=MOUSE_BUTTON_WHEEL_UP
 			menu._input(wheel)
-			_check(carousel.selected_index==4,"wheel cycles backwards")
+			_check(carousel.selected_index==5,"wheel cycles backwards")
 			var pad:=InputEventJoypadButton.new()
 			pad.button_index=JOY_BUTTON_DPAD_RIGHT
 			pad.pressed=true
@@ -160,5 +160,7 @@ func _run() -> void:
 		viewport.queue_free()
 		await process_frame
 
+	# Navigation audio survives scene transitions. Drain it before quitting the mixer.
+	await create_timer(0.9).timeout
 	print("MENU_TESTS checks=%d failures=%d" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)

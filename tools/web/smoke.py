@@ -50,7 +50,7 @@ def test(root):
         url = f"http://127.0.0.1:{server.server_port}/"
         for attempt, (left, right, expected) in enumerate([
             (0, 0, {"boxer"}), (0, 0, {"boxer"}), (4, 4, {"duelists", "night"}),
-            (2, 2, {"naruto", "ink"}), (6, 5, {"fox"})
+            (2, 2, {"naruto", "ink"}), (6, 5, {"fox"}), (0, 0, {"boxer"})
         ]):
             requests.clear()
             mounts.clear()
@@ -58,6 +58,9 @@ def test(root):
                 page.goto(url)
             assert not mounts
             assert bool(requests) == (attempt == 0), requests
+            if attempt == 5:
+                page.keyboard.press('ArrowUp')
+                page.wait_for_timeout(200)
             start = len(requests)
             with wait_for(page, "SELECT_READY"):
                 page.keyboard.press("Enter")
@@ -72,7 +75,7 @@ def test(root):
                     page.mouse.click(900, 650)
                 page.wait_for_timeout(250)
                 expected.add("map1")
-            with wait_for(page, "WEB_ARENA_READY"):
+            with wait_for(page, "TRAINING_READY" if attempt == 5 else "WEB_ARENA_READY"):
                 if attempt == 4:
                     page.mouse.click(450, 653)
                 else:

@@ -202,7 +202,7 @@ func motion_data() -> void:
 		var ultimate_motion = CharacterMotion.new(id)
 		var saw_pose := false
 		var saw_burst := false
-		for tick in 70:
+		for tick in 70 + int(Duel.CAST_HOLD.get(id, 0)):
 			ultimate_duel.advance([{skill = tick == 0, ultimate = tick == 0}, {}])
 			var fighter = ultimate_duel.players[0]
 			if fighter.state == State.ATTACK and fighter.move == 5:
@@ -280,7 +280,7 @@ func combat() -> void:
 	d.players[0].energy = 100
 	d.players[0].x = 160
 	d.players[1].x = 270
-	_drive(d, [{skill = true, ultimate = true}, {}], 145)
+	_drive(d, [{skill = true, ultimate = true}, {}], 169)
 	check(d.players[1].health == 60, "Xuanyi ultimate hits 5 times (health=%d)" % d.players[1].health)
 
 	# Qingya: normals build sword intent; the next wind-return slash consumes it.

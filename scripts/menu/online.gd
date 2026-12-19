@@ -1,5 +1,7 @@
 extends Control
 
+const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
+
 const Stage=preload("res://scripts/presentation/skyline.gd")
 const MapBackdrop=preload("res://scripts/presentation/adventure_backdrop.gd")
 const HUD=preload("res://scripts/presentation/duel_hud.gd")
@@ -202,32 +204,44 @@ func _set_tab(which:String):
 		return
 	if NetDuel.phase!=NetDuel.OFF or NetRoom.phase!=NetRoom.OFF:
 		return
+	if tab != which: MenuSounds.play(self, "tick")
 	tab=which
 	_refresh()
 
 func _pick(i:int):
 	if tab=="direct":
-		if not NetDuel.votes[NetDuel.seat]: NetDuel.choose(i,false)
+		if not NetDuel.votes[NetDuel.seat]:
+			MenuSounds.pick_online(self, i)
+			NetDuel.choose(i,false)
 	else:
-		if NetRoom.seat>=0 and not NetRoom.votes[NetRoom.seat]: NetRoom.choose(i,false)
+		if NetRoom.seat>=0 and not NetRoom.votes[NetRoom.seat]:
+			MenuSounds.pick_online(self, i)
+			NetRoom.choose(i,false)
 
 func _toggle():
 	if tab=="direct":
+		if NetDuel.votes[NetDuel.seat]: MenuSounds.play(self, "back")
+		else: MenuSounds.selection(self, "lock")
 		NetDuel.choose(NetDuel.choices[NetDuel.seat],not NetDuel.votes[NetDuel.seat])
 	elif NetRoom.seat>=0:
+		if NetRoom.votes[NetRoom.seat]: MenuSounds.play(self, "back")
+		else: MenuSounds.selection(self, "lock")
 		NetRoom.choose(NetRoom.choices[NetRoom.seat],not NetRoom.votes[NetRoom.seat])
 
 func _change_map(direction:int):
 	if tab=="direct":
 		if NetDuel.phase!=NetDuel.ROOM or NetDuel.seat!=0 or NetDuel.votes[0]: return
 		var count:=GameInput.MAP_NAMES.size()
+		MenuSounds.play(self, "turn")
 		NetDuel.choose_map((NetDuel.map_id+direction+count)%count)
 	else:
 		if NetRoom.phase!=NetRoom.ROOM or NetRoom.seat!=0 or NetRoom.votes[0]: return
 		var count:=GameInput.MAP_NAMES.size()
+		MenuSounds.play(self, "turn")
 		NetRoom.choose_map((NetRoom.map_id+direction+count)%count)
 
 func _back():
+	MenuSounds.play(self, "back")
 	if tab=="direct":
 		if NetDuel.phase==NetDuel.OFF: get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		else: NetDuel.leave()

@@ -1,0 +1,296 @@
+[
+  {
+    "id": "river_crane",
+    "path": "assets/characters/yanqiu/audio/crane.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "647e5a77f118bebd3a72335d25392da6cb9f0b974735e7d401723973bcbcc7f1"
+  },
+  {
+    "id": "river_guard",
+    "path": "assets/characters/yanqiu/audio/guard.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "20e8170908759c269cff89206f58a0f8b9425361129f4c2038a2134bee0ff0ec"
+  },
+  {
+    "id": "river_point",
+    "path": "assets/characters/yanqiu/audio/point.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "594e40e923dd4c02f1cb31f5d56eb9085c6d0f6d5f901ae85cb1fcfe67642808"
+  },
+  {
+    "id": "river_river",
+    "path": "assets/characters/yanqiu/audio/river.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "33990d6744c00600395f7070c7539642b64a3380fb15fdcf38ee2d40d5c8637b"
+  },
+  {
+    "id": "river_seal",
+    "path": "assets/characters/yanqiu/audio/seal.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "b56e684a235c6f58c44e60026fa9051130b1d9c10201c6f8de9fcadc6feea082"
+  },
+  {
+    "id": "river_silk",
+    "path": "assets/characters/yanqiu/audio/silk.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "e80d3bae62cbb771d0b6bfc40342e12174b4570b34c4e07ca56b2d3fcd3ab0b3"
+  },
+  {
+    "id": "river_step",
+    "path": "assets/characters/yanqiu/audio/step.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "a27c173ae9c0587c92b724778d646be5f095b2625944e422fa0e25ad630467cb"
+  },
+  {
+    "id": "river_stroke",
+    "path": "assets/characters/yanqiu/audio/stroke.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "57037f178ae5fa015e14bac4f2cb5906a0acbac5a4a60e99e8a84c389c0a9bbf"
+  },
+  {
+    "id": "river_sweep",
+    "path": "assets/characters/yanqiu/audio/sweep.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "0f7c8a10610ba9bc3e6bd214778b10cd3212ae6ff446dd352f84fffa6070f5b8"
+  },
+  {
+    "id": "river_turn",
+    "path": "assets/characters/yanqiu/audio/turn.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "336fbbba8431e9b91541d17a49e480986b563efea30e92717b0abda09ca6e186"
+  },
+  {
+    "id": "river_water",
+    "path": "assets/characters/yanqiu/audio/water.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "50b86ec510808445242569e14771f2e56462d4b6961c404c0523907a8dee6428"
+  },
+  {
+    "id": "river_close",
+    "path": "assets/characters/yanqiu/close.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "e9ed8847b89dd3eb0a03a15e91d727b79555b1e228f8a57306d7ab4304486cf5"
+  },
+  {
+    "id": "river_face",
+    "path": "assets/characters/yanqiu/face.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "5bd602e02c60e4509f205820cde2b40c4948472a2cea6626d83cc0550b8ea5a2"
+  },
+  {
+    "id": "river_scene",
+    "path": "assets/characters/yanqiu/scene.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "b391ef92626653ad09a2fad3480612ff5291ed9c4ff1f6a9c97fe1f2f6bddb45"
+  },
+  {
+    "id": "river_strokes",
+    "path": "assets/characters/yanqiu/strokes.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "3ba24bed06accbcd8a8b3837713061b4ad636af042e480a8a60cb5648bc589de"
+  },
+  {
+    "id": "river_yanqiu",
+    "path": "assets/characters/yanqiu/yanqiu.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "b94c3aedc5b7843a0a21898613ec2dc9c7abfac3663623a8f8168c06d6f65b2d"
+  },
+  {
+    "id": "river_yanqiu_left",
+    "path": "assets/characters/yanqiu/yanqiu_left.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "9f9d152189aaceb0b0c23362c8657b4abbe6080f7b3616abfb6b951ed3c34655"
+  },
+  {
+    "id": "river_yanqiu",
+    "path": "assets/ui/headshots/yanqiu.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "ac79b6e1d56cf22ab1ac562386ec53ee10bb0e415dac91cac6cf5f64c49e51f2"
+  },
+  {
+    "id": "river_yanqiu_play",
+    "path": "assets/ui/headshots/yanqiu_play.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "c576832b2a1b38f190145951cc3f1a47fdd8a6e6799d037ea149b90a0a9c466b"
+  },
+  {
+    "id": "river_koi",
+    "path": "assets/characters/yanqiu/audio/koi.wav",
+    "role": "yanqiu-audio",
+    "source": {
+      "kind": "original",
+      "tool": "waveform synthesis"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "332e2c3b3217958918eed20f581aa1d7c219415c7aad933dd2d52a43b4b03c37"
+  },
+  {
+    "id": "river_autumn",
+    "path": "assets/characters/yanqiu/autumn.png",
+    "role": "yanqiu-art",
+    "source": {
+      "kind": "original",
+      "tool": "OpenAI ImageGen + Godot 4.8"
+    },
+    "license": "Project original; no third-party asset pack",
+    "license_files": [
+      "assets/characters/yanqiu/README.md"
+    ],
+    "sha256": "270505826e35cf6f996a9016497078f98412d13390f7851e965ee4d5d3398554"
+  }
+]
