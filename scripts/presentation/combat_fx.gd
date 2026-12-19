@@ -135,7 +135,7 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
 				continue
 			var end:=tip+Vector2(-face*abs(j)*5,j*3)
 			Draw.streak(c,mid+Vector2(face*(5+u*9),j*6),end,2.5 if j==0 else 1.25,Color(WHITE if j==0 else hue,strength))
-		if p.move in [4,5]:
+		if p.move == 5:
 			Draw.stamp(c,SLASH,clampi((t+3)*2,0,32),tip,Vector2(76,66),strength*0.8,0.0 if face>0 else PI)
 
 

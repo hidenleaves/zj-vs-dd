@@ -25,7 +25,11 @@ static func attack_bounds(p) -> Rect2:
 	var origin_x := float(p.x) if face > 0 else float(p.x) - reach
 	var baseline := 280.0 + float(p.y)
 	if p.kind in [4, 5]:
-		if p.move in [4, 5]:
+		if p.move == 4:
+			var box: Rect2 = Rect2(p.Moves.rules_for(p.kind, p.spirit).strike(p, spec))
+			box.position.y += 280
+			return box
+		if p.move == 5:
 			var height := 62.0 if p.move == 4 else 72.0
 			return Rect2(origin_x, baseline - height, reach, height)
 		if p.move == 8 and p.kind == 4:
