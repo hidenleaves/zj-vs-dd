@@ -172,14 +172,6 @@ static func character_swing(c: CanvasItem,p,motion,reduced:bool) -> void:
 	if p.move in [1, 2, 3]:
 		_duelist_basic(c, p, feet, face, damage_bounds, spec, visual_opacity, reduced)
 		return
-	if phase == "active" and not reduced:
-		var u := float(visual["u"])
-		var warm: bool = p.kind == 4
-		match int(p.move):
-			4:
-				Detail.ground_crests(c, damage_bounds, face, warm, u * 0.86, visual_opacity)
-			8:
-				_duelist_trail(c, feet, face, damage_bounds, [Vector2(15,-28), Vector2(38,-41), Vector2(58,-34)], u, visual_opacity, 3.2, warm, false)
 	match int(p.move):
 		6:
 			if phase != "startup":
@@ -188,11 +180,6 @@ static func character_swing(c: CanvasItem,p,motion,reduced:bool) -> void:
 				_duelist_trail(c, feet, face, damage_bounds, [Vector2(12,-44), Vector2(62,-31), Vector2(32,7)], progress, visual_opacity, 4.5, warm, reduced)
 				if not reduced:
 					_duelist_trail(c, feet, face, damage_bounds, [Vector2(22,-46), Vector2(66,-27), Vector2(38,5)], progress-0.09, visual_opacity*0.75, 2.0, warm, true)
-		4:
-			if phase == "startup":
-				Atlas.ground_warning(c, damage_bounds, face, float(visual["u"]), int(p.kind))
-			else:
-				_edge(c, p, feet, face, damage_bounds.size.x, visual_opacity, reduced)
 		8:
 			var afterimage := &"fan_afterimage" if p.kind == 4 else &"sword_afterimage"
 			var projectile := &"ranged_blade" if p.kind == 4 else &"ranged_sword_qi"
@@ -247,33 +234,3 @@ static func duelist_contact(c: CanvasItem, at: Vector2, side: float, move: int, 
 		c.draw_line(root, root.lerp(point, 0.84), Color(core, power), 1.0)
 	if t < 0.45:
 		c.draw_circle(at, 3.2 * (1.0 - t), Color(core, power))
-
-
-# One moving edge per beat. Width comes from the same stroke as contact.
-static func _edge(c: CanvasItem, p, feet: Vector2, face: float, width: float, alpha: float, reduced: bool) -> void:
-	var age := int(p.age) - int(p.moves[4].start)
-	var origin := feet + Vector2(face * 14, -31)
-	var tip := feet + Vector2(face * width, -30)
-	if p.kind == 5:
-		var steel := Color("78deed", alpha)
-		var rise := 7.0 - 2 * mini(5, age)
-		origin.y += rise
-		tip.y -= rise
-		c.draw_colored_polygon(PackedVector2Array([origin, origin.lerp(tip,.42)+Vector2(0,-4), tip, origin.lerp(tip,.62)+Vector2(0,3)]), steel)
-		c.draw_line(origin,tip,Color("ffffef",alpha),2)
-		for j in int(p.cast_intent):
-			var offset := Vector2(0, 9 if j == 0 else -9)
-			c.draw_line(origin+offset,tip-Vector2(face*9,0),steel,1)
-		return
-	var u := float(age % 4) / 3.0
-	var sign_y := -1 if age / 4 == 1 else 1
-	for j in (2 if reduced else 6):
-		var arc := PackedVector2Array()
-		for k in 19:
-			var t := k / 18.0
-			var h := sign_y * sin(t*PI) * (22 - 6*j) + (u-.5)*8*t
-			arc.append(origin.lerp(tip,t) + Vector2(-face*j*t*2,h))
-		c.draw_polyline(arc,Color("ffcc78" if j == 0 else "ea274c",alpha*(1.0-j*.12)),1 if j == 0 else 2)
-		if j % 2 == 0:
-			var petal := arc[9+j]
-			c.draw_colored_polygon(PackedVector2Array([petal,petal+Vector2(face*5,-3),petal+Vector2(face*8,1),petal+Vector2(face*3,2)]),Color("ff8190",alpha))

@@ -2,6 +2,7 @@ extends RefCounted
 ## Draw synchronously on the arena canvas. Never retain a match or advance simulation.
 
 const Duel = preload("res://scripts/combat/duel.gd")
+const SkillTrails = preload("res://scripts/presentation/fx/skill_trails.gd")
 const River = preload("res://scripts/presentation/fx/ink.gd")
 const FX = preload("res://scripts/presentation/combat_fx.gd")
 const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
@@ -112,15 +113,16 @@ static func draw(canvas: Node2D) -> void:
 			for k in 3:
 				canvas.draw_arc(center,34-k*3,angle-1.3,angle+1.3,18,Color(COLORS[i],1.0-k*0.36),2)
 		var hit := p.strike()
-		if p.kind == 3 and not canvas.debug_suppress_combat_fx:
+		if p.state == State.ATTACK and p.move == 4:
+			if not canvas.debug_suppress_combat_fx and not duel.result:
+				SkillTrails.draw(canvas,p,canvas.hud.reduced or not GameInput.flash)
+		elif p.kind == 3 and not canvas.debug_suppress_combat_fx:
 			FX.ink(canvas,p,canvas.debug_boxes)
-		elif p.kind == 2 and p.state == State.ATTACK and p.move in [4,5]:
-			if p.move == 5 and hit.has_area() and not canvas.debug_suppress_combat_fx:
+		elif p.kind == 2 and p.state == State.ATTACK and p.move == 5:
+			if hit.has_area() and not canvas.debug_suppress_combat_fx:
 				canvas.draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
 		elif p.state==State.ATTACK and not duel.result and not canvas.debug_suppress_combat_fx and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
 			FX.swing(canvas,p,COLORS[i],canvas.hud.reduced or not GameInput.flash,motion)
-		if not canvas.debug_suppress_combat_fx and p.state == State.ATTACK and p.move == 4:
-			_draw_skill_motion(canvas, p)
 		if canvas.debug_boxes:
 			canvas.draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
 			var hurt := p.hurt()
@@ -245,28 +247,6 @@ static func _draw_robot(canvas: Node2D, i: int,p: Duel.Fighter,tick: int) -> voi
 		canvas.draw_rect(Rect2(ext-6,h-6,13,12),COLORS[i])
 		if p.move == 5 and not canvas.debug_suppress_combat_fx:
 			canvas.draw_arc(Vector2(12,-30),12+p.age%12,0,TAU,20,Color.GOLD,3)
-
-static func _draw_skill_motion(c: CanvasItem, p) -> void:
-	var t := int(p.age) - int(p.moves[4].start)
-	if t >= int(p.moves[4].active):
-		return
-	var foot := Vector2(p.x,p.y+280)
-	var f := float(p.face)
-	if p.spirit:
-		for i in 3:
-			var claw := foot + Vector2(f*(8+i*6),-1)
-			c.draw_line(claw,claw+Vector2(f*6,-12-t),Color("c13b66"),3)
-			c.draw_line(claw,claw+Vector2(f*5,-9-t),Color("fff1be"),1)
-	elif p.kind in [1,2] and not p.contact:
-		for j in (5 if p.cast_intent else 3):
-			var tail := foot + Vector2(-f*(8+j*4),-5-j*7)
-			var color := Color("86e6f4" if p.kind==2 else "ffac57",.74-j*.1)
-			c.draw_line(tail,tail-Vector2(f*(9+(p.age+j*7)%17),j-2),color,2)
-	elif p.kind == 0 and t < 0:
-		for i in range(-1,2):
-			var port := foot + Vector2(f*(12+t),-31+i*5)
-			c.draw_rect(Rect2(port,Vector2(5,3)),Color("aafffc"))
-
 
 static func _draw_dashed_rect(canvas: Node2D,
 	rect: Rect2,

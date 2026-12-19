@@ -27,6 +27,7 @@ static func wolf(c: CanvasItem, w: Dictionary) -> void:
 	var region := Rect2(Vector2(frame % 4,frame / 4) * WOLF_CELL,WOLF_CELL)
 	c.draw_set_transform(origin,0,Vector2(w.face,1))
 	c.draw_texture_rect_region(WOLF_ATLAS,Rect2(Vector2(-44,-44),WOLF_CELL),region)
+	preload("res://scripts/presentation/fx/skill_trails.gd").claw(c,w.attack)
 	c.draw_set_transform(Vector2.ZERO)
 	c.draw_rect(Rect2(origin.x-17,origin.y-46,34,5),Color("291429"))
 	c.draw_rect(Rect2(origin.x-16,origin.y-45,32*w.hp/30.0,3),Color("ee2847"))

@@ -102,7 +102,7 @@ static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
 		if age>=40 and p.confirmed:
 			var size := lerpf(118,59,smoothstep(40,46,age))
 			stamp(c,12,feet+Vector2(86*f,-54),Vector2.ONE*size,f,fade,-.17)
-	elif p.move == 8:
+	elif p.move in [4,8]:
 		return
 	else:
 		var spec: Dictionary = p.moves[p.move]
