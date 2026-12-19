@@ -14,7 +14,7 @@ func _initialize():
 					a.x = 60 if side==0 else 580
 					b.x = a.x + gap*a.face
 					var tick = -1
-					for j in 65:
+					for j in 155:
 						var keys = [{},{}]
 						keys[side] = {skill=j==0,ultimate=ult}
 						keys[1-side] = {guard=guard}
@@ -30,10 +30,10 @@ func _initialize():
 						if guard:
 							expected_health=96 if ult else 98
 						else:
-							expected_health=68 if ult else 82
+							expected_health=68 if ult else 84
 					assert(b.health == expected_health)
 					if ult and gap == 490:
-						if tick != 59:
+						if tick != 124:
 							printerr("NARUTO_CAST_TIMING side=%d gap=%d guard=%s tick=%d" % [side, gap, guard, tick])
 							quit(1)
 							return

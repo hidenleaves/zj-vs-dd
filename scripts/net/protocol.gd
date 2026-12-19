@@ -49,7 +49,7 @@ static func digest(d) -> int:
 	var data := [d.tick,d.freeze,d.result,d.pending_result,d.ko_slow_clock,d.cinematic,d.ultimate_event,d.ultimate_event_player,d.guard_held]
 	for p in d.players:
 		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.cooldown,p.sword_intent,p.intent_ttl,p.cast_intent,p.confirmed,p.last_hit]
-		if p.kind in [4, 5]:
+		if p.kind in [2, 4, 5]:
 			row.append(p.rush_cooldown)
 		if p.kind == 5 and p.state == p.State.ATTACK and p.move == 8:
 			row.append(p.sword_mark)

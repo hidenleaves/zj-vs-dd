@@ -71,7 +71,7 @@ func run() -> void:
 	arena.duel.advance([{attack=true},{}])
 	for i in 5:
 		arena._physics_process(0)
-	check(arena.sparks.size() == 1 and arena.players[1].health == 94, "single spark per contact")
+	check(arena.sparks.size() == 1 and arena.players[1].health == 95, "single spark per contact")
 	tap(arena, KEY_R)
 	check(arena.hud.duel == arena.duel and arena.players[1].health == 100, "r rebuilds duel")
 	check(arena.sparks.is_empty() and arena.hud.reduced, "reset keeps fx setting")

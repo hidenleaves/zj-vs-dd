@@ -243,7 +243,7 @@ static func _draw_robot(canvas: Node2D, i: int,p: Duel.Fighter,tick: int) -> voi
 			canvas.draw_rect(Rect2(ext-3,h+4,14,9),COLORS[i])
 		canvas.draw_line(Vector2(2,-30),Vector2(ext,h),Color("242337"),12)
 		canvas.draw_rect(Rect2(ext-6,h-6,13,12),COLORS[i])
-		if p.move == 5:
+		if p.move == 5 and not canvas.debug_suppress_combat_fx:
 			canvas.draw_arc(Vector2(12,-30),12+p.age%12,0,TAU,20,Color.GOLD,3)
 
 static func _draw_skill_motion(c: CanvasItem, p) -> void:

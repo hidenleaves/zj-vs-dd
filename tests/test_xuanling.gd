@@ -109,12 +109,12 @@ func _exercise_match() -> void:
 		d.players[1].x=210
 	for i in 82:
 		_compare(bare,[{attack=i in [0,9,21]},{}])
-	check(arena.players[1].health==82,"three-strike link")
+	check(arena.players[1].health==85,"three-strike link")
 	bare = _reset()
 	for d in [bare,arena.duel]:
 		d.players[0].x=160
 		d.players[1].x=205
-		d.players[1].health=5
+		d.players[1].health=4
 	for i in 140:
 		_compare(bare,[{attack=i==0},{}])
 		if arena.duel.result != "":
@@ -135,6 +135,8 @@ func _all_poses() -> void:
 	for direction in [-1,1]:
 		var p := Duel.Fighter.new(280)
 		var m := Motion.new()
+		# Verify the original non-chain sprite sampler independently of ZJ's move set.
+		p.moves = preload("res://scripts/characters/base_rules.gd").TABLE.duplicate(true)
 		p.face = direction
 		for move in range(1,7):
 			var spec: Dictionary = p.moves[move]

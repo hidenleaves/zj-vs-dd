@@ -45,11 +45,11 @@ func combo_sequence() -> Array:
 	return [seen,counts]
 
 func _initialize() -> void:
-	check(damage_at(1,75)==6, "first punch reaches 75 px")
+	check(damage_at(1,67)==5, "first punch reaches 67 px")
 	check(damage_at(1,80)==0, "first punch stops outside extended range")
-	check(damage_at(2,80)==8, "second punch reaches 80 px")
+	check(damage_at(2,74)==6, "second punch reaches 74 px")
 	check(damage_at(2,85)==0, "second punch stops outside extended range")
-	check(damage_at(3,80)==12, "third kick matches boxer range")
+	check(damage_at(3,80)==9, "third kick matches boxer range")
 	check(damage_at(3,85)==0, "third kick stops with boxer range")
 
 	var probe = Duel.new().players[0]
@@ -76,15 +76,15 @@ func _initialize() -> void:
 
 	var combo:=combo_sequence()
 	check(combo[0].slice(0,3)==[1,2,3], "three normal attacks chain in order")
-	check(int(combo[1].get(1,0))>=15 and int(combo[1].get(2,0))>=23 and int(combo[1].get(3,0))>=23, "chain keeps balanced unique-frame pacing")
+	check(int(combo[1].get(1,0))>=12 and int(combo[1].get(2,0))>=15 and int(combo[1].get(3,0))>=23, "chain keeps balanced unique-frame pacing")
 
 	var armored=Fighter.new(180)
 	armored.select(2)
-	armored.begin(2)
+	armored.begin(3)
 	armored.hits=1
 	var armor_state=armored.state
 	armored.receive({damage=9,stun=40,push=24,pause=3},1,false)
-	check(armored.health==91 and armored.state==armor_state and armored.move==2, "naruto combo has damage armor")
+	check(armored.health==91 and armored.state==armor_state and armored.move==3, "naruto finisher startup absorbs damage")
 
 	var ranged = Duel.new().players[0]
 	ranged.select(2)

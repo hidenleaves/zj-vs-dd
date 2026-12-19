@@ -69,7 +69,7 @@ func run():
 					if side==0 and gap==55: await shot(str(p.move))
 				if side==0 and gap==55 and p.move==3 and p.age==15 and not arena.duel.freeze:
 					await shot("summon")
-			check(hits==[1,2,3,7] and q.health==72,"chain %s %s %s health=%d"%[side,gap,hits,q.health])
+			check(hits==[1,2,3,7] and q.health==77,"chain %s %s %s health=%d"%[side,gap,hits,q.health])
 			check(q.state==q.State.FREE and p.y==0 and q.y==0,"recovery")
 		setup(side,120)
 		var caster=arena.players[side]
@@ -81,7 +81,7 @@ func run():
 			arena._advance_match([{},{}])
 			check(victim.health==100 and arena.sparks.is_empty(),"void cannot hit")
 		arena._advance_match([{},{}])
-		check(victim.health==93 and victim.vy<0,"fox emergence health=%d vy=%d age=%d"%[victim.health,victim.vy,caster.age])
+		check(victim.health==94 and victim.vy<0,"fox emergence health=%d vy=%d age=%d"%[victim.health,victim.vy,caster.age])
 		setup(side,120)
 		caster=arena.players[side]
 		victim=arena.players[1-side]

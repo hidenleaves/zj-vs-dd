@@ -67,9 +67,7 @@ func make_online_arena(room_server: bool, map_id: int):
 func release_online_arena(arena) -> void:
 	var room = root.get_node("NetRoom")
 	var direct = root.get_node("NetDuel")
-	arena.stop_audio()
-	arena.queue_free()
-	await process_frame
+	await preload("res://tests/support/arena_teardown.gd").release(arena,arena)
 	room.phase = room.OFF
 	room.loaded = false
 	direct.phase = direct.OFF

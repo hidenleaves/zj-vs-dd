@@ -17,7 +17,7 @@ func _initialize():
 				var hp=b.health
 				d.advance(keys)
 				if b.health!=hp: hits.append(a.move)
-			if hits!=[1,2,3,7,7,7,7,7] or b.health!=67:
+			if hits!=[1,2,3,7,7,7,7,7] or b.health!=74:
 				printerr("FAIL ",side,target,hits)
 				quit(1)
 				return

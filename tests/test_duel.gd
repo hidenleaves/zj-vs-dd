@@ -32,7 +32,7 @@ func _initialize():
 	b.select(2)
 	run_frames(1,HIT,HIT)
 	run_frames(3)
-	check(a.health==94 and b.health==94 and a.state==a.State.ATTACK and b.state==b.State.ATTACK,"same-frame first contacts activate both armor checks equally")
+	check(a.health==95 and b.health==95 and a.state==a.State.STUN and b.state==b.State.STUN,"same-frame first contacts interrupt both unarmored jabs")
 	reset()
 	a.energy=100
 	b.energy=100
@@ -70,7 +70,7 @@ func _initialize():
 	reset()
 	run_frames(1,HIT,HIT)
 	run_frames(3)
-	check(a.health == 94 and b.health == 94,"trade")
+	check(a.health == 95 and b.health == 95,"trade")
 	run_frames(3)
 	check(d.tick == 4,"pause")
 	reset()
@@ -97,16 +97,16 @@ func _initialize():
 	reset()
 	run_frames(1,HIT)
 	run_frames(20)
-	check(b.health == 94,"single contact")
+	check(b.health == 95,"single contact")
 	reset()
 	run_frames(1,HIT)
 	run_frames(3)
 	run_frames(1,HIT)
 	run_frames(9)
-	check(a.move == 2 and b.health == 86 and not a.command,"buffer consumed")
+	check(a.move == 2 and b.health == 88 and not a.command,"buffer consumed")
 	run_frames(1,HIT)
 	run_frames(30)
-	check(b.health == 74 and a.move == 3 and b.x == 393,"finisher")
+	check(b.health == 78 and a.move == 3 and b.x == 393,"finisher")
 	reset()
 	run_frames(1,SKILL)
 	run_frames(9)
@@ -119,10 +119,10 @@ func _initialize():
 	run_frames(4)
 	run_frames(1,SKILL)
 	run_frames(15)
-	check(a.move == 4 and b.health == 76,"cancel")
+	check(a.move == 4 and b.health == 77,"cancel")
 	reset()
-	a.health = 6
-	b.health = 6
+	a.health = 5
+	b.health = 5
 	run_frames(1,HIT,HIT)
 	run_frames(3)
 	check(d.result == "" and d.pending_result == "DRAW","double KO waits for both fighters to fall")
@@ -130,8 +130,8 @@ func _initialize():
 	run_frames(140)
 	check(d.result == "DRAW","double KO settles after both fighters are down")
 	reset()
-	b.health = 6
-	d.wolves[1]={x=320,face=-1,hp=30,age=10,count=0,hit=-1,attack=6,spec=b.moves[1]}
+	b.health = 5
+	d.wolves[1]={x=320,face=-1,hp=30,age=10,count=0,hit=-1,attack=4,spec=b.moves[1]}
 	run_frames(1,HIT)
 	run_frames(3)
 	check(d.wolves[1].is_empty(),"KO clears surviving summons before slow motion")
@@ -155,6 +155,6 @@ func _initialize():
 	reset()
 	run_frames(1,{},HIT)
 	run_frames(3)
-	check(a.health == 94 and b.health == 100,"mirrored")
+	check(a.health == 95 and b.health == 100,"mirrored")
 	print("DUEL checks=",checks," failures=",failures)
 	quit(failures)

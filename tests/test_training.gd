@@ -48,10 +48,10 @@ func run():
 	check(dummy.x==347 and dummy.state==dummy.State.FREE and p.health==100,"no AI or second controller")
 	arena._advance_match([{attack=true},{}])
 	for n in 12: arena._advance_match([{},{}])
-	check(dummy.health==95 and dummy.chain_hits==1,"normal hit")
+	check(dummy.health==96 and dummy.chain_hits==1,"normal hit")
 	await snapshot("hit")
 	for n in 90: arena._advance_match([{},{}])
-	check(dummy.health==100 and dummy.chain_damage==5,"refill with stats retained")
+	check(dummy.health==100 and dummy.chain_damage==4,"refill with stats retained")
 	arena._restart()
 	p=arena.players[0]
 	dummy=arena.players[1]

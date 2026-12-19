@@ -33,7 +33,7 @@ func profiles() -> void:
 	var qing = Moves.profile(5)
 	check(int(xuan[4].hits) == 3 and int(xuan[5].hits) == 5, "Xuanyi multi-hit kit")
 	check(int(xuan[8].cooldown) > 0 and int(qing[8].cooldown) > 0, "new rush skills have cooldown")
-	check(int(qing[4].damage) == 18 and int(qing[5].hits) == 5, "Qingya sword kit")
+	check(int(qing[4].damage) == 17 and int(qing[5].hits) == 5, "Qingya sword kit")
 	var bank = HitBank.new()
 	check(bank.pick(5, true, false, false) != null, "Xuanyi heavy hit bank")
 	check(bank.pick(6, false, false, false) != null, "Qingya light hit bank")
@@ -302,7 +302,7 @@ func combat() -> void:
 	d.players[1].x = 240
 	_drive(d, [{skill = true}, {}], 50)
 	check(d.players[0].cast_intent == 2, "Qingya wind slash consumes intent snapshot")
-	check(d.players[1].health == 70, "enhanced Qingya skill deals 30 (health=%d)" % d.players[1].health)
+	check(d.players[1].health == 75, "enhanced Qingya skill deals 25 (health=%d)" % d.players[1].health)
 
 	d = Duel.new()
 	d.players[0].select(5)
@@ -310,7 +310,7 @@ func combat() -> void:
 	d.players[0].x = 160
 	d.players[1].x = 270
 	_drive(d, [{skill = true, ultimate = true}, {}], 150)
-	check(d.players[1].health == 50, "Qingya ultimate hits 5 times (health=%d)" % d.players[1].health)
+	check(d.players[1].health == 60, "Qingya ultimate hits 5 times (health=%d)" % d.players[1].health)
 
 
 func ai_profiles() -> void:

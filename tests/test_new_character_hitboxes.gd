@@ -4,7 +4,7 @@ const Duel = preload("res://scripts/combat/duel.gd")
 const CombatFx = preload("res://scripts/presentation/combat_fx.gd")
 const EXPECTED_PHASES := {
 	4: {4: [10, 12], 6: [4, 6]},
-	5: {4: [9, 6], 6: [4, 6]},
+	5: {4: [9, 5], 6: [4, 6]},
 }
 
 var checks := 0

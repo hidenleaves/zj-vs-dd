@@ -1,6 +1,7 @@
 extends Control
 const Moves=preload("res://scripts/combat/moves.gd")
-const SAVE="user://balance.cfg"
+# Preserve legacy overrides for rollback without mixing old and V2 timings.
+const SAVE="user://balance_v2.cfg"
 const FIELDS=["damage","stun","push","pause"]
 const LIMITS=[100,90,150,15]
 const LABELS=["每击伤害","硬直帧","击退距离","停顿帧"]

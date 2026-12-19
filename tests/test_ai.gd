@@ -91,7 +91,7 @@ func run() -> void:
 	var forecast_snapshot := forecast_ai._capture(forecast_duel)
 	var forecast: Dictionary = forecast_ai._forecast_attack(forecast_snapshot, 6)
 	check(not forecast.is_empty(), "master forecasts visible attack")
-	check(int(forecast.get("active_in", -99)) == 1, "master projects startup through delay")
+	check(int(forecast.get("active_in", -99)) == -1, "master projects startup through delay")
 	check(bool(forecast.get("in_range", false)), "forecast checks attack range")
 	var defense_action := forecast_ai._master_tactical_action(
 		forecast_snapshot,

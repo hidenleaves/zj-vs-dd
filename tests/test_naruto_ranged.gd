@@ -50,7 +50,7 @@ func run_direction(side: int) -> void:
 		if before != target.health and hit_tick < 0:
 			hit_tick = tick
 	check(hit_tick >= 14 and hit_tick <= 30, "shuriken reaches target from side %d" % side)
-	check(100-target.health == 8, "shuriken deals 8 from side %d" % side)
+	check(100-target.health == 7, "shuriken deals 7 from side %d" % side)
 	check(absi(projectile_end-projectile_start) > 70, "projectile advances in facing direction %d" % side)
 
 func run() -> void:
@@ -71,7 +71,7 @@ func run() -> void:
 	Input.action_release("p1_ranged")
 	check(pressed.get("ranged",false), "controls exposes ranged as an edge action")
 
-	check(damage_to_right(false) == 8, "ranged input launches shuriken")
+	check(damage_to_right(false) == 7, "ranged input launches shuriken")
 	check(damage_to_right(true) == 1, "guard takes ten percent of shuriken damage")
 	run_direction(0)
 	run_direction(1)

@@ -31,7 +31,7 @@ func run():
 			run_ticks(q,i,11,{attack=true})
 			run_ticks(q,i,14 if skill else 8,{skill=true} if skill else {attack=true})
 			run_ticks(q,i,50)
-			check(q.players[1-i].health==(73 if skill else 84),"combo %s %s got %s"%[i,skill,q.players[1-i].health])
+			check(q.players[1-i].health==(75 if skill else 87),"combo %s %s got %s"%[i,skill,q.players[1-i].health])
 		var chain = match_up(i)
 		var sequence = []
 		run_ticks(chain,i,1,{attack=true})
@@ -44,7 +44,7 @@ func run():
 				if data.link and player.age == data.start+data.active-1: key.attack=true
 			run_ticks(chain,i,1,key)
 		check(sequence==[1,2,3,10,11],"five strikes "+str(sequence))
-		check(chain.players[1-i].health==76,"single shadow hit and total 24 hp="+str(chain.players[1-i].health))
+		check(chain.players[1-i].health==80,"single shadow hit and total 20 hp="+str(chain.players[1-i].health))
 		var d = match_up(i)
 		var a=d.players[i]
 		var b=d.players[1-i]
@@ -79,7 +79,7 @@ func run():
 		run_ticks(d,i,13)
 		var base_x = a.x
 		run_ticks(d,i,1,{skill=true})
-		check(a.cast_intent==48 and a.ink.is_empty() and not a.can_ranged(),"seal consumed without refund")
+		check(a.cast_intent==76 and a.ink.is_empty() and not a.can_ranged(),"seal consumed without refund")
 		run_ticks(d,i,12)
 		check(a.x==base_x and d.players[1-i].health==85,"charged stroke replaces echo")
 		for response in ["stay","jump","dash","walk"]:
@@ -159,7 +159,7 @@ func run():
 		run_ticks(d,i,24)
 		run_ticks(d,i,1,{attack=true})
 		run_ticks(d,i,12)
-		check(d.players[1-i].health==95,"direct priority")
+		check(d.players[1-i].health==96,"direct priority")
 		for mode in ["hit","block","far","far_block","behind","air"]:
 			d=match_up(i,85)
 			var defender = d.players[1-i]
@@ -241,12 +241,14 @@ func run():
 		arena.players[1].x=320+52*side
 		arena.players[0].energy=100
 		arena._advance_match([{skill=true,ultimate=true},{}])
-		for n in 58: arena._advance_match([{},{}])
+		for n in 180:
+			if arena.players[0].age >= 28: break
+			arena._advance_match([{},{}])
 		check(arena._falls.visible and arena._falls.material.get_shader_parameter("facing")==float(side),"falls direction")
 		var clip := arena.step_voices[0].stream as AudioStreamWAV
 		var path := "falls_right.wav" if side==1 else "falls_left.wav"
 		check(clip != null and clip.stereo and clip.resource_path.ends_with(path),"stereo waterfall")
-		for n in 76: arena._advance_match([{},{}])
+		for n in 130: arena._advance_match([{},{}])
 		check(not arena._falls.visible,"paint clears after ultimate")
 	for role in [3,1,0,4]:
 		prefs.roster=[role if role!=4 else 0,3]

@@ -49,8 +49,24 @@ func _initialize():
 			ai.settings.reaction=delay
 			if group==3:
 				ai.settings.aggression=0.93 if ((n/8)%2==i) else 0.32
+			if args.size()>6 and args[6]=="hell":
+				if slot==1:
+					ai=preload("res://scripts/combat/boxer_six_frame_guard_ai.gd").new(i,5,rng_seed+slot*7)
+					ai.six_frame_guard_enabled=true
+					ai.pressure_enabled=true
+					ai.pressure_reaction_frames=1
+					ai.block_reply=true
+					ai.ultimate_policy=&"reward"
+					ai.jump_projectile=false
+					ai.collect_attempts=false
+					d.matrix_audit=true
+				else:
+					ai=preload("res://scripts/combat/ai_controller.gd").new(i,5,rng_seed+slot*7)
+					if slot==2:
+						ai.configure_params(preload("res://scripts/combat/ai_params.gd").load_file("res://resources/ai/xuanling_pso_champion.json"))
 			bots.append(ai)
 			stats.append({id=slot,damage={},uses={},connect={},blocked=0,perfect=0,control=0,lock=0,chain=0,best=0,spent=0,dash=0,dash_j=0,whiff={},guard=0,last_dash=-100})
+		if args.size()>6 and args[6]=="hell":delay=-1
 		var frame=0
 		while d.result=="" and frame<2400:
 			frame+=1

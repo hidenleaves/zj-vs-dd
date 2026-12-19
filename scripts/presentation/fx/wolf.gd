@@ -20,8 +20,9 @@ static func wolf_frame(age: int, attack: int) -> int:
 
 
 static func wolf(c: CanvasItem, w: Dictionary) -> void:
-	var frame := wolf_frame(w.age,w.attack)
-	var lift := roundi(7.0 * sin(PI * clampf((w.attack - 7) / 8.0,0,1)))
+	var phase := mini(12,int(w.attack)+2) if w.attack in range(6,13) else int(w.attack)
+	var frame := wolf_frame(w.age,phase)
+	var lift := roundi(7.0 * sin(PI * clampf((phase - 7) / 8.0,0,1)))
 	var origin := Vector2(w.x,280 - lift)
 	var region := Rect2(Vector2(frame % 4,frame / 4) * WOLF_CELL,WOLF_CELL)
 	c.draw_set_transform(origin,0,Vector2(w.face,1))

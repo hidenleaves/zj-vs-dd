@@ -19,8 +19,8 @@ func _initialize():
 				p.advance({},-1)
 				frames += 1
 			print(id, " move ",move," recovery ",frames)
-			assert(frames == ([16,60] if id==1 else [11,27])[int(move==5)])
+			assert(frames == ([14,60] if id==1 else [13,34])[int(move==5)])
 			p.advance({guard=true},-1)
 			assert(p.state == Fighter.State.GUARD)
-			assert(p.x == (201 if move == 1 else 270))
+			assert(p.x == (204 if move == 1 else 270))
 	quit()

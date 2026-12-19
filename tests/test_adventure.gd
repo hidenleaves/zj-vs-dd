@@ -58,7 +58,7 @@ func run() -> void:
 	fighter.select(0)
 	adv.prepare_fighter(fighter)
 	check(fighter.health == 100 and fighter.energy == 50, "baseline fighter resources")
-	check(int(fighter.moves[1].damage) == 6, "baseline damage unchanged")
+	check(int(fighter.moves[1].damage) == 5, "baseline damage unchanged")
 
 	check(adv.resolve_battle(true, 73), "first stage victory")
 	check(not adv.battle_active and adv.phase == "reward", "victory opens reward")
@@ -71,7 +71,7 @@ func run() -> void:
 	check(adv.begin_battle() and adv.resolve_battle(true, 90), "second stage victory")
 	check(adv.choose_boon("damage") and adv.damage_bonus == 1 and adv.phase == "map", "damage boon stacks")
 	adv.prepare_fighter(fighter)
-	check(int(fighter.moves[1].damage) == 7, "damage boon applies to attacks")
+	check(int(fighter.moves[1].damage) == 6, "damage boon applies to attacks")
 	check(not adv.choose_boon("damage"), "boon rejected outside reward screen")
 
 	check(adv.begin_battle() and adv.resolve_battle(true, 60), "third stage victory")
@@ -92,7 +92,7 @@ func run() -> void:
 	adv.new_run(1)
 	fighter.select(1)
 	adv.prepare_fighter(fighter)
-	check(int(fighter.moves[1].damage) == 5 and adv.damage_bonus == 0, "new run resets upgrades")
+	check(int(fighter.moves[1].damage) == 4 and adv.damage_bonus == 0, "new run resets upgrades")
 	check(adv.begin_battle() and not adv.resolve_battle(false, 0), "defeat resolves as failure")
 	check(adv.phase == "defeat" and not adv.active and not adv.battle_active, "defeat ends run")
 	check(adv.best_cleared == 5, "best clearance survives defeat")

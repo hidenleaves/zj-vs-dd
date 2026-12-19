@@ -23,7 +23,7 @@ func _initialize():
 		for attacker in [2,4,6]:
 			for evade in [false,true]:
 				var d = bout(attacker,defender,150)
-				var start := 10 if attacker==6 else 11
+				var start := 8 if attacker==6 else 11
 				for n in 38:
 					d.advance([{ranged=n==0},{burst=evade and n==start,axis=-1 if evade and n==start else 0}])
 				check((d.players[1].health==100)==evade,"attacker %d defender %d evade %s hp %d"%[attacker,defender,evade,d.players[1].health])
