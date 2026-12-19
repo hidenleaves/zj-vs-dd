@@ -20,11 +20,11 @@ func bind(scene):
 func say(who:String,line:String,options:Array=[]):
 	a.talk(who,line,options)
 
-func give(id:String,n:=1):
+func give(id:String,n:=1,sound:="pick"):
 	r.bag[id]=r.bag.get(id,0)+n
 	if r.bag[id]<=0:r.bag.erase(id)
 	if n>0:
-		a.toast(C.ITEMS[id][0]+"  × "+str(n),"pick")
+		a.toast(C.ITEMS[id][0]+"  × "+str(n),sound)
 		if id in ["letter","jade","scroll","memory"] and not id in m.clues:m.clues.append(id)
 
 func found(id:String,item:String,line:String):
@@ -32,8 +32,8 @@ func found(id:String,item:String,line:String):
 		say("旧迹","只剩一层薄灰。"+line)
 		return
 	f[id]=true
-	give(item)
-	a.spark()
+	var cue="box" if id in ["cache","jade","med","page1","page2","tea","ledger"] else "secret" if id=="gear" else "bell" if id=="key" else "pick"
+	give(item,1,cue)
 	say(C.ITEMS[item][0],line)
 
 func use(id:String):
@@ -94,7 +94,7 @@ func act(id:String):
 			else:a.travel(C.ROAD[C.ROAD.find(r.room)+1],109)
 		"bed","altar","well":
 			r.hp=100
-			a.spark()
+			a.feedback.reward(a,"")
 			a.toast("静息片刻 · 气血已满","use")
 		"jade":found(id,id,"断口有个「还」字。凑近耳边，隐约能听见另半枚玉在碰着铜铃。")
 		"host":
@@ -103,6 +103,7 @@ func act(id:String):
 			else:say("掌柜","别问了，末班渡船还没走。……咦，你还没开口？快看堂里的告示吧。")
 		"repeat":say("掌柜","可我才上工呀。怪事，你房里的灯油，倒像是烧了七夜。")
 		"board":
+			if not f.has("board"):a.music.cue("open")
 			f.board=true
 			say("告示 · 墨迹未干","寺钟已失铜舌，夜半仍鸣。过桥者若听见第三声，切莫回头。镇东石桥上留有寻山人的记号。")
 		"boxer":
@@ -118,14 +119,17 @@ func act(id:String):
 			elif f.has("kite"):
 				f.child=true
 				r.coins+=15
-				give("qi")
+				give("qi",1,"quest")
+				a.feedback.reward(a,"")
 				say("阿满","我的燕子！给你十五文和爹的回气散。寺里的石门藏在大树后头，我爹从那里出来过。")
 			else:say("阿满","我的纸鸢让风刮到桥边了。翅膀断了一边。帮我拿回来，好么？")
 		"kite":
+			if f.has("kite"):return a.toast("只剩半截线" if f.has("child") else "纸鸢已收好 · 去找阿满")
 			f.kite=true
 			a.toast("已取纸鸢 · 回去找阿满" if not f.has("child") else "只剩半截线","pick")
 		"sword":say("青崖剑使","剑痕是我留下的。那人站在桥头，宁可断扇也不肯让开。可他身后……只有一座空镇。")
 		"bridge":
+			if not f.has("bridge"):a.music.cue("quest")
 			f.bridge=true
 			say("桥下三寸","水线下刻着一行字：听泉入竹，循爪痕而行。旁边还有一枚赤足印，脚尖朝着深水。")
 		"brook":say("泉碑","流水向西，鱼却悬在半空。岸边的灵草能止血。再往前，影子会比人先到。")
@@ -136,6 +140,7 @@ func act(id:String):
 			else:say("无面客","你停下了，影子却多走了一步。它转身朝你伸出手。「把我的脚还来。」",[["迎战 · 留心对方突进","fight:shade"],["退开",""]])
 		"tracks":
 			if not f.has("shade"):return act("shade")
+			if not f.has("tracks"):a.music.cue("quest")
 			f.tracks=true
 			say("石上爪痕","一大一小两行爪痕。大的一直护着小的，经过这里时，只剩下小的了。")
 		"fox":
@@ -146,7 +151,7 @@ func act(id:String):
 			if f.has("help") or not r.bag.has("herb"):return
 			give("herb",-1)
 			f.help=true
-			a.spark()
+			a.feedback.reward(a,"quest")
 			say("玄铃","别怕，它记住你的气味了。等你撑不住时，听一听铃声。它还认得那半枚玉，地宫里也有一样的气味。")
 		"girl":
 			if f.has("ink"):
@@ -159,6 +164,7 @@ func act(id:String):
 			elif f.has("help") or f.has("jade"):say("玄铃","你……怎么知道它怕疼？上回也有个人这么蹲着，拿一把很贵的扇子，给它挡了整夜的雨。",[["询问铜钟","pass"],["试试御灵术","fight:fox"],["离开",""]])
 			else:say("玄铃","再走一步，我就放雷了！……你鞋底沾着它的血。要我信你，先把手里的家伙放下，或者，打赢我。",[["切磋","fight:fox"],["先去看看灵狐",""]])
 		"pass":
+			a.feedback.reward(a,"quest")
 			f.bell=true
 			say("玄铃","钟声是从地下往上传的。去无相殿，取下铜舌。若是见到另一只灵狐……替我告诉它，小的活下来了。")
 		"monk":say("守寺人","我聋了四十年。昨夜我竟听见了钟。你要进石门？看碑，再照着摸三尊像。记错了，就从早晨重来。")
@@ -169,7 +175,6 @@ func act(id:String):
 				r.sequence=[]
 				return a.toast("石像归寂 · 从清早重来","close")
 			r.sequence.append(id)
-			a.spark()
 			if r.sequence.size()==3:
 				f.seal=true
 				a.lock_times.seal=a.t
@@ -202,22 +207,26 @@ func act(id:String):
 			options.append(["再等等",""])
 			say("玄一","别看脚下。水里那个我，刚才没跟着你动。你拿走了「归」字，我便只能守着这柄「留」。" if r.hero==4 else ("这次还肯回来？我替你在石阶上留了个位置。" if m.loops else "呵……竟然走到了这里。这次，倒是比上一次快了不少。"),options)
 		"scrap":
+			a.music.cue("pick")
 			f.scrap=true
 			say("湿衣客","拿稳。纸里那人每过一座桥，就会少一笔。替我问问浅滩画画的姑娘，这算不算死？")
 		"ink":
 			if f.has("ink"):return
 			f.ink=true
-			give("med")
+			a.feedback.reward(a,"")
+			give("med",1,"quest")
 			say("砚秋","活啦！一笔留给他，一笔留给你。送你一帖药，回去时，替我看看他的衣服干了没有。")
 		"gift":
 			if f.has("gift") or not r.bag.has("fish"):return
 			give("fish",-1)
 			f.gift=true
-			give("qi")
+			a.feedback.reward(a,"")
+			give("qi",1,"quest")
 			say("拳术师","他最爱这口。你听，糕纸里有字！「哥，我先过桥了。」……我要去找他。这包药，留给你。")
 		"last":say("玄一","你问到「次」字的时候，桥上那盏灯就灭了。你若不信……往下看。",[["追问血月","moon"],["接招","fight:boss"],["离开",""]])
 		"moon":say("玄一","若我说这把扇子遮得住月亮，你信么？……来，替我撑过这一阵风。",[["出手","fight:boss"],["离开",""]])
 		"truth":
+			a.feedback.reward(a,"secret")
 			f.truth=true
 			say("玄一","我以为你会把它扔掉。两半玉一合，你我就只剩一道影子了。还敢吗？" if r.hero==4 else "……怎么偏偏找回了它。握紧了。这一回，看清楚我挡的是谁。",[["迎向扇影","fight:boss"]])
 

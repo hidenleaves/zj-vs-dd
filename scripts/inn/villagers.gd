@@ -14,7 +14,13 @@ const GREET={
 	child=[[2,2],[3,2],[4,3],[5,6],[4,2],[5,3]],
 	monk=[[1,2],[2,2],[3,2],[4,2],[5,7],[4,2],[3,2],[2,2],[1,3],[0,5]]
 }
+const PACE={host=1.03,guest=.96,trader=.88,child=1.13,monk=.81}
+const OFFSET={host=1.2,guest=.5,trader=1.1,child=.13,monk=3.2}
 var residents={}
+func greet(id:String,t:float):
+	if not residents.has(id):return
+	residents[id].since=t
+	residents[id].close=true
 func reset():
 	residents.clear()
 
@@ -40,8 +46,13 @@ func paint(c:CanvasItem,id:String,t:float,pos:Vector2,distance:float):
 		npc.since=t
 		npc.close=false
 	var elapsed:float=t-npc.since
-	var reacting:bool=npc.close and elapsed<3.0
-	var frame=sample(GREET[id],elapsed,false) if reacting else sample(CYCLES[id],elapsed-3.0 if npc.close else elapsed,true)
+	var duration:float=0.
+	for pair in GREET[id]:duration+=.1*pair[1]
+	var reacting:bool=npc.close and elapsed<duration
+	var work:float=(elapsed-duration if npc.close else elapsed+OFFSET[id])*PACE[id]
+	# A slower rest between tasks instead of one identical metronomic interval.
+	work+=.19*sin(work*1.17)+.11*sin(work*1.89)
+	var frame=sample(GREET[id],elapsed,false) if reacting else sample(CYCLES[id],work,true)
 	# Keep the back lane fixed. Only turn around after the player has passed.
 	var side=1. if id in ["host","trader","monk"] else -1.
 	var x=roundf(pos.x+side*6.)
@@ -49,5 +60,14 @@ func paint(c:CanvasItem,id:String,t:float,pos:Vector2,distance:float):
 	c.draw_set_transform(feet,0,Vector2(1,.21))
 	c.draw_circle(Vector2.ZERO,12 if id=="child" else 17,Color("160e20a0"))
 	c.draw_set_transform(feet,0,Vector2(npc.face,1))
-	c.draw_texture_rect_region(npc.sheet,Rect2(-32,-62,64,64),Rect2(frame*64,0,64,64))
+	c.draw_texture_rect_region(npc.sheet,Rect2(-33,-63,64,64),Rect2(frame*64,0,64,64),c.world.rim())
+	c.draw_texture_rect_region(npc.sheet,Rect2(-32,-62,64,64),Rect2(frame*64,0,64,64),c.world.light())
+	if id=="trader":
+		# Vapour stays with the cup, even when she turns.
+		for i in 5:
+			var u=fposmod(t*.77+i*.2,1.)
+			var steam=Vector2(10+sin(t*3+u*6)*2,-35-(2 if frame>=3 else 0)-14*u).round()
+			c.draw_line(steam,steam+Vector2(1,-3),Color("ffedce",.6*(1.-u)))
+	elif id=="host" and frame==2:
+		c.draw_line(Vector2(5,-33),Vector2(8,-34),Color("543024"))
 	c.draw_set_transform(Vector2.ZERO)

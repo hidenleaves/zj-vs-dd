@@ -61,6 +61,9 @@ var battle_intro: Control
 var intro_active := false
 var force_intro_for_test := false
 var chapter_duel := false
+var chapter_boss := false
+var chapter_exit := 0.0
+var chapter_pulse := 0.0
 var chapter_night := 0.0
 var adventure_battle := false
 var adventure_resolved := false
@@ -753,18 +756,49 @@ func _play_system_sound(stream: AudioStream, volume_db: float) -> void:
 	system_sound.volume_db = volume_db
 	system_sound.play()
 
+# Exploration and fighters share a single 640 x 360 crop. Solve both axes
+# against visible bounds after easing, including the moment a dash changes sides.
+func _chapter_camera() -> void:
+	var left := minf(players[0].x,players[1].x)
+	var right := maxf(players[0].x,players[1].x)
+	var peak := 280.+minf(players[0].y,players[1].y)-72.
+	var low := 280.+maxf(players[0].y,players[1].y)+6.
+	var safe := maxf(1.,minf(640./(right-left+92.),298./maxf(low-peak,1.)))
+	var aim := (1.66 if chapter_boss else 1.54)+chapter_pulse*.055
+	if cinematic: aim+=.10
+	var blend := smoothstep(0,36,duel.tick)*(1.-chapter_exit)
+	var wanted := lerpf(1.,minf(safe,aim),blend)
+	camera_zoom=clampf(lerpf(camera_zoom,wanted,.20 if wanted>camera_zoom else .28),1.,safe)
+	var z := camera_zoom
+	var focus := 320.-(left+right)*.5*z
+	var baseline := 280.+blend*15.-280.*z
+	var bounds_x := ceilf(640.*(1.-z))
+	var bounds_y := ceilf(360.*(1.-z))
+	var xmin := clampf((33.-left)*z,bounds_x,0.)
+	var xmax := clampf(640.-(right+33.)*z,xmin,0.)
+	var ymin := clampf(54.-peak*z,bounds_y,0.)
+	var ymax := clampf(326.-low*z,ymin,0.)
+	var tx := clampf(focus,xmin,xmax)
+	var ty := clampf(baseline,ymin,ymax)
+	camera_x=clampf(lerpf(camera_x,tx,.16),xmin,xmax)
+	camera_y=clampf(lerpf(camera_y,ty,.21),ymin,ymax)
+	var dx := 0.
+	var dy := 0.
+	if duel.freeze>0 and not cinematic and GameInput.shake and not hud.reduced:
+		dx=2. if duel.freeze%2 else -2.
+		dy=1. if duel.freeze%3 else -1.
+	position=Vector2(roundf(clampf(camera_x+dx,xmin,xmax)),roundf(clampf(camera_y+dy,ymin,ymax)))
+	scale=Vector2.ONE*z
+
 func _update_camera() -> void:
+	if chapter_duel:
+		_chapter_camera()
+		return
 	var target_zoom := 1.55 if not cinematic.is_empty() else 1.0
 	var zoom_speed := 0.045 if not cinematic.is_empty() else 0.055
-	if chapter_duel and cinematic.is_empty():
-		target_zoom=clampf(548.0/(absf(players[0].x-players[1].x)+100.),1.,1.17)
-		zoom_speed=.008 if target_zoom>camera_zoom else .045
 	camera_zoom = move_toward(camera_zoom,target_zoom,zoom_speed)
 	var target_x := 0.0
 	var target_y := 0.0
-	if chapter_duel:
-		target_x=clampf(320.-(players[0].x+players[1].x)*.5*camera_zoom,640.*(1.-camera_zoom),0.)
-		target_y=280.*(1.-camera_zoom)
 	if not cinematic.is_empty():
 		var index: int = int(cinematic.player)
 		var p: Duel.Fighter = players[index]

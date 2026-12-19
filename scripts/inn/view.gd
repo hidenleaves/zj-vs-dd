@@ -31,23 +31,47 @@ func text_lines(x,y,text,n,size=13,col=PAPER):
 		for i in range(0,part.length(),n):
 			txt(x,y,part.substr(i,n),size,col)
 			y+=size+6
+var plates={}
+func plate(key):
+	if not plates.has(key):plates[key]=load("res://assets/inn/folio/"+key+".webp")
+	return plates[key]
+
+func slash(x,y,w,h,col,lean=7):
+	var a=PackedVector2Array([Vector2(x+lean,y),Vector2(x+w,y),Vector2(x+w-lean,y+h),Vector2(x,y+h)])
+	c.draw_colored_polygon(a,col)
+
+func band(x,y,w,h,col=Color("112333ed")):
+	slash(x+2,y+3,w,h,Color("10131d88"))
+	slash(x,y,w,h,col)
+	c.draw_line(Vector2(x+7,y),Vector2(x+w,y),Color(GOLD,.68))
+	c.draw_line(Vector2(x,y+h),Vector2(x+w-7,y+h),Color(JADE,.35))
+	slash(x-1,y+1,10,h-1,Color("d64b38"))
+
 func frame(x,y,w,h):
-	rect(x+3,y+4,w,h,Color("080b1599"))
-	rect(x,y,w,h,NIGHT)
-	rect(x,y,w,1,GOLD)
-	rect(x,y,3,10,RED)
-	rect(x+w-3,y+h-10,3,10,RED)
+	if h<68:
+		band(x,y,w,h)
+		return
+	var b=Rect2(x,y,w,h)
+	slash(x-4,y+5,w+10,h,Color("070a16a8"))
+	c.draw_texture_rect(plate("paper"),b,false)
+	for d in [1,4]:
+		c.draw_rect(b.grow(-d),Color(GOLD,.65 if d==1 else .28),false)
+	for corner in [Vector2(x+5,y+5),Vector2(x+w-5,y+h-5)]:
+		c.draw_set_transform(corner,PI*.25)
+		c.draw_rect(Rect2(-4,-4,8,8),GOLD)
+		c.draw_rect(Rect2(-2,-2,4,4),RED)
+		c.draw_set_transform(Vector2.ZERO)
 func button(x,y,w,h,s,i,sz=12):
 	var on=i==c.index
-	var b=Rect2(x,y,w,h)
-	c.boxes.append([b,i])
+	c.boxes.append([Rect2(x,y,w,h),i])
 	if on:
-		rect(x+3,y+3,w,h,RED)
-		rect(x,y,w,h,GOLD)
-		rect(x+4,y+4,2,h-8,INK)
+		slash(x+3,y+3,w,h,Color("a03131"))
+		slash(x,y,w,h,Color("ffdc9b"))
+		slash(x-3,y+2,10,h-4,RED)
+		c.draw_line(Vector2(x+11,y+2),Vector2(x+w-4,y+2),PAPER)
 	else:
-		rect(x,y,w,h,Color("1d2939f4"))
-		rect(x,y+h-1,w,1,Color("445064"))
+		slash(x,y,w,h,Color("152937f2"))
+		c.draw_line(Vector2(x,y+h-1),Vector2(x+w-7,y+h-1),Color("96795b"))
 	txt(x,y+h*.5+sz*.35,s,sz,INK if on else PAPER,w,1)
 func portrait(id,x,y,size):
 	if not portraits.has(id):portraits[id]=load("res://assets/ui/headshots/"+["zj","boxer","naruto","yanqiu","xuanyi","qingya","xuanling"][id]+".png")
@@ -71,16 +95,7 @@ func paint(scene):
 	var mode=c.mode
 	var time=c.elapsed
 	if mode in ["title","select","confirm","reset","intro","end","summary"]:
-		var backdrop="dream"
-		var phase_time=c.t
-		if mode=="end":
-			if time>=(S.ENDS[r.ending].size()-1)*4:backdrop="room"
-			elif r.ending=="又一次":
-				backdrop="roof"
-				phase_time=-time
-			elif r.ending=="梦未醒":backdrop="town" if time>=4 else "roof"
-			elif time>=8:backdrop="vault"
-		c.world.paint(c,backdrop,35+sin(c.t*.11)*32,phase_time,[],[],{},{})
+		c.draw_texture_rect(plate("moon"),FULL,false)
 		rect(0,0,640,360,Color("090e2044"))
 		if mode in ["intro","end"]:cinema(time)
 		elif mode=="summary":summary()
@@ -95,6 +110,7 @@ func paint(scene):
 		var scene_cam=c.cam
 		if mode=="arrival":scene_cam+=55.*sin(PI*clampf(time/3.2,0.,1.))
 		c.world.paint(c,r.room,scene_cam,c.t,c.objects,C.PLAT[r.room],actor,r.flags.merged({sequence=r.sequence}))
+		c.feedback.paint(c,scene_cam)
 		if c.burst>0:
 			for j in 24:
 				var p=Vector2(r.x-c.cam,r.y-28)+Vector2.from_angle(j*2.4)*(1-c.burst)*56
@@ -105,12 +121,16 @@ func paint(scene):
 			"arrival":
 				rect(0,0,640,21,INK)
 				rect(0,290,640,70,INK)
-				var slide=smoothstep(.65,1.45,time)*(1.-smoothstep(2.6,3.2,time))
+				var slide=smoothstep(.42,1.22,time)*(1.-smoothstep(2.67,3.17,time))
 				if time<.65:
 					var light=sin(PI*time/.65)
 					c.draw_texture_rect(c.world.tex("halo"),Rect2(840-scene_cam-131,-67,262,262),false,Color(1,.17,.14,light*.66))
 				c.draw_colored_polygon(PackedVector2Array([Vector2(0,21),Vector2(slide*306,21),Vector2(slide*249,290),Vector2(0,290)]),NIGHT)
-				face_panel(4,140-320*(1.-slide),171,282,false)
+				face_panel(4,141-296*(1.-slide),159,275,false)
+				if slide>.1:
+					band(321,79,206,44,Color("691c2be8"))
+					txt(341,109,"玄一",24,GOLD)
+					txt(409,106,"悬月台主",14)
 				center(329,"「没想到吧。」" if time<1.5 else ("扇面里的人先笑了。" if r.hero==4 else "笑声停了，檐下的风也停了。"),15,GOLD)
 			"cards":cards()
 			_:menu()
@@ -119,11 +139,12 @@ func paint(scene):
 			if age<2.35 and c.cam<536:
 				frame(424,89,191,144)
 				c.draw_texture_rect_region(c.world.layer("temple_far"),Rect2(428,93,183,111),Rect2(1063,128,183,111))
+				c.draw_texture_rect_region(c.world.layer("temple_mid"),Rect2(428,93,183,111),Rect2(1063,128,183,111))
 				c.world.gate(c,519,149,age)
 				txt(429,222,"东侧 · 月门开启",12,JADE,181,1)
 		if c.fade>0:rect(0,0,640,360,Color(INK,c.fade*2.35))
 	if c.left>0 and mode in ["walk","bag","cards","pause","title","select"]:
-		rect(140,57,360,24,NIGHT)
+		band(140,57,360,24)
 		center(74,c.notice,12,GOLD)
 	c=null
 
@@ -153,35 +174,36 @@ func cinema(time):
 	var lines=["又失败了么……","罢了。","下一次，可别让我等太久。"] if opening else S.ENDS[r.ending]
 	var i=mini(int(time/4),lines.size()-1)
 	var u=fposmod(time,4.)
+	var shots=["moon","rain","moon"] if opening else {"梦未醒":["moon","town","fan"],"又一次":["rain","moon","rain"],"故人不识":["moon","rain","jade","jade"]}[r.ending]
+	var image=plate(shots[i])
+	var zoom=1.+u*.015
+	var rect_size=Vector2(640,360)*zoom
+	c.draw_texture_rect(image,Rect2((Vector2(640,360)-rect_size)*.5,rect_size),false)
+	if (opening and i==2) or (not opening and i==0):
+		var shift=exp(-u*4.)*260.
+		slash(-55-shift,44,306,230,Color("341329ea"),48)
+		slash(190-shift,44,52,230,GOLD,49)
+		face_panel(4,102-shift,157,260,false)
+	if not opening and r.ending=="又一次":
+		for j in 55:
+			var p=Vector2(fposmod(j*91-time*55,655),fposmod(j*51+time*261,360))
+			c.draw_line(p,p+Vector2(-4,16),Color("ccdeff59"))
 	if not opening and i==lines.size()-1:
-		c.world.person(c,"return",r.hero,238,280,1,false,false,c.t)
-	elif not opening and r.ending=="梦未醒" and i==1:
-		for j in 7:
-			rect(j*94,49,95,242,Color(INK,clampf((u-j*.43)*2.,0.,.85)))
-	elif not opening and r.ending=="故人不识" and i==2:
-		for s in [-1,1]:
-			var p=Vector2(320+s*106*exp(-u*1.65),174)
-			c.draw_arc(p,41,-PI*.5 if s>0 else PI*.5,PI*.5 if s>0 else PI*1.5,36,JADE,19)
-			c.draw_circle(p+Vector2(23*s,0),5,GOLD)
-	elif i==1 or (not opening and i==0):
-		c.draw_colored_polygon(PackedVector2Array([Vector2(15,50),Vector2(246,50),Vector2(205,298),Vector2(-25,298)]),NIGHT)
-		face_panel(4,111,175,205+u*6,true)
-	else:c.world.person(c,"moon",4,420+time*2,280,-1,false,false,c.t)
-	rect(0,0,640,49,INK)
-	rect(0,291,640,69,INK)
-	txt(26,31,"序  /  血月残梦" if opening else "终  /  "+r.ending,15,GOLD)
-	txt(524,30,"跳过  Esc",11)
-	center(328,lines[i],14,Color(PAPER,minf(1.,u*3)))
-	if not opening and (i==lines.size()-1 or r.ending=="又一次"):
-		for j in 27:
-			var frac=fposmod(time*.54+j*.41,1.)
-			var p=Vector2(320,174)+Vector2.from_angle(j*2.4-time*.44)*frac*325
-			c.draw_line(p,p+Vector2(-7,4)*frac,Color(GOLD,1.-frac),2)
-		if r.ending=="故人不识":
-			for j in 2:
-				var pts=PackedVector2Array()
-				for x in 161:pts.append(Vector2(x*4,180+sin(x*.081+time+j*.6)*26+cos(x*.16)*9))
-				c.draw_polyline(pts,RED,2.0)
+		for j in 41:
+			var frac=fposmod(time*.41+j*.47,1.)
+			var p=Vector2(320,174)+Vector2.from_angle(j*2.4-time*.44)*frac*340
+			c.draw_line(p,p+Vector2(-9,3)*frac,Color(GOLD,1.-frac),2)
+	band(14,18,165,28)
+	txt(33,37,"序  ／  血月残梦" if opening else "终  ／  "+r.ending,13,GOLD)
+	txt(541,34,"跳过  Esc",11)
+	for j in 24:rect(0,264+j*4,640,4,Color(INK,j*.041))
+	center(322,lines[i],14,Color(PAPER,minf(1.,u*3)))
+	for j in lines.size():slash(320-lines.size()*10+20*j,341,16,3,GOLD if i==j else Color("685849"),1)
+	if u<.32:
+		for j in 12:
+			var fade=1.-smoothstep(0.,.21,u-j*.01)
+			slash(j*56-28,0,56*fade+27,360,Color(INK,fade),27)
+
 	var f=clampf(time-lines.size()*4+1,0,2)
 	if f>0:
 		for j in 42:
@@ -190,37 +212,41 @@ func cinema(time):
 			rect(j*16,360-h,16,h,INK)
 		center(188,"第一章 · 客栈惊梦" if opening else "原来，你已经来过这里。",22,GOLD)
 func summary():
-	frame(65,34,510,292)
-	center(68,"第一章 · 客栈惊梦　完成",15)
-	center(108,"「 "+r.ending+" 」",27,GOLD)
-	center(136,"原来，你已经来过这里。",13)
-	center(167,"回溯 %d 次　·　探索 %d / 9　·　记忆线索 %d　·　%s"%[c.book.memory.loops,r.seen.size(),c.book.memory.clues.size(),"腕上红绳" if c.book.memory.thread else "无信物"],12,JADE)
+	var key={"故人不识":"jade","梦未醒":"fan","又一次":"rain"}[r.ending]
+	c.draw_texture_rect(plate(key),FULL,false)
+	for i in 80:rect(i*8,0,8,360,Color(INK,clampf(1.12-i*.014,.08,.97)))
+	txt(41,49,"第 一 章    ／    客 栈 惊 梦",14,GOLD)
+	txt(36,98,r.ending,38,PAPER)
+	slash(40,112,189,3,RED)
+	txt(41,142,"回溯 %d 次    ·    足迹 %d / 9    ·    线索 %d"%[c.book.memory.loops,r.seen.size(),c.book.memory.clues.size()],13,JADE)
 	var marks=[]
-	for pair in [["child","纸鸢"],["help","护狐"],["seal","密室"],["trial","守夜"]]:marks.append(pair[1]+(" · 成" if r.flags.has(pair[0]) else " · 缺"))
-	center(192,"　　".join(marks))
-	center(217,"武学　"+"  ".join(r.arts.map(func(k):return A.ALL[k].name)),11)
-	center(248,"轮回，并未结束。",14,GOLD)
-	for i in 3:button(105+146*i,271,138,32,c.entries()[i],i)
-
+	for pair in [["child","归鸢"],["help","护狐"],["seal","开门"],["trial","守夜"]]:
+		if r.flags.has(pair[0]):marks.append(pair[1])
+	txt(41,172,"此行    "+("    ".join(marks) if marks else "独行"),12)
+	text_lines(41,200,"所悟    "+"  ".join(r.arts.map(func(k):return A.ALL[k].name)),24,11)
+	txt(41,258,"红绳犹在，故人何处？" if c.book.memory.thread else "钟声未歇。",14,GOLD)
+	for i in 3:button(37+147*i,286,138,32,c.entries()[i],i)
 
 func hud():
 	var balcony=c.upper and r.room=="hall"
-	if balcony:c.draw_set_transform(Vector2(0,141))
-	rect(11,11,189,38,NIGHT)
-	txt(21,28,C.HERO[r.hero]+"   "+str(r.hp)+" / 100",11)
-	rect(21,35,166,6,Color("4f3544"))
-	rect(21,35,r.hp*1.66,6,RED)
-	txt(125,28,"%d 文"%r.coins,11,GOLD)
-	rect(366,11,263,38,NIGHT)
-	txt(376,26,"听泉竹径 · 石桥" if c.high_path() else ("水帘洞 · 高径" if r.room=="path" else "无名客栈 · 二楼") if c.upper else C.ROOMS[r.room],11,GOLD)
-	txt(376,41,C.goal(r.flags),11)
+	if balcony:c.draw_set_transform(Vector2(0,135))
+	band(9,10,151,28)
+	txt(22,25,C.HERO[r.hero],11)
+	txt(84,25,str(r.hp),11,JADE)
+	txt(107,25,"%d 文"%r.coins,10,GOLD,42,2)
+	slash(19,29,126,4,Color("482c31"),2)
+	if r.hp>2:slash(19,29,r.hp*1.26,4,Color("fa7355"),2)
+	band(416,10,215,36)
+	txt(430,24,"听泉竹径 · 石桥" if c.high_path() else ("水帘洞 · 高径" if r.room=="path" else "无名客栈 · 二楼") if c.upper else C.ROOMS[r.room],11,GOLD)
+	txt(428,39,C.goal(r.flags),10)
+
 	var guide=(["foot","回主路"] if r.flags.has("page1") else ["cavern","寻水声"]) if c.high_path() else (["down","下楼"] if r.room=="hall" else ["descent","下山"]) if c.upper else E.lead(r)
 	for o in c.objects:
 		if o.id!=guide[0]:continue
 		var dx=o.x-r.x
 		var side="→" if dx>42 else "←" if dx< -42 else "◆"
-		txt(492,26,guide[1]+" "+side,11,JADE,125,2)
-		if not balcony and absf(dx)<255 and absf(dx)>44:
+		txt(492,24,guide[1]+" "+side,11,JADE,125,2)
+		if not balcony and absf(dx)<255 and absf(dx)>44 and not c.high_path():
 			var dot=Vector2(o.x-c.cam,o.y-84+sin(c.t*4)*2)
 			c.draw_polyline(PackedVector2Array([dot+Vector2(-5,-4),dot,dot+Vector2(5,-4)]),JADE,2)
 	if r.room=="room" and c.book.memory.loops:
@@ -232,17 +258,21 @@ func hud():
 			if o.id==c.near:
 				var x=clampf(o.x-c.cam-68,5,499)
 				var label_y=107 if balcony else o.y+14 if c.high_path() else o.y-102
-				if o.type=="npc":label_y=156
+				if o.type=="npc":label_y=145
+				if o.id=="fan":label_y=158
 				if o.id in ["vault","wind","water","chime"]:label_y=101
 				if o.id in ["prev","next"]:label_y=287
-				frame(x,label_y,136,24)
-				txt(x,label_y+17,"E   "+o.label,11,GOLD,136,1)
-	rect(0,327,640,33,NIGHT)
-	txt(12,348,"A D 移动　Shift 跑　W 跳跃　E 调查",11)
-	for i in 4:
-		var x=294+i*85
-		txt(x,348,["B 行囊","N 任务","M 地图","Esc 菜单"][i],11,JADE)
-		c.boxes.append([Rect2(x,327,78,33),-2,["bag","log","map","pause"][i]])
+				band(x,label_y,136,24)
+				txt(x+13,label_y+16,"E",11,GOLD)
+				txt(x+26,label_y+16,o.label,11,PAPER,106,1)
+	# Keyboard shortcuts stay active. Mouse users can reveal the shelf at the bottom.
+	if c.get_local_mouse_position().y>323 and c.get_local_mouse_position().y<360:
+		for i in 4:
+			var x=299+i*83
+			band(x,330,79,23)
+			txt(x,346,["B 行囊","N 任务","M 地图","Esc 菜单"][i],11,PAPER,79,1)
+			c.boxes.append([Rect2(x,327,81,33),-2,["bag","log","map","pause"][i]])
+
 func dialogue():
 	var id={"玄一":4,"玄铃":6,"拳术师":1,"青崖剑使":5,"砚秋":3,"守夜残影":0}.get(c.who,-1)
 	if c.who==E.TRAITS[r.hero][0]:id=r.hero
@@ -255,15 +285,19 @@ func dialogue():
 		c.draw_line(card[0],card[1],col,2)
 		c.draw_line(card[1],card[2],col,3)
 		face_panel(id,x,166+sin(c.t*2)*1.3,218,low)
-	frame(10,245,620,105)
-	rect(24,231,120,27,RED)
-	txt(24,250,c.who+(" · 残影" if id==r.hero and c.who!=E.TRAITS[r.hero][0] else ""),13,PAPER,120,1)
-	text_lines(28,280,c.line.left(int(c.shown)),42)
-	txt(29,337,"H 对话记录　　Tab 跳过已读",10,JADE)
-	c.boxes.append([Rect2(22,320,82,28),-2,"history"])
-	if not c.options:txt(529,337,"继续  E",11,GOLD)
+	var first=263
+	c.draw_texture_rect(plate("paper"),Rect2(0,first,640,101),false)
+	rect(0,first,640,1,GOLD)
+	rect(0,332,640,28,Color("09171e99"))
+	var name_tag=("残影 · " if id==r.hero and c.who!=E.TRAITS[r.hero][0] else "")+c.who
+	band(15,first-17,maxi(108,name_tag.length()*14+32),25,Color("943336"))
+	txt(32,first+1,name_tag,13)
+	text_lines(27,290,c.line.left(int(c.shown)),42,13)
+	txt(26,348,"H  前尘    ·    Tab  略过已读",10,JADE)
+	c.boxes.append([Rect2(18,327,86,30),-2,"history"])
+	if not c.options:txt(548,348,"继续    E  ▸",11,GOLD)
 	else:
-		for i in c.options.size():button(396,231-31*(c.options.size()-i),228,27,c.options[i][0],i)
+		for i in c.options.size():button(385,234-32*(c.options.size()-i),237,27,c.options[i][0],i)
 func cards():
 	rect(0,0,640,360,Color("0c1323ce"))
 	center(48,"择 一 式　·　入 我 心",21,GOLD)
@@ -274,7 +308,11 @@ func cards():
 		var col={"上乘":JADE,"绝学":GOLD,"凡品":PAPER}[art.rare]
 		frame(x,y,178,203)
 		c.boxes.append([Rect2(x,y,178,203),i])
-		seal(x+89,y+43,A.ALL.keys().find(r.cards[i]),col)
+		var icon=A.ALL.keys().find(r.cards[i])
+		c.draw_texture_rect(plate(C.ROAD[icon%8]),Rect2(x+6,y+6,166,59),false,Color(.76,.74,.78))
+		band(x+12,y+17,45,25)
+		txt(x+23,y+34,"%02d"%(icon+1),12,col)
+		if i==c.index:c.draw_rect(Rect2(x,y,178,203),GOLD,false,2)
 		txt(x,y+91,art.name,19,col,178,1)
 		text_lines(x+17,y+119,art.desc,13,11)
 		button(x+16,y+158,146,30,art.rare+"  ·  领悟",i)
@@ -285,8 +323,9 @@ func menu():
 	close()
 	var titles={pause="暂 歇",bag="行 囊",log="行 记",map="山 水 志",history="前 尘",arts="武 学",sound="音 律"}
 	frame(56,42,528,283)
+	if id in ["log","history","sound","arts"]:rect(62,90,516,227,Color("09182275"))
 	txt(79,75,titles[id],19,GOLD)
-	rect(78,85,481,1,Color("475162"))
+	rect(78,85,481,1,Color("b49162"))
 	var items=c.entries()
 	match id:
 		"pause":
@@ -297,7 +336,9 @@ func menu():
 				var key=items[i]
 				button(77+i%3*166,95+floori(i/3.)*32,154,27,C.ITEMS[key][0]+" × "+str(r.bag[key]),i,11)
 			if items:
-				seal(105,281,C.ITEMS.keys().find(items[c.index]))
+				var icon={"med":2,"herb":4,"jade":1,"page":8,"key":5,"letter":0,"scroll":0,"memory":5,"thread":1}.get(items[c.index],-1)
+				if icon>=0:c.world.item(c,icon,Vector2(105,281),32)
+				else:seal(105,281,C.ITEMS.keys().find(items[c.index]))
 				txt(132,285,C.ITEMS[items[c.index]][1],12)
 				txt(448,305,"回车使用",11,GOLD)
 			else:center(181,"行囊空空")
@@ -310,8 +351,9 @@ func menu():
 						lines.append(entry.substr(offset,43))
 				lines=lines.slice(-10)
 			if not lines:center(185,"尚无记录")
+			var spacing=minf(22.,192./maxi(1,lines.size()-1))
 			for i in lines.size():
-				txt(80,108+i*22,lines[i].left(43),11,JADE if i==0 else PAPER)
+				txt(80,108+i*spacing,lines[i].left(43),11,JADE if i==0 else PAPER)
 		"map":
 			for i in C.ROAD.size():
 				var k=C.ROAD[i]
@@ -319,10 +361,14 @@ func menu():
 				var y=131 if i<4 else 220
 				if i!=3 and i!=7:rect(x if i<4 else x-130,y,130,1,GOLD)
 				if i==3:rect(x,y,1,89,GOLD)
-				c.draw_circle(Vector2(x,y),7,RED if r.room==k else GOLD if k in r.seen else INK)
-				txt(x-59,y+26,C.ROOMS[k] if k in r.seen else "未至",11,JADE if r.room==k else PAPER,118,1)
-			if "vault" in r.seen:txt(317,280,"↳ 地宫 · 逆刻",12,RED if r.room=="vault" else GOLD)
-			txt(78,306,"朱砂标记为当前位置　·　沿路步行回访",11)
+				if k in r.seen:
+					c.draw_texture_rect_region(plate(k),Rect2(x-49,y-32,98,45),Rect2(0,0,196,90))
+					c.draw_rect(Rect2(x-49,y-32,98,45),RED if r.room==k else GOLD,false,2 if r.room==k else 1)
+				else:seal(x,y,i,Color("7d938f"))
+				txt(x-59,y+30,C.ROOMS[k] if k in r.seen else "未至",11,JADE if r.room==k else PAPER,118,1)
+			if "vault" in r.seen:txt(317,280,"↳ 地宫 · 逆刻",12,JADE if r.room=="vault" else GOLD)
+			if r.room=="vault":c.draw_line(Vector2(380,254),Vector2(380,265),JADE,2)
+			txt(78,306,"所在  ·  "+C.ROOMS[r.room]+"    /    沿路步行回访",11)
 		"sound":
 			for i in items.size():
 				var y=94+i*36

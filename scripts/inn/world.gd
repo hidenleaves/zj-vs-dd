@@ -14,6 +14,12 @@ func tex(id:String)->Texture2D:
 		cache[id]=load("res://assets/inn/world/"+id+".png")
 	return cache[id]
 
+const LIGHT={room=Color(1.12,1.01,.89),hall=Color(1.15,.99,.85),town=Color(1.08,.96,.91),path=Color(.93,1.06,.98),grove=Color(.92,.95,1.16),temple=Color(1.06,1.,.93),shrine=Color(1.1,.95,.84),vault=Color(.79,1.06,1.19),cave=Color(.8,1.12,1.08),roof=Color(1.2,.81,.84)}
+func light()->Color:
+	return LIGHT.get(current,Color.WHITE)
+func rim()->Color:
+	return Color(2.6,.22,.21,.83) if current=="roof" else Color(.5,1.7,2.,.65) if current in ["vault","cave"] else Color(1.7,1.2,.6,.38) if current in ["hall","room","town"] else Color(.95,1.3,1.3,.38)
+
 func person(c,id:String,k:int,x:float,y:float,face:int,moving:bool,air:bool,t:float):
 	var tick:=int(t*60)
 	if not actors.has(id) or actors[id].hero!=k:
@@ -32,27 +38,49 @@ func person(c,id:String,k:int,x:float,y:float,face:int,moving:bool,air:bool,t:fl
 	p.grounded=not air
 	var feet:=Vector2(p.x,p.y+280)
 	c.draw_set_transform(feet,0,Vector2(1,.22))
-	c.draw_circle(Vector2.ZERO,21,Color("140f24aa"))
+	if not air:
+		c.draw_circle(Vector2(-4,0),22,Color("140f2466"))
+		c.draw_circle(Vector2.ZERO,15,Color("130e2080"))
 	c.draw_set_transform(Vector2.ZERO)
+	var age=t-c.feedback.started
+	var reaching=id=="hero" and age>=0 and age<.7 and c.feedback.kind in ["loot","sign","box","fox","gear","stone","echo"]
+	if k in [1,3,6] and not air and id not in ["trial","shade"]:
+		var idx=[0,1,2,3,2,1][int(t*4.)%6]
+		if moving:idx=[4,5,6,7][int(t*10.)%4]
+		elif reaching:idx=[8,9,10,10,11,11,8][int(age*10.)]
+		elif id=="hero" and c.mode=="talk" and c.feedback.kind=="npc":idx=8
+		var src=Rect2(idx%4*64,idx/4*64,64,64)
+		var sheet=c.ui.plate({1:"wander",3:"yanqiu",6:"xuanling"}[k])
+		c.draw_set_transform(feet,0,Vector2(face,1))
+		if k==6:
+			var spirit=int(t*9)%5
+			c.draw_texture_rect_region(FOX,Rect2(-39,-68+sin(t*3)*2,20,17),Rect2(spirit*80+26,35,23,22))
+		c.draw_texture_rect_region(sheet,Rect2(-33,-63,64,64),src,rim())
+		c.draw_texture_rect_region(sheet,Rect2(-32,-62,64,64),src,light())
+		c.draw_set_transform(Vector2.ZERO)
+		return
+	if reaching and not moving:feet.y+=roundf(sin(age*PI/.7)*3.)
 	if m==null:
 		var frame:=Duel.Pixels.robot_frame(p,tick)
 		c.draw_set_transform(feet,0,Vector2(face,1))
-		c.draw_texture_rect_region(ROBOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64))
+		c.draw_texture_rect_region(ROBOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),light())
 	else:
 		for j in clampi(tick-data.tick,0,4):m.advance(p)
 		data.tick=tick
-		var tint:=Color("382549") if id in ["shade","guard","trial"] else Color.WHITE
+		var tint:=Color("382549") if id in ["shade","guard","trial"] else light()
 		if m.get("is_atlas_motion"):
 			m=m.drawing_pose(p)
 			var f:=float(m.facing_scale(int(m.facing)))
 			feet+=m.visual_offset
 			Weapons.draw_behind(c,p,m,feet,0,f,m.pose_scale,tint)
 			c.draw_set_transform(feet,0,Vector2(f,1)*m.pose_scale)
+			c.draw_texture(m.texture(),-m.anchor+Vector2(-1,-1),rim())
 			c.draw_texture(m.texture(),-m.anchor,tint)
 			c.draw_set_transform(Vector2.ZERO)
 			Weapons.draw_front(c,p,m,feet,0,f,m.pose_scale,tint)
 		else:
 			var pivot:=Vector2(m.pivot()) if k==3 else Vector2(120,96) if k==2 and m.using_sheet else Vector2(40,58)
+			c.draw_texture(m.texture(),feet-pivot+Vector2(-1,-1),rim())
 			c.draw_texture(m.texture(),feet-pivot,tint)
 			if k==3:Ink.brush(c,p,m,feet)
 		if id in ["shade","guard","trial"]:
@@ -86,28 +114,46 @@ func stage(c,room:String,cam:float,t:float,fight:=false,phase:=0.):
 	var tint:=Color.WHITE
 	if room=="roof":tint=Color(.71,.85,1.).lerp(Color(1.15,.69,.65),phase)
 	if fight:tint*=Color(.82,.83,.85)
-	var drift:=roundf((cam-320)*(.012 if room in ["room","hall","shrine","vault"] else .043))
+	var drift:=roundf((cam-320)*(.006 if room in ["room","hall","shrine","vault"] else .009 if room in ["temple","town","cave"] else .017))
+	# Far layer contains only scenery revealed by the traced openings. Distort
+	# the water before the bank is composited, never on top of the same pixels.
 	if fight and room=="roof":
-		# Keep the moon below the combat HUD as the camera approaches.
-		c.draw_texture_rect(layer("roof_far"),Rect2(-cam+drift,0,1280,331),false,tint)
+		# Keep the moon in the visible sky when the camera pushes toward the floor.
+		var arena=c.bridge.arena
+		var z:float=arena.camera_zoom
+		var top:float=maxf(0.,floorf(-arena.position.y/z)-1.)
+		var start:float=floorf(-arena.position.x/z)-1.
+		var span:float=ceilf(640./z)+2.
+		var blend=smoothstep(1.,1.48,z)
+		var from_x=lerpf(cam+start-drift,535.,blend)
+		c.draw_texture_rect_region(layer("roof_far"),Rect2(start,top,span,216.-top),Rect2(from_x,0,lerpf(span,573.,blend),216),tint)
 	else:c.draw_texture(layer(room+"_far"),Vector2(-cam+drift,0),tint)
-	c.draw_texture(layer(room+"_mid"),Vector2(-cam,0),tint)
-	c.draw_texture(layer(room+"_floor"),Vector2(-cam,249),tint)
-	if room=="path":breeze(c,cam,t,tint)
-	if FALL.has(room):
+	if FALL.has(room) or room=="town":
 		currents(c,room,cam,t,drift,tint)
-		var f=FALL[room]
-		for i in 16:
-			var u:=fposmod(t*.69+i*.28,1.)
-			var origin:=Vector2(f[0]-cam+sin(i*4.)*97,f[2]+4+i%6*3)
-			var ripple=PackedVector2Array()
-			for k in 19:ripple.append(origin+Vector2.from_angle(TAU*k/18.)*Vector2(27*u,3*u))
-			c.draw_polyline(ripple,Color(.78,1,1,.43*(1-u)),1.)
+	if room in ["path","grove","town","roof"]:
+		breeze(c,cam,t,tint)
+	else:
+		c.draw_texture(layer(room+"_mid"),Vector2(-cam,0),tint)
+	c.draw_texture(layer(room+"_floor"),Vector2(-cam,249),tint)
+	if room=="hall" and not fight:
+		var chains:=layer("chains")
+		for i in 4:
+			var x:float=[283,635,999,1261][i]-cam
+			if x< -23 or x>663:continue
+			var angle:=.028*sin(1.8*t+i*.81)+.013*sin(2.3*t+i)
+			c.draw_set_transform(Vector2(x,0),angle)
+			c.draw_texture_rect_region(chains,Rect2(-20,0,40,116),Rect2(i*40,0,40,116),tint)
+			c.draw_texture(tex("halo"),Vector2(-72,-30),Color(1,.56,.22,.32+.08*sin(t*4+i)))
+			c.draw_set_transform(Vector2.ZERO)
+	if room=="hall" and fight:
+		for i in 4:
+			var x:float=[283,635,999,1261][i]-cam
+			c.draw_texture_rect_region(layer("chains"),Rect2(x-20,0,40,116),Rect2(i*40,0,40,116),tint)
 	for l in LIGHTS.get(room,[]):
+		if room=="hall" and l[1]<100:continue
 		var spot:=Vector2(l[0]-cam,l[1])
 		c.draw_texture(tex("halo"),spot-Vector2(72,72),Color(.3,1.,1.,.38) if room=="vault" else Color(1,.68,.38,.35+.11*sin(t*4+l[0])))
-		if room=="hall" and l[1]<100:
-			item(c,7,spot+Vector2(sin(t*2+l[0])*2,0),35)
+
 	if room=="roof" and phase>0:
 		c.draw_texture_rect(tex("halo"),Rect2(840-cam+drift-223,-160,446,446),false,Color(1,.09,.06,phase*.76))
 	var forest:=FALL.has(room)
@@ -123,7 +169,7 @@ func stage(c,room:String,cam:float,t:float,fight:=false,phase:=0.):
 	if fight:front(c,room,cam,tint)
 
 func front(c,room,cam,tint):
-	c.draw_texture(layer(room+"_front"),Vector2(-roundf(cam+(cam-320)*.016),304),tint)
+	c.draw_texture(layer(room+"_front"),Vector2(-clampf(roundf(cam+(cam-320)*.016),0,640),304),tint)
 
 func item(c,n:int,pos:Vector2,size:float):
 	c.draw_texture_rect(layer("prop"+str(n)),Rect2((pos-Vector2.ONE*size*.5).round(),Vector2.ONE*size),false)
@@ -176,30 +222,52 @@ const CASCADES={
 	cave=[[673,16,49,68,-4],[681,94,35,67,0],[652,179,41,34,-9]]}
 func currents(c,room,cam,t,drift,tint):
 	var source=layer(room+"_far")
-	for ledge in CASCADES[room]:
-		for i in range(0,ledge[3]-2,2):
+	var left=roundf(cam-drift)
+	for ledge in CASCADES.get(room,[]):
+		if ledge[0]+ledge[2]+20<left or ledge[0]-20>left+640:continue
+		for i in range(0,ledge[3]-1,2):
 			var x=ledge[0]+roundi(float(i)*ledge[4]/ledge[3])
 			var y=ledge[1]+i
 			var wave=sin(i*.44-t*15.)+sin(i*.23-t*8.)
 			var sy=clampi(i+roundi(wave*2),0,ledge[3]-2)
-			var col=tint*(.98+.055*wave)
-			col.a=.8
-			c.draw_texture_rect_region(source,Rect2(x-cam+drift,y,ledge[2],2),Rect2(x,ledge[1]+sy,ledge[2],2),col)
-	var pool=Rect2i(573,204,191,43) if room=="path" else Rect2i(437,213,249,34) if room=="grove" else Rect2i(513,225,170,20)
+			var col=tint*(.99+.06*wave)
+			col.a=.79*sin(PI*i/ledge[3])
+			c.draw_texture_rect_region(source,Rect2(x-left,y,ledge[2],2),Rect2(x,ledge[1]+sy,ledge[2],2),col)
+	var pools={town=Rect2i(465,224,302,22),path=Rect2i(573,204,210,43),grove=Rect2i(445,213,234,33),cave=Rect2i(583,220,102,11)}
+	var pool:Rect2i=pools[room]
 	for y in range(pool.position.y,pool.end.y):
-		var dx=roundi(sin(y*1.6+t*3.)*2.+sin(y*.45-t*5.)*3.)
-		var dst=Rect2(pool.position.x-cam,y,pool.size.x,1)
+		var dx=roundi(sin(y*1.6+t*3.)+sin(y*.45-t*5.)*2.)
+		var dst=Rect2(pool.position.x-left,y,pool.size.x,1)
 		c.draw_texture_rect_region(source,dst,Rect2(pool.position.x+dx,y,pool.size.x,1),tint)
+	for i in 10:
+		var u:=fposmod(t*.64+i*.28,1.)
+		var origin:=Vector2(pool.get_center().x-left+sin(i*4.)*pool.size.x*.37,pool.position.y+3+i%5*pool.size.y*.15)
+		var ripple=PackedVector2Array()
+		for k in 19:ripple.append(origin+Vector2.from_angle(TAU*k/18.)*Vector2(15*u,2*u))
+		c.draw_polyline(ripple,Color(.78,1,1,.36*(1-u)),1.)
 
 func breeze(c,cam,t,tint):
-	# Sample the tips of the two canopies, without moving the trunks.
-	var source=layer("path_far")
-	for area in [Rect2i(304,76,134,72),Rect2i(375,0,116,60),Rect2i(1187,28,88,65)]:
-		for x in range(area.position.x,area.end.x,2):
-			if x-cam< -2 or x-cam>640:continue
-			var u=float(x-area.position.x)/area.size.x
-			var dy=roundi(sin(PI*u)*(sin(t*2.9-x*.017)*3.+sin(t*5.-x*.03)))
-			c.draw_texture_rect_region(source,Rect2(x-cam,area.position.y,2,area.size.y),Rect2(x,maxi(0,area.position.y+dy),2,area.size.y),tint)
+	# Each section replaces its strip, instead of superimposing a second tree.
+	var source=layer(current+"_mid")
+	var tips={path=[[314,468,147],[1008,1132,55]],grove=[[330,678,143]],town=[[870,1074,99]],roof=[[316,538,38],[982,1104,79]]}
+	var start:=0
+	for section in tips[current]:
+		var x0:int=section[0]
+		var x1:int=section[1]
+		var h:int=section[2]
+		c.draw_texture_rect_region(source,Rect2(start-cam,0,x0-start,249),Rect2(start,0,x0-start,249),tint)
+		start=x1
+		if x1<cam or x0>cam+640:continue
+		c.draw_texture_rect_region(source,Rect2(x0-cam,h,x1-x0,249-h),Rect2(x0,h,x1-x0,249-h),tint)
+		for x in range(x0,x1,3):
+			if x-cam< -3 or x-cam>640:continue
+			var width:=mini(3,x1-x)
+			var u:=float(x-x0)/(x1-x0)
+			var sway:=roundi(sin(PI*u)*(sin(t*2.4-x*.022)*1.5+sin(t*4.-x*.05)*.65))
+			var sy:=maxi(0,sway)
+			c.draw_texture_rect_region(source,Rect2(x-cam,0,width,h),Rect2(x,sy,width,h-sy-mini(0,sway)),tint)
+	c.draw_texture_rect_region(source,Rect2(start-cam,0,1280-start,249),Rect2(start,0,1280-start,249),tint)
+
 
 func service(c,cam,t):
 	var beat=fposmod(t+3.,17.)
@@ -211,7 +279,7 @@ func service(c,cam,t):
 	var frame=int(local*10.)%6 if local<6.7 else 1
 	var dip=sin(PI*clampf((local-6.7)/1.8,0.,1.))
 	c.draw_set_transform(Vector2(x,250),0,Vector2(1 if east else -1,1.))
-	c.draw_texture_rect_region(layer("waiter"),Rect2(-30,-58+dip*3,60,60-dip*3),Rect2(frame%3*64,frame/3*64,64,64))
+	c.draw_texture_rect_region(layer("waiter"),Rect2(-30,-58+dip*3,60,60-dip*3),Rect2(frame%3*64,frame/3*64,64,64),light())
 	for i in 4:
 		var h=fposmod(t*13+i*4,16.)
 		c.draw_line(Vector2(17+sin(t*4+h*.35),-40-h),Vector2(18+sin(t*4+h*.35),-43-h),Color(1,.94,.87,.5-h*.03))

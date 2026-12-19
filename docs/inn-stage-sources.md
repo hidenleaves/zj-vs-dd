@@ -19,3 +19,18 @@
 |town.png|exec-7abf9831-b82b-4980-a58b-0d6495941596.png|75e351004418d66a6d8f1f18d3017afd8cda711c4e3b51c3790c1fff2434135f|
 |vault.png|exec-0e678cb2-f865-43ed-8177-2bed135cff41.png|944454bd2599896d733a21825b1bc97dd7648207756245eec09988577a051918|
 |waiter.png|exec-48d16848-ac91-4eb5-b228-9eec44868345.png|478ebd1b83c1f9bd77a7b8fedd16854fea29b656077a9e00bf5cb1c450f9b459|
+## V3 图层与角色增补
+
+本节替代上文旧的共用像素拆层说明。沿用十幅场景，pack_stages 按各场景可见窗口切分，远景沿边缘扩展到视差所需的余量，灯链取自客栈。遮挡区仅做有限延展，不能任意扩大视差。
+
+本轮以现有项目人物为参考，使用 OpenAI 图像生成工具制作分镜四联画、纸张底纹、拳术师、玄玲和砚秋各一张探索动作图。适用生成服务条款和原项目素材权限，不主张独占版权。未另行下载第三方素材，原项目配音、音效、人物与立绘按原权限沿用。本次未核验原项目对外商业发行权。
+
+原图记录（文件名、生成标识、SHA-256）如下。
+
+```text
+paper.png	exec-95830d01-0857-4acc-8adf-0946874b3d5e.png	cbc6ca938119c476deb575c8256383de3e5e23d71a9d5b1a113d08a29a42f498
+ending.png	exec-9e8846bd-a71e-442b-8ebc-d64474c60c2b.png	fcafdfc7351b051f6ed23bef42ba79616d3d77451684e7612358afc0563a25b0
+boxer_walk.png	exec-cb917b1c-e924-4f0a-9a37-ad88fc96afee.png	2b1063da9fe77be55faccf4d98497738b6859a34a4b4edf471793380c6e95b9f
+xuanling_walk.png	exec-40eb7be9-6fc3-4ad4-aba9-a8d37ba566b2.png	a6011ec4e920b7645ac7ecfa6cfb05e61f46f8b13e5bb6e0e669ff46ec493fb3
+yanqiu_walk.png	exec-fc86dc90-b912-4b7a-b412-4f762a66c2c6.png	d69abce54685fe84bd8d46e751f1442baac5603013149345545b0382a5f0cf4f
+ ```

@@ -171,6 +171,7 @@ static func draw(canvas: Node2D) -> void:
 
 	# Player tags stay readable above flame, smoke and hit canvas.sparks.
 	for i in 2:
+		if canvas.get("chapter_duel"): break
 		var p:Duel.Fighter=canvas.players[i]
 		var screen_x:=XuanlingMotion.pose_x(p) if p.spirit else p.x
 		var tag_y:int=196+p.y

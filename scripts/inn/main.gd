@@ -6,6 +6,7 @@ const Battle=preload("battle.gd")
 var book=preload("journal.gd").new()
 var story=Story.new()
 var music=preload("music.gd").new()
+var feedback=preload("feedback.gd").new()
 var world=preload("world.gd").new()
 var ui=preload("view.gd").new()
 var bridge
@@ -146,6 +147,7 @@ func rewind():
 	toast("第一日 · 窗外那只鸟又叫了三声","bell")
 
 func travel(room:String,x,_y=280):
+	feedback.clear()
 	r.flags.erase("high_path")
 	lock_times.clear()
 	r.room=room
@@ -162,6 +164,7 @@ func travel(room:String,x,_y=280):
 	opened_at.clear()
 	objects=C.objects(room)
 	preload("echoes.gd").trace(self)
+	for obj in objects:feedback.label(obj,r)
 	if room not in r.seen:r.seen.append(room)
 	panel("walk")
 	music.play(room)
@@ -183,10 +186,12 @@ func interact(id:String):
 	if mode!="walk":return
 	for obj in objects:
 		if obj.id!=id or absf(obj.x-r.x)>44 or absf(obj.y-r.y)>28:continue
-		music.cue("ok")
+		if obj.x!=r.x:face=1 if obj.x>r.x else -1
+		feedback.begin(self,obj)
 		if id in ["water","chime","wind"] and not r.flags.has("seal"):lock_times[id]=t
 		if obj.type=="box" and not r.flags.has(id):opened_at[id]=t
 		story.act(id)
+		feedback.label(obj,r)
 		save()
 		return
 
@@ -298,6 +303,11 @@ func _physics_process(dt):
 	for pl in C.PLAT[r.room]:
 		if r.x>=pl[0] and r.x<=pl[1] and r.y<=pl[2]+.1:floor_y=minf(floor_y,pl[2])
 	r.y+=vy*dt
+	if not grounded and r.y>=floor_y and vy>155:
+		feedback.landing=t
+		feedback.feet=Vector2(r.x,floor_y)
+		music.cue("step")
+		last_step=t
 	grounded=r.y>=floor_y
 	if grounded:
 		r.y=floor_y
@@ -312,7 +322,11 @@ func _physics_process(dt):
 		var distance=absf(obj.x-r.x)
 		if distance<=closest and absf(obj.y-r.y)<=28:
 			near=obj.id
+			feedback.label(obj,r)
 			closest=distance
+	if near!=feedback.focus_id:
+		feedback.focus_id=near
+		feedback.focus=t
 	if r.room=="roof" and r.x>=775 and not r.flags.has("arrival"):
 		r.flags.arrival=true
 		panel("arrival")

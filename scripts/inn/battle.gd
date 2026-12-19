@@ -41,6 +41,10 @@ func start(data:Dictionary,key:String):
 	prefs.training=false
 	arena=load("res://scenes/arena.tscn").instantiate()
 	arena.chapter_duel=true
+	arena.chapter_boss=id=="boss"
+	arena.hud.free()
+	arena.hud=load("res://scripts/inn/battle_scroll.gd").new()
+	arena.hud.bridge=self
 	add_child(arena)
 	prefs.map_id=old[0]
 	prefs.roster=old[1]
@@ -64,15 +68,20 @@ func start(data:Dictionary,key:String):
 	banner=Label.new()
 	banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	banner.size=Vector2(640,24)
-	banner.position.y=83
-	banner.add_theme_font_size_override("font_size",14)
+	banner.position.y=60
+	var face=FontVariation.new()
+	face.base_font=preload("res://assets/fonts/NotoSansSC-VF.ttf")
+	face.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700}
+	banner.add_theme_font_override("font",face)
+	banner.add_theme_font_size_override("font_size",13)
 	banner.add_theme_color_override("font_color",Color("ffe5ab"))
 	banner.add_theme_color_override("font_outline_color",Color("260f20"))
 	banner.add_theme_constant_override("outline_size",6)
-	layer.add_child(banner)
+
 	sight=preload("fan_read.gd").new()
 	sight.bridge=self
 	layer.add_child(sight)
+	layer.add_child(banner)
 	if "breath" in run.arts: Arts._note(used,0,"breath")
 	line=foe[4]
 	if run.hero==foe[0]: line="镜中残影   ·   这一次，别输给自己。"
@@ -106,6 +115,8 @@ func step(keys:Dictionary):
 	if d.result!="":
 		banner.text="回春诀   ·   胜后调息" if d.result=="P1 WINS" and "spring" in run.arts else ""
 		outro+=1
+		arena.chapter_exit=smoothstep(31,54,outro)
+		arena._update_camera()
 		if outro>=58: _finish(d.result=="P1 WINS")
 		return
 	var before:int=d.tick
@@ -126,7 +137,7 @@ func _tell(kind:String,progress:float,caption:String):
 	warning=kind
 	fill=clampf(progress,0.,1.)
 	banner.text=caption
-	banner.modulate=Color("9effe2") if kind=="open" else Color("ffd4aa")
+	banner.modulate=Color("aeffea") if kind=="open" else Color.WHITE
 
 func _boss(d,keys:Dictionary)->Dictionary:
 	var b=d.players[1]
@@ -157,6 +168,7 @@ func _boss(d,keys:Dictionary)->Dictionary:
 		return keys
 	var elapsed:int=d.tick-phase
 	arena.chapter_night=.84*smoothstep(0,55,elapsed)
+	arena.chapter_pulse=sin(PI*clampf(elapsed/48.,0.,1.))
 	var beat:int=elapsed%310
 	banner.text=""
 	if elapsed<54:
@@ -164,7 +176,9 @@ func _boss(d,keys:Dictionary)->Dictionary:
 		return {}
 	if beat>=54 and beat<109:
 		committed=false
-		if b.fan.is_empty():
+		if b.state!=b.State.FREE or not b.grounded:
+			_tell("open",(109-beat)/55.,"扇势受阻   ·   追击")
+		elif b.fan.is_empty():
 			_tell("silk",(beat-54)/55.,"赤缕将至   ·   全境索敌，按住防御")
 		else:_tell("open",(109-beat)/55.,"空手破绽   ·   抢攻")
 		return {}
