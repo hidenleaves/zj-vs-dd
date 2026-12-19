@@ -114,22 +114,25 @@ func run() -> void:
 	net.online = [true,true]
 	net.occupied = [true,true]
 	menu.call("_refresh")
-	check(menu.get("lock").visible and menu.get("lock").text.find("准备") >= 0, "ready button in room")
-	check(menu.get("map_prev").visible and menu.get("map_next").visible, "host sees map picker in room")
-	check(inside(menu.get("map_prev")) and inside(menu.get("map_next")), "map picker inside 640x360")
-	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("lock").get_global_rect())), "map picker avoids ready button")
-	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("cards")[1].get_global_rect())), "map picker avoids character row")
-	check(not (menu.get("cards")[1].get_global_rect().intersects(menu.get("lock").get_global_rect())), "character row avoids ready button")
-	check(menu.get("cards")[0].visible and menu.get("cards")[1].visible and menu.get("cards")[2].visible and menu.get("cards")[4].visible, "character cards in room")
-	check(inside(menu.get("lock")) and inside(menu.get("cards")[2]), "room controls inside 640x360")
-	check(viewport.gui_get_focus_owner() == menu.get("lock"), "room focuses ready")
+	var ui = menu.selector
+	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==7 and ui.portraits[1].size()==7,"shared two-player roster")
+	check(ui.selected(0)==2 and ui.selected(1)==1,"network spirit and boxer map to local slots")
+	check(not ui.map_button.disabled and inside(ui.map_button),"host can edit map")
+	check(inside(ui.fight_button) and ui.fight_button.has_focus(),"focus ready")
+	check(not ui.cards[0].disabled and ui.cards[1].disabled,"host owns first row")
+	check(not ui.map_button.get_global_rect().intersects(ui.fight_button.get_global_rect()),"map avoids ready button")
+	ui.pick(1,5)
+	check(ui.selected(1)==1,"remote pick ignored")
+	for slot in 7:
+		ui.pick(0,slot)
+		check(ui.selected(0)==slot and ui.SLOT.find(slot)==[1,2,0,3,4,5,6][slot],"network slot round trip")
 	net.seat = 1
 	menu.call("_refresh")
-	check(not menu.get("map_prev").visible and not menu.get("map_next").visible, "guest sees host-selected map without edit controls")
+	check(ui.map_button.disabled and ui.cards[0].disabled and not ui.cards[1].disabled,"guest owns second row only")
 	net.seat = 0
 	net.votes = [true,false]
 	menu.call("_refresh")
-	check(not menu.get("map_prev").visible and not menu.get("map_next").visible, "map picker locks while host is ready")
+	check(ui.map_button.disabled and ui.cards[0].disabled and ui.fight_button.title_label.text=="取消准备","ready locks host picks")
 	net.votes = [false,false]
 
 	net.phase = net.OFF
@@ -154,13 +157,10 @@ func run() -> void:
 	nd.choices = [0,1]
 	menu.set("tab", "direct")
 	menu.call("_refresh")
-	check(menu.get("map_prev").visible and menu.get("map_next").visible, "direct host sees map picker")
-	check(inside(menu.get("map_prev")) and inside(menu.get("map_next")), "direct map picker inside 640x360")
-	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("lock").get_global_rect())), "direct map picker avoids ready button")
-	check(not (menu.get("map_prev").get_global_rect().intersects(menu.get("cards")[1].get_global_rect())), "direct map picker avoids character row")
+	check(not menu.selector.map_button.disabled and menu.selector.selected(1)==0,"direct host map and robot")
 	nd.seat = 1
 	menu.call("_refresh")
-	check(not menu.get("map_prev").visible and not menu.get("map_next").visible, "direct guest cannot edit host map")
+	check(menu.selector.map_button.disabled and not menu.selector.cards[1].disabled,"direct guest edits second row only")
 	nd.phase = nd.OFF
 	nd.seat = 0
 	finish()

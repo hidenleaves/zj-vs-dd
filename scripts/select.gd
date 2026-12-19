@@ -96,8 +96,13 @@ func _ready() -> void:
 		refresh(i, false, false)
 	_refresh_map_preview(false)
 	MenuSounds.selection(self, "open")
-	fight_button.grab_focus.call_deferred()
+	_focus_ready.call_deferred()
 	print("SELECT_READY fighters=%d maps=%d" % [NAMES.size(), MAP_THUMBNAILS.size()])
+
+
+func _focus_ready() -> void:
+	if is_inside_tree():
+		fight_button.grab_focus()
 
 
 func _make_font(weight: int) -> SystemFont:
@@ -317,7 +322,7 @@ func _button(rect: Rect2, title: String, action: Callable, node_name: String = "
 func _pointer_focus(event: InputEvent, button: Button) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if button != back_button and button != fight_button:
-			fight_button.grab_focus.call_deferred()
+			_focus_ready.call_deferred()
 
 
 func selected(i: int) -> int:
@@ -459,14 +464,18 @@ func cycle_map() -> void:
 	_refresh_map_preview(true)
 
 
+func selection_map() -> int:
+	return GameInput.map_id
+
+
 func _refresh_map_preview(animate: bool) -> void:
-	var map_id := clampi(GameInput.map_id, 0, MAP_THUMBNAILS.size() - 1)
+	var map_id := clampi(selection_map(), 0, MAP_THUMBNAILS.size() - 1)
 	var custom := map_id > 0
 	_sky.visible = not custom
 	_map_backdrop.visible = custom
 	if custom:
 		_map_backdrop.call("configure", map_id - 1)
-	map_button.call("set_map", GameInput.map_name(), MAP_THUMBNAILS[map_id], animate)
+	map_button.call("set_map", GameInput.map_name(map_id), MAP_THUMBNAILS[map_id], animate)
 
 
 func _wire_focus() -> void:

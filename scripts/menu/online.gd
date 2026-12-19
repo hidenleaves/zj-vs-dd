@@ -3,10 +3,8 @@ extends Control
 const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
 
 const Stage=preload("res://scripts/presentation/skyline.gd")
-const MapBackdrop=preload("res://scripts/presentation/adventure_backdrop.gd")
-const HUD=preload("res://scripts/presentation/duel_hud.gd")
+const OnlineSelect=preload("res://scripts/menu/online_select.gd")
 const Protocol=preload("res://scripts/net/protocol.gd")
-const INK_BURST=preload("res://assets/ui/select_ink_burst.png")
 const GOLD=Color("25d9d4")
 const LIGHT=Color("fff7e9")
 const MUTED=Color("aab3c4")
@@ -22,10 +20,7 @@ var home:Button
 var join:Button
 var back:Button
 var share:Button
-var lock:Button
-var map_prev:Button
-var map_next:Button
-var cards:Array[Button]=[]
+var selector
 var addresses:=PackedStringArray()
 var tab_lobby:Button
 var tab_direct:Button
@@ -41,9 +36,6 @@ var copied:=0
 var last_list:=0
 var auto_tried:=false
 var _stage:Node2D
-var _map_backdrop:Node2D
-var _shown_map_id:=-1
-
 func style(bg:Color,border:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
 	s.bg_color=bg
@@ -89,10 +81,6 @@ func _ready():
 	_stage=Stage.new()
 	_stage.z_index=-2
 	add_child(_stage)
-	_map_backdrop=MapBackdrop.new()
-	_map_backdrop.z_index=-2
-	_map_backdrop.visible=false
-	add_child(_map_backdrop)
 	for addr in IP.get_local_addresses():
 		if "." in addr and not ":" in addr and not addr.begins_with("127.") and not addr.begins_with("169.254."):
 			addresses.append(addr)
@@ -133,22 +121,6 @@ func _ready():
 	tab_lobby=button("大厅",89,84,80,_set_tab.bind("lobby"))
 	tab_direct=button("直连",173,84,80,_set_tab.bind("direct"))
 	back=button("返回",523,25,76,_back)
-	for i in NetDuel.NAMES.size():
-		var card:=button(NetDuel.NAMES[i],17+86*i,181,82,_pick.bind(i))
-		card.add_theme_font_size_override("font_size",11)
-		cards.append(card)
-	lock=button("准备",192,254,256,_toggle)
-	map_prev=button("‹",106,220,36,_change_map.bind(-1))
-	map_next=button("›",498,220,36,_change_map.bind(1))
-	map_prev.size.y=28
-	map_next.size.y=28
-	map_prev.add_theme_font_size_override("font_size",20)
-	map_next.add_theme_font_size_override("font_size",20)
-	map_prev.focus_neighbor_right=map_next.get_path()
-	map_next.focus_neighbor_left=map_prev.get_path()
-	map_prev.focus_neighbor_bottom=lock.get_path()
-	map_next.focus_neighbor_bottom=lock.get_path()
-
 	_refresh()
 	VersionClient.check_latest()
 	if not auto_tried:
@@ -218,15 +190,15 @@ func _pick(i:int):
 			MenuSounds.pick_online(self, i)
 			NetRoom.choose(i,false)
 
-func _toggle():
+func _toggle(id:int):
 	if tab=="direct":
 		if NetDuel.votes[NetDuel.seat]: MenuSounds.play(self, "back")
 		else: MenuSounds.selection(self, "lock")
-		NetDuel.choose(NetDuel.choices[NetDuel.seat],not NetDuel.votes[NetDuel.seat])
+		NetDuel.choose(id,not NetDuel.votes[NetDuel.seat])
 	elif NetRoom.seat>=0:
 		if NetRoom.votes[NetRoom.seat]: MenuSounds.play(self, "back")
 		else: MenuSounds.selection(self, "lock")
-		NetRoom.choose(NetRoom.choices[NetRoom.seat],not NetRoom.votes[NetRoom.seat])
+		NetRoom.choose(id,not NetRoom.votes[NetRoom.seat])
 
 func _change_map(direction:int):
 	if tab=="direct":
@@ -272,9 +244,9 @@ func _refresh():
 	var key:="%s:%d" % [tab,(dp if direct else rp)]
 	# Hiding a Control cancels focus and any mouse press in progress.
 	if key != prev_key:
-		for c in [ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn,lock,map_prev,map_next]:
+		for c in [ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cut_btn,code_in,code_join,copy_btn]:
 			c.visible=false
-		for c in cards: c.visible=false
+
 
 	tab_lobby.visible=dp==NetDuel.OFF and rp==NetRoom.OFF
 	tab_direct.visible=tab_lobby.visible and not _web_client()
@@ -289,17 +261,7 @@ func _refresh():
 		elif dp==NetDuel.WAITING:
 			share.visible=true
 			share.text="已复制" if copied>Time.get_ticks_msec() else "复制 IP"
-		elif dp==NetDuel.ROOM:
-			lock.visible=true
-			var ready_now:bool=NetDuel.votes[NetDuel.seat]
-			lock.text="取消准备" if ready_now else "确认角色   /   准备"
-			var can_pick_map:bool=NetDuel.seat==0 and not NetDuel.votes[0]
-			map_prev.visible=can_pick_map
-			map_next.visible=can_pick_map
-			for i in NetDuel.NAMES.size():
-				cards[i].visible=true
-				cards[i].disabled=ready_now
-				cards[i].modulate=GOLD if NetDuel.choices[NetDuel.seat]==i else Color.WHITE
+
 	else:
 		if rp==NetRoom.OFF:
 			back.text="返回"
@@ -316,103 +278,47 @@ func _refresh():
 			back.text="离开房间"
 			copy_btn.visible=true
 			copy_btn.text="已复制" if copied>Time.get_ticks_msec() else "复制房间号"
-		elif rp in [NetRoom.ROOM,NetRoom.OVER]:
-			back.text="离开房间"
-			lock.visible=true
-			var ready_now:bool=NetRoom.votes[NetRoom.seat]
-			lock.text="取消准备" if ready_now else "确认角色   /   准备"
-			lock.disabled=NetRoom.seat<0
-			var can_pick_map:bool=rp==NetRoom.ROOM and NetRoom.seat==0 and not NetRoom.votes[0]
-			map_prev.visible=can_pick_map
-			map_next.visible=can_pick_map
-			for i in NetDuel.NAMES.size():
-				cards[i].visible=true
-				cards[i].disabled=ready_now
-				cards[i].modulate=GOLD if NetRoom.choices[NetRoom.seat]==i else Color.WHITE
 		else:
 			back.text="离开房间"
 
+	back.visible=not _room_active()
+	_stage.visible=back.visible
+	if _room_active():
+		if selector==null:
+			selector=OnlineSelect.new()
+			selector.lobby=self
+			selector.net=NetDuel if direct else NetRoom
+			add_child(selector)
+			selector.fight_button.grab_focus()
+		selector.sync_room()
+		prev_key=key
+		queue_redraw()
+		return
+	if selector!=null:
+		remove_child(selector)
+		selector.queue_free()
+		selector=null
 	if key!=prev_key:
 		prev_key=key
 		if direct:
 			if dp==NetDuel.OFF: home.grab_focus()
-			elif dp==NetDuel.ROOM: lock.grab_focus()
 			else: back.grab_focus()
 		else:
 			if rp==NetRoom.OFF: connect_btn.grab_focus()
 			elif rp==NetRoom.LOBBY: create_btn.grab_focus()
 			elif rp==NetRoom.WAITING: copy_btn.grab_focus()
-			elif rp in [NetRoom.ROOM,NetRoom.OVER]: lock.grab_focus()
 			else: back.grab_focus()
-	_sync_room_background()
 	queue_redraw()
 
 func _room_active()->bool:
 	return (tab=="direct" and NetDuel.phase==NetDuel.ROOM) or (tab=="lobby" and NetRoom.phase in [NetRoom.ROOM,NetRoom.OVER])
 
-func _active_map_id()->int:
-	return NetDuel.map_id if tab=="direct" else NetRoom.map_id
-
-func _sync_room_background():
-	if not _room_active():
-		_shown_map_id=-1
-		_stage.visible=true
-		_map_backdrop.visible=false
-		return
-	var map_id:=_active_map_id()
-	if map_id==_shown_map_id:
-		return
-	_shown_map_id=map_id
-	if map_id<=0:
-		_stage.visible=true
-		_map_backdrop.visible=false
-	else:
-		_stage.visible=false
-		_map_backdrop.visible=true
-		_map_backdrop.call("configure",map_id-1)
-
 func label(text:String,x:int,y:int,px:int,color:Color=LIGHT,w:int=-1,align:int=-1):
 	var alignment:=align if align>=0 else (HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT)
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),text,alignment,w,px,color)
 
-func _draw_cards(picks:Array,seat:int,votes:Array,present:Array):
-	for i in 2:
-		var x:=24 if i==0 else 436
-		var hue:Color=HUD.COLORS[i]
-		draw_rect(Rect2(x,88,180,68),Color("202431"))
-		draw_rect(Rect2(x,88,180,68),hue,false,2.0)
-		draw_rect(Rect2(x,88,4,68),hue)
-		var id:int=int(picks[i])
-		if id==6:
-			HUD.qingya_icon(self,i,Rect2(x+8,95,58,54))
-		elif id==5:
-			HUD.xuanyi_icon(self,i,Rect2(x+8,95,58,54))
-		elif id==4:
-			HUD.ink_icon(self,i,Rect2(x+8,95,58,54))
-		elif id==3:
-			HUD.nar_icon(self,i,Rect2(x+8,95,58,54))
-		elif id==2:
-			HUD.boxer_icon(self,i,Rect2(x+8,95,58,54))
-		elif id==0:
-			draw_texture_rect_region(HUD.HERO_PORTRAITS[i],Rect2(x+8,95,58,54),Rect2(130 if i==0 else 114,31,76,72))
-		else:
-			draw_texture_rect_region(HUD.BOT,Rect2(x+8,95,58,54),Rect2(397,195,32,31),HUD.COLORS[id-1])
-		label("P%d   %s"%[i+1,"我方" if seat==i else "对手"],x+74,111,12,hue)
-		label(NetDuel.NAMES[id],x+74,136,18,PAPER)
-		var state:="已准备" if votes[i] else "选角中"
-		if i<present.size() and not present[i]: state="离线"
-		label(state,x+74,152,10,GOLD if votes[i] else MUTED)
-
-func _draw_map_picker(map_id:int,seat:int,votes:Array):
-	var left:=145
-	var width:=350
-	draw_rect(Rect2(left,220,width,28),Color("161d32"))
-	draw_rect(Rect2(left,220,width,28),GOLD if seat==0 and not votes[0] else Color("45526d"),false,1.0)
-	label("地图   "+GameInput.map_name(map_id),left,240,15,GOLD,width)
-
 func _draw():
 	if _room_active():
-		_draw_room_preview()
 		return
 	draw_rect(Rect2(0,0,640,360),Color("171824b8"))
 	draw_colored_polygon(PackedVector2Array([Vector2(54,82),Vector2(591,77),Vector2(586,299),Vector2(47,294)]),Color(CORAL,0.92))
@@ -436,44 +342,9 @@ func _draw():
 	label(VersionClient.status_text,0,310,10,version_color,640)
 	label("双方使用各自的 P1 键位     /     Esc 返回或离开",0,330,13,LIGHT,640)
 
-func _draw_room_preview():
-	# Same hierarchy as local character select: selected map at the bottom,
-	# Qwen VS ink above it, and controls in the foreground.
-	draw_rect(Rect2(0,0,640,360),Color(PAPER,0.68))
-	draw_texture_rect(INK_BURST,Rect2(250,70,140,177),false)
-	draw_colored_polygon(PackedVector2Array([Vector2(19,9),Vector2(252,9),Vector2(247,36),Vector2(14,36)]),INK)
-	label("联网对战  /  选角准备",29,29,15,PAPER)
-	draw_colored_polygon(PackedVector2Array([Vector2(279,9),Vector2(520,9),Vector2(517,37),Vector2(275,37)]),GOLD)
-	draw_polyline(PackedVector2Array([Vector2(283,9),Vector2(520,9),Vector2(517,37),Vector2(275,37),Vector2(283,9)]),INK,2,true)
-	label("地图 · "+GameInput.map_name(_active_map_id()),278,29,11,INK,236,HORIZONTAL_ALIGNMENT_CENTER)
-	draw_rect(Rect2(0,302,640,58),INK)
-	draw_line(Vector2(0,302),Vector2(640,302),GOLD,1)
-	if tab=="direct":
-		_draw_cards(NetDuel.choices,NetDuel.seat,NetDuel.votes,[true,true])
-		_draw_map_picker(NetDuel.map_id,NetDuel.seat,NetDuel.votes)
-		label("%d ms"%NetDuel.latency,18,68,10,INK)
-	else:
-		_draw_cards(NetRoom.choices,NetRoom.seat,NetRoom.votes,NetRoom.online)
-		if NetRoom.phase==NetRoom.ROOM:
-			_draw_map_picker(NetRoom.map_id,NetRoom.seat,NetRoom.votes)
-		label("房间号 %s"%Protocol.code_text(NetRoom.code),18,49,10,INK)
-		if NetRoom.seat>=0 and not NetRoom.online[1-NetRoom.seat]:
-			label("对手掉线，等待重连…",178,49,10,Color("c53c34"))
-		label("%d ms"%NetRoom.latency,18,68,10,INK)
-	var version_color:=Color("267c76")
-	match VersionClient.status_level:
-		"ok": version_color=Color("78e7ac")
-		"error": version_color=Color("ff8f86")
-	label(VersionClient.status_text,0,315,9,version_color,640)
-	label("双方使用各自的 P1 键位     /     Esc 返回或离开",0,335,12,PAPER,640)
-
 func _draw_direct():
 	var dp:=NetDuel.phase
-	if dp==NetDuel.ROOM:
-		_draw_cards(NetDuel.choices,NetDuel.seat,NetDuel.votes,[true,true])
-		_draw_map_picker(NetDuel.map_id,NetDuel.seat,NetDuel.votes)
-		label("%d ms"%NetDuel.latency,442,47,12,HUD.COLORS[0])
-	elif dp==NetDuel.OFF:
+	if dp==NetDuel.OFF:
 		label("加入时填写房主 IP",90,132,14)
 		label("UDP 端口",427,132,14,GOLD)
 		label(NetDuel.note,55,263,13,MUTED,530)
@@ -487,15 +358,7 @@ func _draw_direct():
 
 func _draw_lobby():
 	var rp:=NetRoom.phase
-	if rp==NetRoom.ROOM or rp==NetRoom.OVER:
-		_draw_cards(NetRoom.choices,NetRoom.seat,NetRoom.votes,NetRoom.online)
-		if rp==NetRoom.ROOM:
-			_draw_map_picker(NetRoom.map_id,NetRoom.seat,NetRoom.votes)
-		label("房间号 %s"%Protocol.code_text(NetRoom.code),0,173,11,GOLD,640)
-		if NetRoom.seat>=0 and not NetRoom.online[1-NetRoom.seat]:
-			label("对手掉线，等待重连…",0,173,11,GOLD,640)
-		label("%d ms"%NetRoom.latency,442,47,12,HUD.COLORS[0])
-	elif rp==NetRoom.WAITING:
+	if rp==NetRoom.WAITING:
 		label("房间已创建   /   等待对手",0,116,19,GOLD,640)
 		label("房间号",0,152,12,MUTED,640)
 		label(Protocol.code_text(NetRoom.code),0,202,36,GOLD,640)
