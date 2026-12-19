@@ -232,6 +232,7 @@ func hud():
 			if o.id==c.near:
 				var x=clampf(o.x-c.cam-68,5,499)
 				var label_y=107 if balcony else o.y+14 if c.high_path() else o.y-102
+				if o.type=="npc":label_y=156
 				if o.id in ["vault","wind","water","chime"]:label_y=101
 				if o.id in ["prev","next"]:label_y=287
 				frame(x,label_y,136,24)

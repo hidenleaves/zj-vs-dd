@@ -59,44 +59,8 @@ func person(c,id:String,k:int,x:float,y:float,face:int,moving:bool,air:bool,t:fl
 			c.draw_line(feet+Vector2(face*3,-44),feet+Vector2(face*11,-46),Color("ff494e"),2)
 	c.draw_set_transform(Vector2.ZERO)
 
-func villager(c,id:String,t:float,pos:Vector2):
-	var scale_factor:=.74 if id=="child" else 1.
-	var beat:=sin(t*2.7)
-	var lift:=roundf(beat)
-	c.draw_set_transform(pos,0,Vector2.ONE*scale_factor)
-	c.draw_texture_rect_region(tex(id),Rect2(-20,-64+lift,40,42),Rect2(0,0,40,42))
-	c.draw_texture_rect_region(tex(id),Rect2(-20,-22,40,22),Rect2(0,42,40,22))
-	if fposmod(t,3.9)<.13:
-		for x in [-7,1]:
-			c.draw_rect(Rect2(x,-49+lift,2,4),Color("ffcf95"))
-			c.draw_rect(Rect2(x-1,-47+lift,4,1),Color("2b1927"))
-	var u:=clampf((sin(t*1.9)+.1)*1.65,0,1)
-	var wrist:=Vector2(-5,-27-u*12)
-	var cloth:=Color("9a6235" if id=="monk" else "7a3c44" if id=="host" else "464374" if id=="guest" else "205457" if id=="trader" else "bf5143")
-	c.draw_line(Vector2(-11,-31),wrist,Color("231727"),11)
-	c.draw_line(Vector2(-11,-31),wrist,cloth,8)
-	c.draw_circle(wrist,3,Color("ffc095"))
-	match id:
-		"trader","guest":
-			c.draw_rect(Rect2(wrist.x,wrist.y-3,10,6),Color("c3d3cb"))
-			c.draw_rect(Rect2(wrist.x,wrist.y-4,10,2),Color("63352e"))
-			for j in 6:
-				var h:=fposmod(t*9+j*2,13)
-				c.draw_rect(Rect2(wrist.x+4+sin(h*.4+t)*2,wrist.y-h-5,2,2),Color("fff8dc",.56-h*.04))
-		"child":
-			c.draw_line(wrist,wrist+Vector2(-15,-20),Color("edbb63"),2)
-			for j in 4:
-				var dir:=Vector2.from_angle(t*4+j*PI/2)
-				var p:=wrist+Vector2(-15,-20)
-				c.draw_line(p,p+dir*9,Color("f54b39" if j%2 else "ffe89d"),4)
-		"host":
-			c.draw_rect(Rect2(-4,-32,17,14),Color("edd890"))
-			for j in 4:c.draw_rect(Rect2(j*3,-30,1,7),Color("926244"))
-			c.draw_line(wrist+Vector2(-6,-7),wrist+Vector2(10,4),Color("321d23"),2)
-		"monk":
-			for j in 10:c.draw_circle(wrist+Vector2(4*cos(j*.62),8+sin(j*.62)*8),2,Color("562938" if j%2 else "ffae57"))
-	c.draw_set_transform(Vector2.ZERO)
-
+const PEOPLE=preload("villagers.gd")
+var residents=PEOPLE.new()
 
 const FALL={path=[658,56,197,32],grove=[741,108,202,17],cave=[690,15,220,27]}
 const LIGHTS={hall=[[283,59],[638,58],[1000,56],[434,146],[928,141]],room=[[723,31],[65,193]],town=[[26,135],[291,151],[449,149]],shrine=[[523,203],[761,203]],vault=[[642,97],[643,210]],roof=[[92,148],[1190,153]]}
@@ -111,6 +75,7 @@ func stage(c,room:String,cam:float,t:float,fight:=false,phase:=0.):
 		cache.clear()
 		actors.clear()
 		layers.clear()
+		residents.reset()
 		current=room
 	c.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	cam=roundf(cam)
@@ -180,7 +145,7 @@ func paint(c:CanvasItem,room:String,cam:float,t:float,objects:Array,_platforms:A
 			var separation:=1.-smoothstep(24.,76.,absf(distance))
 			var offset:=Vector2(23.*separation,-17.*separation)
 			base+=offset
-			if not CAST.has(o.id):villager(c,o.id,t+o.x,base)
+			if not CAST.has(o.id):residents.paint(c,o.id,t,Vector2(x,264),distance)
 			elif not (o.id in ["guard","shade","trial"] and flags.get(o.id,false)):
 				person(c,o.id,CAST[o.id],base.x,base.y,1 if actor.get("x",0)>o.x else -1,false,false,t)
 			continue

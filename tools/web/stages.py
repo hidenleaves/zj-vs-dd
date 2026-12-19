@@ -141,7 +141,7 @@ def group(path):
     if path.startswith("assets/audio/adventure/voice/"):
         return "legacy"
     if path.startswith("assets/inn/world/") and Path(path).stem not in {
-        "dream", "dream_sky", "child", "guest", "host", "monk", "trader", "halo"
+        "dream", "dream_sky", "halo"
     }:
         return "legacy"
     if path.startswith("assets/inn/"):
