@@ -50,7 +50,7 @@ func reload_checkpoint():
 func trigger(id:String):
 	trace=a.book.run.room+"/"+id
 	check(a.mode=="walk","walk before contact")
-	for obj in C.objects(a.book.run.room):
+	for obj in a.objects:
 		if obj.id==id:
 			a.book.run.x=obj.x
 			a.book.run.y=obj.y
@@ -123,7 +123,7 @@ func route(ending:String):
 	a.book.run.x=465
 	press(KEY_SPACE)
 	for i in 62:a._physics_process(1./60.)
-	check(a.grounded and a.book.run.y==222,"jump platform")
+	check(a.grounded and a.book.run.y==280,"flat landing")
 	visit("letter")
 	if secret:
 		visit("jade")
@@ -133,6 +133,17 @@ func route(ending:String):
 	visit("next")
 	check(a.book.run.room=="hall","gate holds")
 	visit("host")
+	if secret:
+		visit("stairs")
+		check(a.upper and a.r.y==98,"balcony")
+		visit("tea")
+		reload_checkpoint()
+		check(a.upper and a.r.y==98,"balcony restored")
+		visit("tea")
+		check(a.r.bag.get("fish",0)==1,"tea once")
+		visit("ledger")
+		visit("down")
+		check(not a.upper and a.r.y==280,"back downstairs")
 	visit("board")
 	visit("med")
 	if secret: visit("boxer")
@@ -153,7 +164,10 @@ func route(ending:String):
 	visit("next")
 	if secret:
 		visit("herb")
+		visit("ridge")
+		reload_checkpoint()
 		visit("page1")
+		visit("descent")
 	visit("shade")
 	visit("tracks")
 	visit("next")

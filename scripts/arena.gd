@@ -134,6 +134,7 @@ func _setup_blood_night() -> void:
 
 
 func _process(_delta: float) -> void:
+	if chapter_duel:return
 	var level := chapter_night
 	var progress := 0.0
 	if not debug_suppress_combat_fx:
@@ -162,6 +163,7 @@ func _ready() -> void:
 	configure()
 	_setup_audio()
 	for offset in [-640,0,640]:
+		if chapter_duel:break
 		if adventure_battle or GameInput.map_id > 0:
 			var backdrop := AdventureBackdrop.new()
 			backdrop.position.x = offset
@@ -173,7 +175,7 @@ func _ready() -> void:
 			stage.position.x = offset
 			stage.z_index = -1
 			add_child(stage)
-	_setup_blood_night()
+	if not chapter_duel:_setup_blood_night()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud.duel = duel
@@ -459,7 +461,7 @@ func _restart() -> void:
 	duel = Duel.new()
 	players = duel.players
 	configure()
-	_setup_blood_night()
+	if not chapter_duel:_setup_blood_night()
 	_update_falls()
 	camera_x = 0.0
 	camera_y = 0.0
@@ -526,7 +528,7 @@ func configure():
 		players[1].face = -1
 	adventure_resolved = false
 	adventure_won = false
-	duel.platforms = StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
+	duel.platforms = [] if chapter_duel else StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
 	if adventure_battle:
 		selected_bgm = ADVENTURE_BGM[clampi(AdventureRun.stage_index, 0, ADVENTURE_BGM.size() - 1)]
 	elif GameInput.map_id > 0:
@@ -754,9 +756,15 @@ func _play_system_sound(stream: AudioStream, volume_db: float) -> void:
 func _update_camera() -> void:
 	var target_zoom := 1.55 if not cinematic.is_empty() else 1.0
 	var zoom_speed := 0.045 if not cinematic.is_empty() else 0.055
+	if chapter_duel and cinematic.is_empty():
+		target_zoom=clampf(548.0/(absf(players[0].x-players[1].x)+100.),1.,1.17)
+		zoom_speed=.008 if target_zoom>camera_zoom else .045
 	camera_zoom = move_toward(camera_zoom,target_zoom,zoom_speed)
 	var target_x := 0.0
 	var target_y := 0.0
+	if chapter_duel:
+		target_x=clampf(320.-(players[0].x+players[1].x)*.5*camera_zoom,640.*(1.-camera_zoom),0.)
+		target_y=280.*(1.-camera_zoom)
 	if not cinematic.is_empty():
 		var index: int = int(cinematic.player)
 		var p: Duel.Fighter = players[index]

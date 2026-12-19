@@ -35,7 +35,7 @@ func start(data:Dictionary,key:String):
 	var foe:Array=FOES[key]
 	var prefs=get_node("/root/GameInput")
 	var old:Array=[prefs.map_id,prefs.roster,prefs.xuanling,prefs.training]
-	prefs.map_id=foe[1]
+	prefs.map_id=0
 	prefs.roster=[0 if run.hero==6 else int(run.hero),0 if foe[0]==6 else foe[0]]
 	prefs.xuanling=[run.hero==6,foe[0]==6]
 	prefs.training=false

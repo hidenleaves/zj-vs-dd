@@ -92,7 +92,7 @@ func paint(scene):
 			for i in 2:button(170+i*160,190,140,34,c.entries()[i],i)
 	else:
 		var actor={x=c.r.x,y=c.r.y,face=c.face,hero=r.hero,moving=absf(c.speed)>8 and mode=="walk",air=not c.grounded}
-		c.world.paint(c,r.room,c.cam,c.t if mode!="arrival" else c.t-time,c.objects,C.PLAT[r.room],actor,r.flags.merged({sequence=r.sequence}))
+		c.world.paint(c,r.room,c.cam,c.t,c.objects,C.PLAT[r.room],actor,r.flags.merged({sequence=r.sequence}))
 		if c.burst>0:
 			for j in 24:
 				var p=Vector2(r.x-c.cam,r.y-28)+Vector2.from_angle(j*2.4)*(1-c.burst)*56
@@ -101,11 +101,11 @@ func paint(scene):
 			"walk":hud()
 			"talk":dialogue()
 			"arrival":
-				rect(0,0,640,55,INK)
+				rect(0,0,640,21,INK)
 				rect(0,290,640,70,INK)
-				var slide=1.-exp(-time*4.)
-				c.draw_colored_polygon(PackedVector2Array([Vector2(0,55),Vector2(slide*306,55),Vector2(slide*249,290),Vector2(0,290)]),NIGHT)
-				face_panel(4,140-180*(1.-slide),171,282,false)
+				var slide=smoothstep(.42,1.2,time)
+				c.draw_colored_polygon(PackedVector2Array([Vector2(0,21),Vector2(slide*306,21),Vector2(slide*249,290),Vector2(0,290)]),NIGHT)
+				face_panel(4,140-320*(1.-slide),171,282,false)
 				center(329,"「没想到吧。」" if time<1.5 else ("扇面里的人先笑了。" if r.hero==4 else "笑声停了，檐下的风也停了。"),15,GOLD)
 			"cards":cards()
 			_:menu()
@@ -192,32 +192,35 @@ func summary():
 
 
 func hud():
+	var balcony=c.upper and r.room=="hall"
+	if balcony:c.draw_set_transform(Vector2(0,141))
 	rect(11,11,189,38,NIGHT)
 	txt(21,28,C.HERO[r.hero]+"   "+str(r.hp)+" / 100",11)
 	rect(21,35,166,6,Color("4f3544"))
 	rect(21,35,r.hp*1.66,6,RED)
 	txt(125,28,"%d 文"%r.coins,11,GOLD)
 	rect(366,11,263,38,NIGHT)
-	txt(376,26,C.ROOMS[r.room],11,GOLD)
+	txt(376,26,("水帘洞 · 高径" if r.room=="path" else "无名客栈 · 二楼") if c.upper else C.ROOMS[r.room],11,GOLD)
 	txt(376,41,C.goal(r.flags),11)
-	var guide=E.lead(r)
+	var guide=(["down","下楼"] if r.room=="hall" else ["descent","下山"]) if c.upper else E.lead(r)
 	for o in c.objects:
 		if o.id!=guide[0]:continue
 		var dx=o.x-r.x
 		var side="→" if dx>42 else "←" if dx< -42 else "◆"
 		txt(492,26,guide[1]+" "+side,11,JADE,125,2)
-		if absf(dx)<255 and absf(dx)>44:
+		if not balcony and absf(dx)<255 and absf(dx)>44:
 			var dot=Vector2(o.x-c.cam,o.y-84+sin(c.t*4)*2)
 			c.draw_polyline(PackedVector2Array([dot+Vector2(-5,-4),dot,dot+Vector2(5,-4)]),JADE,2)
 	if r.room=="room" and c.book.memory.loops:
 		rect(10,53,185,20,NIGHT)
 		txt(20,67,"再醒 · "+("红线已解" if r.flags.has("echo") else "床边有东西在发亮"),11,GOLD)
+	if balcony:c.draw_set_transform(Vector2.ZERO)
 	if c.near!="":
 		for o in c.objects:
 			if o.id==c.near:
 				var x=clampf(o.x-c.cam-68,5,499)
-				frame(x,o.y-102,136,24)
-				txt(x,o.y-85,"E   "+o.label,11,GOLD,136,1)
+				frame(x,107 if balcony else o.y-102,136,24)
+				txt(x,124 if balcony else o.y-85,"E   "+o.label,11,GOLD,136,1)
 	rect(0,327,640,33,NIGHT)
 	txt(12,348,"A D 移动　Shift 跑　W 跳跃　E 调查",11)
 	for i in 4:

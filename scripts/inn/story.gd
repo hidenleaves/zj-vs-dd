@@ -76,7 +76,15 @@ func act(id:String):
 		give(item)
 		return
 	match id:
-		"prev":a.travel("temple" if r.room=="vault" else C.ROAD[C.ROAD.find(r.room)-1],593 if r.room=="vault" else 1156)
+		"stairs","down","ridge","descent":
+			a.lane(id in ["stairs","ridge"])
+			a.music.cue("door")
+			a.fade=.32
+		"tea":
+			found("tea","fish","碟底压着一张字条。『给桥边的孩子留一块。他还在等他爹。』")
+		"ledger":
+			found("ledger","qi","房钱已结，落款却是明天。账本里夹着一包回气散，纸上有半道扇痕。")
+		"prev":a.travel("temple" if r.room=="vault" else C.ROAD[C.ROAD.find(r.room)-1],1124 if r.room=="vault" else 1156)
 		"next":
 			if GATES.has(r.room) and not f.has(GATES[r.room]):say("行记",C.goal(f))
 			else:a.travel(C.ROAD[C.ROAD.find(r.room)+1],109)
@@ -107,8 +115,8 @@ func act(id:String):
 				f.child=true
 				r.coins+=15
 				give("qi")
-				say("阿满","我的燕子！给你十五文和爹的回气散。寺里的石门开在头顶，爹说得跳上去。")
-			else:say("阿满","我的纸鸢挂在高处了。从左边的矮檐往上跳就够得着。帮我拿回来，好么？")
+				say("阿满","我的燕子！给你十五文和爹的回气散。寺里的石门藏在大树后头，我爹从那里出来过。")
+			else:say("阿满","我的纸鸢让风刮到桥边了。翅膀断了一边。帮我拿回来，好么？")
 		"kite":
 			f.kite=true
 			a.toast("已取纸鸢 · 回去找阿满" if not f.has("child") else "只剩半截线","pick")
@@ -116,9 +124,9 @@ func act(id:String):
 		"bridge":
 			f.bridge=true
 			say("桥下三寸","水线下刻着一行字：听泉入竹，循爪痕而行。旁边还有一枚赤足印，脚尖朝着深水。")
-		"brook":say("泉碑","流水向西，鱼却悬在半空。高处的灵草能止血。再往前，影子会比人先到。")
+		"brook":say("泉碑","流水向西，鱼却悬在半空。岸边的灵草能止血。再往前，影子会比人先到。")
 		"herb":found(id,id,"根须沾着白毛。山里的小兽曾试着咬断它。")
-		"page1","page2":found(id,"page","两张残页合读，可在行囊中参悟武学。另一页在"+("寺前经箱。" if id=="page1" else "竹径高处。"))
+		"page1","page2":found(id,"page","两张残页合读，可在行囊中参悟武学。另一页在"+("寺前经箱。" if id=="page1" else "竹径山上的水帘洞。"))
 		"shade":
 			if f.has(id):say("竹影","影子散去，露出一道通往溪边的血线。")
 			else:say("无面客","你停下了，影子却多走了一步。它转身朝你伸出手。「把我的脚还来。」",[["迎战 · 留心对方突进","fight:shade"],["退开",""]])
@@ -152,7 +160,7 @@ func act(id:String):
 		"monk":say("守寺人","我聋了四十年。昨夜我竟听见了钟。你要进石门？看碑，再照着摸三尊像。记错了，就从早晨重来。")
 		"scroll":found(id,id,"早听泉，暮听钟，夜听风。\n依一日先后抚三像，石门自开。")
 		"wind","water","chime":
-			if f.has("seal"):return a.toast("石门已开 · 往高处走")
+			if f.has("seal"):return a.toast("石门已开 · 往东走")
 			if id!=["water","chime","wind"][r.sequence.size()]:
 				r.sequence=[]
 				return a.toast("石像归寂 · 从清早重来","close")
@@ -160,11 +168,11 @@ func act(id:String):
 			a.spark()
 			if r.sequence.size()==3:
 				f.seal=true
-				a.toast("头顶传来石门滑动声","secret")
+				a.toast("老树下传来石门滑动声","secret")
 			else:a.toast("铭文亮起  %d / 3"%r.sequence.size(),"bell")
 		"vault":
 			if f.has("seal"):a.travel("vault",115)
-			else:say("石门","门上三个凹槽。下方石碑也许留有开启的方法。")
+			else:say("石门","门上三个凹槽。西边石碑也许留有开启的方法。")
 		"statue":say("残像","石胎里嵌着一片扇骨。上面刻满细道，像极了客栈里记账的正字。")
 		"guard":
 			if f.has(id):say("空甲","壳内空无一人。甲片背后刻着「守住今日」。")
@@ -211,6 +219,6 @@ func wet_guest():
 	if f.has("ink"):
 		say("桥上人","掌柜拿了件干衣给我。真奇怪，过去三年我一直以为，雨是从我身上落下来的。")
 	elif f.has("scrap"):
-		say("湿衣客","浅滩那头有个姑娘在画画。往高处找，别把纸弄干了。")
+		say("湿衣客","浅滩那头有个姑娘在画画。顺水找，别把纸弄干了。")
 	else:
 		say("湿衣客","我在桥下捞到半张画。画里的姑娘冲我摆手，叫我别把它晒干。你说，她怕的是什么？",[["让我带去浅滩","scrap"],["我还赶路",""]])

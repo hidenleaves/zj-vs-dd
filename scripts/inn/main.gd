@@ -17,6 +17,27 @@ var fade=0.
 var notice=""
 var left=0.
 var cam=0.
+var upper=false
+func lane(on:bool):
+	upper=on
+	if r.room=="hall":
+		r.x=245 if on else 389
+		r.y=98 if on else 280
+		objects=C.objects("hall")
+		if on:
+			objects.append_array([{id="down",x=245,y=98,label="下楼",type="door"},{id="tea",x=456,y=98,label="留给谁的糕",type="box"},{id="ledger",x=848,y=98,label="翻看账簿",type="box"}])
+	else:
+		r.x=153 if on else 550
+		r.y=280
+		objects=[{id="descent",x=153,y=280,label="返回竹径",type="door"},{id="page1",x=991,y=280,label="水帘后的旧拳谱",type="box"}] if on else C.objects("path")
+		music.play("grove" if on else "path")
+	speed=0
+	vy=0
+	near=""
+	cam=clampf(r.x-320,0,640)
+	if on:r.flags.upper_room=r.room
+	else:r.flags.erase("upper_room")
+
 var speed=0.
 var vy=0.
 var face=1
@@ -86,7 +107,14 @@ func resume_run():
 		panel("summary")
 		music.play("end")
 		return
+	var resume_lane=r.flags.get("upper_room","")==r.room and r.room in ["hall","path"]
+	var saved_x=r.x
 	travel(r.room,r.x,r.y)
+	if resume_lane:
+		lane(true)
+		r.x=saved_x
+		cam=clampf(r.x-320,0,640)
+		save()
 	if r.cards:panel("cards")
 	elif r.pending!="":fight(r.pending)
 
@@ -97,10 +125,12 @@ func rewind():
 	travel("room",215)
 	toast("第一日 · 窗外那只鸟又叫了三声","bell")
 
-func travel(room:String,x,y=280):
+func travel(room:String,x,_y=280):
 	r.room=room
 	r.x=x
-	r.y=y
+	r.y=280
+	upper=false
+	r.flags.erase("upper_room")
 	speed=0.
 	vy=0.
 	grounded=true
@@ -214,7 +244,10 @@ func _process(dt):
 	fade=maxf(0,fade-dt)
 	left=maxf(0,left-dt)
 	burst=maxf(0,burst-dt)
-	if mode=="battle":return
+	if mode=="battle":
+		if bridge and bridge.paused:t-=dt
+		queue_redraw()
+		return
 	input_delay=maxf(0,input_delay-dt)
 	if mode=="talk":
 		var count=int(shown/9.)
@@ -232,6 +265,9 @@ func _physics_process(dt):
 	r.x=clampf(r.x+speed*dt,25,1255)
 	vy+=1050*dt
 	var floor_y=280.
+	if upper and r.room=="hall":
+		r.x=clampf(r.x,110,1150)
+		floor_y=98.
 	for pl in C.PLAT[r.room]:
 		if r.x>=pl[0] and r.x<=pl[1] and r.y<=pl[2]+.1:floor_y=minf(floor_y,pl[2])
 	r.y+=vy*dt
@@ -270,7 +306,7 @@ func entries()->Array:
 func embark(id:int,continuing:bool):
 	var packs=get_node_or_null("/root/WebPacks")
 	if packs:
-		var ids=["map3","map4","duelists","night","ink","fox","boxer"]
+		var ids=["duelists","night","ink","fox","boxer"]
 		if id==2:ids.append("naruto")
 		if not await packs.prepare(ids):
 			toast("未能加载旅途资源，请重试")
@@ -364,7 +400,7 @@ func _input(e):
 		match k:
 			KEY_W,KEY_SPACE,KEY_UP:
 				if grounded:
-					vy=-405.
+					vy=-207. if upper and r.room=="hall" else -405.
 					grounded=false
 					music.cue("jump")
 			KEY_B:panel("bag")
@@ -385,4 +421,10 @@ func _input(e):
 func _draw():
 	boxes=[]
 	if mode!="battle":ui.paint(self)
+	elif is_instance_valid(bridge) and is_instance_valid(bridge.arena):
+		var arena=bridge.arena
+		var z=arena.camera_zoom
+		draw_set_transform(arena.position,0,Vector2.ONE*z)
+		world.stage(self,r.room,cam,t,true,arena.chapter_night)
+		draw_set_transform(Vector2.ZERO)
 
