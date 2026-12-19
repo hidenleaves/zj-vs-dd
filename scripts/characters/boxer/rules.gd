@@ -10,8 +10,8 @@ static func configure(data: Dictionary) -> void:
 	data[2]={start=6,active=3,end=21,damage=6,stun=20,push=1,reach=57,link=3,pause=4,launch=-5}
 	data[3]={start=6,active=4,end=25,damage=7,stun=19,push=1,reach=62,link=7,pause=4}
 	data[7]={start=4,active=20,end=32,damage=3,stun=10,push=39,reach=62,link=0,pause=1,hits=5,interval=4,knockdown=true}
-	data[4]={start=4,active=12,end=36,damage=10,stun=23,push=0,reach=54,link=0,pause=3,launch=-11}
-	data[9]={start=5,active=6,end=27,damage=12,stun=18,push=38,reach=54,link=0,pause=4,knockdown=true}
+	data[4]={start=7,active=9,end=36,damage=8,stun=23,push=0,reach=54,link=0,pause=3,launch=-11}
+	data[9]={start=5,active=6,end=27,damage=10,stun=18,push=38,reach=54,link=0,pause=4,knockdown=true}
 	data[5]={start=61,active=28,end=101,damage=42,stun=32,push=70,reach=640,link=0,pause=7,knockdown=true,pierce=true,cinematic=false}
 
 

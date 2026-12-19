@@ -190,7 +190,9 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 		var hand:=robot_hand(a)
 		attack=func(pt:Vector2i):
 			var local:=(Vector2(pt)+Vector2(0.5,0.5)-Vector2(a.x,a.y)).rotated(angle)*Vector2(a.face,1)
-			return Rect2(hand-Vector2(6,6),Vector2(13,12)).has_point(local) or (a.move in [3,6] and Rect2(hand+Vector2(-3,4),Vector2(14,9)).has_point(local))
+			# The extending piston can hit at point blank as well as at the tip.
+			var rod := Geometry2D.get_closest_point_to_segment(local, Vector2(2,-30), hand)
+			return rod.distance_squared_to(local) <= 25 or Rect2(hand-Vector2(6,6),Vector2(13,12)).has_point(local) or (a.move in [3,6] and Rect2(hand+Vector2(-3,4),Vector2(14,9)).has_point(local))
 	for y in range(area.position.y,area.end.y):
 		for x in range(area.position.x,area.end.x):
 			var pt:=Vector2i(x,y)

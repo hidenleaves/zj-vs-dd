@@ -2,18 +2,18 @@ extends "res://scripts/characters/base_rules.gd"
 
 static func configure(data: Dictionary) -> void:
 	data[4]={start=8,active=5,end=34,damage=16,stun=19,push=38,reach=72,link=0,pause=5}
-	data[1].reach=68
-	data[2].reach=74
+	data[1].reach=60
+	data[2].reach=68
 	data[3].reach=74
 	data[1].end=16
 	data[2].end=24
 	data[3].end=24
-	data[1].link_start=17
+	data[1].link_start=13
 	data[1].link_end=18
-	data[2].link_start=25
+	data[2].link_start=16
 	data[2].link_end=26
 	data[3].armor=true
-	data[8]={start=7,active=24,end=39,cooldown=82,damage=7,stun=12,push=10,reach=392,link=0,pause=2}
+	data[8]={start=7,active=24,end=39,cooldown=100,damage=7,stun=12,push=10,reach=392,link=0,pause=2}
 	data[5]={start=13,active=25,end=40,damage=32,knockdown=true,stun=26,push=64,reach=640,link=0,pause=7,cinematic=true}
 
 

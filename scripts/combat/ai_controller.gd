@@ -1038,7 +1038,7 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 			if gap < 72.0 and absf(float(me["x"]) - float(ink.get("x", me["x"]))) > 32.0:
 				return 0.88
 		if int(me["ink_cooldown"]) == 0 and gap >= 54.0 and gap <= 205.0:
-			return 0.58
+			return 0.81
 		return 0.0
 	if int(me["kind"]) == 2 and not bool(me["spirit"]):
 		if bool(me["can_ranged"]) and gap >= 105.0 and gap <= 360.0:
@@ -1085,7 +1085,7 @@ func _chain_input(snapshot: Dictionary) -> Dictionary:
 		return {"skill": true}
 	if int(me["kind"]) == 3 and move in [3,10]:
 		return {"attack": true}
-	if int(me["kind"]) == 3 and move == 2 and int(me["energy"]) >= 50 and int(me["energy"]) < 100:
+	if int(me["kind"]) == 3 and move == 2 and int(me["energy"]) >= 50 and not me["ink"].is_empty():
 		return {"skill": true}
 	if int(me["kind"]) == 1 and move in [1, 2, 3]:
 		return {"attack": true}

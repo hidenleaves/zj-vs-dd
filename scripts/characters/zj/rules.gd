@@ -1,6 +1,8 @@
 extends "res://scripts/characters/base_rules.gd"
 
 static func configure(data: Dictionary) -> void:
+	data[1].reach = 59
+	data[2].reach = 66
 	data[4].start = 7
 	data[4].reach = 114
 	data[4].end = 32
