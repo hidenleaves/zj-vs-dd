@@ -6,7 +6,7 @@ const Pixels = preload("res://scripts/combat/contact_pixels.gd")
 static func spawn(duel) -> void:
 	for i in 2:
 		var owner:Fighter=duel.players[i]
-		if owner.spirit and owner.state==Fighter.State.ATTACK and owner.move==4 and owner.age==11:
+		if owner.spirit and owner.state==Fighter.State.ATTACK and owner.move==4 and owner.age==owner.moves[4].start:
 			duel.wolves[i]={x=owner.x,face=owner.face,hp=30,age=0,count=0,hit=-1,attack=0,spec=owner.moves[4]}
 
 
@@ -20,14 +20,14 @@ static func advance(duel, i: int) -> void:
 		if Pixels.contact(enemy,duel.players[i],duel.poses[1-i],duel.poses[i],duel.tick,area,true)!=Pixels.MISS:
 			w.hit=duel.tick-enemy.age
 			w.hp-=enemy.moves[enemy.move].damage
-	if w.hp<=0 or (w.count==3 and w.attack>=23):
+	if w.age >= 180 or w.hp<=0 or (w.count==3 and w.attack>=23):
 		duel.wolves[i]={}
 		return
 	var gap:int=enemy.x-w.x
 	if w.attack==0:
 		w.face=1 if gap>=0 else -1
 		w.x+=clampi(gap-w.face*32,-5,5)
-		if absi(gap)<82 and w.age>=10: w.attack=1
+		if absi(gap)<82 and w.age>=6: w.attack=1
 	else:
 		w.attack+=1
 		if w.attack<=10: w.x+=clampi(gap-w.face*16,-7,7)

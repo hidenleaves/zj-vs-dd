@@ -1,6 +1,7 @@
 extends "res://scripts/characters/base_rules.gd"
 
 static func configure(data: Dictionary) -> void:
+	data[4]={start=8,active=5,end=34,damage=16,stun=19,push=38,reach=72,link=0,pause=5}
 	data[1].reach=68
 	data[2].reach=74
 	data[3].reach=74
@@ -14,6 +15,18 @@ static func configure(data: Dictionary) -> void:
 	data[3].armor=true
 	data[8]={start=7,active=24,end=39,cooldown=82,damage=7,stun=12,push=10,reach=392,link=0,pause=2}
 	data[5]={start=13,active=25,end=40,damage=32,knockdown=true,stun=26,push=64,reach=640,link=0,pause=7,cinematic=true}
+
+
+# Throw recovery unlocks a longer feint step. No invulnerability.
+static func on_begin(p, id: int, _connected: bool) -> void:
+	if id == 4 and p.rush_cooldown > 0:
+		p.cast_intent = 1
+
+
+static func on_attack(p, spec: Dictionary) -> void:
+	if p.move == 4 and p.age < spec.start:
+		var step_size := 4 + 6 * int(p.cast_intent)
+		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-36,0,step_size),32,608)
 
 
 static func strike(p, spec: Dictionary) -> Rect2i:

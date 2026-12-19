@@ -77,7 +77,7 @@ static func _resolve_contacts(duel) -> void:
 		var spec: Dictionary = event.spec
 		if a.kind == 5 and event.move == 4 and a.cast_intent > 0:
 			spec = spec.duplicate()
-			spec.damage = int(spec.damage) + 6 * int(a.cast_intent)
+			spec.damage = int(spec.damage) + 4 * int(a.cast_intent)
 		if not event.get("echo",false) and a.hits < spec.get("hits",1):
 			spec = spec.duplicate()
 			spec.push = 0

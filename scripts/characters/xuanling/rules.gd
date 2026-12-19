@@ -7,7 +7,7 @@ static func configure(data: Dictionary) -> void:
 	data[5] = {start=16,active=72,end=103,damage=4,hits=8,interval=9,stun=11,push=32,reach=240,link=0,pause=0,knockdown=true,cinematic=true}
 	data[7] = {start=7,active=6,end=29,damage=10,stun=18,push=45,reach=50,link=0,pause=6,knockdown=true}
 	data[8] = {start=9,active=6,end=32,damage=8,stun=14,push=24,reach=220,link=0,pause=4}
-	data[4]={start=11,active=1,end=23,damage=6,stun=13,push=9,reach=40,link=0,pause=2}
+	data[4]={start=8,active=1,end=21,damage=6,stun=13,push=9,reach=40,link=0,pause=2}
 
 
 static func strike(p, spec: Dictionary) -> Rect2i:

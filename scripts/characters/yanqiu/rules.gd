@@ -7,7 +7,7 @@ static func configure(data: Dictionary) -> void:
 	data[3]={start=7,active=4,end=23,damage=4,stun=18,push=2,reach=65,link=10,pause=3}
 	data[10]={start=7,active=4,end=24,damage=3,stun=20,push=1,reach=72,link=11,pause=5}
 	data[11]={start=10,active=4,end=32,damage=5,stun=21,push=38,reach=78,link=0,pause=6}
-	data[4]={start=9,active=4,end=30,damage=15,stun=22,push=42,reach=59,link=0,pause=5}
+	data[4]={start=8,active=5,end=28,damage=15,stun=22,push=42,reach=59,link=0,pause=5}
 	data[5]={start=25,active=24,end=58,damage=16,stun=24,push=54,reach=640,link=0,pause=6,hits=2,interval=21,knockdown=true,cinematic=true}
 	data[6]={start=5,active=6,end=22,damage=8,stun=13,push=20,reach=53,link=0,pause=4}
 	data[8]={start=30,active=3,end=12,damage=8,stun=11,push=12,reach=76,link=0,pause=3,cooldown=132}
@@ -37,7 +37,7 @@ static func ink_box(ink: Dictionary, moves: Dictionary) -> Rect2i:
 static func on_begin(p, id: int, _connected: bool) -> void:
 	# A live seal may fund one long stroke instead of a return. Cooldown persists.
 	if id == 4 and not p.ink.is_empty() and not p.ink.swapped:
-		p.cast_intent = 48
+		p.cast_intent = 76
 		p.ink.clear()
 	if id == 8:
 		if p.ink.is_empty():
@@ -66,4 +66,4 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 
 static func on_attack(p, spec: Dictionary) -> void:
 	if p.move == 4 and p.cast_intent == 0 and p.age <= spec.start:
-		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-40,0,8),32,608)
+		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-40,0,11),32,608)
