@@ -54,13 +54,11 @@ func open_scene(path: String) -> void:
 	if path.ends_with("/select.tscn"):
 		if GameInput.map_id > 0:
 			packs.append("map" + str(GameInput.map_id))
+	elif path.ends_with("/adventure.tscn"):
+		packs.append_array(["story","battle"])
 	else:
-		packs.append_array(["map1","map2","map3","map4","map5"])
-		if path.ends_with("/adventure.tscn"):
-			packs.append_array(["story","battle","duelists","night","ink","fox","boxer","naruto"])
-		else:
-			# Network and tutorial scenes can switch fighters without a selector.
-			packs.append_array(["battle","duelists","night","ink","fox","boxer","naruto"])
+		# Network and tutorial scenes can switch fighters without a selector.
+		packs.append_array(["map1","map2","map3","map4","map5","battle","duelists","night","ink","fox","boxer","naruto"])
 	if await prepare(packs):
 		get_tree().change_scene_to_file(path)
 

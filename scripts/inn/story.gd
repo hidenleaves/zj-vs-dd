@@ -54,6 +54,18 @@ func use(id:String):
 	a.toast("已用 · "+C.ITEMS[id][0],"use")
 
 func act(id:String):
+	if id.begins_with("origin:"):id=id.get_slice(":",1)
+	if id.begins_with("passage:") and f.has("seal"):
+		var exit_room=id.get_slice(":",1)
+		f.passage=true
+		a.travel(exit_room,{"room":390,"path":204,"grove":205,"vault":789}[exit_room])
+		a.toast("倒影相通 · "+C.ROOMS[exit_room],"secret")
+		return
+	if f.has("passage") and id in ["altar","painting"]:
+		if id=="altar":r.hp=100
+		say("倒影","画中铜轮正缓缓转动。伸手，便可抵达地宫。",[["穿画返回地宫","passage:vault"],["留下",""]])
+		return
+	if preload("echoes.gd").inspect(self,id):return
 	if id.begins_with("fight:"):
 		a.fight(id.get_slice(":",1))
 		return
@@ -72,9 +84,7 @@ func act(id:String):
 			r.hp=100
 			a.spark()
 			a.toast("静息片刻 · 气血已满","use")
-		"letter":found(id,id,"信封上是你的笔迹。落款竟在七日之后。\n「西窗藏了半枚玉。若见持扇人，替我还他。」")
 		"jade":found(id,id,"断口有个「还」字。凑近耳边，隐约能听见另半枚玉在碰着铜铃。")
-		"painting":say("无题","画上的人也醒了。他抬起左手。你抬的是右手。" if m.loops else "一座断桥，七盏灭了的灯。画中人背对你，袖口滴下的墨还是温的。")
 		"host":
 			if m.thread:say("掌柜","这根红绳……上回是两位一起来订的房。另一位呢？")
 			elif m.loops:say("掌柜","客官昨晚休息得可好？",[["你刚才已经问过了","repeat"],["只是做了个梦",""]])
@@ -87,7 +97,7 @@ func act(id:String):
 			if f.has("spar") and not f.has("gift") and r.bag.has("fish"):
 				say("拳术师","小时候他一哭，我就带他去吃镇口的桂花糕。",[["把桂花糕递给他","gift"],["留着赶路",""]])
 			elif f.has("spar"):say("拳术师","赢了也别回头。昨天我追着弟弟的声音进了竹林，里面站着的却是我自己。")
-			else:say("拳术师","我答应弟弟教他拆招，等了三年。你陪我练一趟？J 出拳，K 守，L 出招，满气 K 加 L。",[["点到为止","fight:spar"],["等人要紧",""]])
+			else:say("拳术师","我这只手，右边总要空一拳。给弟弟留的。他三年没来啦。……喂，借你双手，试试我还记不记得怎么赢？",[["点到为止","fight:spar"],["等人要紧",""]])
 		"guest":wet_guest()
 		"med":found(id,id,"掌柜压了张小条：一人一份，伤好了记得回来报平安。")
 		"trader":say("茶娘","水滚三遍，药才出味。身上还有 %d 文。"%r.coins,[["金疮药 · 八文","buy:med"],["回气散 · 十文","buy:qi"],["桂花糕 · 四文","buy:fish"],["告辞",""]])
@@ -111,7 +121,7 @@ func act(id:String):
 		"page1","page2":found(id,"page","两张残页合读，可在行囊中参悟武学。另一页在"+("寺前经箱。" if id=="page1" else "竹径高处。"))
 		"shade":
 			if f.has(id):say("竹影","影子散去，露出一道通往溪边的血线。")
-			else:say("无面客","「别回头。」声音从你身后传来。脚下的影子拔地而起。",[["迎战 · 留心对方突进","fight:shade"],["退开",""]])
+			else:say("无面客","你停下了，影子却多走了一步。它转身朝你伸出手。「把我的脚还来。」",[["迎战 · 留心对方突进","fight:shade"],["退开",""]])
 		"tracks":
 			if not f.has("shade"):return act("shade")
 			f.tracks=true
@@ -134,12 +144,12 @@ func act(id:String):
 			else:say("砚秋","别踩水里的月亮！我才把它补好。寺里的三幅画，要从清早读到深夜。客栈那个浑身湿透的人，他还好吗？")
 		"bell":
 			if f.has("bell"):say("玄铃","寺里头最响的东西没有声音。要去地宫，先看碑。")
-			elif f.has("help") or f.has("jade"):say("玄铃","它在冲你摇尾巴。奇怪，除了那位持扇的客人，它从没这样亲过谁。",[["询问铜钟","pass"],["试试御灵术","fight:fox"],["离开",""]])
-			else:say("玄铃","站住！追它的人也说自己是来帮忙的。想过这条溪，先让我看看你的本事。",[["切磋","fight:fox"],["先去看看灵狐",""]])
+			elif f.has("help") or f.has("jade"):say("玄铃","你……怎么知道它怕疼？上回也有个人这么蹲着，拿一把很贵的扇子，给它挡了整夜的雨。",[["询问铜钟","pass"],["试试御灵术","fight:fox"],["离开",""]])
+			else:say("玄铃","再走一步，我就放雷了！……你鞋底沾着它的血。要我信你，先把手里的家伙放下，或者，打赢我。",[["切磋","fight:fox"],["先去看看灵狐",""]])
 		"pass":
 			f.bell=true
 			say("玄铃","钟声是从地下往上传的。去无相殿，取下铜舌。若是见到另一只灵狐……替我告诉它，小的活下来了。")
-		"monk":say("守寺人","我敲了一辈子钟。如今是钟在敲我。你若想听懂它，先听石碑，再摸三座像。错了，就从清早重来。")
+		"monk":say("守寺人","我聋了四十年。昨夜我竟听见了钟。你要进石门？看碑，再照着摸三尊像。记错了，就从早晨重来。")
 		"scroll":found(id,id,"早听泉，暮听钟，夜听风。\n依一日先后抚三像，石门自开。")
 		"wind","water","chime":
 			if f.has("seal"):return a.toast("石门已开 · 往高处走")
@@ -158,7 +168,7 @@ func act(id:String):
 		"statue":say("残像","石胎里嵌着一片扇骨。上面刻满细道，像极了客栈里记账的正字。")
 		"guard":
 			if f.has(id):say("空甲","壳内空无一人。甲片背后刻着「守住今日」。")
-			else:say("无相守卫","画上的剑客从壁上走下，剑锋落在钟前。\n「过此线者，须交出明日。」",[["破阵 · 防备远剑","fight:guard"],["暂退",""]])
+			else:say("无相守卫","壁画里少了个人。你听见剑刃在背后拖过石砖。\n「过此线者，须交出明日。」",[["破阵 · 防备远剑","fight:guard"],["暂退",""]])
 		"key":
 			if not f.has("guard"):return act("guard")
 			found(id,id,"铜舌上粘着新鲜的血。台阶尽头有人轻轻合上了扇。")
@@ -167,8 +177,8 @@ func act(id:String):
 			if f.has(id):say("夜巡铭牌","编号 ZJ。末条指令：留一盏灯，等他回来。")
 			else:say("守夜残影","「访客识别失败。是否接替守夜？」\n一具古老的机甲睁开双眼。",[["接受挑战","fight:trial"],["绕过它",""]])
 		"gear":
-			if not f.has("jade"):return say("机芯","半月形的凹孔正映出客栈西窗。窗棂高处，有东西一闪。")
-			if not f.has("help"):return say("机芯","玉片正好嵌入，却还缺一缕灵息。浅滩传来受伤幼兽的呜咽。")
+			if not f.has("jade"):return say("机芯","铜盘里映出客栈的窗。窗棂上，是不是有半块玉？从画里穿过去，再摸墙上的画就能回来。",[["穿画回西窗","passage:room"],["留下",""]])
+			if not f.has("help"):return say("机芯","玉片嵌好了，指针却还向着浅滩。把手伸进倒影，竟能碰到竹叶。带灵草去找灵狐，借灵泉返回。",[["折回竹径采药","passage:path"],["直往浅滩","passage:grove"],["留下",""]])
 			found(id,"memory","白狐的灵息点亮了铜盘。一个熟悉的声音说：「别问他月亮的事。把玉还给他，他就懂了。」")
 		"cache":found(id,"qi","铁匣里有一包新药。纸包上写着明天的日期。")
 		"scar":say("剑痕","剑尖朝外。有人在护着山下的小镇。再向前便是决战，最好先整理行囊。")
@@ -176,7 +186,7 @@ func act(id:String):
 			var options=[["什么是上一次？","last"],["血月与你有什么关系？","moon"],["出手吧","fight:boss"]]
 			if f.has("gear"):options.push_front(["把半枚玉还给他","truth"])
 			options.append(["再等等",""])
-			say("玄一","原来镜中人也会走出镜子。那你猜，我们谁才是影子？" if r.hero==4 else ("这次还肯回来？我替你在石阶上留了个位置。" if m.loops else "呵……竟然走到了这里。这次，倒是比上一次快了不少。"),options)
+			say("玄一","别看脚下。水里那个我，刚才没跟着你动。你拿走了「归」字，我便只能守着这柄「留」。" if r.hero==4 else ("这次还肯回来？我替你在石阶上留了个位置。" if m.loops else "呵……竟然走到了这里。这次，倒是比上一次快了不少。"),options)
 		"scrap":
 			f.scrap=true
 			say("湿衣客","拿稳。纸里那人每过一座桥，就会少一笔。替我问问浅滩画画的姑娘，这算不算死？")
@@ -191,11 +201,11 @@ func act(id:String):
 			f.gift=true
 			give("qi")
 			say("拳术师","他最爱这口。你听，糕纸里有字！「哥，我先过桥了。」……我要去找他。这包药，留给你。")
-		"last":say("玄一","上一次你问的也是这一句。连停顿的地方，都分毫不差。",[["追问血月","moon"],["接招","fight:boss"],["离开",""]])
+		"last":say("玄一","你问到「次」字的时候，桥上那盏灯就灭了。你若不信……往下看。",[["追问血月","moon"],["接招","fight:boss"],["离开",""]])
 		"moon":say("玄一","若我说这把扇子遮得住月亮，你信么？……来，替我撑过这一阵风。",[["出手","fight:boss"],["离开",""]])
 		"truth":
 			f.truth=true
-			say("玄一","……怎么偏偏找回了它。握紧了。这一回，看清楚我挡的是谁。",[["迎向扇影","fight:boss"]])
+			say("玄一","我以为你会把它扔掉。两半玉一合，你我就只剩一道影子了。还敢吗？" if r.hero==4 else "……怎么偏偏找回了它。握紧了。这一回，看清楚我挡的是谁。",[["迎向扇影","fight:boss"]])
 
 func wet_guest():
 	if f.has("ink"):

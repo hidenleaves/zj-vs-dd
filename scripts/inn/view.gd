@@ -1,4 +1,5 @@
 extends RefCounted
+const E=preload("echoes.gd")
 const C=preload("chapter.gd")
 const A=preload("arts.gd")
 const S=preload("story.gd")
@@ -70,7 +71,16 @@ func paint(scene):
 	var mode=c.mode
 	var time=c.elapsed
 	if mode in ["title","select","confirm","reset","intro","end","summary"]:
-		c.world.paint(c,"dream",35+sin(c.t*.11)*32,c.t,[],[],{},{})
+		var backdrop="dream"
+		var phase_time=c.t
+		if mode=="end":
+			if time>=(S.ENDS[r.ending].size()-1)*4:backdrop="room"
+			elif r.ending=="又一次":
+				backdrop="roof"
+				phase_time=-time
+			elif r.ending=="梦未醒":backdrop="town" if time>=4 else "roof"
+			elif time>=8:backdrop="vault"
+		c.world.paint(c,backdrop,35+sin(c.t*.11)*32,phase_time,[],[],{},{})
 		rect(0,0,640,360,Color("090e2044"))
 		if mode in ["intro","end"]:cinema(time)
 		elif mode=="summary":summary()
@@ -93,11 +103,14 @@ func paint(scene):
 			"arrival":
 				rect(0,0,640,55,INK)
 				rect(0,290,640,70,INK)
-				center(329,"风停了。有人在月下等你。",15,GOLD)
+				var slide=1.-exp(-time*4.)
+				c.draw_colored_polygon(PackedVector2Array([Vector2(0,55),Vector2(slide*306,55),Vector2(slide*249,290),Vector2(0,290)]),NIGHT)
+				face_panel(4,140-180*(1.-slide),171,282,false)
+				center(329,"「没想到吧。」" if time<1.5 else ("扇面里的人先笑了。" if r.hero==4 else "笑声停了，檐下的风也停了。"),15,GOLD)
 			"cards":cards()
 			_:menu()
 		if c.fade>0:rect(0,0,640,360,Color(INK,c.fade*2.35))
-	if c.left>0 and mode in ["walk","bag","cards","pause"]:
+	if c.left>0 and mode in ["walk","bag","cards","pause","title","select"]:
 		rect(140,57,360,24,NIGHT)
 		center(74,c.notice,12,GOLD)
 	c=null
@@ -120,24 +133,34 @@ func roster():
 	portrait(c.index,157,175,205)
 	txt(322,112,C.HERO[c.index],28,GOLD)
 	txt(324,145,C.STYLE[c.index],14)
-	txt(324,175,"初始行囊　金疮药一份 · 十八文",11,JADE)
+	txt(324,175,"本命线索　·　"+E.TRAITS[c.index][0],12,JADE)
 	for i in 7:button(319+i%4*73,204+floori(i/4.)*35,69,29,C.HERO[i],i,11)
-	center(323,"方向键选择　　回车或点击角色启程　　同名相遇为镜中残影",11)
+	center(323,"方向键选择　　回车或点击角色启程　　西窗挂画藏着你的过去",11)
 func cinema(time):
 	var opening=c.mode=="intro"
 	var lines=["又失败了么……","罢了。","下一次，可别让我等太久。"] if opening else S.ENDS[r.ending]
 	var i=mini(int(time/4),lines.size()-1)
 	var u=fposmod(time,4.)
-	if i==1 or (not opening and i==0):
+	if not opening and i==lines.size()-1:
+		c.world.person(c,"return",r.hero,238,280,1,false,false,c.t)
+	elif not opening and r.ending=="梦未醒" and i==1:
+		for j in 7:
+			rect(j*94,49,95,242,Color(INK,clampf((u-j*.43)*2.,0.,.85)))
+	elif not opening and r.ending=="故人不识" and i==2:
+		for s in [-1,1]:
+			var p=Vector2(320+s*106*exp(-u*1.65),174)
+			c.draw_arc(p,41,-PI*.5 if s>0 else PI*.5,PI*.5 if s>0 else PI*1.5,36,JADE,19)
+			c.draw_circle(p+Vector2(23*s,0),5,GOLD)
+	elif i==1 or (not opening and i==0):
 		c.draw_colored_polygon(PackedVector2Array([Vector2(15,50),Vector2(246,50),Vector2(205,298),Vector2(-25,298)]),NIGHT)
-		portrait(4,111,175,205+u*6)
+		face_panel(4,111,175,205+u*6,true)
 	else:c.world.person(c,"moon",4,420+time*2,280,-1,false,false,c.t)
 	rect(0,0,640,49,INK)
 	rect(0,291,640,69,INK)
 	txt(26,31,"序  /  血月残梦" if opening else "终  /  "+r.ending,15,GOLD)
 	txt(524,30,"跳过  Esc",11)
 	center(328,lines[i],14,Color(PAPER,minf(1.,u*3)))
-	if not opening and i==lines.size()-1:
+	if not opening and (i==lines.size()-1 or r.ending=="又一次"):
 		for j in 27:
 			var frac=fposmod(time*.54+j*.41,1.)
 			var p=Vector2(320,174)+Vector2.from_angle(j*2.4-time*.44)*frac*325
@@ -177,6 +200,18 @@ func hud():
 	rect(366,11,263,38,NIGHT)
 	txt(376,26,C.ROOMS[r.room],11,GOLD)
 	txt(376,41,C.goal(r.flags),11)
+	var guide=E.lead(r)
+	for o in c.objects:
+		if o.id!=guide[0]:continue
+		var dx=o.x-r.x
+		var side="→" if dx>42 else "←" if dx< -42 else "◆"
+		txt(492,26,guide[1]+" "+side,11,JADE,125,2)
+		if absf(dx)<255 and absf(dx)>44:
+			var dot=Vector2(o.x-c.cam,o.y-84+sin(c.t*4)*2)
+			c.draw_polyline(PackedVector2Array([dot+Vector2(-5,-4),dot,dot+Vector2(5,-4)]),JADE,2)
+	if r.room=="room" and c.book.memory.loops:
+		rect(10,53,185,20,NIGHT)
+		txt(20,67,"再醒 · "+("红线已解" if r.flags.has("echo") else "床边有东西在发亮"),11,GOLD)
 	if c.near!="":
 		for o in c.objects:
 			if o.id==c.near:
@@ -191,12 +226,19 @@ func hud():
 		c.boxes.append([Rect2(x,327,78,33),-2,["bag","log","map","pause"][i]])
 func dialogue():
 	var id={"玄一":4,"玄铃":6,"拳术师":1,"青崖剑使":5,"砚秋":3,"守夜残影":0}.get(c.who,-1)
+	if c.who==E.TRAITS[r.hero][0]:id=r.hero
 	if id>=0:
-		rect(10,135,144,144,NIGHT)
-		portrait(id,82-20*exp(-c.elapsed*12),207,141)
+		var x=122.-56.*exp(-c.elapsed*10.)
+		var low=c.line.contains("……") or c.line.contains("疼") or c.line.contains("弟弟")
+		var col=RED if id==4 else JADE if id==6 else GOLD
+		var card=PackedVector2Array([Vector2(0,83),Vector2(x+122,83),Vector2(x+88,247),Vector2(0,247)])
+		c.draw_colored_polygon(card,NIGHT)
+		c.draw_line(card[0],card[1],col,2)
+		c.draw_line(card[1],card[2],col,3)
+		face_panel(id,x,166+sin(c.t*2)*1.3,218,low)
 	frame(10,245,620,105)
 	rect(24,231,120,27,RED)
-	txt(24,250,c.who+(" · 残影" if id==r.hero else ""),13,PAPER,120,1)
+	txt(24,250,c.who+(" · 残影" if id==r.hero and c.who!=E.TRAITS[r.hero][0] else ""),13,PAPER,120,1)
 	text_lines(28,280,c.line.left(int(c.shown)),42)
 	txt(29,337,"H 对话记录　　Tab 跳过已读",10,JADE)
 	c.boxes.append([Rect2(22,320,82,28),-2,"history"])
@@ -269,4 +311,25 @@ func menu():
 				for j in 2:
 					txt(448+j*48,y+20,"－" if j==0 else "＋",16,GOLD)
 					c.boxes.append([Rect2(432+j*48,y,43,32),-3,(-5 if j==0 else 5),i])
+
+
+# Portrait overlays are in the native crop's 300-unit design coordinates.
+func face_panel(id,x,y,w,quiet):
+	portrait(id,x,y,w)
+	if id not in [1,4,6]:return
+	var closed=(quiet and c.elapsed<1.12) or fposmod(c.elapsed,3.8)<.105
+	var eye={1:[197,78,.52,12,100],4:[167,68,-.14,16,113.5],6:[191,74,.52,12,84.5]}[id]
+	var scale_factor=w/300.
+	var base=Vector2(x-w*.5,y-eye[4]*scale_factor)
+	if closed:
+		var pos=base+Vector2(eye[0],eye[1])*scale_factor
+		c.draw_set_transform(pos,eye[2],Vector2.ONE*scale_factor)
+		var width=eye[3]
+		c.draw_colored_polygon(PackedVector2Array([Vector2(-width,-2),Vector2(0,-4),Vector2(width,-1),Vector2(width-2,5),Vector2(0,8),Vector2(-width+1,5)]),Color("f2ac8a" if id==1 else "efafaa"))
+		c.draw_polyline(PackedVector2Array([Vector2(-width,1),Vector2(0,4),Vector2(width,1)]),Color("321327"),2.2)
+		c.draw_set_transform(Vector2.ZERO)
+	if c.mode=="talk" and c.shown<c.line.length() and sin(c.elapsed*24)>.15:
+		var lip={1:Vector2(198,107),4:Vector2(790-600,102),6:Vector2(198,102)}[id]
+		var end=base+lip*scale_factor
+		c.draw_line(end-Vector2(4,1),end+Vector2(4,0),Color("7a2731"),2.2)
 

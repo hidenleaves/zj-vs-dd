@@ -22,6 +22,7 @@ var vy=0.
 var face=1
 var grounded=true
 var objects=[]
+var input_delay=0.0
 var near=""
 var who=""
 var line=""
@@ -108,6 +109,7 @@ func travel(room:String,x,y=280):
 	near=""
 	opened_at.clear()
 	objects=C.objects(room)
+	preload("echoes.gd").trace(self)
 	if room not in r.seen:r.seen.append(room)
 	panel("walk")
 	music.play(room)
@@ -120,6 +122,7 @@ func talk(name_tag:String,text:String,choices:Array=[]):
 	line=text
 	options=choices
 	shown=0
+	music.cue("speech")
 	panel("talk")
 	r.history.append(who+"　"+line.replace("\n",""))
 	if r.history.size()>40:r.history.pop_front()
@@ -150,10 +153,12 @@ func fight(id:String):
 	bridge=Battle.new()
 	add_child(bridge)
 	bridge.finished.connect(after_fight.bind(id),CONNECT_ONE_SHOT)
+	bridge.moonrise.connect(func():music.play("phase"),CONNECT_ONE_SHOT)
 	bridge.start(r,id)
 
 func after_fight(won:bool,hp:int,id:String):
 	bridge.queue_free()
+	input_delay=.55
 	bridge=null
 	r.pending=""
 	r.charge=0
@@ -210,9 +215,13 @@ func _process(dt):
 	left=maxf(0,left-dt)
 	burst=maxf(0,burst-dt)
 	if mode=="battle":return
-	if mode=="talk":shown+=dt*31
+	input_delay=maxf(0,input_delay-dt)
+	if mode=="talk":
+		var count=int(shown/9.)
+		shown+=dt*31
+		if int(shown/9.)!=count and shown<line.length():music.cue("speech")
 	if mode in ["end","intro"] and int(elapsed/4)>int((elapsed-dt)/4):music.cue("bell")
-	if (mode=="intro" and elapsed>13) or (mode=="end" and elapsed>Story.ENDS[r.ending].size()*4+2) or (mode=="arrival" and elapsed>2.2):skip()
+	if (mode=="intro" and elapsed>13) or (mode=="end" and elapsed>Story.ENDS[r.ending].size()*4+2) or (mode=="arrival" and elapsed>3.2):skip()
 	queue_redraw()
 
 func _physics_process(dt):
@@ -243,6 +252,7 @@ func _physics_process(dt):
 		r.flags.arrival=true
 		panel("arrival")
 		music.cue("moon")
+		music.laugh()
 
 func entries()->Array:
 	match mode:
@@ -257,13 +267,24 @@ func entries()->Array:
 		"cards":return r.cards
 	return []
 
+func embark(id:int,continuing:bool):
+	var packs=get_node_or_null("/root/WebPacks")
+	if packs:
+		var ids=["map3","map4","duelists","night","ink","fox","boxer"]
+		if id==2:ids.append("naruto")
+		if not await packs.prepare(ids):
+			toast("未能加载旅途资源，请重试")
+			return
+	if continuing:resume_run()
+	else:new_run(id)
+
 func confirm():
 	music.cue("ok")
 	match mode:
 		"title":
 			match entries()[index]:
 				"新冒险":panel("confirm" if r else "select")
-				"继续冒险":resume_run()
+				"继续冒险":embark(r.hero,true)
 				"清除记录":panel("reset")
 				_:home()
 		"confirm","reset":
@@ -272,7 +293,7 @@ func confirm():
 			else:
 				book.reset()
 				panel("title")
-		"select":new_run(index)
+		"select":embark(index,false)
 		"intro","end","arrival":skip()
 		"talk":
 			if shown<line.length():shown=line.length()
@@ -317,7 +338,9 @@ func back():
 		_:panel("walk")
 
 func _input(e):
-	if mode=="battle":return
+	if mode=="battle" or (input_delay>0 and mode in ["cards","end","summary"]):return
+	if mode in ["end","summary","cards","intro","arrival"] and e is InputEventKey:
+		if e.keycode==KEY_J or (mode=="end" and e.keycode!=KEY_ESCAPE):return
 	if e is InputEventMouseMotion or e is InputEventMouseButton:
 		var clicked=e is InputEventMouseButton and e.pressed
 		if clicked and e.button_index==MOUSE_BUTTON_RIGHT:return back()
@@ -349,6 +372,7 @@ func _input(e):
 			KEY_M:panel("map")
 			KEY_E,KEY_ENTER,KEY_J:confirm()
 		return
+	if (mode=="bag" and k==KEY_B) or (mode=="log" and k==KEY_N) or (mode=="map" and k==KEY_M):return back()
 	if mode=="talk" and k==KEY_H:return panel("history")
 	if mode=="talk" and k==KEY_TAB and line in book.memory.read and not options:return choose(0)
 	if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_E,KEY_J]:return confirm()

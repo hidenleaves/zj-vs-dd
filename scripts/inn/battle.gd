@@ -1,5 +1,6 @@
 extends Node
 
+signal moonrise
 signal finished(won:bool,hp:int)
 const Arts=preload("arts.gd")
 const AI=preload("res://scripts/combat/ai_controller.gd")
@@ -10,10 +11,11 @@ const FOES={
 	shade=[3,0,54,0,"林间墨影   ·   冲刺可穿过远攻"],
 	fox=[6,0,65,1,"灵狐试心   ·   小心脚下雷光"],
 	guard=[5,4,76,1,"残剑试炼   ·   防住剑气后再近身"],
-	trial=[0,4,88,2,"守夜残影   ·   当心机械重拳"],
+	trial=[0,4,82,1,"守夜残影   ·   当心机械重拳"],
 	monk=[0,4,76,1,"镇殿机关   ·   避开正面重击"],
 	boss=[4,3,100,2,"玄一   ·   你也听见那口钟了？"],
 }
+var sight
 var arena
 var run:Dictionary
 var id:String
@@ -46,6 +48,7 @@ func start(data:Dictionary,key:String):
 	prefs.training=old[3]
 	arena.set_physics_process(false)
 	arena.set_process_input(false)
+	arena.hud.inn_encounter=true
 	if AudioServer.get_bus_index("Voice")>=0: arena.ultimate_voice.bus=&"Voice"
 	var p=arena.players[0]
 	var b=arena.players[1]
@@ -67,9 +70,14 @@ func start(data:Dictionary,key:String):
 	banner.add_theme_color_override("font_outline_color",Color("260f20"))
 	banner.add_theme_constant_override("outline_size",6)
 	layer.add_child(banner)
+	sight=preload("fan_read.gd").new()
+	sight.bridge=self
+	layer.add_child(sight)
+	if "breath" in run.arts: Arts._note(used,0,"breath")
 	line=foe[4]
 	if run.hero==foe[0]: line="镜中残影   ·   这一次，别输给自己。"
 	if id=="boss" and run.flags.get("truth",false): line="玄一   ·   你还收着它啊……"
+	if id=="boss" and run.hero==4:line="镜中人   ·   你惯用右手。我偏不。"
 	banner.text=line
 
 func _input(e:InputEvent):
@@ -92,10 +100,11 @@ func _finish(won:bool):
 	finished.emit(won,Arts.finish(run,arena.players[0].health if won else 0,won))
 
 func step(keys:Dictionary):
-	if done: return
+	if done or paused: return
+	sight.queue_redraw()
 	var d=arena.duel
 	if d.result!="":
-		banner.text=""
+		banner.text="回春诀   ·   胜后调息" if d.result=="P1 WINS" and "spring" in run.arts else ""
 		outro+=1
 		if outro>=58: _finish(d.result=="P1 WINS")
 		return
@@ -108,31 +117,65 @@ func step(keys:Dictionary):
 	if d.tick!=before:
 		Arts.advance(run,d,used)
 
-# Second phase uses the real guardable silk pull, telegraphed before the
-# approach. A stagger interrupts the cast; recovery leaves a punish window.
+# A single timed input, never force a fighter out of stun or loan an absent fan.
+var warning:=""
+var fill:=0.
+var committed:=false
+
+func _tell(kind:String,progress:float,caption:String):
+	warning=kind
+	fill=clampf(progress,0.,1.)
+	banner.text=caption
+	banner.modulate=Color("9effe2") if kind=="open" else Color("ffd4aa")
+
 func _boss(d,keys:Dictionary)->Dictionary:
 	var b=d.players[1]
-	if phase<0 and b.health<=52 and b.health>0:
+	var p=d.players[0]
+	warning=""
+	banner.modulate=Color.WHITE
+	if b.health<=0 or p.health<=0:return {}
+	if phase<0 and b.health<=52:
 		phase=d.tick
-		if run.flags.get("help",false) and d.players[0].health>0:
-			d.players[0].health=mini(100,d.players[0].health+18)
-	if phase<0: return keys
+		moonrise.emit()
+		if run.flags.get("help",false):
+			p.health=mini(100,p.health+18)
+	if phase<0:
+		# Step into throwing distance. The player can interrupt the wind-up.
+		if d.tick<20:return {axis=signi(p.x-b.x)}
+		if d.tick<60:
+			_tell("fan",(d.tick-20)/40.,"飞扇试探   ·   格挡，或冲刺穿过")
+			return {}
+		if d.tick==60 and b.can_ranged() and b.state==b.State.FREE and b.grounded:
+			return {ranged=true}
+		if d.tick<131:
+			banner.text=""
+			if d.tick>95 and b.state!=b.State.ATTACK:
+				_tell("open",(131-d.tick)/36.,"扇势已尽   ·   近身反击")
+			return {}
+		keys.skill=false
+		keys.ultimate=false
+		return keys
 	var elapsed:int=d.tick-phase
-	arena.chapter_night=.84*smoothstep(0,65,elapsed)
+	arena.chapter_night=.84*smoothstep(0,55,elapsed)
 	var beat:int=elapsed%310
-	if elapsed<68:
+	banner.text=""
+	if elapsed<54:
 		banner.text="血月初现   ·   灵狐护佑，回复十八生命" if run.flags.get("help",false) else "血月初现   ·   别再往前走了。"
 		return {}
-	if beat>=68 and beat<125:
-		banner.text="赤缕将至   ·   全境索敌，按住防御"
-		banner.modulate=Color(1,.58+.35*sin(beat*.3),.66)
+	if beat>=54 and beat<109:
+		committed=false
+		if b.fan.is_empty():
+			_tell("silk",(beat-54)/55.,"赤缕将至   ·   全境索敌，按住防御")
+		else:_tell("open",(109-beat)/55.,"空手破绽   ·   抢攻")
 		return {}
-	banner.modulate=Color.WHITE
-	banner.text=""
-	if beat==125 and b.state==b.State.FREE and b.grounded:
+	if beat==109 and b.state==b.State.FREE and b.grounded and b.fan.is_empty():
 		b.energy=maxi(b.energy,50)
+		committed=true
 		return {skill=true}
-	if beat>=125 and beat<191: return {}
+	if beat>=109 and beat<191:
+		if b.state!=b.State.ATTACK:
+			_tell("open",(191-beat)/82.,"断势   ·   反击" if not committed else "赤缕散尽   ·   反击")
+		return {}
 	keys.skill=false
 	keys.ultimate=false
 	return keys

@@ -8,7 +8,7 @@ const MAP = {
 	"town":["river","brook"], "path":["river","woods"], "grove":["hidden","brook"],
 	"temple":["ruin","night"], "shrine":["ruin","wind"], "vault":["hidden","vault"],
 	"roof":["dream","night"], "fight":["fight","wind"], "boss":["boss","night"],
-	"end":["end","wind"]
+	"phase":["phase","wind"], "end":["end","wind"]
 }
 var saved := {}
 var added := []
@@ -72,14 +72,21 @@ func _player(bus:String) -> AudioStreamPlayer:
 func play(area:String) -> void:
 	if not MAP.has(area):return
 	room=area
-	_mix("Music","song_"+MAP[room][0],.36 if area in ["boss","fight"] else .27)
-	_mix("Ambience","air_"+MAP[room][1],.11 if area in ["boss","fight"] else .19)
+	_mix("Music","song_"+MAP[room][0],.31 if area in ["boss","fight","phase"] else .28)
+	_mix("Ambience","air_"+MAP[room][1],.115 if area in ["boss","fight","phase"] else .20)
 
 func _mix(bus:String,id:String,gain:float) -> void:
 	var f := PATH+id+".ogg"
 	var pair:Array=tracks[bus]
 	var old:AudioStreamPlayer=pair[0]
-	if old.stream and old.stream.resource_path==f:return
+	if old.stream and old.stream.resource_path==f:
+		if old.get_meta("target",0.)!=gain:
+			old.get_meta("fade").kill()
+			var ramp := create_tween()
+			old.set_meta("fade",ramp)
+			old.set_meta("target",gain)
+			ramp.tween_property(old,"volume_linear",gain,.75)
+		return
 	var next:AudioStreamPlayer=pair[1]
 	var stream := load(f) as AudioStreamOggVorbis
 	if not stream:return
@@ -93,11 +100,12 @@ func _mix(bus:String,id:String,gain:float) -> void:
 		next.play()
 	var fade := create_tween()
 	next.set_meta("fade",fade)
-	fade.tween_property(next,"volume_linear",gain,.8)
+	next.set_meta("target",gain)
+	fade.tween_property(next,"volume_linear",gain,1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if old.playing:
 		var out := create_tween()
 		old.set_meta("fade",out)
-		out.tween_property(old,"volume_linear",0.,.72)
+		out.tween_property(old,"volume_linear",0.,1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		out.tween_callback(old.stop)
 
 func cue(id:String) -> void:
@@ -106,12 +114,22 @@ func cue(id:String) -> void:
 		id="wood" if room in ["room","hall"] else "grass" if room in ["path","grove"] else "stone"
 	var f := PATH+id+".wav"
 	if not ResourceLoader.exists(f):return
-	var ui := id in ["open","close","ok","move","save"]
+	var ui := id in ["speech","open","close","ok","move","save"]
 	for p in voices:
 		if p.playing: continue
 		p.bus="UI" if ui else "SFX"
 		p.stream=load(f)
-		p.volume_db=-22 if step or id=="move" else -15 if ui else -10
-		p.pitch_scale=rng.randf_range(.89,1.13) if step else 1.
+		p.volume_db=-23 if id=="speech" else -20 if step or id=="move" else -15 if ui else -12
+		p.pitch_scale=rng.randf_range(.89,1.13) if step or id=="speech" else 1.
 		p.play()
 		break
+
+func laugh():
+	for player in voices:
+		if not player.playing:
+			player.stream=load("res://assets/audio/combat/voices/xuanyi.wav")
+			player.bus="Voice"
+			player.volume_db=-8
+			player.pitch_scale=1.
+			player.play()
+			return

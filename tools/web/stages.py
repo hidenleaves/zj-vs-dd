@@ -138,7 +138,9 @@ def group(path):
         return "ink"
     if path in ("assets/vfx/pixelfx/breath.png", "assets/vfx/pixelfx/rune.png"):
         return "fox"
-    if path.startswith(("assets/inn/","assets/audio/adventure/voice/")):
+    if path.startswith("assets/audio/adventure/voice/"):
+        return "legacy"
+    if path.startswith("assets/inn/"):
         return "story"
     if path.startswith("assets/audio/ambience/") and Path(path).stem in MUSIC:
         return "map" + str(1 + MUSIC.index(Path(path).stem))

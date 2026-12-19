@@ -62,6 +62,7 @@ func finish(won:bool):
 	if run.ending!="":return
 	run.ending="又一次" if not won else ("故人不识" if run.flags.has("truth") else "梦未醒")
 	memory.loops+=1
+	memory.last=run.ending
 	if not memory.endings.has(run.ending):memory.endings.append(run.ending)
 	if run.ending=="故人不识":memory.thread=true
 	save()

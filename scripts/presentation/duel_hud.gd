@@ -46,6 +46,7 @@ var reduced := false
 var adventure_mode := false
 var training := false
 var adventure_result := false
+var inn_encounter := false
 var adventure_won := false
 var counts := [0,0]
 var last_hit := [-100,-100]
@@ -315,7 +316,7 @@ func _draw() -> void:
 				elif j==6 and duel.players[i].kind==5: action="风斩"
 				elif j==7 and duel.players[i].kind==5: action="云突"
 				label(action,(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
-	var hint:="Tab 帮助   /   满能量 防御 + 技能"
+	var hint:="Esc 暂歇   /   满气 防御 + 技能" if inn_encounter else "Tab 帮助   /   满能量 防御 + 技能"
 	if adventure_mode:
 		hint="↑ 可登屋脊、石柱与廊桥  /  Tab"
 	for i in 2:
@@ -352,6 +353,9 @@ func _draw() -> void:
 		if adventure_result:
 			kicker = "TRIAL   /   CLEAR" if adventure_won else "TRIAL   /   FAILED"
 			headline = "试炼通过" if adventure_won else "试炼中止"
+		if inn_encounter:
+			kicker="浮 生 劫    /    客 栈 惊 梦"
+			headline="胜" if duel.result=="P1 WINS" else "惜败"
 		label(kicker,0,139,12,hue,640)
 		label(headline,0,177,36,PAPER,640)
 		var line:="R   REMATCH      •      ESC   MENU"
@@ -361,4 +365,5 @@ func _draw() -> void:
 			line="R  再战     /     Esc  离开"
 			if NetDuel.votes[NetDuel.seat]: line="等待对手同意再战    /    Esc 离开"
 			elif NetDuel.votes[1-NetDuel.seat]: line="对手邀请再战    /    R 同意    /    Esc 离开"
+		if inn_encounter:line="归 入 画 卷"
 		label(line,0,202,11,hue,640)
