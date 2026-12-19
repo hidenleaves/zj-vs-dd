@@ -2,7 +2,7 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 18
+const VERSION := 19
 const MAP_COUNT := 6
 const PORT := 24760
 const PANEL_PORT := 8080

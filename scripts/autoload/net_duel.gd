@@ -3,7 +3,7 @@ extends Node
 const Protocol=preload("res://scripts/net/protocol.gd")
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=21
+const VERSION=22
 const PORT=24760
 const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋","玄一","青崖剑使"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]

@@ -643,9 +643,9 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 
 	var skill_range := float(me["skill_reach"])
 	if role_id == "xuanling":
-		skill_range = _pf("xuanling.skill_range")
+		skill_range = maxf(218.0, _pf("xuanling.skill_range"))
 	if int(me["energy"]) >= _pi("utility.skill_energy_min") \
-			and gap <= skill_range:
+			and gap <= skill_range and not snapshot.get("self_has_wolves",false):
 		var skill_score := _pf("utility.skill_base")
 		if int(me["kind"]) == 3 or bool(me["spirit"]):
 			skill_score += _pf("xuanling.skill_spirit_bonus")
@@ -958,6 +958,8 @@ func _forecast_attack(snapshot: Dictionary, now_tick: int) -> Dictionary:
 	var active := int(spec.get("active", _pi("threat.default_active")))
 	var active_end := start + active
 	var reach := float(spec.get("reach", _pf("master.forecast_default_reach")))
+	if opponent["move"] == 4 and not opponent["spirit"]:
+		reach = float(opponent["skill_reach"])
 	var gap := absf(float(snapshot["gap"]))
 	return {
 		"move": int(opponent["move"]),
@@ -1054,7 +1056,7 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 		return 0.0
 	if bool(me["spirit"]) and gap > _pf("xuanling.ranged_gap_min") \
 			and gap < _pf("xuanling.ranged_gap_max"):
-		return _pf("xuanling.ranged_score")
+		return _pf("xuanling.ranged_score") + (0.18 if snapshot.get("self_has_wolves",false) else 0.0)
 	return 0.0
 
 

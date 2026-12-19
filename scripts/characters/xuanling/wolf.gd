@@ -26,7 +26,7 @@ static func advance(duel, i: int) -> void:
 	var gap:int=enemy.x-w.x
 	if w.attack==0:
 		w.face=1 if gap>=0 else -1
-		w.x+=clampi(gap-w.face*32,-5,5)
+		w.x+=clampi(gap-w.face*32,-7,7)
 		if absi(gap)<82 and w.age>=6: w.attack=1
 	else:
 		w.attack+=1
