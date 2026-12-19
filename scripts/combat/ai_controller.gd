@@ -647,6 +647,8 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 	if int(me["energy"]) >= _pi("utility.skill_energy_min") \
 			and gap <= skill_range and not snapshot.get("self_has_wolves",false):
 		var skill_score := _pf("utility.skill_base")
+		if bool(me["spirit"]) and gap < 120 and not snapshot.get("self_has_wolves",false):
+			skill_score += 0.22
 		if int(me["kind"]) == 3 or bool(me["spirit"]):
 			skill_score += _pf("xuanling.skill_spirit_bonus")
 		if int(me["kind"]) == 5:

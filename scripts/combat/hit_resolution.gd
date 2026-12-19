@@ -67,8 +67,8 @@ static func _resolve_contacts(duel) -> void:
 		a.confirmed = not event.blocked
 		a.hits += 1
 		a.last_hit = a.age
-		if not event.blocked and a.move not in [4,5,9] and (a.kind!=1 or a.hits==1):
-			a.energy = mini(100,a.energy + (7 if a.kind == 1 else 10))
+		if not event.perfect and a.move not in [4,5,9] and (a.kind!=1 or a.hits==1):
+			a.energy = mini(100,a.energy + (3 if event.blocked else (7 if a.kind == 1 else 10)))
 		if not event.blocked and a.kind == 5 and event.move in [1, 2, 3]:
 			a.sword_intent = mini(2, a.sword_intent + 1)
 			a.intent_ttl = 180
