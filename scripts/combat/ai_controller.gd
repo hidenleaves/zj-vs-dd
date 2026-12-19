@@ -487,7 +487,8 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 		"can_ranged": p.can_ranged(),
 		"attack_reach": int(p.moves.get(1, {}).get("reach", 50)),
 		"attack_start": int(p.moves.get(1, {}).get("start", 4)),
-		"skill_reach": int(p.moves.get(4, {}).get("reach", 50)),
+		"skill_reach": _skill_distance(p),
+		"unarmed": not p.fan.is_empty(),
 		"skill_start": int(p.moves.get(4, {}).get("start", 10)),
 		"ultimate_reach": int(p.moves.get(5, {}).get("reach", 120)),
 		"ultimate_start": int(p.moves.get(5, {}).get("start", 13)),
@@ -498,6 +499,20 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 
 func _learn(snapshot: Dictionary) -> void:
 	habits.learn(snapshot)
+
+
+# Effective opening distance including pre-contact travel, not the broad phase.
+func _skill_distance(p) -> int:
+	if p.spirit:
+		return 216
+	match p.kind:
+		0: return int(p.moves[4].reach) + 22
+		1: return 136
+		2: return 96 if p.rush_cooldown > 0 else 60
+		3: return 133
+		4: return 118
+		5: return int(p.moves[4].reach) + 10 * int(p.sword_intent) + 12
+	return int(p.moves[4].reach)
 
 
 func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
@@ -626,7 +641,7 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 				attack_score += _pf("map.landing_punish_bias")
 		scores[&"attack"] = attack_score
 
-	var skill_range := float(me["skill_reach"]) + _pf("utility.skill_range_other_extra")
+	var skill_range := float(me["skill_reach"])
 	if role_id == "xuanling":
 		skill_range = _pf("xuanling.skill_range")
 	if int(me["energy"]) >= _pi("utility.skill_energy_min") \
@@ -638,6 +653,12 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 			skill_score += 0.08 * float(me.get("sword_intent", 0))
 		if vulnerable > 0.0:
 			skill_score += vulnerable * _pf("utility.skill_vulnerable_weight")
+		if int(me["kind"]) == 1 and gap > attack_reach and gap < 120:
+			skill_score += 0.21
+		if int(me["kind"]) == 3 and not me["ink"].is_empty() and gap > 70:
+			skill_score += 0.15
+		if int(me["kind"]) == 4 and me.get("unarmed",false):
+			skill_score -= 0.3
 		skill_score += float(role["skill_bias"]) + _matchup_value(snapshot, "skill_bias")
 		scores[&"skill"] = skill_score
 
@@ -894,7 +915,7 @@ func _master_punish_action(
 				+ minf(float(available), _pf("master.punish_ultimate_time_cap")) * _pf("master.punish_ultimate_time_weight"),
 		})
 	if int(me["kind"]) == 2 and not bool(me["spirit"]) \
-			and gap >= _pf("master.punish_ranged_gap_min") and gap <= _pf("master.punish_ranged_gap_max") \
+			and bool(me["can_ranged"]) and gap >= _pf("master.punish_ranged_gap_min") and gap <= _pf("master.punish_ranged_gap_max") \
 			and int(me["ranged_start"]) <= available + 2:
 		candidates.append({
 			"action": &"ranged",
@@ -1020,7 +1041,7 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 			return 0.58
 		return 0.0
 	if int(me["kind"]) == 2 and not bool(me["spirit"]):
-		if gap >= 105.0 and gap <= 360.0:
+		if bool(me["can_ranged"]) and gap >= 105.0 and gap <= 360.0:
 			return 0.72
 		return 0.0
 	if int(me["kind"]) == 4:
@@ -1058,7 +1079,13 @@ func _chain_input(snapshot: Dictionary) -> Dictionary:
 		_chain_allowed = rng.randf() < combo_chance
 	if not _chain_allowed:
 		return {}
-	if int(me["kind"]) == 3 and move == 2 and int(me["energy"]) >= 50:
+	if int(me["kind"]) == 0 and not me["spirit"] and move in [1,2]:
+		return {"attack": true}
+	if int(me["kind"]) == 1 and move == 1 and int(me["energy"]) >= 50:
+		return {"skill": true}
+	if int(me["kind"]) == 3 and move in [3,10]:
+		return {"attack": true}
+	if int(me["kind"]) == 3 and move == 2 and int(me["energy"]) >= 50 and int(me["energy"]) < 100:
 		return {"skill": true}
 	if int(me["kind"]) == 1 and move in [1, 2, 3]:
 		return {"attack": true}
