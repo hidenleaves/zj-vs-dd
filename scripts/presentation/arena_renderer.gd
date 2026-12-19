@@ -153,7 +153,10 @@ static func draw(canvas: Node2D) -> void:
 		for i in 2:
 			var caster: Duel.Fighter = canvas.players[i]
 			if caster.kind == 5 and caster.state == State.ATTACK and caster.move == 8:
-				SkySword.draw(canvas, caster, canvas.hud.reduced or not GameInput.flash)
+				if caster.flying_sword:
+					SkySword.flying(canvas,caster,canvas.hud.reduced or not GameInput.flash)
+				else:
+					SkySword.draw(canvas, caster, canvas.hud.reduced or not GameInput.flash)
 			if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
 				FX.swing(canvas,caster,COLORS[i],canvas.hud.reduced or not GameInput.flash,canvas.costumes[i])
 			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:

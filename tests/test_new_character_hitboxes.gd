@@ -4,7 +4,7 @@ const Duel = preload("res://scripts/combat/duel.gd")
 const CombatFx = preload("res://scripts/presentation/combat_fx.gd")
 const EXPECTED_PHASES := {
 	4: {4: [10, 12], 6: [4, 6]},
-	5: {4: [9, 5], 6: [4, 6]},
+	5: {4: [9, 30], 6: [4, 6]},
 }
 
 var checks := 0
@@ -30,7 +30,7 @@ func peak_strike(kind: int, move: int, start_x := 180) -> Rect2i:
 	p.face = 1
 	p.energy = 100
 	p.begin(move)
-	p.aim_x = p.x
+	p.aim_x = p.x + 120 if kind==4 and move==4 else p.x
 	var spec: Dictionary = p.moves[move]
 	p.age = int(spec.start) + maxi(0, int(spec.active) - 1) / 2
 	return p.strike()
@@ -61,7 +61,7 @@ func simulate(kind: int, move: int, defender_x: int, defender_y: int, mode: Stri
 		target.state = target.State.GUARD
 		target.guard_window = 8
 	p.begin(move)
-	p.aim_x = p.x
+	p.aim_x = p.x + 120 if kind==4 and move==4 else p.x
 	var spec: Dictionary = p.moves[move]
 	var events: Array = []
 	var active_ages: Array[int] = []
@@ -113,8 +113,14 @@ func run() -> void:
 			var guard := simulate(kind, move, near_x, 0, "guard")
 			check(not near.events.is_empty(), "kind %d move %d hits at close range" % [kind, move])
 			check(not edge.events.is_empty(), "kind %d move %d hits at max valid edge" % [kind, move])
-			check(far.events.is_empty(), "kind %d move %d misses beyond its edge" % [kind, move])
-			check(jump.events.is_empty(), "kind %d move %d misses a high jump" % [kind, move])
+			if kind in [4,5] and move == 4:
+				check(not far.events.is_empty(), "travelling wave reaches beyond mid-screen")
+			else:
+				check(far.events.is_empty(), "kind %d move %d misses beyond its edge" % [kind, move])
+			if kind == 4 and move == 4:
+				check(not jump.events.is_empty(), "fan tracks a high jump")
+			else:
+				check(jump.events.is_empty(), "kind %d move %d misses a high jump" % [kind, move])
 			check(down.events.is_empty(), "kind %d move %d cannot hit a downed target" % [kind, move])
 			check(not guard.events.is_empty() and bool(guard.events[0].get("blocked", false)), "kind %d move %d is blocked in guard" % [kind, move])
 

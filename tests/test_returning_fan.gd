@@ -13,7 +13,7 @@ func check(ok: bool, description: String) -> void:
 
 func _initialize() -> void:
 	for direction in [1,-1]:
-		for mode in ["hit","block","miss","dash","interrupt","jump","near"]:
+		for mode in ["hit","block","perfect","miss","dash","interrupt","jump","near"]:
 			var d := Duel.new()
 			var a = d.players[0]
 			var b = d.players[1]
@@ -43,7 +43,7 @@ func _initialize() -> void:
 							moved = true
 					if mode=="interrupt" and i==9:
 						a.receive(b.moves[1],-direction,false)
-				d.advance([input,{guard=mode=="block"}])
+				d.advance([input,{guard=mode=="block" or (mode=="perfect" and i>=17)}])
 				if not a.fan.is_empty():
 					if not launched:
 						var digest := Protocol.digest(d)
@@ -66,14 +66,15 @@ func _initialize() -> void:
 					check(a.command!=1,label+" no auto attack")
 				if d.freeze==5 and not d.impacts.is_empty():
 					hits+=1
+					check(d.impacts[0].perfect==(mode=="perfect"),label+" guard timing")
 				if caught:
 					break
-			var lost: bool = mode in ["block","miss","interrupt"]
-			check(returning != lost,label+" only true hits rebound")
+			var lost: bool = mode in ["miss","interrupt"]
+			check(returning != lost,label+" hits and guards rebound")
 			check(missing_ticks == (180 if lost else 0),label+" exact missing duration")
 			check(launched and caught and attempted,label+" flight and recovery")
 			check(hits==(0 if mode in ["miss","interrupt"] else 1),label+" one outbound contact")
-			check(b.health==(100 if mode in ["miss","interrupt"] else 98 if mode=="block" else 86),label+" damage")
+			check(b.health==(100 if mode in ["miss","interrupt","perfect"] else 98 if mode=="block" else 86),label+" damage")
 			if mode=="dash":check(a.x!=(100 if direction==1 else 540),label+" mobile catch")
 			if mode=="jump":check(not a.grounded,label+" airborne catch")
 			d.advance([{attack=true},{}])

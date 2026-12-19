@@ -186,3 +186,71 @@ static func _burst(c: CanvasItem, ground: Vector2, t: float, alpha: float) -> vo
 			var p := ground+Vector2(side*(13.0+17.0*i),0)
 			var end := p+Vector2(side*23.0,-8.0)*t
 			c.draw_line(p,end,Color(GOLD,alpha),1.2)
+
+
+# Flight-only energy blade. Local origin is the leading point of contact.
+static func _blue_edge(c: CanvasItem, age: int, alpha: float, reduced: bool) -> void:
+	# A hollow blade of light, with a seven-star current.
+	var blue := Color("227aff")
+	var azure := Color("51caff")
+	var ice := Color("c4faff")
+	var pulse := .82+.16*sin(age*.51)
+	for side: int in [-1,1]:
+		var edge := PackedVector2Array([Vector2(-46,2*side),Vector2(-7,2*side),Vector2.ZERO])
+		c.draw_polyline(edge,Color(blue,.23*alpha),4)
+		c.draw_polyline(edge,Color(azure,alpha*pulse),1)
+		_poly(c,[Vector2(-43,0),edge[0],edge[1],Vector2.ZERO],blue,alpha*.28)
+		# Only the pommel flares. The blade runs flush into the grip.
+		var end := Vector2(-57,side*4)
+		var base := Vector2(-57,0)
+		_poly(c,[base+Vector2(-3,0),end,base+Vector2(3,0)],azure,alpha*.65)
+		c.draw_line(base,end,Color(ice,pulse*alpha))
+		if not reduced:
+			var x := -40+fposmod(age*2.7+side*9,29)
+			c.draw_line(Vector2(x,2*side),Vector2(x+8,2*side),Color(ice,alpha*.9))
+	c.draw_line(Vector2(-58,0),Vector2.ZERO,Color(azure,alpha*.35),3)
+	c.draw_line(Vector2(-56,0),Vector2.ZERO,Color(ice,alpha*.86))
+	var stars := PackedVector2Array([Vector2(-39,-1),Vector2(-35,1),Vector2(-30,1),Vector2(-26,-1),Vector2(-21,-1),Vector2(-16,1),Vector2(-10,0)])
+	c.draw_polyline(stars,Color(azure,alpha*.55))
+	for i in stars.size():
+		var glow := .52+.46*cos(age*.62-i*1.1)
+		c.draw_rect(Rect2(stars[i],Vector2(2,1)),Color(ice,glow*alpha))
+	if not reduced:
+		for i in 8:
+			var q := fposmod(age*.043+i*.381,1.)
+			var pos := Vector2(-11-54*q,sin(2.4*i+q*3)*(2+2*q))
+			c.draw_line(pos,pos+Vector2(3,0),Color(azure,alpha*(1.-q)*.8))
+
+
+static func flying(c: CanvasItem, p, reduced: bool) -> void:
+	var age := int(p.age)
+	var t := age-int(p.moves[8].start)
+	var face := float(p.face)
+	var alpha := smoothstep(4,11,age)*(.78 if reduced else 1.)
+	var tip := Vector2.ZERO
+	var blade_scale := Vector2(face*.74,.56)
+	if t<0:
+		# Condense on the actual projectile axis, with the point facing downrange.
+		var launch: Rect2i = p.Moves.RULES.qingya.projectile(p,0,true)
+		tip = Vector2(p.x-face*16,launch.get_center().y+280)
+		c.draw_set_transform(tip,0,blade_scale)
+		for i in (12 if reduced else 32):
+			var q := fposmod(i*.618034+.07,1.)
+			var end := Vector2(-2.-76.*q,0)
+			var phase := smoothstep(0,8+i%5,age)
+			var side := 1 if i%2 else -1
+			var offset := Vector2(sin(i*2.7)*11,side*(9+i%13))*(1.-phase)
+			var strength := smoothstep(0,3,age)*(1.-smoothstep(.85,1.,phase))
+			var point := end+offset
+			c.draw_line(point,point+offset*.22,Color("489dff",strength*.78),1)
+			c.draw_rect(Rect2(point,Vector2(2,1)),Color("a7edff",strength))
+		c.draw_set_transform(Vector2.ZERO)
+	else:
+		var box: Rect2i = p.strike()
+		if not box.has_area() or (p.contact and age>p.last_hit): return
+		tip = Vector2(box.end.x if face>0 else box.position.x,box.get_center().y+280)
+		var hilt := tip-Vector2(face*58,0)
+		c.draw_line(hilt,hilt-Vector2(face*14,0),Color("87d6ff",alpha*.32),1)
+	c.draw_set_transform(tip,0,Vector2(face,1))
+	_blue_edge(c,age,alpha,reduced)
+	c.draw_set_transform(Vector2.ZERO)

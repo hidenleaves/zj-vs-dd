@@ -12,6 +12,9 @@ var spirit := false
 var confirmed := false
 var aim_x := 0
 var aim_y := 0
+var wave_parried := false
+var flying_sword := false
+const GUARD_RANGED := 12
 var sword_mark := Vector2i.ZERO
 
 func sky_tip() -> int:
@@ -23,6 +26,7 @@ var kick_origin := 0
 var summon_age := 0
 
 func select(id: int, use_spirit := false) -> void:
+	clear_parry()
 	fan.clear()
 	kind = id
 	spirit = use_spirit and id == 0
@@ -39,6 +43,7 @@ var energy := 50
 var move := 0
 var age := 0
 var lock := 0
+var recoil_speed := 6
 var recoil := 0
 var hits := 0
 var last_hit := 0
@@ -47,6 +52,12 @@ var contact := false
 var command := 0
 var ttl := 0
 var guard_window := 0
+# Inclusive playable ticks. Hitstop cannot consume either window.
+const PARRY_GAP := 30
+const PARRY_RANGE := 72
+const PARRY_STUN := 24
+var parry_until := -1
+var re_guard_until := -1
 var ink := {}
 var ink_cooldown := 0
 var rush_cooldown := 0
@@ -56,8 +67,8 @@ const FAN_RADIUS := 11
 const FAN_LOST_TICKS := 180 # Three seconds of playable time at 60 Hz.
 var fan := {}
 
-func resolve_fan_contact(blocked: bool) -> void:
-	Moves.RULES.xuanyi.resolve_fan_contact(self, blocked)
+func resolve_fan_contact() -> void:
+	Moves.RULES.xuanyi.resolve_fan_contact(self)
 
 
 func fan_visible_in_flight() -> bool:
@@ -96,14 +107,35 @@ func buffer(input: Dictionary) -> void:
 			else:
 				ttl = maxi(ttl,window-age+1)
 	elif can_ranged() and input.get("ranged",false):
-		command = 8
+		command = GUARD_RANGED if kind == 5 and input.get("guard",false) else 8
 		ttl = 7
+
+func clear_parry() -> void:
+	parry_until = -1
+	re_guard_until = -1
+
+
+func interrupt_basic() -> void:
+	# A riposte interrupts the attack without a second damage or meter event.
+	clear_parry()
+	state = State.STUN
+	lock = PARRY_STUN
+	recoil = 0
+	command = 0
+	ttl = 0
+	confirmed = false
+	guard_window = 0
+	moving = false
+
 
 func begin(id: int) -> void:
 	if not fan.is_empty() and id in [1, 2, 3, 6]:
 		return
+	clear_parry()
 	state = State.ATTACK
 	move = id
+	wave_parried = false
+	flying_sword = kind == 5 and id == 8 and command == GUARD_RANGED
 	var connected := confirmed
 	confirmed = false
 	cast_intent = 0
@@ -171,7 +203,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 	if state == State.ATTACK:
 		age += 1
 		var spec: Dictionary = moves[move]
-		if contact and hits < spec.get("hits",1) and age-last_hit >= spec.get("interval",1):
+		if contact and not wave_parried and hits < spec.get("hits",1) and age-last_hit >= spec.get("interval",1):
 			contact = false
 		Moves.rules_for(kind, spirit).on_attack(self, spec)
 		# A confirmed launcher may transition to its follow-up during this tick.
@@ -197,7 +229,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 			elif confirmed and command == 4 and energy >= 50 and (kind != 3 or move == 2):
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
-		var shift := clampi(recoil,-6,6)
+		var shift := clampi(recoil,-recoil_speed,recoil_speed)
 		x = clampi(x+shift,32,608)
 		recoil -= shift
 		lock -= 1
@@ -206,7 +238,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 			lock = 8 if kind == 2 else 18
 			fallen = false
 	elif state == State.GUARD:
-		if not input.get("guard",false):
+		if command == GUARD_RANGED or not input.get("guard",false):
 			state = State.FREE
 			guard_window = 0
 	elif state == State.DASH and not dash:
@@ -214,7 +246,10 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 	if state == State.FREE:
 		face = toward
 		if grounded:
-			if input.get("guard",false) and fan.is_empty():
+			if command == GUARD_RANGED and can_ranged():
+				guard_window = 0
+				begin(8)
+			elif input.get("guard",false) and fan.is_empty():
 				if not was_guard and input.get("guard_pressed",false):
 					guard_window=PERFECT_GUARD_FRAMES
 				state = State.GUARD
@@ -247,22 +282,24 @@ func hurt() -> Rect2i:
 	return Rect2i(x-17, y-56, 34, 56)
 
 func strike() -> Rect2i:
-	if state != State.ATTACK:
+	if state != State.ATTACK or wave_parried:
 		return Rect2i()
 	var spec: Dictionary = moves[move]
-	if age < spec.start or age >= spec.start + spec.active:
+	var active: int = Moves.RULES.qingya.BLADE_FRAMES if flying_sword and move == 8 else int(spec.active)
+	if age < spec.start or age >= spec.start + active:
 		return Rect2i()
 	return Moves.rules_for(kind, spirit).strike(self, spec)
 
 func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false) -> void:
 	if state in [State.KO,State.DOWN,State.RISE]:
 		return
+	clear_parry()
 	if not blocked:
 		ink.clear()
 		if kind == 5:
 			sword_intent = 0
 			intent_ttl = 0
-	if kind==2 and state==State.ATTACK and move in [1,2,3] \
+	if not spec.get("pull",false) and not spec.get("wave",false) and kind==2 and state==State.ATTACK and move in [1,2,3] \
 			and moves[move].get("armor",false) and move == 3 and age < moves[move].start:
 		dash=0
 		moving=false
@@ -278,15 +315,29 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 	guard_window = 0
 	state = State.BLOCK if blocked else State.STUN
 	lock = (6 if perfect_block else 9) if blocked else spec.stun
-	if kind == 2 and not blocked and not spec.get("fixed_stun", false):
+	if kind == 2 and not blocked and not spec.get("fixed_stun", false) and not spec.get("wave",false):
 		# Leave enough time for multi-hit intervals and full knockback.
 		var recovery := ceili(lock * 0.90)
 		if not spec.get("link", 0):
 			recovery = mini(21, recovery)
 		lock = mini(lock, maxi(recovery, maxi(spec.get("interval", 0) + 1, ceili(absf(spec.push) / 6.0))))
 	recoil = 0 if perfect_block else side * (6 if blocked else spec.push)
+	recoil_speed = 6
+	if spec.get("wave",false):
+		if blocked:
+			if not perfect_block: lock = spec.get("block_lock",lock)
+			recoil = side * (spec.perfect_push if perfect_block else spec.guard_push)
+		recoil_speed = ceili(absf(recoil)/maxi(1,lock))
+		if not blocked and spec.has("launch"):
+			vy = spec.launch
+			grounded = false
+	if spec.get("pull",false):
+		recoil = 0
 	if not blocked:
-		if not grounded:
+		if spec.get("pull",false):
+			juggled = false
+			vy = 0
+		elif not grounded:
 			juggled = true
 		elif spec.has("launch"):
 			vy = spec.launch

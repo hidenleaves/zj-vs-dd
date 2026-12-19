@@ -150,7 +150,7 @@ func run() -> void:
 	root.get_node("GameInput").solo = before_ai
 
 	adv.prepare_for_selection()
-	change_scene_to_file("res://scenes/adventure.tscn")
+	change_scene_to_file("res://tests/legacy_adventure.tscn")
 	await scene_changed
 	await process_frame
 	var ui = current_scene

@@ -510,8 +510,8 @@ func _skill_distance(p) -> int:
 		1: return 136
 		2: return 96 if p.rush_cooldown > 0 else 60
 		3: return 133
-		4: return 118
-		5: return int(p.moves[4].reach) + 10 * int(p.sword_intent) + 12
+		4: return int(p.moves[4].reach)
+		5: return int(p.moves[4].reach)
 	return int(p.moves[4].reach)
 
 
@@ -902,7 +902,7 @@ func _master_punish_action(
 		})
 	if energy >= _pi("utility.skill_energy_min") \
 			and gap <= float(me["skill_reach"]) + _pf("master.punish_skill_reach_margin") \
-			and int(me["skill_start"]) <= available + _pi("master.punish_start_margin"):
+			and int(me["skill_start"]) + (ceili(maxf(0,gap-52)/32.) if role_id=="qingya" else 0) <= available + _pi("master.punish_start_margin"):
 		candidates.append({
 			"action": &"skill",
 			"score": (_pf("master.punish_skill_boxer_base") if role_id == "boxer" else _pf("master.punish_skill_score_base")) \
@@ -1053,7 +1053,7 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 			return 0.74
 		return 0.0
 	if int(me["kind"]) == 5:
-		if bool(me["can_ranged"]) and gap >= 32.0 and gap <= 142.0:
+		if bool(me["can_ranged"]) and gap >= 32.0:
 			return 0.76
 		return 0.0
 	if bool(me["spirit"]) and gap > _pf("xuanling.ranged_gap_min") \
@@ -1145,6 +1145,8 @@ func _current_input(now: int, emit_button: bool, snapshot: Dictionary) -> Dictio
 		&"ranged":
 			if emit_button:
 				result.ranged = true
+				if snapshot["self"]["kind"] == 5 and abs(gap)>150 and abs(snapshot["self"]["y"]-snapshot["opponent"]["y"])<20:
+					result.guard = true
 		_:
 			result.axis = 0
 	return result

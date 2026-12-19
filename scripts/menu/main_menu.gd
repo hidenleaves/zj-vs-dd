@@ -16,7 +16,7 @@ const MODES := [
 	{id="local",title="双人模式",description="同屏对决，一较高下",color=Color("ff9462")},
 	{id="online",title="联网模式",description="创建或加入房间，实时对决",color=Color("87baff")},
 	{id="challenge",title="挑战模式",description="连续迎战强敌 · 暂未开放",color=Color("ff7764")},
-	{id="adventure",title="冒险模式",description="踏上旅途，迎接五重试炼",color=Color("ffd174")},
+	{id="adventure",title="冒险模式",description="浮生劫 · 血月轮回　第一章 客栈惊梦",color=Color("ffd174")},
 	{id="training",title="训练模式",description="自由选取陪练，测试连招与技能",color=Color("a7ed87")},
 ]
 

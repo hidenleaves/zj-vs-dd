@@ -223,6 +223,11 @@ static func impact(c: CanvasItem, event: Dictionary,age:int,reduced:bool) -> voi
 		return
 	if event.blocked:
 		if event.get("perfect",false):
+			if event.get("guard_breakback",false):
+				for j in (3 if reduced else 7):
+					var ray := Vector2(-side,0).rotated((j-(1 if reduced else 3))*.34)
+					var tip := q+ray*(24+u*31)
+					c.draw_line(q.lerp(tip,u),tip,Color("ffdf80",1-u),2)
 			for ring in (1 if reduced else 3):
 				c.draw_arc(q,10+ring*5+u*14,0,TAU,24,Color(WHITE if ring==0 else ICE,1-u),2)
 			if not reduced:

@@ -43,9 +43,10 @@ static func draw(c: CanvasItem,p,low: bool) -> void:
 	elif p.kind==3:
 		_ink(c,t,wind,a,spec.reach+p.cast_intent)
 	elif p.kind==4:
-		_fan(c,t,wind,a,p.strike().size.x if p.strike().has_area() else (spec.reach if t>=0 else 0))
+		_fan(c,t,wind,a,mini(64,absi(p.aim_x-p.x)))
+		_binding(c,p,t,a,low)
 	elif p.kind==5:
-		_sword(c,t,wind,a,spec.reach+10*p.cast_intent,p.cast_intent)
+		_wave(c,p,t,wind,a)
 	c.draw_set_transform(Vector2.ZERO)
 
 
@@ -141,6 +142,74 @@ static func _ink(c,t:int,u:float,a:float,width:int):
 		brush(c,start,end,-7,2,Color("fed38b",a))
 
 
+static func _binding(c: CanvasItem,p,t:int,a:float,low:bool) -> void:
+	var center := Vector2((p.aim_x-p.x)*p.face,p.aim_y-p.y-28)
+
+	var draw_in := smoothstep(-9,0,t)
+	var strength := a*draw_in
+	var pulling: bool = p.confirmed and p.hits < 3
+	var radius := 36.-14.*draw_in + 3.*sin(t*.72)
+	for i in 6:
+		var theta := t*.11+i*TAU/6.
+		var dir := Vector2.from_angle(theta)
+		var petal := center+dir*radius
+		fleck(c,petal,dir.rotated(.64)*8,Color("d31448",strength))
+		fleck(c,petal,dir.rotated(.5)*5,Color("ffcc83",strength))
+		c.draw_arc(center,radius,theta+.08,theta+.58,6,Color("ff6583",strength*.83),1)
+	if strength < .025: return
+	var raised := smoothstep(1,4,t)*(1.-smoothstep(8,10,t))
+	var origin := Vector2(18+5*raised,-36-16*raised)
+	var span := origin.distance_to(center)
+	if span < 5: return
+	# Reach the target on first contact. The loose end recoils against guard.
+	var tip := smoothstep(-8,0,t)
+	if not p.confirmed:
+		tip *= 1.-smoothstep(10,17,t)
+	if tip < .02: return
+	var tension := smoothstep(0,6,t) if p.confirmed else 0.
+	var lift := minf(26.,span*.09)*(1.-.55*tension)
+	var axis := (center-origin).normalized()
+	var normal := Vector2(-axis.y,axis.x)
+	var count := clampi(ceili(span*tip/(9. if low else 5.)),8,112)
+	for strand in [1,0]:
+		var top := PackedVector2Array()
+		var base := PackedVector2Array()
+		var light := PackedColorArray()
+		var shade := PackedColorArray()
+		var rim := PackedVector2Array()
+		var opacity := a*minf(1.,tip*3.)*(.8 if strand else 1.)
+		for i in count+1:
+			var u := float(i)/count
+			var q := u*tip
+			var phase := q*TAU*1.25+t*.27
+			var wave := sin(phase)*.72-.33 if not strand else .65-.82*sin(phase+.8)
+			var pos := origin.lerp(center,q)+normal*lift*sin(q*PI)*wave
+			var fold := sin(phase*1.52+.5+strand)
+			var w := (2.2 if strand else 6.8)*(.12+.88*absf(fold))
+			w *= (.38+.62*sin(u*PI))*minf(1.,span/60.)
+			var edge := normal*w
+			top.append(pos-edge)
+			base.append(pos+edge)
+			rim.append(pos-edge*.68)
+			var silk := Color("7a022d").lerp(Color("ff173b"),absf(fold))
+			light.append(silk.lerp(Color("ff9387"),maxf(fold,0.)*.65)*Color(1,1,1,opacity))
+			shade.append(Color("580628",opacity).lerp(Color("f91242",opacity),maxf(-fold,0.)))
+			if span*tip > 90 and i%7==3:
+				var drift := sin(q*39.+t*.42)
+				fleck(c,pos+normal*(w+5+5*drift),axis*5+normal*drift*6,Color("ff3854",opacity))
+		base.reverse()
+		shade.reverse()
+		top.append_array(base)
+		light.append_array(shade)
+		c.draw_polygon(top,light)
+		c.draw_polyline(rim,Color("ffc181" if not strand else "ff7581",opacity*.88),1.)
+	if pulling:
+		# Two slanted turns cinch around the waist.
+		for side in [-1,1]:
+			var offset := Vector2(16,side*6)
+			brush(c,center-offset,center+offset,4,6,Color("be0832",a))
+			brush(c,center-offset,center+offset,4,1.6,Color("ffc291",a))
+
 static func _fan(c,t:int,u:float,a:float,width:int):
 	var reach := float(width) if t>=0 else 15.+28*u
 	var beat := clampi(t/4,0,2)
@@ -170,24 +239,38 @@ static func _fan(c,t:int,u:float,a:float,width:int):
 		fleck(c,pos+v*.13,v*.62,Color("ffe5a7",a*u))
 
 
-static func _sword(c,t:int,u:float,a:float,width:int,intent:int):
-	var reach := float(width) if t>=0 else 12.+25*u
-	var start := Vector2(14,-26)
-	var end := Vector2(reach,-37+clampf(t,0,5)*1.4)
-	for side: int in [-1,1]:
-		var h := side*(4.+intent*2)
-		brush(c,start,end,h,-h,Color("11799d",a*.65))
-		brush(c,start,end,h,-side*1.6,Color("7eefff",a))
-		for j in intent:
-			brush(c,start+Vector2(0,side*(8+j*4)),end,h*.53,side*1.6,Color("ffe1a6",a))
-	brush(c,start,end,-2,4,Color("f2ffff",a))
-	for i in 3:
-		var q := fposmod(.21*i+.088*t,1.)
-		var tip := start.lerp(end,q)
-		var wind := Vector2(-21,-7+3*i)
-		brush(c,tip+wind,tip,-3,1.8,Color("c4ffff",a*u*.8))
-		fleck(c,tip,Vector2(4,-1),Color("ffffdf",a*u))
-	for j in 8:
-		var q := fposmod(j*.383+t*.06,1.)
-		var pos := start.lerp(end,q)+Vector2(0,sin(j*4.2)*(9+maxi(t,0)))
-		fleck(c,pos,Vector2(5,-2),Color("a4faff",a*u))
+static func _wave(c: CanvasItem,p,t:int,u:float,a:float) -> void:
+	if t<0:
+		for i in 4:
+			brush(c,Vector2(-28+i*9,-4-i*11),Vector2(12+20*u,-34),-8,3,Color("92fff8",a*u))
+		return
+	var box: Rect2i = p.strike()
+	if not box.has_area() or (p.hits>=p.moves[4].hits and p.age>p.last_hit): return
+	var tip := float(box.end.x-p.x if p.face>0 else p.x-box.position.x)
+	# Curved, layered crescent. Trailing filaments dissolve behind the leading edge.
+	if p.hits>0 and not p.wave_parried:
+		var pulse := 1.-clampf((p.age-p.last_hit)/float(p.moves[4].interval),0.,1.)
+		brush(c,Vector2(tip-54,-3),Vector2(tip-4,-35),10,-7,Color("b7ffff",pulse*a))
+	for lane in 6:
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for j in 33:
+			var q := j/32.
+			var bulge := sin(PI*q)
+			var pos := Vector2(tip-42+42*bulge-lane*lane*1.35*bulge,-92+90*q)
+			outer.append(pos)
+			if j>0 and j<32:
+				inner.append(pos-Vector2((3+lane*2)*bulge,0))
+		inner.reverse()
+		outer.append_array(inner)
+		var hue := Color("f6ffff") if lane==0 else Color("50f6ff") if lane<3 else Color("2478e9")
+		c.draw_colored_polygon(outer,Color(hue,a*(1.-lane*.14)))
+	for i in 15:
+		var q := fposmod(i*.347+t*.034,1.)
+		var h := sin(PI*q)
+		var pos := Vector2(tip-42+35*h,-92+90*q)
+		var tail := pos-Vector2(24+h*(21+i%5*11),sin(i*4.3)*13)
+		brush(c,tail,pos,6*cos(i),1+i%3,Color("89f7ff",a*.65))
+		fleck(c,tail.lerp(pos,.25),Vector2(5,-3),Color("fff3b1" if i%3==0 else "ceffff",a))
+	for i in int(p.cast_intent):
+		brush(c,Vector2(tip-90,-70+i*48),Vector2(tip-9,-52+i*12),-6+i*12,2,Color("ffe190",a))

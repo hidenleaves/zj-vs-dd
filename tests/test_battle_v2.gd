@@ -33,7 +33,11 @@ func _initialize():
 				var record := probe(slot,plan,side)
 				table.append(record)
 				if plan == "miss":
-					if slot == 2:
+					if slot == 6:
+						check(record.damage == 17, "wave travels across the arena")
+					elif slot == 5:
+						check(record.damage == 18 and record.hits.size() == 3, "fan locks distant target")
+					elif slot == 2:
 						check(record.damage == 18 and record.hits.size() == 3, "wolf pursues distant idle target")
 					else:
 						check(record.damage == 0 and record.hits.is_empty(), "distant L misses")

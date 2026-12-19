@@ -81,7 +81,17 @@ func advance(inputs: Array) -> void:
 				if target.x > ledge.x_from and target.x < ledge.x_to and ledge.y >= target.y:
 					players[i].aim_y = mini(players[i].aim_y, int(ledge.y))
 	for i in 2:
-		players[i].advance(inputs[i],side if i == 0 else -side,platforms)
+		var fighter: Fighter = players[i]
+		var during_block := fighter.state == Fighter.State.BLOCK
+		fighter.advance(inputs[i],side if i == 0 else -side,platforms)
+		if fighter.parry_until >= 0:
+			if tick > fighter.parry_until or not fighter.grounded or fighter.state == Fighter.State.DASH:
+				fighter.clear_parry()
+			elif not inputs[i].guard:
+				fighter.re_guard_until = -1
+			elif during_block and inputs[i].guard_pressed:
+				# A fresh tap can parry a rapid follow-up during perfect block recovery.
+				fighter.re_guard_until = tick + Fighter.PERFECT_GUARD_FRAMES - 1
 	# Exchanges can cross the opponent without a dash.
 	for p in players:
 		if p.kind == 3 and p.state == Fighter.State.ATTACK and p.move == 8 and p.age == 1 and not p.ink.is_empty() and p.ink.swapped:
@@ -89,11 +99,17 @@ func advance(inputs: Array) -> void:
 			break
 	var left: Fighter = players[0 if side == 1 else 1]
 	var right: Fighter = players[1 if side == 1 else 0]
+	if right.x-left.x > Fighter.PARRY_RANGE:
+		left.clear_parry()
+		right.clear_parry()
 	var dash_phase: bool = was_dashing[0] or was_dashing[1]
 	if not dash_phase and absi(left.y-right.y) < 52 and right.x-left.x < 40:
 		left.x = clampi(floori((left.x+right.x)*0.5)-20,32,568)
 		right.x = left.x+40
 	for i in 2:
+		var caster: Fighter = players[i]
+		if caster.kind == 4 and caster.state == Fighter.State.ATTACK and caster.move == 4:
+			Fighter.Moves.RULES.xuanyi.track_fan(caster,players[1-i],platforms)
 		if players[i].spirit or players[i].kind!=0:
 			if poses[i]==null: poses[i]=motion_for(players[i])
 			poses[i].advance(players[i])

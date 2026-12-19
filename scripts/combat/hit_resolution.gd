@@ -3,6 +3,12 @@ extends RefCounted
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
 
+static func close_basic(a: Fighter, b: Fighter) -> bool:
+	# The spirit's third normal is a remote summon even at point blank.
+	return a.move in [1,2,3,6,7,10,11] and not (a.spirit and a.move == 3) \
+		and absi(a.x-b.x) <= Fighter.PARRY_RANGE
+
+
 static func resolve(duel) -> void:
 	# Snapshot both contacts before mutating either defender.
 	for i in 2:
@@ -20,9 +26,11 @@ static func resolve(duel) -> void:
 			var point:=Pixels.contact(a,b,duel.poses[i],duel.poses[1-i],duel.tick,box.intersection(b.hurt()))
 			if point==Pixels.MISS: continue
 			var guard:bool= not a.moves[a.move].get("pierce",false) and b.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and b.face == -a.face
-			var perfect_block:bool=guard and b.guard_window>0
+			var melee := close_basic(a,b)
+			var perfect_block:bool=guard and (b.guard_window>0 or (melee and b.re_guard_until>=duel.tick))
 			duel.impacts.append({source=i, pos=point, blocked=guard,
 				continued=b.state==Fighter.State.STUN,
+				close_parry=perfect_block and melee,
 				spec=a.moves[a.move], side=a.face, move=a.move, spirit=a.spirit,
 				boxer=a.kind==1, shuriken=a.kind==2 and a.move==8, perfect=perfect_block})
 	_collect_ink(duel)
@@ -63,7 +71,7 @@ static func _resolve_contacts(duel) -> void:
 		if event.get("echo",false): continue
 		a.contact = true
 		if a.kind == 4 and event.move == 8:
-			a.resolve_fan_contact(event.blocked)
+			a.resolve_fan_contact()
 		a.confirmed = not event.blocked
 		a.hits += 1
 		a.last_hit = a.age
@@ -75,10 +83,11 @@ static func _resolve_contacts(duel) -> void:
 	for event in duel.impacts:
 		var a: Fighter = duel.players[event.source]
 		var spec: Dictionary = event.spec
-		if a.kind == 5 and event.move == 4 and a.cast_intent > 0:
-			spec = spec.duplicate()
-			spec.damage = int(spec.damage) + 4 * int(a.cast_intent)
-		if not event.get("echo",false) and a.hits < spec.get("hits",1):
+		if a.kind == 5 and event.move == 4:
+			spec = Fighter.Moves.RULES.qingya.wave_hit(a,spec)
+			event.spec = spec
+			a.wave_parried = event.perfect
+		elif not event.get("echo",false) and a.hits < spec.get("hits",1):
 			spec = spec.duplicate()
 			spec.push = 0
 			if (a.kind==3 and event.move==5) or (a.kind in [4,5] and event.move==5) \
@@ -90,7 +99,16 @@ static func _resolve_contacts(duel) -> void:
 			spec.pause = 4
 		var defender:Fighter=duel.players[1-event.source]
 		var before:=defender.health
+		var repeat_parry: bool = defender.parry_until >= duel.tick
 		defender.receive(spec,event.side,event.blocked,event.get("perfect",false))
+		if event.get("close_parry",false):
+			if repeat_parry:
+				event["guard_breakback"] = true
+				a.interrupt_basic()
+				if duel.poses[event.source] != null:
+					duel.poses[event.source].advance(a)
+			else:
+				defender.parry_until = duel.tick + Fighter.PARRY_GAP
 		if duel.matrix_audit:
 			# Contact-scoped feedback only. Armor can take damage without entering STUN.
 			event["matrix_damage"] = before-defender.health

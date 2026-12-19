@@ -60,6 +60,8 @@ var combat_ai = null
 var battle_intro: Control
 var intro_active := false
 var force_intro_for_test := false
+var chapter_duel := false
+var chapter_night := 0.0
 var adventure_battle := false
 var adventure_resolved := false
 var adventure_won := false
@@ -132,7 +134,7 @@ func _setup_blood_night() -> void:
 
 
 func _process(_delta: float) -> void:
-	var level := 0.0
+	var level := chapter_night
 	var progress := 0.0
 	if not debug_suppress_combat_fx:
 		for caster in players:
@@ -515,7 +517,7 @@ func configure():
 	var online_match := NetRoom.phase >= NetRoom.LOADING or NetDuel.phase >= NetDuel.LOADING
 	if online_match:
 		AdventureRun.cancel_battle()
-	adventure_battle = AdventureRun.battle_active and not online_match
+	adventure_battle = not chapter_duel and AdventureRun.battle_active and not online_match
 	training = GameInput.training and not online_match and not adventure_battle and record_mode_override.is_empty()
 	hud.training = training
 	if training:
@@ -541,7 +543,7 @@ func configure():
 				players[i].select(int(adventure_stage.enemy_kind), bool(adventure_stage.enemy_spirit))
 		else:
 			players[i].select(GameInput.roster[i],GameInput.xuanling[i])
-		if not adventure_battle and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
+		if not chapter_duel and not adventure_battle and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
 		var chosen: bool = bool(GameInput.xuanling[i]) and players[i].kind == 0
 		if adventure_battle:
@@ -563,6 +565,9 @@ func configure():
 			int(adventure_stage.difficulty),
 			int(adventure_stage.get("seed", 1)) + AdventureRun.runs * 97 + AdventureRun.stage_index
 		)
+	elif chapter_duel:
+		combat_ai = null
+		return
 	elif training:
 		players[0].energy = 100
 		combat_ai = null
@@ -681,6 +686,10 @@ func _setup_battle_intro() -> void:
 
 func _start_round() -> void:
 	ultimate_voice.prepare(players)
+	if chapter_duel:
+		intro_active = false
+		battle_intro.hide()
+		return
 	ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
 	if training:
 		intro_active = false

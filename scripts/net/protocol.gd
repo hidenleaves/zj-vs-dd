@@ -2,7 +2,7 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 19
+const VERSION := 25
 const MAP_COUNT := 6
 const PORT := 24760
 const PANEL_PORT := 8080
@@ -53,6 +53,8 @@ static func digest(d) -> int:
 			row.append(p.rush_cooldown)
 		if p.kind == 5 and p.state == p.State.ATTACK and p.move == 8:
 			row.append(p.sword_mark)
+			row.append(p.flying_sword)
+		row.append_array([p.recoil,p.recoil_speed,p.wave_parried,p.parry_until,p.re_guard_until])
 		if not p.fan.is_empty():
 			row.append(p.fan)
 		data.append(row)
