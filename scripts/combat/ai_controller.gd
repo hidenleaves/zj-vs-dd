@@ -648,7 +648,7 @@ func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 			and gap <= skill_range and not snapshot.get("self_has_wolves",false):
 		var skill_score := _pf("utility.skill_base")
 		if bool(me["spirit"]) and gap < 120 and not snapshot.get("self_has_wolves",false):
-			skill_score += 0.22
+			skill_score += 0.09
 		if int(me["kind"]) == 3 or bool(me["spirit"]):
 			skill_score += _pf("xuanling.skill_spirit_bonus")
 		if int(me["kind"]) == 5:
@@ -1064,6 +1064,11 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 
 func _chain_input(snapshot: Dictionary) -> Dictionary:
 	var me: Dictionary = snapshot["self"]
+	# Only the summoner can turn two deliberately short jabs into a remote trap.
+	if me["spirit"] and int(me["state"]) == Fighter.State.ATTACK and me["move"] in [1,2] \
+			and not me["contact"] and me["age"] >= 6 and absf(snapshot["gap"]) < 136 \
+			and (snapshot.get("self_has_wolves",false) or me["energy"] < 50):
+		return {"attack":true}
 	if int(me["state"]) != Fighter.State.ATTACK or not bool(me["confirmed"]):
 		return {}
 	var move := int(me["move"])

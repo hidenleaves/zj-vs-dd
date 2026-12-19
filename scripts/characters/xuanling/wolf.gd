@@ -30,8 +30,8 @@ static func advance(duel, i: int) -> void:
 		if absi(gap)<82 and w.age>=6: w.attack=1
 	else:
 		w.attack+=1
-		if w.attack<=10: w.x+=clampi(gap-w.face*16,-7,7)
-		if w.attack==11:
+		if w.attack<=8: w.x+=clampi(gap-w.face*16,-7,7)
+		if w.attack==9:
 			w.count+=1
 			var jaw:=Rect2i(w.x+(5 if w.face==1 else -34),-39,29,24)
 			var area:=jaw.intersection(enemy.hurt())
