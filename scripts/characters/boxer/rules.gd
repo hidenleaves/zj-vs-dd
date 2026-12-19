@@ -6,7 +6,7 @@ static func configure(data: Dictionary) -> void:
 		data[id].reach += 13
 		data[id].damage += 2
 		data[id].end += 3
-	data[1]={start=5,active=3,end=18,damage=5,stun=16,push=1,reach=57,link=2,pause=3}
+	data[1]={start=5,active=3,end=21,damage=5,stun=14,push=4,reach=57,link=2,pause=3}
 	data[2]={start=6,active=3,end=21,damage=6,stun=20,push=1,reach=57,link=3,pause=4,launch=-5}
 	data[3]={start=6,active=4,end=25,damage=7,stun=19,push=1,reach=62,link=7,pause=4}
 	data[7]={start=4,active=20,end=32,damage=3,stun=10,push=39,reach=62,link=0,pause=1,hits=5,interval=4,knockdown=true}
@@ -37,4 +37,4 @@ static func on_attack(p, _spec: Dictionary) -> void:
 			p.vy=0
 			p.grounded=false
 	if p.move in [1,2,3,7] and p.age<=p.moves[p.move].start:
-		p.x=clampi(p.x+p.face*mini(4,maxi(0,(p.aim_x-p.x)*p.face-40)),32,608)
+		p.x=clampi(p.x+p.face*mini(2,maxi(0,(p.aim_x-p.x)*p.face-40)),32,608)

@@ -72,8 +72,8 @@ var intent_ttl := 0
 var cast_intent := 0
 
 func can_ranged() -> bool:
-	return spirit or kind == 2 \
-		or (kind in [4, 5] and rush_cooldown == 0 and fan.is_empty()) \
+	return spirit \
+		or (kind in [2, 4, 5] and rush_cooldown == 0 and fan.is_empty()) \
 		or (kind == 3 and (ink_cooldown == 0 or (not ink.is_empty() and not ink.swapped)))
 
 func ink_box() -> Rect2i:
@@ -123,7 +123,7 @@ func begin(id: int) -> void:
 		energy -= 100
 	if id == 4:
 		energy -= 50
-	if kind in [4, 5] and id == 8:
+	if kind in [2, 4, 5] and id == 8:
 		rush_cooldown = int(moves[8].cooldown)
 
 func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
@@ -194,7 +194,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 				and age <= int(spec.get("link_end",spec.start+7)):
 			if command == 1:
 				begin(spec.link)
-			elif contact and command == 4 and energy >= 50 and (kind != 3 or move == 2):
+			elif confirmed and command == 4 and energy >= 50 and (kind != 3 or move == 2):
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
 		var shift := clampi(recoil,-6,6)
@@ -263,7 +263,7 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 			sword_intent = 0
 			intent_ttl = 0
 	if kind==2 and state==State.ATTACK and move in [1,2,3] \
-			and moves[move].get("armor",false) and (hits>0 or move>1):
+			and moves[move].get("armor",false) and move == 3 and age < moves[move].start:
 		dash=0
 		moving=false
 		recoil=0
@@ -280,9 +280,9 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 	lock = (6 if perfect_block else 9) if blocked else spec.stun
 	if kind == 2 and not blocked and not spec.get("fixed_stun", false):
 		# Leave enough time for multi-hit intervals and full knockback.
-		var recovery := ceili(lock * 0.65)
+		var recovery := ceili(lock * 0.90)
 		if not spec.get("link", 0):
-			recovery = mini(14, recovery)
+			recovery = mini(21, recovery)
 		lock = mini(lock, maxi(recovery, maxi(spec.get("interval", 0) + 1, ceili(absf(spec.push) / 6.0))))
 	recoil = 0 if perfect_block else side * (6 if blocked else spec.push)
 	if not blocked:

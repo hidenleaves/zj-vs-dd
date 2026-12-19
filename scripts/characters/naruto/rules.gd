@@ -11,10 +11,8 @@ static func configure(data: Dictionary) -> void:
 	data[1].link_end=18
 	data[2].link_start=25
 	data[2].link_end=26
-	data[1].armor=true
-	data[2].armor=true
 	data[3].armor=true
-	data[8]={start=7,active=24,end=35,damage=8,stun=12,push=10,reach=392,link=0,pause=2}
+	data[8]={start=7,active=24,end=39,cooldown=82,damage=7,stun=12,push=10,reach=392,link=0,pause=2}
 	data[5]={start=13,active=25,end=40,damage=32,knockdown=true,stun=26,push=64,reach=640,link=0,pause=7,cinematic=true}
 
 
