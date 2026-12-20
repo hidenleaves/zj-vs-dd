@@ -1,0 +1,174 @@
+"""Exercise an exported browser build against the local WebSocket room bundle.
+
+Requires the loopback viewer and a disposable server log. Drives ordinary game
+keys in independent Edge profiles, and reads only this test's room events.
+"""
+import argparse
+from contextlib import ExitStack
+from pathlib import Path
+import re
+import time
+from playwright.sync_api import sync_playwright
+from smoke_modes import Check
+
+
+class Rooms:
+    def __init__(self, browser, args):
+        self.browser = browser
+        self.url = f"http://127.0.0.1:{args.port}/"
+        self.screens = args.screens
+        self.log = args.server_log
+        self.mark = len(self.log.read_bytes())
+        self.clients = []
+
+    def events(self):
+        raw = self.log.read_bytes()[self.mark:].decode("utf8", errors="replace")
+        assert not re.search(r"ROUND_ABORT|SCRIPT ERROR|^ERROR:", raw, re.M), "server stopped the round"
+        return raw
+
+    def until(self, expression, timeout=22):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            match = re.search(expression, self.events())
+            if match:
+                print("OBSERVED", match.group().split()[0], flush=True)
+                return match
+            for page in self.clients:
+                page.guard()
+            self.clients[0].wait(125)
+        raise RuntimeError("Timed out: " + expression.split()[0])
+
+    def open_client(self):
+        c = Check(self.browser, self.url, self.screens)
+        self.clients.append(c)
+        c.launch(2)
+        c.key("Enter")
+        self.until("PEER_HELLO")
+        c.wait(1450)
+        return c
+
+    def paired(self):
+        a = self.open_client()
+        a.click(288, 315)
+        code = self.until(r"ROOM_CREATE code=(\d{6})").group(1)
+        a.snap("30_waiting")
+        b = self.open_client()
+        with a.expect("SELECT_READY"), b.expect("SELECT_READY"):
+            b.click(438, 402)
+            b.page.keyboard.type(code, delay=85)
+            b.key("Enter")
+        self.until("ROOM_JOIN")
+        a.wait(850)
+        # Xuanling against the boxer on the empty corridor stage.
+        a.key("m")
+        a.wait(540)
+        a.key("m")
+        a.snap("31_host", 900)
+        b.snap("32_guest")
+        with a.expect("WEB_ARENA_READY"), b.expect("WEB_ARENA_READY"):
+            b.key("Enter")
+            b.wait(500)
+            a.key("Enter")
+        self.until("ROUND_GO")
+        a.snap("33_host_intro", 1800)
+        b.snap("34_guest_intro", 120)
+        assert "map2" in a.mounted and "map2" in b.mounted, [a.mounted, b.mounted]
+        a.wait(4300)
+        # Both walk toward each other. P1 then keeps attacking an idle P2.
+        b.page.keyboard.down("a")
+        a.page.keyboard.down("d")
+        b.wait(980)
+        b.page.keyboard.up("a")
+        a.snap("35_approach")
+        for n in range(228):
+            a.key("j", delay=76)
+            a.wait(95)
+            if n == 17:
+                b.snap("36_guest_action", 40)
+            if n == 28:
+                a.snap("37_host_action", 40)
+            if "ROUND_OVER" in self.events():
+                break
+        a.page.keyboard.up("d")
+        self.until("ROUND_OVER", 3)
+        a.snap("38_host_result", 1200)
+        b.snap("39_guest_result")
+        a.key("r")
+        b.snap("40_invite", 660)
+        a.snap("41_wait")
+        with a.expect("WEB_ARENA_READY"), b.expect("WEB_ARENA_READY"):
+            b.key("r")
+        self.until(r"ROUND_GO code=\d+ round=2")
+        b.snap("42_second_round", 1400)
+        a.key("Escape")
+        a.snap("43_left", 1200)
+        b.snap("44_opponent_left", 900)
+        self.until("ROOM_LEAVE|ROOM_CLOSE")
+        a.guard()
+        b.guard()
+
+    def elevated(self):
+        a = self.open_client()
+        with a.expect("SELECT_READY"):
+            a.click(732, 315)
+        self.until("ROOM_CPU")
+        for k in range(3):
+            a.wait(540)
+            a.key("m")
+        a.snap("50_cpu_room", 900)
+        with a.expect("WEB_ARENA_READY"):
+            a.key("Enter")
+        self.until("ROUND_GO")
+        assert "map3" in a.mounted, a.mounted
+        a.snap("51_cpu_intro", 1830)
+        a.wait(3250)
+        a.key("w", delay=170)
+        a.snap("52_landed", 850)
+        a.snap("53_pursuit", 1980)
+        # Both the independent server and the browser must commit through KO.
+        self.until("ROUND_OVER", 72)
+        a.snap("54_room_result", 860)
+        with a.expect("WEB_ARENA_READY"):
+            a.key("r")
+        self.until(r"ROUND_GO code=\d+ round=2")
+        a.snap("55_room_again", 760)
+        a.key("Escape")
+        a.snap("56_room_left", 900)
+        self.until("ROOM_CLOSE")
+        a.guard()
+
+    def close(self):
+        for c in self.clients:
+            c.page.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--screens", type=Path, required=True)
+    ap.add_argument("--port", type=int, default=18761)
+    ap.add_argument("--server-log", type=Path, required=True)
+    ap.add_argument("modes", choices=["elevated", "paired"], nargs="+")
+    args = ap.parse_args()
+    args.screens.mkdir(exist_ok=True, parents=True)
+    with ExitStack() as cleanup:
+        pw = cleanup.enter_context(sync_playwright())
+        browser = pw.chromium.launch(channel="msedge", headless=True, args=[
+            "--enable-unsafe-swiftshader", "--disable-background-networking",
+            "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
+            "--disable-backgrounding-occluded-windows"])
+        cleanup.callback(browser.close)
+        for mode in args.modes:
+            scene = Rooms(browser, args)
+            try:
+                getattr(scene, mode)()
+                print("PASS", mode, flush=True)
+            except Exception:
+                for i, page in enumerate(scene.clients):
+                    page.page.screenshot(path=args.screens / f"failure_{mode}_{i}.png")
+                raise
+            finally:
+                scene.close()
+
+
+if __name__ == "__main__":
+    main()

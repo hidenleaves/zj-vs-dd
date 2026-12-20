@@ -13,19 +13,36 @@ python -B tools/web/smoke.py
 ## 加载顺序
 
 - 首屏加载压缩引擎和启动包。菜单显示静态背景，停留约 12 秒后才请求循环视频。进入选角会取消未完成的视频请求。
-- 单人、双人模式进入选角时请求头像与选角资源。切换地图才请求对应地图背景与音乐。初始天台使用程序绘制。
+- 单人、双人模式进入选角时请求头像与选角资源。六张地图预览来自引擎同尺寸截图。选图时用预览，确认开战时加载对应地图和声音。天台远景在启动包，栏杆与地面由场景绘制。
 - 确认对战时载入公共战斗包及双方所需的专属包。玄一和青崖共用动作图集，血夜单独加载。部分小图、通用效果和过场图仍由公共包提供。
-- 冒险模式进入时加载地图和语音，对战前加载相关角色。教程和联网入口可能在场景内切换角色，保守地一次准备所有战斗角色包。网络协议未更改。
+- 挑战选人加载 select 和 battle，每场确认后按双方角色与地图补包。教学额外需要 fox。联网大厅可以直接打开，等候、选角和确认期间准备双方所需数据。网页仅使用同源 /ws，大厅协议 27。
+- 冒险入口继续使用自身的 story 与 story_walk 分包。
 - 每个包按内容边界分块，按压缩数据摘要命名。前台进度按已解压的大小统计。IndexedDB 以站点路径隔离。每次启动只清理已不在当前清单的旧块，未访问的有效分块仍保留。浏览器隐私设置、磁盘不足、清理站点数据、切换域名或协议可能导致重新下载。
 
 ## 部署
 
 将 build/web-fast.zip 解压到新的静态目录。保持文件同级，先传所有资源，最后切换 index.html。入口保持 no-cache。带哈希的 game-*.js 和 *.bin 可长期缓存。分块内容由浏览器主动解压，不要为原始 bin 固定添加 Content-Encoding。保留上版资源一段时间，避免正在下载的用户中断。回滚时恢复原目录。build/web 是单独的普通导出。
 
-游戏需要支持 DecompressionStream 的现代浏览器。无需额外的服务器进程或跨域隔离。不要通过 file:// 打开游戏。
+游戏需要支持 DecompressionStream 的现代浏览器。单机功能只需静态 HTTP 服务。联机另需 WebSocket 房间服。不要通过 file:// 打开游戏。
 
 ## 维护与验证
 
 stages.py 适配 Godot 4.8 的 PCK v4、现有脚本及预加载声明。修改资源路径、角色、地图、导出模板或升级引擎时核对分包和挂载依赖。packs.gd 在进入场景前完成挂载，loader.js 负责解压和缓存。项目内 .gdignore 避免桌面版导入网页构建模板。
 
 smoke.py 在本机临时 HTTP 服务上禁用普通 HTTP 缓存，验证主菜单、选角、七名角色组合、切图进场、重复访问及大厅视频。线上在浏览器网络面板筛选 .bin 请求，观察进入各场景时的新增传输量。实际等待时间还取决于带宽、解压和 WebAssembly 初始化。
+
+## 本机试玩和更多回归
+
+私测网页 ZIP 在标准 web-fast.zip 的基础上附带 local/Preview.cs、启动脚本和相关说明。Windows 上运行「启动网页试玩.cmd」，保持终端开启，浏览器进入 http://127.0.0.1:18761/。源码中如需自行使用启动器，将 tools/web/local/Preview.cs 放到已解压网页的 local/ 目录，把同目录的 launch.cmd 放在 index.html 旁。
+
+联机时先运行 Windows 试玩包中的「房间服-网页.cmd」。预览器仅在本机提供游戏文件和同源 /ws 转发，目标端口固定为 24762。浏览器验收使用独立上下文。
+
+```powershell
+python -B tools/web/smoke_modes.py --screens artifacts/modes
+python -B tools/web/smoke_modes.py --screens artifacts/online --port 18761 online archive
+python -B tools/web/smoke_rooms.py --screens artifacts/rooms --port 18761 --server-log "$serverLog" paired elevated
+```
+
+archive 会打完一场本地双人对战，检查当前测试浏览器的 IndexedDB 存档，重新加载页面后从 F9 查看首击和末帧。
+
+最后一项要求指向本次本机测试专用的服务端日志，读取启动后的房间事件。paired 使用两个浏览器上下文创建、加入、选图、战斗、再战和退出。elevated 进入人机房、登上月下楼台屋脊，并等待局末与再战。

@@ -95,7 +95,14 @@ func _initialize():
  quit()
 
 func portal_from(sky:Image):
- var portal=sky.get_region(Rect2i(532,115,216,134))
+ # The original mirror sampled the decoded V2 far layer at 94% quality.
+ # Recreate that intermediate in memory, independently of the V3 windows.
+ var original=Image.new()
+ if original.load_webp_from_buffer(sky.save_webp_to_buffer(true,.94))!=OK:
+  push_error("Could not rebuild the vault reflection")
+  quit(1)
+  return
+ var portal=original.get_region(Rect2i(532,115,216,134))
  portal.convert(Image.FORMAT_RGBA8)
  portal.resize(82,82,Image.INTERPOLATE_LANCZOS)
  for y in 82:

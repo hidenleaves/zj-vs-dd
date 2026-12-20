@@ -14,12 +14,19 @@ func run():
 	a=current_scene
 	a.book.path="user://test_echo_v2.save"
 	a.book.reset()
+	a.confirm()
+	check(a.mode=="intro" and a.r.hero==7,"new game goes directly to Shen Gui")
 	for h in 7:
 		a.new_run(h)
-		a.skip()
-		var clue=preload("res://scripts/inn/echoes.gd").TRAITS[h]
+		a.r.hero=h
+		a.r.coins=77
+		a.book.save()
+		check(a.book.restore(),"legacy save loads")
+		a.resume_run()
+		check(a.r.hero==7 and a.r.coins==77,"legacy save preserves progress")
+		var clue=preload("res://scripts/inn/echoes.gd").MEMORY
 		a.story.act("painting")
-		check(a.line.begins_with(clue[1]),"hero text")
+		check(a.r.hero==7 and a.line.begins_with(clue[1]),"hero text")
 		a.story.act(clue[2])
 		check(a.r.flags.has("origin") and a.line==clue[3],"identity")
 		print("HERO ",h," ",a.who)
@@ -37,6 +44,7 @@ func run():
 		a.interact("echo")
 		check(a.r.bag==first,"no duplicates")
 		print("RETURN ",e," ",a.who," ",first)
+	a.book.reset()
 	a.new_run(4)
 	a.skip()
 	a.r.flags.seal=true
@@ -49,13 +57,18 @@ func run():
 	check(a.r.room=="vault","shortcut to vault")
 	a.r.flags.jade=true
 	a.story.act("gear")
+	for i in 12:
+		if a.mode!="talk":break
+		a.choose(0)
+	check(a.r.flags.has("watchman"),"name the keeper before using the mirror")
+	a.story.act("gear")
 	a.choose(1)
 	check(a.r.room=="grove","shortcut to fox")
 	a.story.act("altar")
 	a.choose(0)
 	check(a.r.room=="vault","spring return")
 	a.story.act("fan")
-	check(a.line.contains("水里那个我"),"mirror identity")
+	check(a.who=="玄一" and not a.line.contains("水里那个我"),"沈归与玄一身份独立")
 	a.queue_free()
 	await create_timer(.8).timeout
 	print("INN_ECHO failures=",failures)

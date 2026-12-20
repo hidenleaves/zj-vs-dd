@@ -21,12 +21,18 @@ const BLADE_FRAMES := 13
 static func projectile(p, elapsed: int, blade: bool) -> Rect2i:
 	var speed := BLADE_SPEED if blade else WAVE_SPEED
 	var width := 60 if blade else 46
+	if p.right_wall>608:
+		# Reserve the remaining hit intervals even at the opposite wall.
+		var wave:Dictionary=p.moves[4]
+		var travel:=BLADE_FRAMES-1 if blade else int(wave.active)-1-(int(wave.hits)-1)*int(wave.interval)
+		speed=maxi(speed,ceili(float(p.right_wall-32)/travel))
+		width=maxi(width,speed+8)
 	var front := 52 + speed * elapsed
 	if not blade and p.hits > 0:
 		# After first contact slow to the push speed. Never track a dodging target.
 		var first := int(p.last_hit) - (int(p.hits)-1)*int(p.moves[4].interval)
-		front = 52 + WAVE_SPEED*(first-int(p.moves[4].start)) + PRESSURE_SPEED*(int(p.age)-first)
-		front = mini(front, (608-p.x if p.face>0 else p.x-32)+20)
+		front = 52 + speed*(first-int(p.moves[4].start)) + PRESSURE_SPEED*(int(p.age)-first)
+		front = mini(front, (p.right_wall-p.x if p.face>0 else p.x-32)+20)
 	var left := int(p.x) + (front-width if p.face>0 else -front)
 	return Rect2i(left, p.y-(40 if blade else 92),width,14 if blade else 90)
 
@@ -81,4 +87,4 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 
 static func on_attack(p, _spec: Dictionary) -> void:
 	if p.move==4 and p.age<=p.moves[p.move].start:
-		p.x=clampi(p.x+p.face*mini(2,maxi(0,(p.aim_x-p.x)*p.face-42)),32,608)
+		p.x=clampi(p.x+p.face*mini(2,maxi(0,(p.aim_x-p.x)*p.face-42)),32,p.right_wall)

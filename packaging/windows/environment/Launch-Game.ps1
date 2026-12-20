@@ -100,7 +100,7 @@ function Start-EngineAttempt {
         [int]$Index
     )
     $driver = if ($Mode -eq 'angle') { 'opengl3_angle' } else { 'opengl3' }
-    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + "-" + $PID
     $engineLog = Join-Path $logDir ("engine-$stamp-$Index-$Mode.log")
     $stdoutLog = Join-Path $logDir ("stdout-$stamp-$Index-$Mode.log")
     $stderrLog = Join-Path $logDir ("stderr-$stamp-$Index-$Mode.log")

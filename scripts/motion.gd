@@ -1,5 +1,6 @@
 extends RefCounted
 
+var right_wall := 608
 var x: int
 var y := 0
 var vy := 0
@@ -28,7 +29,7 @@ func step(axis: int, jump: bool, burst: bool, facing: int, platforms: Array = []
 		cooldown = DASH_COOLDOWN
 		direction = axis if axis else facing
 	var dx := direction * 10 if dash else axis * 3
-	x = clampi(x + dx, 32, 608)
+	x = clampi(x + dx, 32, right_wall)
 	moving = dx != 0
 	dash = maxi(0, dash - 1)
 	if grounded and support_y < 0 and not _supported_by_platform(platforms):

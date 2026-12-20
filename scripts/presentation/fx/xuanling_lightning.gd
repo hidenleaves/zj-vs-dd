@@ -44,7 +44,7 @@ static func fox_beam(c:CanvasItem,p,reduced:bool) -> void:
 	var live := int(spec.active)
 	if t<4 or dt>=live+6:
 		return
-	var mouth := Vector2(Motion.display_x(p.x)+14*face,234)
+	var mouth := Vector2(Motion.display_x(p.x,p.right_wall)+14*face,234+p.cast_y())
 	var span := absf(float(p.x)+face*spec.reach-mouth.x)
 	var rng := RandomNumberGenerator.new()
 	var phase := 0 if reduced or dt<3 else 1

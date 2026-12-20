@@ -34,3 +34,15 @@ boxer_walk.png	exec-cb917b1c-e924-4f0a-9a37-ad88fc96afee.png	2b1063da9fe77be55fa
 xuanling_walk.png	exec-40eb7be9-6fc3-4ad4-aba9-a8d37ba566b2.png	a6011ec4e920b7645ac7ecfa6cfb05e61f46f8b13e5bb6e0e669ff46ec493fb3
 yanqiu_walk.png	exec-fc86dc90-b912-4b7a-b412-4f762a66c2c6.png	d69abce54685fe84bd8d46e751f1442baac5603013149345545b0382a5f0cf4f
  ```
+
+## 第一章主角 · 沈归
+
+角色原画 portrait.png 与三组动作 travel.png、martial.png、action.png 均由 OpenAI 图像生成工具为本项目生成，适用生成服务使用条款。未引用第三方角色素材。通过 tools/inn/pack_shengui.gd 整理为 assets/inn/folio/shengui 系列资源。以下为源图 SHA256。
+- portrait.png CC5582227A41396C4DC2B2C1A665FF50F2B6AB2D272D1591C1B3652505E08CAD
+- travel.png 07356A8C910EF627F669E63B567C1CF5A9699FC052842871BBAF784DE3492E9A
+- martial.png FB9E45DC0D4A4550497B276A95CF8AE03C62E1759CB6C813726516C99F18CBAF
+- action.png D536F51F4F52000A871F96715476D6B7137C8286CF3E74402030E7B7C2F69665
+
+## 信使版的装配与来源
+
+本页前文记录历次制作，旧版与当前显示层有差别。[卷一复验](inn-scroll.md)列出取材别名和显示层。[原画索引](inn-art-sources.csv)给出每张图的用途和来源。月门倒影取自旧版地宫远层编码后再解码的图像，现已在切图工具内复现当时的取样过程。

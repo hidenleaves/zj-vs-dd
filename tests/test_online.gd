@@ -17,7 +17,7 @@ func check(ok:bool,msg:String):
 func shot(file:String):
 	if DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://artifacts/net-"+file+".png")
+	root.get_texture().get_image().save_png("res://artifacts/net-"+("host-" if host else "guest-")+file+".png")
 
 func until_phase(wanted:int,timeout:int=10000)->bool:
 	var end:=Time.get_ticks_msec()+timeout
@@ -37,6 +37,19 @@ func until_map(wanted:int,timeout:int=4000)->bool:
 
 func run():
 	host="host" in OS.get_cmdline_user_args()
+	root.get_node("VersionClient").checked=true
+	root.get_node("NetRoom").block_auto=true
+	var book=root.get_node("MatchLog")
+	book.recording_enabled=false
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--replays="):continue
+		var tag:=arg.trim_prefix("--replays=")
+		if tag.length()!=32 or not tag.is_valid_hex_number(false):continue
+		var temp:=ProjectSettings.globalize_path("res://artifacts/net_replay_"+tag+"/")
+		book.history_path=temp+"history.jsonl"
+		book.frame_directory=temp+"frames"
+		book.recording_enabled=true
+		book.reload()
 	net=root.get_node("NetDuel")
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await scene_changed
@@ -44,24 +57,35 @@ func run():
 	await scene_changed
 	var lobby=current_scene
 	await process_frame
+	lobby._set_tab("direct")
+	lobby.addresses=["127.0.0.1"]
 	await shot("lobby")
 	lobby.ip.text="127.0.0.1"
 	lobby.port.text="32476"
 	lobby._enter(host)
 	if host: await shot("waiting")
 	if not await until_phase(net.ROOM): return
+	await process_frame
+	lobby._refresh()
+	var ui=lobby.selector
+	check(ui!=null,"direct room presents shared selector")
 	if host:
-		lobby.map_prev.emit_signal("pressed")
+		ui.map_button.grab_focus()
+		var left:=InputEventKey.new()
+		left.keycode=KEY_LEFT
+		left.pressed=true
+		ui._input(left)
 		check(await until_map(5),"host map selection published")
 	else:
 		check(await until_map(5),"guest received host map selection")
-		lobby._change_map(1)
+		check(ui.map_button.disabled,"guest sees locked map selector")
+		ui.cycle_map()
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
-	lobby._pick(4 if host else 5)
+	ui.pick(net.seat,4 if host else 5)
 	await create_timer(0.32).timeout
 	await shot("room")
-	lobby._toggle()
+	ui.fight_button.pressed.emit()
 	if not await until_phase(net.PLAY): return
 	check(net.choices==[4,5],"selection includes new character")
 	var a=current_scene
@@ -88,7 +112,7 @@ func run():
 	var intro_sync_ok:=true
 	var unlocked_cleanly:=false
 	var playing:=0
-	while net.phase==net.PLAY and ticks<1200:
+	while net.phase==net.PLAY and ticks<1650:
 		await physics_frame
 		ticks+=1
 		if net.countdown>0:
@@ -102,11 +126,11 @@ func run():
 		if not is_instance_valid(a): break
 		if a.cinematic.get("phase")==&"stop" and a.cinematic.total==38:
 			saw_voice_hold=true
-		if a.players[0].grounded and a.players[0].y==-31:
+		if a.players[0].grounded and a.players[0].y==-68:
 			saw_middle_deck=true
 		if not a.players[0].ink.is_empty() and a.players[0].ink.swapped:
 			saw_swap=true
-		if playing==20: check(a.players[1].x<480,"guest movement reached simulation")
+		if playing==20: check(a.players[1].x<720,"guest movement reached simulation")
 		if playing==85: await shot("battle")
 		if host:
 			if playing in [28,51]: Input.action_press("p1_ranged")
@@ -153,10 +177,19 @@ func run():
 		printerr(net.note)
 		quit(1)
 		return
+	var total:int=a.duel.tick
 	print("SYNC ",net.frame," ",net._digest(a.duel)," ",a.duel.result)
 	check(a.duel.result=="P1 WINS","result")
 	await shot("result")
-	net.rematch()
+	if host:net.rematch()
+	var invitation_deadline:=Time.get_ticks_msec()+3500
+	while net.phase==net.OVER and not net.votes[0] and Time.get_ticks_msec()<invitation_deadline:
+		await process_frame
+	check(net.phase==net.OVER and net.votes==[true,false],"rematch status visible to both peers")
+	await shot("vote")
+	if not host:
+		await create_timer(.4).timeout
+		net.rematch()
 	if not await until_phase(net.PLAY): return
 	check(net.round_id==2 and current_scene.players[1].health==100,"rematch")
 	check(net.map_id==5 and current_scene.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"rematch keeps selected map")
@@ -167,5 +200,43 @@ func run():
 	if not await until_phase(net.OFF): return
 	await create_timer(0.25).timeout
 	check(current_scene.scene_file_path==net.LOBBY,"disconnect")
+	if book.recording_enabled:
+		await verify_recordings(book,total)
 	print("ONLINE_OK ",host," ",net.note)
 	quit(1 if failed else 0)
+
+
+func verify_recordings(book,total:int):
+	var records:Array=book.get_records()
+	check(records.size()==2,"two concurrent clients each committed one match")
+	if records.size()!=2:return
+	check(records[0].id==1 and records[1].id==2,"distinct IDs for simultaneous saves")
+	check(records[0].frame_file!=records[1].frame_file,"separate archives")
+	var roles:=[]
+	for record in records:
+		check(record.mode=="online_direct" and record.frame_count==total,"full direct capture")
+		roles.append(record.participants[0].player_id)
+	check(roles.has("remote") and roles.has("local_p1"),"two perspectives saved")
+	change_scene_to_file("res://scenes/history.tscn")
+	await scene_changed
+	await process_frame
+	var ui=current_scene
+	check(ui._focus_buttons.size()==2,"both rows visible in F9")
+	if ui._focus_buttons.size()!=2:return
+	for n in 2:
+		var expected:String=ui._results[n][0].participants[0].player_id
+		ui._focus_buttons[n].pressed.emit()
+		var reader=ui._reader
+		for k in 500:
+			await process_frame
+			if not reader.tape.stream:break
+		check(reader.tape.rows.size()==total and not reader.tape.hits.is_empty(),"read every network frame")
+		var pair:Array=reader.tape.header.get("players",[])
+		check(pair.size()==2 and pair[0].player_id==expected,"summary and archive refer to the same peer")
+		if (expected=="local_p1")==host:
+			reader.action("next_hit")
+			await shot("replay")
+		ui._close_reader()
+		await process_frame
+	await create_timer(.6).timeout
+	print("TWO_RECORDINGS host=",host," rows=2 frames_each=",total)

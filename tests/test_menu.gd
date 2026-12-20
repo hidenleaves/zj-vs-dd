@@ -94,6 +94,16 @@ func _run() -> void:
 			_check(mode_description.text.contains("陪练"), "mode metadata follows wrapped selection")
 			carousel.select_relative(1)
 			_check(carousel.selected_index == 0, "mode carousel wraps downward")
+			carousel.select_relative(-1)
+			carousel.select_relative(-1)
+			var backdrop=menu.get("_backdrop")
+			backdrop._process(12.0)
+			_check(backdrop.mode==4 and backdrop.slot==-1 and not backdrop.first.visible and not backdrop.second.visible,"chapter courier remains the only figure after twelve seconds")
+			backdrop.swap(1)
+			_check(backdrop.slot==-1 and backdrop.timer==0.,"clicking the courier only replays the letter")
+			carousel.select_relative(1)
+			carousel.select_relative(1)
+			_check(backdrop.first.visible and backdrop.slot==0 and not backdrop.second.visible,"normal roster returns outside the chapter")
 
 			for key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W,KEY_RIGHT,KEY_DOWN,KEY_D,KEY_S]:
 				var before:int=carousel.selected_index

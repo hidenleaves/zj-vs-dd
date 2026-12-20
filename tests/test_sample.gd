@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Duel = preload("res://scripts/combat/duel.gd")
+const Teardown=preload("res://tests/support/arena_teardown.gd")
 
 func _initialize():
 	call_deferred("run")
@@ -78,8 +79,9 @@ func run():
 		arena._open_menu("controls")
 		await capture("help")
 		arena._close_menu()
+	# The selection lock cue belongs to the persistent input node.
+	var cue=root.get_node_or_null("GameInput/SelectionTransition")
+	if cue!=null and cue.playing:await cue.finished
+	await Teardown.release(current_scene,current_scene)
 	print("SAMPLE_OK")
-	if current_scene != null:
-		current_scene.queue_free()
-	await create_timer(0.15).timeout
 	quit()

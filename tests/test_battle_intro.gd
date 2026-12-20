@@ -80,6 +80,7 @@ func run() -> void:
 	check(not arena.battle_intro.shake_enabled and not arena.battle_intro.flash_enabled, "reduced effects")
 	arena.hud.reduced = false
 	arena._start_round()
+	check(arena.hud.intro_shutters and arena.battle_intro.ribbon!=null,"single matchup banner during countdown")
 	check(not arena.battle_music.playing, "BGM waits for unlock")
 	check(
 		arena.count_3_sound.stream.resource_path.ends_with("count_3.wav"),
@@ -113,6 +114,7 @@ func run() -> void:
 	check(arena.duel.tick == 0, "locked intro freezes battle simulation")
 	await process_frame
 	check(not arena.intro_active, "Arena releases locked intro")
+	check(not arena.hud.intro_shutters,"in-fight stage label restored after unlock")
 	check(arena.battle_music.playing, "battle music starts after unlock")
 	check(
 		arena.battle_music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD,

@@ -63,6 +63,7 @@ const loadGameFile = (() => {
             "资源　" + Math.floor(100 * done / total) + "%";
     }
     window.webPacks = {
+        stopVideo() { video?.abort(); },
         begin(ids) {
             // Foreground packs always take priority over the optional lobby loop.
             if (video) video.abort();

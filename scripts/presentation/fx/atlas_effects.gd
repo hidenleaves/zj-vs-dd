@@ -24,6 +24,11 @@ static func attack_bounds(p) -> Rect2:
 	var reach := float(spec.reach)
 	var origin_x := float(p.x) if face > 0 else float(p.x) - reach
 	var baseline := 280.0 + float(p.y)
+	if p.spirit and p.move in [3,4,5,8]:
+		var predicted:=Rect2(p.Moves.RULES.xuanling.strike(p,spec))
+		if not predicted.has_area():return Rect2()
+		predicted.position.y+=280.
+		return predicted
 	if p.kind == 5 and (p.move == 4 or (p.move == 8 and p.flying_sword)):
 		if p.age >= spec.start: return Rect2()
 		var first := Rect2(p.Moves.RULES.qingya.projectile(p,0,p.move==8))

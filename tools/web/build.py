@@ -78,6 +78,7 @@ def package(raw, out):
     assert 'src="index.js"' in html
     (out / "index.html").write_text(html.replace('src="index.js"', 'src="' + script + '"'), encoding="utf8")
     shutil.copy2(ROOT / "assets/fonts/OFL.txt", out)
+    shutil.copy2(ROOT / "assets/inn/letters/OFL-Brush.txt", out)
     shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", out)
 
 
@@ -99,7 +100,9 @@ if __name__ == "__main__":
         subprocess.run(engine + ["--import"], check=True)
         project.write_bytes(original)
         subprocess.run(engine + ["--export-release", "Web", str(raw / "index.html")], check=True)
-        split(raw, stage)
+        verified = Path(tmp) / "web-art.txt"
+        subprocess.run(engine + ["--script", str(HERE / "check_art.gd"), "--", str(verified)], check=True)
+        split(raw, stage, set(verified.read_text(encoding="utf8").splitlines()))
         with tempfile.TemporaryDirectory() as dest:
             package(raw, Path(dest))
             build = ROOT / "build"

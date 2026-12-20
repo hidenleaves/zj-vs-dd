@@ -12,7 +12,7 @@ static func configure(data: Dictionary) -> void:
 # keeps the pilot close enough to pressure without crossing the target.
 static func on_attack(p, spec: Dictionary) -> void:
 	if p.move == 4 and p.age < spec.start:
-		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-56, 0, 6), 32, 608)
+		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-56, 0, 6), 32, p.right_wall)
 
 
 static func strike(p, spec: Dictionary) -> Rect2i:

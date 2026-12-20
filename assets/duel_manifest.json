@@ -1,0 +1,585 @@
+{
+  "version": 1,
+  "notes": "docs/对战素材.md",
+  "scope": "Private project preview. Original generated art, project-derived arena captures and synthesized cues. Third-party rights unchanged.",
+  "generator": "OpenAI ImageGen",
+  "bake": "tools/review/bake_duel.gd",
+  "masters": {
+    "mentor": {
+      "task": "exec-ce61385b-0885-4ef8-9c00-ab515812c1a1",
+      "png_sha256": "48f471db8353a0b0eaae2ca91588599ec3d7e12e006b7e0eeb0f0c84f4da3a99",
+      "prompt_sha256": "7a2f3916571a8ae65f54058c9ce24d218e526711cbcd6bd777158d9c4599e250"
+    },
+    "summit": {
+      "task": "exec-493923d5-8d86-417b-a087-f1e918c4a39b",
+      "png_sha256": "3f3ae1892a008c40e2f9e2f8a123f5378179d457213e5091c5a05b03445f5699",
+      "prompt_sha256": "d5c83ac804e8eae071f47302ca92ae4da01580cfe49e7bb7c8e4f30132d66760"
+    },
+    "trophy": {
+      "task": "exec-e7031d01-a5c9-4972-b3fa-7fd76ce07222",
+      "png_sha256": "525832d06a849ca775a65842945e820c3de33e9181ff1dbc46afdd8097bd9d5b",
+      "prompt_sha256": "df9518a6eeab078047ebb7137f5f590f88a0cc2af38c63c0a2f42dafda0074b1"
+    },
+    "duel_sky": {
+      "task": "exec-966cba3a-94c9-481e-abfe-5e9ef17018d1",
+      "png_sha256": "b3d33b9d3749d2ed4fa93888df816a81b75c243260d1889d66962eef20352a15",
+      "prompt_sha256": "8f58e19e6c581169322a599c91377dc88d009a55297b841486dd471b972ab12e"
+    },
+    "knockout": {
+      "task": "exec-ffe2d4df-fa31-4d1d-8fbf-2f125df4c6e0",
+      "png_sha256": "da404254038e79de145d09bf9641283fc4b839b3e64fdfe44698550195289f8c",
+      "prompt_sha256": "3ea6278ef13f18a2372c232db3e209d942f517e011981a96b51d92230da4b6a6"
+    },
+    "eaves_clear": {
+      "task": "exec-4edfe010-7b44-4d1d-81a7-dcb990f8e102",
+      "png_sha256": "7de0d49874cb21ce9fc1578289ae0714600f7d4f692786aaf4b023d3be7c7034",
+      "prompt_sha256": "882678c6c36df49b1ca711e7d9310bf4e26d0501ec90c2851de545f76d6c272d"
+    },
+    "neighbors": {
+      "task": "exec-69db9a18-6c6a-47a2-95c8-028c95566883",
+      "png_sha256": "d24ec20a0991ff3fe6029fb4e90304c9ca6c9e75b55397940433d71712c831e5",
+      "prompt_sha256": "4b0217e285c93bb7b727d017007f5cce432bb85f61c7c28b6bcd21ba1f4fce5d"
+    },
+    "messengers": {
+      "task": "exec-e7e6c236-f3bf-4b84-8255-c1413f26c6e3",
+      "png_sha256": "2ee7e4f08903252181cb950f46a6f46d4085cb3201f40b4a14ec092f9286edd7",
+      "prompt_sha256": "ebbbd4a7ea9c3c8259ce51d333b78422dfdde2cdbbbc3f11fe3ccf5907deab3c"
+    },
+    "pillars": {
+      "task": "exec-4f92331c-a6f4-421c-b963-07db9760b77a",
+      "png_sha256": "ca0be155bcc1807833888de009fd3792bda15e821b047ec0055fb33b1d439aa1",
+      "prompt_sha256": "60a5679c5099e8c3feb41acce6d8fd1137562b7200a1f15282629ee4cb698b4f"
+    },
+    "capacitor": {
+      "task": "exec-16ab87df-484c-4e34-96f1-10c94f481c57",
+      "png_sha256": "a56fda7b27b5ea623e31665889f30128b9e6af11c1966a0b5c05da5121044c24",
+      "prompt_sha256": "b2b62ea517646a6d94e207d98c47f262331374222f6220128bc376f07dd50490"
+    },
+    "overdrive": {
+      "task": "exec-a10238f7-d324-4f0f-9467-dc51a0588faa",
+      "png_sha256": "829b5cbc49e8f534e2887fd3dcbfd96c4ab8308103f791d4a07f5974f596583d",
+      "prompt_sha256": "1d9d70e9b71a89898d02de9a3d7f10172b6070b78fb0292a1ac292b187b18e1c"
+    }
+  },
+  "files": [
+    {
+      "path": "assets/ui/duel/mentor.webp",
+      "bytes": 281196,
+      "sha256": "8dfcb5bd8a6c87c5e9808c6e25c27c2fd5a0743fa93b2471f46101c80877b58e",
+      "size": [
+        592,
+        888
+      ],
+      "transparent": true,
+      "role": "玄铃入门卷",
+      "source": "mentor"
+    },
+    {
+      "path": "assets/ui/duel/summit.webp",
+      "bytes": 480248,
+      "sha256": "b859b96a4be580b2ea45ba16329726c15ef15adac2a251d7d88684895da4f9fd",
+      "size": [
+        1280,
+        720
+      ],
+      "transparent": false,
+      "role": "镇灵塔远景",
+      "source": "summit"
+    },
+    {
+      "path": "assets/ui/duel/trophy.webp",
+      "bytes": 145572,
+      "sha256": "9737c9a2b1eeb49e94dfc99b19c327779ba0ec2bd9b4d5972632bd69b0ac91b6",
+      "size": [
+        640,
+        640
+      ],
+      "transparent": true,
+      "role": "登顶徽记",
+      "source": "trophy"
+    },
+    {
+      "path": "assets/ui/duel/duel_sky.webp",
+      "bytes": 72166,
+      "sha256": "48826bec53034847960fd4925d7bfc90b6ae91606adf5914c115859430f7d6d0",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "霓虹天台背景",
+      "source": "duel_sky"
+    },
+    {
+      "path": "assets/ui/duel/knockout.webp",
+      "bytes": 33756,
+      "sha256": "c0f45009b8ff828f3ab17d2845fd86a49cad42d913aaff4d12da71da2146f9ae",
+      "size": [
+        420,
+        153
+      ],
+      "transparent": true,
+      "role": "回合决胜标志",
+      "source": "knockout"
+    },
+    {
+      "path": "assets/arena/duel/lantern.png",
+      "bytes": 1682,
+      "sha256": "3063e24b3d556f4a1cb97b84b67bbe7b9281d7a637a0aa80d44bfcc8483f3019",
+      "size": [
+        19,
+        32
+      ],
+      "transparent": true,
+      "role": "街铺与檐下物件",
+      "source": "eaves_clear"
+    },
+    {
+      "path": "assets/arena/duel/pennant.png",
+      "bytes": 2315,
+      "sha256": "0db82234b123f1d569ef82cc75ab1e3a13db36fb4efb32b025894e0cb54042f9",
+      "size": [
+        30,
+        29
+      ],
+      "transparent": true,
+      "role": "街铺与檐下物件",
+      "source": "eaves_clear"
+    },
+    {
+      "path": "assets/arena/duel/bell.png",
+      "bytes": 621,
+      "sha256": "7c603bbdf5da244e98df0ca7a3a3a47d575b3b93dbd39345ee78f327dbcec146",
+      "size": [
+        8,
+        21
+      ],
+      "transparent": true,
+      "role": "街铺与檐下物件",
+      "source": "eaves_clear"
+    },
+    {
+      "path": "assets/arena/duel/jars.png",
+      "bytes": 1740,
+      "sha256": "a8ef83b6841d44e115ee319648862be7435b3fe94919b28afdb91883398181f1",
+      "size": [
+        26,
+        22
+      ],
+      "transparent": true,
+      "role": "街铺与檐下物件",
+      "source": "eaves_clear"
+    },
+    {
+      "path": "assets/arena/duel/parasol.png",
+      "bytes": 4587,
+      "sha256": "19ffd2832cb62af9ecd8fc79542f27edbf839b775605c8e378e20523df2f23ba",
+      "size": [
+        44,
+        43
+      ],
+      "transparent": true,
+      "role": "街铺与檐下物件",
+      "source": "eaves_clear"
+    },
+    {
+      "path": "assets/arena/duel/orange_tree.png",
+      "bytes": 2907,
+      "sha256": "418ca70b21ee8aa63a1bac4bb0f4b66e1967203d60d29b0825bfdbca8a1d51bd",
+      "size": [
+        30,
+        32
+      ],
+      "transparent": true,
+      "role": "街铺与檐下物件",
+      "source": "eaves_clear"
+    },
+    {
+      "path": "assets/arena/duel/porter_a.png",
+      "bytes": 3269,
+      "sha256": "404617a6e85501710bb5722e0ae806d23a906fbbc8e1cacb21ca520e37d76982",
+      "size": [
+        31,
+        36
+      ],
+      "transparent": true,
+      "role": "街铺行人和猫",
+      "source": "neighbors"
+    },
+    {
+      "path": "assets/arena/duel/porter_b.png",
+      "bytes": 2942,
+      "sha256": "fd711cd7bf2f7138d0ff3f750dda6fce1f7c2801fb872c41bb28507c0ced5537",
+      "size": [
+        30,
+        35
+      ],
+      "transparent": true,
+      "role": "街铺行人和猫",
+      "source": "neighbors"
+    },
+    {
+      "path": "assets/arena/duel/porter_c.png",
+      "bytes": 3393,
+      "sha256": "01e74235c501ef7ac6d5bca037fc5b9fb6c351510248ffbab528fcf0830ff9d6",
+      "size": [
+        32,
+        36
+      ],
+      "transparent": true,
+      "role": "街铺行人和猫",
+      "source": "neighbors"
+    },
+    {
+      "path": "assets/arena/duel/baker.png",
+      "bytes": 2788,
+      "sha256": "ff201d7151041c35aa71e4adc491cc9460d63a8c7523993908db34a1a5028acc",
+      "size": [
+        25,
+        39
+      ],
+      "transparent": true,
+      "role": "街铺行人和猫",
+      "source": "neighbors"
+    },
+    {
+      "path": "assets/arena/duel/cat.png",
+      "bytes": 648,
+      "sha256": "89741694fdac307a653c390c92cf7acdd063c89a09a28816f2ed17e847e62c3c",
+      "size": [
+        11,
+        15
+      ],
+      "transparent": true,
+      "role": "街铺行人和猫",
+      "source": "neighbors"
+    },
+    {
+      "path": "assets/arena/duel/stretch.png",
+      "bytes": 761,
+      "sha256": "08681b725a9a0b8de6b03d86eadd58bfe0dcd6a85e38f1cfe0e09072d1d1457e",
+      "size": [
+        16,
+        13
+      ],
+      "transparent": true,
+      "role": "街铺行人和猫",
+      "source": "neighbors"
+    },
+    {
+      "path": "assets/arena/duel/crane_a.png",
+      "bytes": 2496,
+      "sha256": "1e90b1240e156db89b1c15ddee0447909c3271993de8c324338301edc205ef32",
+      "size": [
+        34,
+        26
+      ],
+      "transparent": true,
+      "role": "飞鹤与信使",
+      "source": "messengers"
+    },
+    {
+      "path": "assets/arena/duel/crane_b.png",
+      "bytes": 1830,
+      "sha256": "0020aa697b530876edecfb11fa157199d9ce382f09a45d1b6db3fce2ccc23f52",
+      "size": [
+        34,
+        18
+      ],
+      "transparent": true,
+      "role": "飞鹤与信使",
+      "source": "messengers"
+    },
+    {
+      "path": "assets/arena/duel/courier_a.png",
+      "bytes": 2296,
+      "sha256": "1f8470edb58853bfb34df6bafbb3d8546fb3323431397f3025665cc0df210ec7",
+      "size": [
+        32,
+        25
+      ],
+      "transparent": true,
+      "role": "飞鹤与信使",
+      "source": "messengers"
+    },
+    {
+      "path": "assets/arena/duel/courier_b.png",
+      "bytes": 2369,
+      "sha256": "9603780a8f37dddcc1b8846804ef0d9799189e2ddcbeb1c9fa3ef15fe842c8cb",
+      "size": [
+        32,
+        25
+      ],
+      "transparent": true,
+      "role": "飞鹤与信使",
+      "source": "messengers"
+    },
+    {
+      "path": "assets/arena/duel/post_tea.png",
+      "bytes": 32196,
+      "sha256": "5eab91e1262403d8efcd78cfa64d018f2dfd3443436948e02a8cf5b9a6e22e42",
+      "size": [
+        83,
+        342
+      ],
+      "transparent": true,
+      "role": "镜头边界立柱",
+      "source": "pillars"
+    },
+    {
+      "path": "assets/arena/duel/post_jade.png",
+      "bytes": 35617,
+      "sha256": "9c51c2f37432b14a83eccebf293836ea64c341e0f56f18aa50ac11c1d6624b73",
+      "size": [
+        83,
+        342
+      ],
+      "transparent": true,
+      "role": "镜头边界立柱",
+      "source": "pillars"
+    },
+    {
+      "path": "assets/arena/duel/post_stone.png",
+      "bytes": 45439,
+      "sha256": "97cc4327beb458a74b220009e36400c0e567a0fc22621bbc44e0e51f1d125f10",
+      "size": [
+        82,
+        342
+      ],
+      "transparent": true,
+      "role": "镜头边界立柱",
+      "source": "pillars"
+    },
+    {
+      "path": "assets/arena/duel/post_rail.png",
+      "bytes": 27520,
+      "sha256": "9f6990500e454553d7240185fba113b721adc8a1dc69e5c73c755c2448857012",
+      "size": [
+        76,
+        342
+      ],
+      "transparent": true,
+      "role": "镜头边界立柱",
+      "source": "pillars"
+    },
+    {
+      "path": "assets/arena/duel/gauntlet.png",
+      "bytes": 921,
+      "sha256": "6e52991e51970b8223b6b18141923529ec6f7c45e1648aa0244f350c02cbd062",
+      "size": [
+        16,
+        14
+      ],
+      "transparent": true,
+      "role": "ZJ 外甲与电弧",
+      "source": "capacitor"
+    },
+    {
+      "path": "assets/arena/duel/sabatons.png",
+      "bytes": 805,
+      "sha256": "475a391b060f2fb949fdb12d27b56eaca5590f599a87ff0bd5f385922672f012",
+      "size": [
+        16,
+        13
+      ],
+      "transparent": true,
+      "role": "ZJ 外甲与电弧",
+      "source": "capacitor"
+    },
+    {
+      "path": "assets/arena/duel/coil.png",
+      "bytes": 11374,
+      "sha256": "5ba365d3f7037556b67729c1ee6c7f210a5f1a2bd4acf4e85b2eaba8b6724568",
+      "size": [
+        72,
+        69
+      ],
+      "transparent": true,
+      "role": "ZJ 外甲与电弧",
+      "source": "capacitor"
+    },
+    {
+      "path": "assets/arena/duel/arc_flash.png",
+      "bytes": 7883,
+      "sha256": "6256413a68c72b3ce5058e016bb7a57b8ed6571296c668ca21a275fcb25c19ff",
+      "size": [
+        56,
+        53
+      ],
+      "transparent": true,
+      "role": "ZJ 外甲与电弧",
+      "source": "capacitor"
+    },
+    {
+      "path": "assets/arena/duel/magnet.png",
+      "bytes": 26755,
+      "sha256": "e37a5b1e8ec0ef45ee98d2f0b35ab10b4338e8a068d0b879aa52482008759fe1",
+      "size": [
+        148,
+        107
+      ],
+      "transparent": true,
+      "role": "蓄势与冲击",
+      "source": "overdrive"
+    },
+    {
+      "path": "assets/arena/duel/ion.png",
+      "bytes": 8545,
+      "sha256": "7065e2d8a8a7e50b01f19c4b8ef07220add28d7f2c39c9564b1c13d3d32413b3",
+      "size": [
+        92,
+        43
+      ],
+      "transparent": true,
+      "role": "蓄势与冲击",
+      "source": "overdrive"
+    },
+    {
+      "path": "assets/arena/duel/surge.png",
+      "bytes": 18492,
+      "sha256": "156457cf95a3ce2f60e353253b3ad0c66cdb694303963ebd2aacf86a12a6f3f5",
+      "size": [
+        116,
+        95
+      ],
+      "transparent": true,
+      "role": "蓄势与冲击",
+      "source": "overdrive"
+    },
+    {
+      "path": "assets/arena/duel/wake.png",
+      "bytes": 6471,
+      "sha256": "9e0c61258037d8b758a0412593021297a4b9f3a00917847d4a463af540d2357e",
+      "size": [
+        70,
+        59
+      ],
+      "transparent": true,
+      "role": "蓄势与冲击",
+      "source": "overdrive"
+    },
+    {
+      "path": "assets/ui/map_thumbs/duel/rooftop.png",
+      "bytes": 336194,
+      "sha256": "305405e3eb6dd05db61736fd00ce439bb39a97e929cbbec1f055f4f8d4cf62fb",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "场地缩略图",
+      "map_id": 0,
+      "source": "tools/review/venue_art.gd"
+    },
+    {
+      "path": "assets/ui/map_thumbs/duel/liuhunjie_640x360.png",
+      "bytes": 496263,
+      "sha256": "729a58f50b91eabb57233dc48668adcebbabeb289eba982ced32c27b0f5b48df",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "场地缩略图",
+      "map_id": 1,
+      "source": "tools/review/venue_art.gd"
+    },
+    {
+      "path": "assets/ui/map_thumbs/duel/zoulang_640x360.png",
+      "bytes": 423086,
+      "sha256": "4add760db4d888b36bcf7f016cd0b224f5b73bff65ec17ebbbd495b5b1fd39c7",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "场地缩略图",
+      "map_id": 2,
+      "source": "tools/review/venue_art.gd"
+    },
+    {
+      "path": "assets/ui/map_thumbs/duel/louding_640x360.png",
+      "bytes": 325647,
+      "sha256": "4f1670a0773e7dab1354a8cee8c9734de7b4be00aae94a07e2a16391c594d50a",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "场地缩略图",
+      "map_id": 3,
+      "source": "tools/review/venue_art.gd"
+    },
+    {
+      "path": "assets/ui/map_thumbs/duel/pubu_640x360.png",
+      "bytes": 499294,
+      "sha256": "f274d4c4eafeb2ed665ec1ce6180d5a3a0d34c97b1710358c4d329e90e71ceed",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "场地缩略图",
+      "map_id": 4,
+      "source": "tools/review/venue_art.gd"
+    },
+    {
+      "path": "assets/ui/map_thumbs/duel/shuangji_640x360.png",
+      "bytes": 368271,
+      "sha256": "5693dcb6f4085d9f01db1185f80d4d92fa17df5eeb2d91743b7fb70e06f1e2cf",
+      "size": [
+        640,
+        360
+      ],
+      "transparent": false,
+      "role": "场地缩略图",
+      "map_id": 5,
+      "source": "tools/review/venue_art.gd"
+    },
+    {
+      "path": "assets/audio/duel/ascent.ogg",
+      "bytes": 554362,
+      "sha256": "2958fc017002cf7b6024b333733b1870023927edce37d946e537b467c866260c",
+      "role": "六境连战选人与补给",
+      "source": "tools/review/six_music.py",
+      "samples": 1764000,
+      "sample_rate": 44100
+    },
+    {
+      "path": "assets/audio/duel/seal.wav",
+      "bytes": 405764,
+      "sha256": "1a8b86df2432d2fd27ac944de869e31a6066a5e6dc3ce96194e0e722533f275b",
+      "role": "胜出",
+      "source": "tools/review/six_music.py",
+      "samples": 101430,
+      "sample_rate": 44100
+    },
+    {
+      "path": "assets/audio/duel/retreat.wav",
+      "bytes": 423404,
+      "sha256": "cdd9ebda6deeb7f5824d9a933b9a999a878093807803f5c82caa98b1c04049ba",
+      "role": "落败",
+      "source": "tools/review/six_music.py",
+      "samples": 105840,
+      "sample_rate": 44100
+    },
+    {
+      "path": "assets/audio/duel/summit.wav",
+      "bytes": 575108,
+      "sha256": "3abf73b63f54ec33c1881c092f9fc57696bbcb15fbbf5b6a95f9a6d18429fefa",
+      "role": "登顶",
+      "source": "tools/review/six_music.py",
+      "samples": 143766,
+      "sample_rate": 44100
+    },
+    {
+      "path": "assets/audio/duel/stance.wav",
+      "bytes": 76600,
+      "sha256": "2b222ddf7af3ff9e61f3bbedb5949ad0b7fb5c84eb2dd198b9b2eb604799b411",
+      "role": "更换陪练",
+      "source": "tools/review/six_music.py",
+      "samples": 19139,
+      "sample_rate": 44100
+    }
+  ]
+}

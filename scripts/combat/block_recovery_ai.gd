@@ -91,7 +91,7 @@ func _check_reply(d, own: Fighter, raw: Dictionary) -> Dictionary:
 		return {}
 	var predicted_own_x := own.x
 	if own.state==Fighter.State.BLOCK:
-		predicted_own_x=clampi(own.x+clampi(own.recoil,-6,6),32,608)
+		predicted_own_x=clampi(own.x+clampi(own.recoil,-6,6),32,own.right_wall)
 	return reply_window(snap, predicted_own_x, now, int(own.moves[1].start), reply_walk_paid)
 
 

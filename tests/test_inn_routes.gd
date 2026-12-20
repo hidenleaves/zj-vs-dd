@@ -64,12 +64,14 @@ func trigger(id:String):
 func visit(id:String,selection:=0):
 	if errors:return
 	trigger(id)
-	for step in 14:
+	for step in 60:
 		match a.mode:
 			"arrival":a.skip()
 			"talk":
-				a.choose(selection)
-				selection=0
+				if a.options:
+					a.choose(selection)
+					selection=0
+				else:a.choose(0)
 			"battle":
 				var b=a.bridge
 				b.set_physics_process(false)
@@ -114,8 +116,9 @@ func route(ending:String):
 	var loops=a.book.memory.loops
 	a.new_run(1)
 	a.skip()
+	var count=a.r.bag.get("jade",0)
 	a.interact("jade")
-	check(not a.book.run.bag.has("jade"),"no distant pickup")
+	check(a.r.bag.get("jade",0)==count,"no distant pickup")
 	press(KEY_B)
 	check(a.mode=="bag","bag")
 	press(KEY_ESCAPE)
@@ -125,8 +128,11 @@ func route(ending:String):
 	for i in 62:a._physics_process(1./60.)
 	check(a.grounded and a.book.run.y==280,"flat landing")
 	visit("letter")
+	if not a.r.flags.has("jade"):
+		visit("next")
+		check(a.r.room=="room","leave only after taking jade")
+	visit("jade")
 	if secret:
-		visit("jade")
 		visit("jade")
 		check(a.book.run.bag.get("jade",0)==1,"unique jade")
 	visit("next")
@@ -145,6 +151,7 @@ func route(ending:String):
 		visit("down")
 		check(not a.upper and a.r.y==280,"back downstairs")
 	visit("board")
+	visit("portrait")
 	visit("med")
 	if secret: visit("boxer")
 	else: visit("boxer",1)
@@ -158,6 +165,8 @@ func route(ending:String):
 	var coins=a.book.run.coins
 	visit("child")
 	check(a.book.run.coins==coins,"no quest farming")
+	visit("qian")
+	visit("sword")
 	visit("bridge")
 	if errors:return
 	reload_checkpoint()
@@ -176,19 +185,29 @@ func route(ending:String):
 	visit("tracks")
 	visit("next")
 	visit("altar")
-	if secret:visit("fox")
+	visit("fox")
+	check(a.r.flags.has("help")==secret and a.r.flags.has("bandage"),"medicine choices")
 	visit("bell")
 	visit("altar")
 	visit("next")
 	if errors:return
+	visit("well")
+	visit("guard")
+	visit("key")
+	visit("well")
+	visit("next")
+	visit("vault")
+	check(a.book.run.room=="temple","sealed")
+	visit("scroll")
+	visit("water")
+	check(a.book.run.sequence.is_empty(),"wrong order resets")
+	for id in ["wind","chime","water","page2","vault","record","cache"]:
+		visit(id)
+	check(a.r.room=="vault" and a.r.flags.has("seal"),"statues open the vault")
+	if secret:visit("trial")
+	visit("gear")
+	check(a.r.flags.has("watchman"),"keeper awake")
 	if secret:
-		visit("vault")
-		check(a.book.run.room=="temple","sealed")
-		visit("scroll")
-		visit("wind")
-		check(a.book.run.sequence.is_empty(),"wrong order resets")
-		for id in ["water","chime","wind","page2","vault","record","cache","trial","gear"]:
-			visit(id)
 		check(a.book.run.flags.has("gear"),"memory retrieved")
 		if errors:return
 		reload_checkpoint()
@@ -196,17 +215,26 @@ func route(ending:String):
 		visit("vault")
 		visit("gear")
 		check(a.book.run.bag.memory==1,"memory unique")
-		visit("prev")
 	visit("next")
-	visit("well")
-	visit("guard")
-	visit("key")
-	visit("well")
-	visit("next")
-	visit("fan",0 if secret else 2)
+	visit("fan")
 	if errors:return
 	check(a.book.run.ending==ending,"ending")
 	if a.mode=="end":a.skip()
+	if not lose:
+		check(C.afterword(a.r) and a.mode=="walk","waking is playable")
+		visit("next")
+		check(a.r.room=="room","the book must be read")
+		visit("letter")
+		visit("echo")
+		reload_checkpoint()
+		visit("journal")
+		visit("next")
+		visit("stove")
+		visit("host",0 if secret else 1)
+		visit("boxer")
+		visit("portrait")
+		visit("dispatch")
+		check(a.r.flags.has("sent"),"seal a new letter")
 	check(a.mode=="summary","summary")
 	var saved=Journal.new()
 	saved.path=a.book.path

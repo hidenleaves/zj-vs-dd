@@ -1,6 +1,7 @@
 """Web-only packaging. Keep Godot import metadata and UIDs in the startup pack."""
 from pathlib import Path
 import re
+import hashlib
 import shutil
 import struct
 import subprocess
@@ -58,14 +59,6 @@ def prepare_web(stage, godot):
     edit(backdrop, "TEXTURES[clampi(stage_index, 0, TEXTURES.size() - 1)]",
          "load(TEXTURES[clampi(stage_index, 0, TEXTURES.size() - 1)])")
     edit(select, "MAP_THUMBNAILS[map_id]", "load(MAP_THUMBNAILS[map_id])")
-    edit(select, "GameInput.map_id = (GameInput.map_id + 1) % GameInput.MAP_NAMES.size()",
-         """var next := (GameInput.map_id + 1) % GameInput.MAP_NAMES.size()
-	_starting_fight = true
-	var loaded := await WebPacks.prepare(["map" + str(next)] if next > 0 else [])
-	_starting_fight = false
-	if not loaded:
-		return
-	GameInput.map_id = next""")
     edit(scripts / "adventure.gd", "if AdventureRun.begin_battle():", """if not await WebPacks.prepare_adventure():
 		return
 	if AdventureRun.begin_battle():""")
@@ -113,7 +106,11 @@ def prepare_web(stage, godot):
 
 
 def group(path):
+    if path == "assets/ui/duel/duel_sky.webp":
+        return "index"
     if path.startswith(("assets/audio/menu/", "assets/fonts/", "assets/ui/main_menu_landscape.", "assets/ui/web_lobby.")):
+        return "index"
+    if path == "assets/inn/scroll/courier.webp":
         return "index"
     if path.startswith("assets/ui/main_menu_background.ogv"):
         return "video"
@@ -145,6 +142,18 @@ def group(path):
     }:
         return "legacy"
     if path.startswith("assets/inn/"):
+        # Keep title, folios, earned memories and their menu sounds usable without
+        # fetching exploration backgrounds, animation sheets or full stage scores.
+        stem = Path(path).stem
+        if path.startswith(("assets/inn/stages/", "assets/inn/npc/")):
+            return "story_walk"
+        if path.startswith("assets/inn/scroll/") and stem not in {
+            "hero", "repose", "silk0", "silk1", "silk2", "silk3", "arts",
+            "memory_rain", "memory_ash", "memory_sleeve", "halfmoon"
+        }:
+            return "story_walk"
+        if path.startswith("assets/inn/audio/") and stem.startswith(("song_", "air_")):
+            return "story" if stem in {"song_dream", "air_wind"} else "story_walk"
         return "story"
     if path.startswith("assets/audio/ambience/") and Path(path).stem in MUSIC:
         return "map" + str(1 + MUSIC.index(Path(path).stem))
@@ -153,12 +162,52 @@ def group(path):
     return "battle"
 
 
-def split(raw, stage):
+def inline_art(texture, source):
+    """Reuse the artist's WebP bitstream inside a single-level Godot 4 texture.
+
+    A lossless re-encode of a previously textured WebP can be several times as
+    large. Do not change import settings, sprite sheets, scaled or mip textures.
+    Keep the engine's output if the layout changes.
+    """
+    if len(texture) < 76 or texture[:8] != b"GST2\x01\0\0\0" or texture[56:60] != b"RIFF":
+        return texture
+    codec, w, h, mipmaps, fmt, size = struct.unpack_from("<IHHIII", texture, 36)
+    if codec != 2 or mipmaps or size + 56 != len(texture) or fmt not in (4, 5):
+        return texture
+    if struct.unpack_from("<II", texture, 8) != (w, h):
+        return texture
+    options = source.with_name(source.name + ".import").read_text(encoding="utf8")
+    if not all(k in options.splitlines() for k in (
+        "process/size_limit=0", "process/premult_alpha=false", "compress/mode=0",
+        "mipmaps/generate=false", "compress/normal_map=0", "process/hdr_as_srgb=false",
+        "process/channel_remap/red=0", "process/channel_remap/green=1",
+        "process/channel_remap/blue=2", "process/channel_remap/alpha=3"
+    )):
+        return texture
+    raw = source.read_bytes()
+    if (len(raw) >= size or len(raw) < 30 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP"
+            or int.from_bytes(raw[4:8], "little") + 8 != len(raw)):
+        return texture
+    if raw[12:16] == b"VP8 " and fmt == 4:
+        dims = struct.unpack_from("<HH", raw, 26)
+    elif raw[12:16] == b"VP8X" and fmt == 5 and raw[20] == 16:
+        dims = tuple(int.from_bytes(raw[i:i+3], "little") + 1 for i in (24, 27))
+    else:
+        return texture
+    if dims != (w, h):
+        return texture
+    return texture[:52] + struct.pack("<I", len(raw)) + raw
+
+
+def split(raw, stage, approved_art=()):
     imported = {}
+    authored = {}
     for imp in (stage / "assets").rglob("*.import"):
         source = imp.relative_to(stage).as_posix()[:-7]
         for dest in re.findall(r'"res://(\.godot/imported/[^"]+)"', imp.read_text(encoding="utf8")):
             imported[dest] = group(source)
+            if source in approved_art:
+                authored[dest] = stage / source
     data = (raw / "index.pck").read_bytes()
     version, flags, base, directory = struct.unpack_from("<I12xIQQ", data, 4)
     if data[:4] != b"GDPC" or (version, flags, base) != (4, 2, 112):
@@ -175,16 +224,22 @@ def split(raw, stage):
         key = imported.get(path, "index")
         if path.endswith(".ogv"):
             key = "video"
-        groups.setdefault(key, []).append((data[start:pos], data[pos+8:pos+36], offset, length))
+        groups.setdefault(key, []).append((data[start:pos], data[pos+8:pos+36], offset, length, authored.get(path)))
         pos += 36
     for name, entries in groups.items():
         if name == "legacy":  # hidden preview removed from the Web selector
             continue
         pack = bytearray(data[:base])
         table = bytearray(struct.pack("<I", len(entries)))
-        for prefix, suffix, offset, length in entries:
+        for prefix, suffix, offset, length, artwork in entries:
+            payload = data[base+offset:base+offset+length]
+            if artwork:
+                payload = inline_art(payload, artwork)
+                if len(payload) != length:
+                    # PCK file entries store length, MD5, then the export flags.
+                    suffix = struct.pack("<Q", len(payload)) + hashlib.md5(payload).digest() + suffix[24:]
             table.extend(prefix + struct.pack("<Q", len(pack)-base) + suffix)
-            pack.extend(data[base+offset:base+offset+length])
+            pack.extend(payload)
             pack.extend(bytes(-len(pack) % 16))
         struct.pack_into("<Q", pack, 32, len(pack))
         pack.extend(table)

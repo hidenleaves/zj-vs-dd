@@ -1,5 +1,6 @@
 extends "res://scripts/menu/menu_view.gd"
 
+const Print = preload("res://scripts/presentation/manga.gd")
 const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
 
 const CAROUSEL_SCRIPT := preload("res://scripts/menu/mode_carousel.gd")
@@ -15,13 +16,13 @@ const MODES := [
 	{id="single",title="单人模式",description="与电脑对战，磨炼技艺",color=Color("43ead6")},
 	{id="local",title="双人模式",description="同屏对决，一较高下",color=Color("ff9462")},
 	{id="online",title="联网模式",description="创建或加入房间，实时对决",color=Color("87baff")},
-	{id="challenge",title="挑战模式",description="连续迎战强敌 · 暂未开放",color=Color("ff7764")},
-	{id="adventure",title="冒险模式",description="浮生劫 · 血月轮回　第一章 客栈惊梦",color=Color("ffd174")},
+	{id="challenge",title="挑战模式",description="六境连战 · 击败守擂者，登顶镇灵塔",color=Color("ff7764")},
+	{id="adventure",title="冒险模式",description="浮生劫 · 血月轮回　卷一 客栈惊梦",color=Color("ffd174")},
 	{id="training",title="训练模式",description="自由选取陪练，测试连招与技能",color=Color("a7ed87")},
 ]
 
-var _font: SystemFont
-var _display_font: SystemFont
+var _font: Font
+var _display_font: Font
 var _background_poster: TextureRect
 var _background_video: VideoStreamPlayer
 var _carousel: Control
@@ -65,26 +66,10 @@ func _ready() -> void:
 		AdventureRun.cancel_battle()
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/select.tscn")
 		return
-	_font = SystemFont.new()
-	_font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
-	_font.font_names = PackedStringArray([
-		"Microsoft YaHei UI",
-		"Microsoft YaHei",
-		"Noto Sans CJK SC",
-		"sans-serif",
-	])
-	_font.font_weight = 600
-	_display_font = SystemFont.new()
-	_display_font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
-	_display_font.font_names = PackedStringArray([
-		"Microsoft YaHei UI",
-		"Microsoft YaHei",
-		"Arial Black",
-		"sans-serif",
-	])
-	_display_font.font_weight = 900
+	_font = Print.face(680)
+	_display_font = Print.face(900)
 	_install_theme(_font)
-	preferences.initialize()
+	preferences.initialize(get_viewport()==get_tree().root)
 	_build_background()
 	_build_header()
 	_build_carousel()
@@ -179,11 +164,16 @@ func _on_mode_activated(index: int) -> void:
 			get_tree().change_scene_to_file(GAME_SCENE)
 		"online":
 			AdventureRun.cancel_battle()
+			GameInput.training = false
+			GameInput.solo = false
 			GameInput.shake = preferences.values.shake_enabled
 			GameInput.flash = preferences.values.flash_enabled
 			get_tree().change_scene_to_file(NetDuel.LOBBY)
 		"challenge":
-			_show_toast("挑战模式入口已预留，连续战斗规则尚未接入")
+			AdventureRun.cancel_battle()
+			GameInput.shake = preferences.values.shake_enabled
+			GameInput.flash = preferences.values.flash_enabled
+			get_tree().change_scene_to_file("res://scenes/challenge.tscn")
 		"adventure":
 			GameInput.solo = true
 			GameInput.shake = preferences.values.shake_enabled
@@ -257,7 +247,7 @@ func _lobby_button(id:int,caption:String,node_name:String,handler:Callable) -> B
 		b.anchor_bottom=0.5
 		b.offset_left=19
 		b.offset_top=-80+id*36
-		b.size=Vector2(30,29)
+		b.size=Vector2(80,29)
 	else:
 		b.anchor_left=1
 		b.anchor_right=1
@@ -312,7 +302,14 @@ func _footer_label(y:int,px:int,hue:Color) -> Label:
 func _build_footer() -> void:
 	_mode_description=_footer_label(-119,12,PAPER)
 	_hint=_footer_label(-27,9,Color("d4e5e9"))
-	_hint.text="方向键或滚轮切换　·　回车键确认　·　点击角色换人"
+	_hint.text="方向键或滚轮切换　·　回车确认　·　点击角色换人"
+	var shortcuts:=_footer_label(-27,9,Color("ccdae1"))
+	shortcuts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	shortcuts.offset_left=-154
+	shortcuts.offset_top=-27
+	shortcuts.size=Vector2(131,18)
+	shortcuts.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	shortcuts.text="F8  数值调整    /    F9  战绩"
 
 
 func _build_toast() -> void:

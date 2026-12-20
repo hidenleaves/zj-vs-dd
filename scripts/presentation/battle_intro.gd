@@ -37,6 +37,12 @@ var active := false
 var shake_enabled := true
 var flash_enabled := true
 var _last_countdown := ""
+var ribbon: Control
+
+func roster(hud):
+	ribbon=load("res://scripts/presentation/intro_ribbon.gd").new()
+	ribbon.hud=hud
+	add_child(ribbon)
 
 
 func _ready() -> void:
@@ -48,6 +54,7 @@ func _ready() -> void:
 
 func start() -> void:
 	frame = 0
+	if ribbon:ribbon.sync(0)
 	active = true
 	visible = true
 	_last_countdown = ""
@@ -58,6 +65,7 @@ func tick(amount := 1) -> void:
 	if not active:
 		return
 	frame += amount
+	if ribbon:ribbon.sync(frame)
 	var countdown := digit_for_frame(frame)
 	if countdown != "" and countdown != _last_countdown:
 		_last_countdown = countdown

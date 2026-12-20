@@ -7,6 +7,9 @@ const River = preload("res://scripts/presentation/fx/ink.gd")
 const FX = preload("res://scripts/presentation/combat_fx.gd")
 const EquippedWeapons = preload("res://scripts/presentation/equipped_weapons.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
+const Frame=preload("res://scripts/presentation/duel_camera.gd")
+const Servo=preload("res://scripts/presentation/fx/servo.gd")
+const Charge=preload("res://scripts/presentation/fx/charge.gd")
 const SkySword = preload("res://scripts/presentation/qingya_sky_sword.gd")
 const XuanlingMotion = preload("res://scripts/characters/xuanling/motion.gd")
 const State = Duel.Fighter.State
@@ -16,40 +19,77 @@ const BOT = HUD.BOT
 static func draw(canvas: Node2D) -> void:
 	var duel: Duel = canvas.duel
 	var tick := duel.tick
-	var font := ThemeDB.fallback_font
+	var paper_ghost:bool=canvas.get("chapter_lead")!=null and canvas.chapter_lead.encounter=="shade"
+	var font:Font = ThemeDB.fallback_font if canvas.get("chapter_duel") else HUD.Print.face(760)
+	if canvas.get("venue")!=null:canvas.venue.contrast(canvas)
 	# Ground sigils sit behind both fighters, including during the chase.
 	if not canvas.debug_suppress_combat_fx:
+		if paper_ghost:canvas.chapter_lead.stray.swell(canvas,canvas.players[1])
+		Charge.behind(canvas,canvas.hud.reduced or not GameInput.flash)
 		for painter in canvas.players:
-			if painter.kind == 3 and painter.state == State.ATTACK and painter.move == 5:
+			if painter.kind == 3 and not paper_ghost and painter.state == State.ATTACK and painter.move == 5:
 				River.scenery(canvas,painter,canvas.hud.reduced)
 				break
 		for caster in canvas.players:
 			if caster.spirit and caster.state==State.ATTACK and caster.move==5:
 				FX.summon_fire(canvas,caster,canvas.hud.reduced or not GameInput.flash)
 			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,7]:
-				FX.rune(canvas,caster.summon_x,caster.age+(caster.summon_age if caster.move==7 else 0),canvas.hud.reduced)
+				FX.rune(canvas,caster.summon_x,caster.age+(caster.summon_age if caster.move==7 else 0),canvas.hud.reduced,caster.summon_y)
 		for i in 2:
 			var caster: Duel.Fighter = canvas.players[i]
+			if _behind_pounce(canvas,caster):
+				FX.spirit(canvas,caster,canvas.costumes[i],canvas.hud.reduced or not GameInput.flash)
+			if _back_wave(canvas,caster) and not duel.result:
+				FX.swing(canvas,caster,COLORS[i],canvas.hud.reduced or not GameInput.flash,canvas.costumes[i])
 			if caster.kind in [4,5] and caster.state==State.ATTACK and caster.move==5 and canvas.costumes[i]!=null:
 				FX.character_ultimate(canvas,caster,canvas.costumes[i].drawing_pose(caster),canvas.hud.reduced or not GameInput.flash)
 	for i in 2:
 		var p: Duel.Fighter = canvas.players[i]
 		var motion: Variant = canvas.costumes[i]
+		if i==0 and canvas.get("chapter_lead")!=null:
+			canvas.chapter_lead.battle(canvas,p,tick)
+			continue
 		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
-		canvas.draw_set_transform(Vector2(screen_x,280+p.y),0,Vector2(1,0.18))
+		var chapter=canvas.get("chapter_lead")
 		var skip_height: int = motion.skip_height() if p.kind == 3 and motion != null else 0
-		canvas.draw_circle(Vector2.ZERO,24 - skip_height * 0.3,Color("17203999"))
+		if canvas.get("chapter_duel") or canvas.get("adventure_battle"):
+			var shadow_y:=280.0 if chapter!=null else 280.+p.y
+			canvas.draw_set_transform(Vector2(screen_x,shadow_y),0,Vector2(1,0.18))
+			var lift:=clampf(-(p.y-skip_height)/145.,0.,1.) if chapter!=null else 0.
+			canvas.draw_circle(Vector2.ZERO,24.-skip_height*.3-lift*6.,Color(.09,.13,.22,.6-lift*.32) if chapter!=null else Color("17203999"))
+		else:
+			var support:=shadow_floor(p,duel.platforms)
+			var factor:=smoothstep(1.,116.,support-p.y+skip_height)
+			canvas.draw_set_transform(Vector2(screen_x,280+support),0,Vector2(1,.163))
+			canvas.draw_circle(Vector2.ZERO,lerpf(23.,11.,factor),Color("101128",.56-.36*factor))
+			if factor<.73:
+				canvas.draw_circle(Vector2.ZERO,12.-6.*factor,Color("0d1025",.51*(1.-factor)))
+		if paper_ghost and i==1:
+			canvas.draw_set_transform(Vector2.ZERO)
+			chapter.stray.fight(canvas,p,tick)
+			if canvas.debug_boxes:FX.ink(canvas,p,true)
+			continue
+		if chapter!=null and chapter.encounter in ["trial","monk"]:
+			canvas.draw_set_transform(Vector2.ZERO)
+			chapter.sentry.fight(canvas,p,tick)
+			if p.state==State.ATTACK and p.move==4 and not canvas.debug_suppress_combat_fx and not duel.result:
+				SkillTrails.draw(canvas,p,canvas.hud.reduced or not GameInput.flash)
+			continue
 		if motion == null:
 			_draw_robot(canvas, i,p,tick)
 		else:
 			canvas.draw_set_transform(Vector2.ZERO)
 			var feet := Vector2(screen_x, XuanlingMotion.Y_GROUND + p.y)
 			var tint := Color.WHITE
+			if chapter!=null:
+				tint = chapter.echo_tint(chapter.encounter,tint.lerp(chapter.stage_tint,.68))
 			if p.state == State.STUN and GameInput.flash and not canvas.hud.reduced and motion.time < 4:
-				tint = Color(1.22,0.76,0.76)
+				tint = tint.lerp(Color(1.22,.76,.76),.4) if chapter!=null and chapter.encounter in ["guard","shade"] else Color(1.22,.76,.76)
 			if motion.get("is_atlas_motion"):
 				if p.kind in [4, 5]:
 					motion = motion.drawing_pose(p)
+					if chapter!=null and chapter.encounter=="boss" and i==1:
+						chapter.outfit(motion)
 				if p.kind in [4,5] and p.state == State.DASH and not canvas.debug_suppress_combat_fx:
 					FX.character_dash(canvas,p,motion,canvas.hud.reduced or not GameInput.flash)
 				var character_scale := float(motion.pose_scale)
@@ -86,7 +126,7 @@ static func draw(canvas: Node2D) -> void:
 						draw_angle,
 						weapon_face,
 						character_scale,
-						tint
+						tint, bool(canvas.get("chapter_duel")), not canvas.get("chapter_duel") and not canvas.get("adventure_battle")
 					)
 				if p.kind in [4, 5] and p.state in [State.GUARD, State.BLOCK] and not canvas.debug_suppress_combat_fx:
 					FX.duelist_guard(canvas, p, motion, draw_feet, canvas.hud.reduced or not GameInput.flash)
@@ -102,6 +142,8 @@ static func draw(canvas: Node2D) -> void:
 				if p.kind == 3 and not canvas.debug_suppress_weapons:
 					River.brush(canvas,p,motion,feet)
 		canvas.draw_set_transform(Vector2.ZERO)
+		if chapter!=null and chapter.encounter=="guard" and p.state==State.FREE and p.grounded and not p.moving:
+			chapter.eyes(canvas,chapter.encounter,Vector2(screen_x,280+p.y),p.visual_facing,tick)
 		var center := Vector2(p.x,p.y+250)
 		var angle := 0.0 if p.face > 0 else PI
 		if p.state == State.DASH and not canvas.hud.reduced and p.kind not in [3,4,5]:
@@ -122,13 +164,15 @@ static func draw(canvas: Node2D) -> void:
 			if hit.has_area() and not canvas.debug_suppress_combat_fx:
 				canvas.draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
 		elif p.state==State.ATTACK and not duel.result and not canvas.debug_suppress_combat_fx and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
-			FX.swing(canvas,p,COLORS[i],canvas.hud.reduced or not GameInput.flash,motion)
+			if not _back_wave(canvas,p):
+				FX.swing(canvas,p,COLORS[i],canvas.hud.reduced or not GameInput.flash,motion)
 		if canvas.debug_boxes:
-			canvas.draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
+			if canvas.get("chapter_duel") or canvas.get("adventure_battle"):
+				canvas.draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
 			var hurt := p.hurt()
 			if hurt.has_area():
 				hurt.position.y += 280
-				canvas.draw_rect(hurt,Color.GREEN,false,1)
+				canvas.draw_rect(hurt,Color.GREEN if canvas.get("chapter_duel") or canvas.get("adventure_battle") else Color.CYAN,false,1)
 			var live_hit: Rect2 = canvas.debug_current_hits[i]
 			if live_hit.has_area():
 				canvas.draw_rect(live_hit,Color.RED,false,2)
@@ -157,21 +201,27 @@ static func draw(canvas: Node2D) -> void:
 					SkySword.flying(canvas,caster,canvas.hud.reduced or not GameInput.flash)
 				else:
 					SkySword.draw(canvas, caster, canvas.hud.reduced or not GameInput.flash)
+			if i==0 and canvas.get("chapter_lead")!=null:continue
 			if caster.kind==1 and caster.state==State.ATTACK and caster.move==7:
 				FX.swing(canvas,caster,COLORS[i],canvas.hud.reduced or not GameInput.flash,canvas.costumes[i])
-			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8]:
+			if caster.spirit and caster.state==State.ATTACK and caster.move in [3,5,7,8] and not _behind_pounce(canvas,caster):
 				FX.spirit(canvas,caster,canvas.costumes[i],canvas.hud.reduced or not GameInput.flash)
 		for w in duel.wolves:
 			if not w.is_empty(): FX.wolf(canvas,w)
 		for spark in canvas.sparks:
-			if spark.event.get("source_kind",-1) == 3:
+			if canvas.get("chapter_lead")!=null and spark.event.blocked:
+				canvas.chapter_lead.Post.brace(canvas,spark.event,spark.age,canvas.hud.reduced or not GameInput.flash)
+				continue
+			if spark.event.get("source_kind",-1) == 3 and not paper_ghost:
 				var pos := Vector2(spark.event.pos) + Vector2(0,280)
 				River.stamp(canvas,13,pos,Vector2(45,35),spark.event.side,1.0-spark.age/14.0,-.8)
 			FX.impact(canvas,spark.event,spark.age,canvas.hud.reduced or not GameInput.flash)
 
 	# Player tags stay readable above flame, smoke and hit canvas.sparks.
+	if not canvas.get("chapter_duel") and not canvas.get("adventure_battle") and not canvas.cinematic and not duel.result:
+		_draw_tags(canvas,font)
 	for i in 2:
-		if canvas.get("chapter_duel"): break
+		if canvas.get("chapter_duel") or not canvas.get("adventure_battle"): break
 		var p:Duel.Fighter=canvas.players[i]
 		var screen_x:=XuanlingMotion.pose_x(p) if p.spirit else p.x
 		var tag_y:int=196+p.y
@@ -196,14 +246,26 @@ static func draw(canvas: Node2D) -> void:
 		canvas.draw_string(font,Vector2(0,168),NetRoom.note,HORIZONTAL_ALIGNMENT_CENTER,640,14,Color("ffda91"))
 		canvas.draw_string(font,Vector2(0,194),"ESC 返回大厅     R 申请再战",HORIZONTAL_ALIGNMENT_CENTER,640,10,Color("f5eee6"))
 
+static func _behind_pounce(canvas,p)->bool:
+	return p.spirit and p.state==State.ATTACK and p.move in [3,7] \
+			and not canvas.get("chapter_duel") and not canvas.get("adventure_battle")
+
+static func _back_wave(canvas,p)->bool:
+	return p.kind==1 and p.state==State.ATTACK and p.move==5 and p.age>=p.moves[5].start \
+			and not canvas.get("chapter_duel") and not canvas.get("adventure_battle")
+
 static func _draw_ultimate_cinematic(canvas: Node2D, font: Font) -> void:
 	if canvas.cinematic.is_empty():
 		return
 	var index: int = int(canvas.cinematic.player)
+	if canvas.get("chapter_lead")!=null:return
 	var age: int = int(canvas.cinematic.age)
 	var total: int = maxi(1,int(canvas.cinematic.total))
 	var u := clampf(float(age)/total,0.0,1.0)
 	var fade := 1.0-smoothstep(0.72,1.0,u)
+	if not canvas.get("chapter_duel") and not canvas.get("adventure_battle") and canvas.players[index].kind!=2:
+		_cast_focus(canvas,index,age,fade)
+		return
 	if canvas.players[index].kind in [3, 4, 5]:
 		# These two portraits feather into the arena without the rectangular cut-in.
 		return
@@ -228,6 +290,8 @@ static func _draw_ultimate_cinematic(canvas: Node2D, font: Font) -> void:
 static func _draw_robot(canvas: Node2D, i: int,p: Duel.Fighter,tick: int) -> void:
 	var frame := Duel.Pixels.robot_frame(p,tick)
 	var tint: Color = Color(2,1,1) if p.state == State.STUN and GameInput.flash and not canvas.hud.reduced else COLORS[i]
+	var rig:bool=not canvas.get("chapter_duel") and not canvas.get("adventure_battle")
+	if rig and tint.r<=1.:tint=Color.WHITE.lerp(COLORS[i],.33)
 	var lean := Duel.Pixels.lean(p)
 	if p.state in [State.DOWN,State.KO,State.RISE]:
 		lean = -1.48 * (p.lock/10.0 if p.state == State.RISE else 1.0)
@@ -242,6 +306,9 @@ static func _draw_robot(canvas: Node2D, i: int,p: Duel.Fighter,tick: int) -> voi
 		canvas.draw_rect(Rect2(-10,-51,20,3),COLORS[i])
 	if p.state == State.ATTACK:
 		var hand := Duel.Pixels.robot_hand(p)
+		if rig:
+			Servo.strike(canvas,i,p,hand,base,lean*visual_face,visual_face,tint)
+			return
 		var ext := hand.x
 		var h := hand.y
 		if p.move == 3 or p.move == 6:
@@ -284,3 +351,67 @@ static func _draw_dashed_rect(canvas: Node2D,
 				width
 			)
 			offset += dash + gap
+
+static func shadow_floor(p,surfaces:Array)->int:
+	if p.grounded:return p.support_y
+	var nearest:=0
+	for s in surfaces:
+		if p.x>s.x_from and p.x<s.x_to and s.y>=p.y and s.y<nearest:nearest=s.y
+	return nearest
+
+static func tag_positions(canvas)->Array:
+	var z:float=canvas.camera_zoom
+	var tags:=[]
+	for i in 2:
+		var p=canvas.players[i]
+		var x:float=Frame.pose(canvas,i)*z+canvas.position.x
+		var y:float=(215.+p.y-Frame.tag_lift(canvas,i))*z+canvas.position.y-18.
+		tags.append(Vector2(clampf(x,17,623),maxf(62.,y)).round())
+	if absf(tags[0].y-tags[1].y)<21. and absf(tags[0].x-tags[1].x)<36.:
+		var left:=0 if tags[0].x<=tags[1].x else 1
+		var center:=clampf((tags[0].x+tags[1].x)*.5,36.,604.)
+		tags[left].x=roundf(center-18)
+		tags[1-left].x=roundf(center+18)
+	for i in 2:
+		var foe=canvas.players[1-i]
+		var feet:Vector2=canvas.position+Vector2(Frame.pose(canvas,1-i),280.+foe.y)*z
+		if absf(feet.x-tags[i].x)<35 and tags[i].y<feet.y+5 and tags[i].y+16>feet.y-60*z:
+			var direction:=1 if (tags[i].x>=feet.x and feet.x<578) or feet.x<62 else -1
+			tags[i].x=clampf(roundf(feet.x+direction*(28.*z+16)),17.,623.)
+	return tags
+
+static func _draw_tags(canvas,font:Font):
+	var positions:=tag_positions(canvas)
+	var z:float=canvas.camera_zoom
+	canvas.draw_set_transform(-canvas.position/z,0.,Vector2.ONE/z)
+	for i in 2:
+		var p=canvas.players[i]
+		var tag:Vector2=positions[i]
+		if HUD.Panels.obscures_tag(canvas.hud,tag):continue
+		var hue:Color=COLORS[i]
+		var label:="P1" if i==0 else "P2"
+		if i==1 and canvas.hud.training:label="靶"
+		elif i==1 and (NetRoom.cpu_battle() or (GameInput.solo and NetDuel.phase==NetDuel.OFF and NetRoom.phase==NetRoom.OFF)):label="CPU"
+		var w:=14 if label=="CPU" else 11
+		var anchor:=tag+Vector2(0,2)
+		canvas.draw_colored_polygon(PackedVector2Array([anchor+Vector2(-w+2,0),anchor+Vector2(w+2,0),
+				anchor+Vector2(w,13),anchor+Vector2(-w,13)]),Color("10132ce6"))
+		canvas.draw_string(font,anchor+Vector2(-w,10),label,HORIZONTAL_ALIGNMENT_CENTER,2*w,10,hue)
+		canvas.draw_rect(Rect2(anchor.x-w,anchor.y+12,2*w*(1.-p.cooldown/float(p.DASH_COOLDOWN)),2),hue)
+		canvas.draw_colored_polygon(PackedVector2Array([anchor+Vector2(-3,14),anchor+Vector2(3,14),anchor+Vector2(0,17)]),hue)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+static func _cast_focus(canvas,index:int,age:int,fade:float):
+	if canvas.hud.reduced or not GameInput.flash:return
+	var z:float=canvas.camera_zoom
+	var focus:Vector2=canvas.position+Vector2(Frame.pose(canvas,index),250.+canvas.players[index].y)*z
+	canvas.draw_set_transform(-canvas.position/z,0.,Vector2.ONE/z)
+	var ink:Color=COLORS[index]
+	canvas.draw_rect(Rect2(0,0,640,360),Color(.027,.021,.076,.084*fade))
+	for ray in 28:
+		var a:=TAU*ray/28+sin(ray*1.3)*.06
+		var dir:=Vector2.from_angle(a)
+		var inner:=focus+dir*(128+23*sin(age*.18+ray*1.79)+12*(ray%4))
+		var outer:=focus+dir*510
+		canvas.draw_colored_polygon(PackedVector2Array([inner,outer,outer+dir.orthogonal()*(3+(ray%4)*3)]),Color(ink,.17*fade))
+	canvas.draw_set_transform(Vector2.ZERO)

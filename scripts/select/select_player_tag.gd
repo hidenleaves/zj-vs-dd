@@ -11,7 +11,7 @@ func configure(player_side: int, heading_font: Font) -> void:
 	accent = Color("25d9d4") if side == 0 else Color("ff765f")
 	font = heading_font
 	name = "RosterTagP%d" % [side + 1]
-	position = Vector2(18, 188) if side == 0 else Vector2(564, 232)
+	position = Vector2(18, 194) if side == 0 else Vector2(564, 241)
 	size = Vector2(58, 36)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label = Label.new()

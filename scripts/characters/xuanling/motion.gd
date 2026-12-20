@@ -126,7 +126,7 @@ func texture() -> Texture2D:
 	return FRAMES.get_frame_texture(animation,frame)
 
 static func pose_x(p:Fighter) -> int:
-	var origin:=display_x(p.x)
+	var origin:=display_x(p.x,p.right_wall)
 	if p.kind==2 and p.state==State.ATTACK and p.move != 5:
 		return origin+p.face*roundi(20*smoothstep(1,p.moves[p.move].start,p.age)*(1-smoothstep(p.moves[p.move].start+3,p.moves[p.move].end,p.age)))
 	if p.kind==1 and p.state==State.ATTACK and p.move in [4,9]: return origin+p.face*13
@@ -142,8 +142,8 @@ static func pose_x(p:Fighter) -> int:
 	var limit:=maxi(0,(p.aim_x-p.x)*p.face-(30 if p.move==1 else 24))
 	var start:=mini(16,maxi(0,limit-6)) if p.move==2 else 0
 	var shift:=lerpf(start,mini(reach,limit),smoothstep(0,1,wind))
-	return display_x(p.x+p.face*roundi(shift*(1-smoothstep(0,1,recovery))))
+	return display_x(p.x+p.face*roundi(shift*(1-smoothstep(0,1,recovery))),p.right_wall)
 
-static func display_x(x: int) -> int:
+static func display_x(x: int, wall:=608) -> int:
 	# Reserve a 2-pixel camera-shake margin. This offset is purely visual.
-	return clampi(x,41,599)
+	return clampi(x,41,wall-9)

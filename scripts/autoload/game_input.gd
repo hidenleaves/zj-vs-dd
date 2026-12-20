@@ -1,8 +1,14 @@
 extends Node
 
 signal bindings_changed
+signal prompt_device_changed
+# 0 = keys, 1 = pad, 2 = mouse. Each local seat can use a different device.
+var prompt_devices := [0,0]
 
 const CONFIG_PATH := "user://input_bindings.cfg"
+var bindings_path:=CONFIG_PATH
+var window_initialized:=false
+const RESERVED_KEYS:=[KEY_R,KEY_TAB,KEY_ESCAPE,KEY_F1,KEY_F2]
 const REBINDABLE_ACTIONS: Array[StringName] = [
 	&"p1_left",
 	&"p1_right",
@@ -45,10 +51,57 @@ const ACTION_LABELS := {
 func _ready() -> void:
 	_install_defaults()
 	_load_bindings()
+	Input.joy_connection_changed.connect(_pad_changed)
 
 
 func action_label(action: StringName) -> String:
 	return String(ACTION_LABELS.get(action, String(action)))
+
+
+func _pad_changed(device:int,connected:bool):
+	if connected or device not in [0,1] or prompt_devices[device]!=1:return
+	prompt_devices[device]=0
+	prompt_device_changed.emit()
+
+func _input(event:InputEvent) -> void:
+	if not _is_bindable(event): return
+	var device := 0 if event is InputEventKey else 2 if event is InputEventMouseButton else 1
+	if prompt_devices[0] == device and prompt_devices[1] == device: return
+	for action in REBINDABLE_ACTIONS:
+		var seat := _target_device(action)
+		if prompt_devices[seat] == device or (device==1 and event.device != seat): continue
+		if InputMap.event_is_action(event,action,true) or (event is InputEventKey and not event.physical_keycode and _has_key(action,event.keycode)):
+			prompt_devices[seat]=device
+			prompt_device_changed.emit()
+			return
+
+
+func device_text(action:StringName, device:int) -> String:
+	var bindings := InputMap.action_get_events(action)
+	for i in range(bindings.size()-1,-1,-1):
+		var e:InputEvent = bindings[i]
+		if device==1 and (e is InputEventJoypadButton or e is InputEventJoypadMotion):
+			return _event_text(e).trim_prefix("手柄 ").trim_prefix("左摇杆")
+		if device==2 and e is InputEventMouseButton:
+			return _event_text(e)
+		if device==0 and e is InputEventKey:
+			return _key_label(e.physical_keycode if e.physical_keycode else e.keycode)
+	return ""
+
+
+func prompt_text(action: StringName) -> String:
+	var label := device_text(action,prompt_devices[_target_device(action)])
+	if label.is_empty(): label=binding_text(action)
+	var short := {"BACKSPACE":"BS","DELETE":"DEL","CAPSLOCK":"CAP","PAGEUP":"Pg↑","PAGEDOWN":"Pg↓","SHIFT":"⇧","RIGHT SHIFT":"⇧","RIGHT CTRL":"CT"}
+	return short.get(label,label)
+
+
+func binding_summary(action:StringName) -> String:
+	var labels := PackedStringArray()
+	for family in [0,2,1]:
+		var name_text:=device_text(action,family)
+		if name_text!="": labels.append(("手柄 " if family==1 else "")+name_text)
+	return "    ·    ".join(labels) if not labels.is_empty() else "未绑定"
 
 
 func binding_text(action: StringName) -> String:
@@ -58,6 +111,8 @@ func binding_text(action: StringName) -> String:
 		if event is InputEventKey:
 			return _key_label(event.physical_keycode if event.physical_keycode else event.keycode)
 	for event in bindings:
+		if event is InputEventMouseButton:return _event_text(event)
+	for event in bindings:
 		if event is InputEventJoypadButton:
 			return _joy_button_label((event as InputEventJoypadButton).button_index)
 		if event is InputEventJoypadMotion:
@@ -65,8 +120,28 @@ func binding_text(action: StringName) -> String:
 	return "未绑定"
 
 
+func _has_key(action:StringName,code:Key)->bool:
+	for current in InputMap.action_get_events(action):
+		if current is InputEventKey and _code(current)==code:return true
+	return false
+
+func _code(key:InputEventKey)->Key:
+	return key.physical_keycode if key.physical_keycode!=KEY_NONE else key.keycode
+
+func _pad(event:InputEvent)->bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
+
+func _same_input(a:InputEvent,b:InputEvent)->bool:
+	if a.get_class()!=b.get_class():return false
+	if _pad(a) and a.device!=b.device:return false
+	if a is InputEventKey:return _code(a)==_code(b)
+	if a is InputEventJoypadMotion:return a.axis==b.axis and signf(a.axis_value)==signf(b.axis_value)
+	return a.is_match(b,true)
+
 func rebind(action: StringName, captured: InputEvent) -> Dictionary:
-	if captured is InputEventKey and captured.physical_keycode in [KEY_R,KEY_TAB,KEY_ESCAPE,KEY_F1,KEY_F2]:
+	if captured is InputEventJoypadButton and captured.button_index in [JOY_BUTTON_START,JOY_BUTTON_BACK]:
+		return {"ok":false,"message":"Start 和 Back 用于菜单与联机操作"}
+	if captured is InputEventKey and (captured.physical_keycode in RESERVED_KEYS or captured.keycode in RESERVED_KEYS):
 		return {"ok":false,"message":"该键已用于对局菜单或调试"}
 	if action not in REBINDABLE_ACTIONS:
 		return {"ok": false, "message": "该动作不可重绑定"}
@@ -78,7 +153,7 @@ func rebind(action: StringName, captured: InputEvent) -> Dictionary:
 		if other == action:
 			continue
 		for current: InputEvent in InputMap.action_get_events(other):
-			if current.is_match(event, true):
+			if _same_input(current,event):
 				return {
 					"ok": false,
 					"message": "%s 已占用该输入" % action_label(other),
@@ -87,8 +162,9 @@ func rebind(action: StringName, captured: InputEvent) -> Dictionary:
 
 	_remove_same_device_family(action, event)
 	InputMap.action_add_event(action, event)
-	_save_bindings()
+	var saved:=_save_bindings()
 	bindings_changed.emit()
+	if saved!=OK:return {"ok":true,"message":"本次已生效，键位文件未能保存。"}
 	return {"ok": true, "message": "已绑定为 %s" % _event_text(event)}
 
 
@@ -96,8 +172,8 @@ func reset_defaults() -> void:
 	for action in REBINDABLE_ACTIONS:
 		InputMap.action_erase_events(action)
 	_install_default_bindings()
-	if FileAccess.file_exists(CONFIG_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(CONFIG_PATH))
+	if FileAccess.file_exists(bindings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(bindings_path))
 	bindings_changed.emit()
 
 
@@ -193,18 +269,20 @@ func _default_gamepad_event(action: StringName) -> InputEvent:
 
 func _is_bindable(event: InputEvent) -> bool:
 	if event is InputEventKey:
-		return event.pressed and not event.echo and event.physical_keycode != KEY_ESCAPE
-	if event is InputEventJoypadButton or event is InputEventMouseButton:
-		return event.pressed
+		return event.pressed and not event.echo and _code(event) not in [KEY_ESCAPE,KEY_NONE]
+	if event is InputEventJoypadButton:
+		return event.pressed and event.button_index>=0
+	if event is InputEventMouseButton:
+		return event.pressed and event.button_index!=MOUSE_BUTTON_NONE
 	if event is InputEventJoypadMotion:
-		return absf((event as InputEventJoypadMotion).axis_value) > 0.65
+		return event.axis>=0 and absf(event.axis_value) > 0.65
 	return false
 
 
 func _to_binding(event: InputEvent, device: int) -> InputEvent:
 	if event is InputEventKey:
 		var key := InputEventKey.new()
-		key.physical_keycode = (event as InputEventKey).physical_keycode
+		key.physical_keycode = _code(event)
 		return key
 	if event is InputEventJoypadButton:
 		var button := InputEventJoypadButton.new()
@@ -224,11 +302,9 @@ func _to_binding(event: InputEvent, device: int) -> InputEvent:
 
 func _remove_same_device_family(action: StringName, replacement: InputEvent) -> void:
 	for current: InputEvent in InputMap.action_get_events(action):
-		if current.get_class() != replacement.get_class():
-			continue
-		if current is InputEventJoypadButton or current is InputEventJoypadMotion:
-			if current.device != replacement.device:
-				continue
+		if _pad(replacement):
+			if not _pad(current) or current.device!=replacement.device:continue
+		elif current.get_class()!=replacement.get_class():continue
 		InputMap.action_erase_event(action, current)
 
 
@@ -236,19 +312,19 @@ func _target_device(action: StringName) -> int:
 	return 0 if String(action).begins_with("p1_") else 1
 
 
-func _save_bindings() -> void:
+func _save_bindings() -> Error:
 	var config := ConfigFile.new()
 	for action in REBINDABLE_ACTIONS:
 		var serialized: Array[Dictionary] = []
 		for event in InputMap.action_get_events(action):
 			serialized.append(_serialize_event(event))
 		config.set_value("bindings", String(action), serialized)
-	config.save(CONFIG_PATH)
+	return config.save(bindings_path)
 
 
 func _load_bindings() -> void:
 	var config := ConfigFile.new()
-	if config.load(CONFIG_PATH) != OK:
+	if config.load(bindings_path) != OK:
 		return
 	for action in REBINDABLE_ACTIONS:
 		var values: Variant = config.get_value("bindings", String(action), [])
@@ -259,12 +335,18 @@ func _load_bindings() -> void:
 			if not item is Dictionary:
 				continue
 			var event := _deserialize_event(item)
-			if event != null:
-				restored.append(event)
+			if event==null:continue
+			if event is InputEventKey and (_code(event)==KEY_NONE or _code(event) in RESERVED_KEYS):continue
+			if event is InputEventJoypadButton and (event.button_index<0 or event.button_index in [JOY_BUTTON_START,JOY_BUTTON_BACK]):continue
+			if event is InputEventJoypadMotion and (event.axis<0 or is_zero_approx(event.axis_value)):continue
+			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_NONE:continue
+			if _pad(event):event.device=_target_device(action)
+			restored.append(event)
 		if restored.is_empty():
 			continue
-		InputMap.action_erase_events(action)
+		# Retain the default if an older or damaged save lacks a whole family.
 		for event in restored:
+			_remove_same_device_family(action,event)
 			InputMap.action_add_event(action, event)
 	bindings_changed.emit()
 
@@ -273,7 +355,7 @@ func _serialize_event(event: InputEvent) -> Dictionary:
 	if event is InputEventKey:
 		return {
 			"type": "key",
-			"code": int((event as InputEventKey).physical_keycode),
+			"code": int(_code(event)),
 		}
 	if event is InputEventJoypadButton:
 		var button := event as InputEventJoypadButton
@@ -323,9 +405,12 @@ func _deserialize_event(data: Dictionary) -> InputEvent:
 
 
 func _event_text(event: InputEvent) -> String:
+	if event is InputEventMouseButton:
+		return {MOUSE_BUTTON_LEFT:"鼠左",MOUSE_BUTTON_RIGHT:"鼠右",MOUSE_BUTTON_MIDDLE:"鼠中",
+			MOUSE_BUTTON_WHEEL_UP:"滚↑",MOUSE_BUTTON_WHEEL_DOWN:"滚↓"}.get(event.button_index,"鼠%d"%event.button_index)
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		return _key_label(key.physical_keycode)
+		return _key_label(_code(key))
 	if event is InputEventJoypadButton:
 		return _joy_button_label((event as InputEventJoypadButton).button_index)
 	if event is InputEventJoypadMotion:
@@ -347,6 +432,12 @@ func _joy_button_label(button: JoyButton) -> String:
 			return "手柄 LB"
 		JOY_BUTTON_RIGHT_SHOULDER:
 			return "手柄 RB"
+		JOY_BUTTON_DPAD_LEFT:return "手柄 ←"
+		JOY_BUTTON_DPAD_RIGHT:return "手柄 →"
+		JOY_BUTTON_DPAD_UP:return "手柄 ↑"
+		JOY_BUTTON_DPAD_DOWN:return "手柄 ↓"
+		JOY_BUTTON_LEFT_STICK:return "手柄 LS"
+		JOY_BUTTON_RIGHT_STICK:return "手柄 RS"
 		_:
 			return "手柄 %d" % int(button)
 
@@ -356,7 +447,11 @@ func _joy_axis_label(event: InputEventJoypadMotion) -> String:
 		return "左摇杆←" if event.axis_value < 0.0 else "左摇杆→"
 	if event.axis == JOY_AXIS_LEFT_Y:
 		return "左摇杆↑" if event.axis_value < 0.0 else "左摇杆↓"
-	return "摇杆轴 %d" % int(event.axis)
+	if event.axis==JOY_AXIS_TRIGGER_LEFT:return "手柄 LT"
+	if event.axis==JOY_AXIS_TRIGGER_RIGHT:return "手柄 RT"
+	if event.axis==JOY_AXIS_RIGHT_X:return "R←" if event.axis_value<0 else "R→"
+	if event.axis==JOY_AXIS_RIGHT_Y:return "R↑" if event.axis_value<0 else "R↓"
+	return "轴%d%s" % [int(event.axis),"+" if event.axis_value>0 else "-"]
 
 
 func _key_label(keycode: Key) -> String:
@@ -385,7 +480,7 @@ const AI_LEVEL_NAMES := ["简单", "普通", "困难", "专家", "大师", "地�
 const AI_LEVEL_CODES := ["SIMPLE", "NORMAL", "HARD", "EXPERT", "MASTER", "HELL"]
 const AI_LEVEL_DESCRIPTIONS := [
 	"观察较慢，防御和连招经常漏掉。",
-	"接近旧版电脑，会使用各角色基础战术。",
+	"会用基础连招和角色技能，适合练习抓住对手收招的时机。",
 	"更快读招，能抓收招并完成主要连段。",
 	"主动管理距离、能量、投射物和角色战术。",
 	"最短反应，会针对习惯诱导防御并惩罚空招。",

@@ -7,7 +7,7 @@ const BOT = preload("res://assets/arena/robot.webp")
 const Roster = preload("res://scripts/characters/roster.gd")
 # This order is for the lobby rotation only. The lobby uses Chinese aliases.
 const ORDER := [2, 5, 6, 4, 1, 0, 3]
-const ALIASES := {"zj":"机甲","xuanling":"玄玲"}
+const ALIASES := {"zj":"机甲"}
 
 
 func display_title() -> String:

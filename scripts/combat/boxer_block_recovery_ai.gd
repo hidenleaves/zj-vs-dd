@@ -32,7 +32,7 @@ func reply_window(snap: Dictionary, own_x: int, now: int, jab_start: int, steps_
 		return {"axis":dir}
 	# A normal dash needs seven logical movement frames. Catch the first legal jab
 	# on the eighth; its contact comes seven plus jab_start from now.
-	var end_x:=clampi(own_x+dir*70,32,608)
+	var end_x:=clampi(own_x+dir*70,32,int(snap.get("right_wall",608)))
 	var after:=dir*(int(e.x)-end_x)
 	if steps_paid==0 and gap>max_gap+3 and absi(end_x-own_x)==70 and after>=43 and after<=max_gap-2 and 7+jab_start<remain:
 		boxer_dash_intent={"tick":now,"source":int(snap.tick)-int(e.age)+1,"move":m,"dir":dir}

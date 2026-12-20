@@ -24,12 +24,13 @@ func run() -> void:
 	check(nd != null, "direct net autoload present")
 	protocol()
 	registry()
+	cpu_rooms()
 	print("ROOM_LOGIC checks=", checks, " failures=", failures)
 	quit(failures)
 
 func protocol() -> void:
-	check(Protocol.VERSION == 25 and Protocol.MAP_COUNT == 6, "room server protocol version and maps")
-	check(nd.VERSION == 28, "direct protocol version")
+	check(Protocol.VERSION == 28 and Protocol.MAP_COUNT == 6, "room version for raised spell anchors and maps")
+	check(nd.VERSION == 30, "direct version for raised spell anchors")
 	check(Protocol.COUNT_IN == 245 and Protocol.COUNT_IN == nd.COUNT_IN, "online countdown matches intro length")
 	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
 	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")
@@ -137,3 +138,33 @@ func registry() -> void:
 	check(made == Protocol.MAX_ROOMS, "room cap %d" % Protocol.MAX_ROOMS)
 	var over = cap.create(999, "overflow0001", now)
 	check(not over.ok and over.message.find("已满") >= 0, "cap rejects")
+
+func cpu_rooms() -> void:
+	var r = Rooms.new()
+	r.rng.seed = 4242
+	var now := 2000
+	var res = r.create_cpu(30, "cpu000001111", 3, now)
+	check(res.ok and res.seat == 0, "cpu room create")
+	var room = res.room
+	check(room.phase == "room", "cpu room starts in room phase")
+	check(room.cpu == [false, true], "cpu room marks seat 1")
+	check(room.votes == [false, true], "cpu seat always ready")
+	check(room.ai_level == 3, "cpu room keeps ai level")
+	check(room.choices[1] >= 0 and room.choices[1] <= 6, "cpu picks a character")
+	check(room.online_count() == 2 and room.human_online() == 1, "cpu counts online but not human")
+	var snap: Dictionary = room.snapshot()
+	check(snap.cpu == [false, true] and int(snap.ai_level) == 3, "cpu snapshot fields")
+	var full = r.join(31, "cpu000002222", room.code, now)
+	check(not full.ok and full.message.find("已满") >= 0, "cpu room rejects humans")
+	var q = r.quick(32, "cpu000003333", now + 1)
+	check(q.ok and q.room != room, "quick match skips cpu rooms")
+	r.leave(32, now + 2)
+	var lv = r.leave(30, now + 3)
+	check(lv.ok and String(lv.message) == "closed" and not r.rooms.has(room.code), "cpu host leave closes room")
+
+	var res2 = r.create_cpu(40, "cpu000004444", 99, now + 10)
+	check(res2.ok and res2.room.ai_level == 5, "cpu level clamped")
+	var lost = r.drop_peer(40, now + 11)
+	check(lost.ok and not res2.room.seats[0].online, "cpu host drop keeps seat")
+	r.expire(now + 11 + Protocol.GRACE_MS + 1)
+	check(not r.rooms.has(res2.room.code), "cpu room closes after host grace expires")

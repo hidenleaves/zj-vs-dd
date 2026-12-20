@@ -45,7 +45,7 @@ func think(d) -> Dictionary:
 				and not bool(current_attempt.get("queued",false)) and not _protected(normal):
 			var snap := _aim(now, remaining+4)
 			if not snap.is_empty() and int(snap.side) == own.direction:
-				var end_x := clampi(own.x + remaining * own.direction * 10,32,608)
+				var end_x := clampi(own.x + remaining * own.direction * 10,32,own.right_wall)
 				var gap := own.direction * (int(snap.x)-end_x)
 				if gap >= 38 and gap <= 65 and bool(snap.open) and marked_tick != now:
 					marked_tick = now
@@ -66,7 +66,7 @@ func think(d) -> Dictionary:
 	if not natural and axis != 0 and not _protected(normal) and mode in ["shadow","plan","plan-buffer"]:
 		var snap := _aim(now, 11)
 		if not snap.is_empty() and axis == int(snap.side) and bool(snap.open):
-			var end_x := clampi(own.x + axis*70,32,608)
+			var end_x := clampi(own.x + axis*70,32,own.right_wall)
 			var gap := axis * (int(snap.x)-end_x)
 			if absi(end_x-own.x) == 70 and gap >= 43 and gap <= 63:
 				plans += 1
@@ -104,7 +104,7 @@ func _aim(now: int, ahead: int) -> Dictionary:
 	var open := state == Fighter.State.FREE or state == Fighter.State.DASH
 	if state == Fighter.State.STUN and bool(o.dash_probe_ground):
 		open = true
-	return {"x":clampi(int(o.x)+move_dx,32,608), "side":signi(int(s.gap)), "open":open}
+	return {"x":clampi(int(o.x)+move_dx,32,int(s.get("right_wall",608))), "side":signi(int(s.gap)), "open":open}
 
 func _protected(normal: Dictionary) -> bool:
 	for k in ["attack","guard","jump","skill","ranged"]:

@@ -94,7 +94,7 @@ static func summon_fire(c:CanvasItem,p,reduced:bool) -> void:
 	var t := float(p.age)
 	var face := float(p.face)
 	var mouth := Vector2(Pixels.mouth(p))+Vector2(0,280)
-	var shoulder := Vector2(Motion.display_x(p.x)-15*face,233+p.y)
+	var shoulder := Vector2(Motion.display_x(p.x,p.right_wall)-15*face,233+p.y)
 	var grow := smoothstep(1,15,t)*(1-smoothstep(88,103,t))
 	var at := shoulder.lerp(mouth+Vector2(-face*(15-2*cos(t*TAU/9)),-10+1.8*sin(t*0.32)),grow)
 	var heat := smoothstep(5,16,t)*(1-smoothstep(88,98,t))

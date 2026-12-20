@@ -111,6 +111,11 @@ func _run() -> void:
 	empty_viewport.queue_free()
 	await process_frame
 	_cleanup()
+	# Filtering emits a short SFX on a persistent bus.
+	var end_at:=Time.get_ticks_msec()+360
+	while Time.get_ticks_msec()<end_at:
+		OS.delay_msec(4)
+		await process_frame
 	print("HISTORY_UI_TESTS checks=%d failures=%d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 

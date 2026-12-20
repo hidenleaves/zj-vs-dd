@@ -6,6 +6,8 @@ uniform float strength = 0.0;
 uniform float progress = 0.0;
 uniform float motion_scale = 1.0;
 uniform int stage_id = 0;
+uniform bool painted_versus = false;
+uniform float height_pad = 0.;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.37,83.21)))*4536.31);
@@ -17,8 +19,8 @@ float band(float x, float a, float b) {
 
 void fragment() {
 	vec3 base = texture(stage_view, SCREEN_UV).rgb;
-	vec2 world = UV*vec2(1920.,360.)-vec2(640.,0.);
-	vec2 p = floor(vec2(mod(world.x,640.),world.y))+0.5;
+	vec2 world = UV*vec2(1920.,360.+2.*height_pad)-vec2(640.,height_pad);
+	vec2 p = floor(vec2(mod(world.x,painted_versus && stage_id==5 ? 960. : 640.),world.y))+0.5;
 	float x = p.x;
 	float y = p.y;
 	float light = dot(base,vec3(0.30,0.58,0.12));
@@ -52,6 +54,21 @@ void fragment() {
 	} else {
 		sky = 1.-smoothstep(134.,175.,y);
 		sky *= 1.-(1.-band(x,215.,516.))*smoothstep(123.,154.,y);
+	}
+	if(painted_versus) {
+		center = vec2(320.,150.);
+		r = 47.;
+		if(stage_id==0) { center.y=164.; r=42.; }
+		if(stage_id==1) { center.y=101.; r=38.; }
+		if(stage_id==2) { center.y=104.; r=32.; }
+		if(stage_id==4) { center.y=90.; r=40.; }
+		if(stage_id==5) { center=vec2(496.,118.); r=50.; }
+		sky=1.-smoothstep(r*.91,r*1.37,distance(p,center));
+		sky=max(sky,(1.-smoothstep(92.,185.,y))*band(x,95.,545.)*.67);
+		// Keep one-way surfaces legible in front of the apparition.
+		if(stage_id==2)sky*=1.-band(y,132.,152.)*band(x,247.,393.);
+		if(stage_id==3)sky*=1.-band(y,185.,202.)*band(x,144.,496.);
+		if(stage_id==4)sky*=1.-band(y,145.,161.)*band(x,310.,398.);
 	}
 	// The sky is behind roofs, columns and distant terrain. Keep the moon circular.
 	vec2 delta = p-center;

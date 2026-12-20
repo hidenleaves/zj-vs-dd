@@ -30,4 +30,7 @@ for entry in manifest['assets']:
     for notice in entry['license_files']:
         assert (project / notice).is_file(), f'Missing license: {notice}'
     print('ASSET_OK', entry['id'], entry['expected_size'], entry['frame_count'], entry['license'])
-print('All bundled assets passed technical and provenance checks.')
+from review.duel_manifest import verify
+assert manifest['collections']['duel'] == 'assets/duel_manifest.json'
+verify()
+print('All assets in the reviewed collections passed technical and provenance checks.')

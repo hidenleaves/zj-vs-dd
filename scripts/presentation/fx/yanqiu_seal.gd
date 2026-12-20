@@ -184,7 +184,7 @@ static func draw(c: CanvasItem, p, feet: Vector2, reduced: bool):
 	var side: int = a.face
 	var age: int = a.age
 	var dt: int = age-a.strike
-	var origin := Vector2(a.x,279)
+	var origin := Vector2(a.x,279+int(a.get("y",0)))
 	var span := Vector2(side*p.moves[8].reach,0)
 	var middle := origin+span*.5
 	var end := origin+span

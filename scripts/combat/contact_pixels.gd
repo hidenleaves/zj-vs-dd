@@ -27,11 +27,11 @@ const POUNCE = preload("res://assets/characters/xuanling/pounce.png")
 const BREATH = preload("res://assets/vfx/pixelfx/breath.png")
 static var flame_image:Image
 
-static func fox_rect(x:int,t:int) -> Rect2i:
+static func fox_rect(x:int,t:int,floor_y:=0) -> Rect2i:
 	var u:=clampf((t-11)/11.0,0,1)
 	var point:=Vector2(x,18-102*(1-pow(1-u,2)))
 	var extent:=Vector2(64,80)*(0.74+0.56*smoothstep(0,0.56,u))
-	return Rect2i((point-extent/2).round(),extent.round())
+	return Rect2i((point-extent/2).round()+Vector2(0,floor_y),extent.round())
 
 static func pounce_region(t:int) -> Rect2i:
 	var f:=clampi(t-12,0,11)
@@ -42,7 +42,7 @@ static func fox_region(t:int) -> Rect2i:
 	return Rect2i(f%5*80+24,f/5*64+33,32,26)
 
 static func mouth(p) -> Vector2i:
-	return Vector2i(Motion.display_x(p.x)+19*p.face,p.y-39)
+	return Vector2i(Motion.display_x(p.x,p.right_wall)+19*p.face,p.y-39)
 
 static func fire_scale(p) -> Vector2:
 	var start:int=p.moves[5].start
@@ -121,7 +121,7 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 		area = area.intersection(ink_strip(a))
 		attack = func(_pt): return true
 	elif a.spirit and a.move==3:
-		var rect:=fox_rect(a.summon_x,a.age)
+		var rect:=fox_rect(a.summon_x,a.age,a.summon_y)
 		var region:=pounce_region(a.age)
 		var bits:=mask(POUNCE)
 		area=area.intersection(rect)
@@ -131,8 +131,9 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 	elif a.spirit and a.move==5:
 		attack=flame_test(a)
 	elif a.spirit and a.move==8:
-		var mouth:int=Motion.display_x(a.x)+14*a.face
-		attack=func(pt:Vector2i): return (pt.x-mouth)*a.face>=0 and absf(pt.y+46.5)<=3
+		var mouth:int=Motion.display_x(a.x,a.right_wall)+14*a.face
+		var height:int=a.cast_y()
+		attack=func(pt:Vector2i): return (pt.x-mouth)*a.face>=0 and absf(pt.y-height+46.5)<=3
 	elif a.kind == 2 and a.move == 8:
 		var rect: Rect2i = a.strike()
 		var tex: Texture2D = SHURIKEN[(a.age - int(a.moves[a.move].start)) % SHURIKEN.size()]

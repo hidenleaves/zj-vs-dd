@@ -1,12 +1,14 @@
 extends Node
 ## Local, append-only match history. One versioned JSON object per completed game.
 
+const Writer = preload("res://scripts/recording/history_writer.gd")
 const FrameRecorder = preload("res://scripts/autoload/match_frame_recorder.gd")
 const SCHEMA_VERSION := 1
 const DEFAULT_PATH := "user://match_history.jsonl"
 const DEFAULT_FRAME_DIR := "user://match_frames"
 const MODE_LABELS := {
 	"solo": "单人对战",
+	"challenge": "六境连战",
 	"local": "本地双人",
 	"online_direct": "直连对战",
 	"online_room": "房间服对战",
@@ -25,6 +27,8 @@ var _records: Array[Dictionary] = []
 var _next_id := 1
 var _loaded := false
 var _tail_needs_repair := false
+var _loaded_path := ""
+var _known_bytes := 0
 
 
 func _ready() -> void:
@@ -38,12 +42,16 @@ func reload() -> void:
 	last_error = ""
 	_tail_needs_repair = false
 	_loaded = true
+	_loaded_path = history_path
+	_known_bytes = 0
 	if not FileAccess.file_exists(history_path):
 		return
 	var file := FileAccess.open(history_path, FileAccess.READ)
 	if file == null:
 		last_error = "无法读取战绩文件"
+		_known_bytes = -1
 		return
+	_known_bytes = file.get_length()
 	var text := file.get_as_text()
 	file.close()
 	for raw_line: String in text.split("\n"):
@@ -55,7 +63,7 @@ func reload() -> void:
 			corrupt_lines += 1
 			continue
 		var record: Dictionary = parser.data as Dictionary
-		if int(record.get("version", 0)) != SCHEMA_VERSION or not _valid_record(record):
+		if int(record.get("version", 0)) != SCHEMA_VERSION or int(record.get("id", 0)) < 1 or not _valid_record(record):
 			corrupt_lines += 1
 			continue
 		_normalize_record(record)
@@ -75,11 +83,41 @@ func create_frame_recorder(header: Dictionary = {}) -> RefCounted:
 
 
 func record_match(payload: Dictionary, frame_temp_path: String = "", frame_count: int = 0) -> Dictionary:
-	_ensure_loaded()
 	if not _valid_record(payload):
 		last_error = "对局数据不完整，未保存"
 		push_warning("MATCH_LOG " + last_error)
 		return {}
+	var directory := ProjectSettings.globalize_path(history_path.get_base_dir())
+	if not DirAccess.dir_exists_absolute(directory) and DirAccess.make_dir_recursive_absolute(directory) != OK:
+		_fail("无法创建战绩目录")
+		return {}
+	# Both clients can finish the same loopback round on the same tick.
+	var writer := Writer.new()
+	if not writer.acquire(history_path):
+		_fail("战绩正在由另一个窗口保存")
+		return {}
+	var saved: Dictionary = {}
+	if _refresh_history():
+		saved = _append_match(payload, frame_temp_path, frame_count)
+	writer.release()
+	return saved
+
+
+func _refresh_history() -> bool:
+	var length := 0
+	if FileAccess.file_exists(history_path):
+		var file := FileAccess.open(history_path, FileAccess.READ)
+		if not file:
+			_fail("无法读取战绩文件")
+			return false
+		length = file.get_length()
+		file.close()
+	if not _loaded or history_path != _loaded_path or length != _known_bytes:
+		reload()
+	return _known_bytes >= 0
+
+
+func _append_match(payload: Dictionary, frame_temp_path: String, frame_count: int) -> Dictionary:
 	var record := payload.duplicate(true)
 	record["version"] = SCHEMA_VERSION
 	record["id"] = _next_id
@@ -89,13 +127,6 @@ func record_match(payload: Dictionary, frame_temp_path: String = "", frame_count
 	if _tail_needs_repair and not _rewrite_clean():
 		_discard_file(frame_temp_path)
 		return {}
-	var directory := ProjectSettings.globalize_path(history_path.get_base_dir())
-	if not DirAccess.dir_exists_absolute(directory):
-		var directory_error := DirAccess.make_dir_recursive_absolute(directory)
-		if directory_error != OK:
-			_discard_file(frame_temp_path)
-			_fail("无法创建战绩目录")
-			return {}
 	var committed_frame_path := ""
 	if not frame_temp_path.is_empty():
 		if not FileAccess.file_exists(frame_temp_path):
@@ -109,9 +140,13 @@ func record_match(payload: Dictionary, frame_temp_path: String = "", frame_count
 				_fail("无法创建逐帧存档目录")
 				return {}
 		var final_frame_path := frame_directory.path_join("%08d.jsonl.gz" % int(record["id"]))
+		# A crash may have left a recording before the summary was appended.
+		# Preserve that archive even if its ID is not indexed yet.
+		while FileAccess.file_exists(final_frame_path):
+			_next_id += 1
+			record["id"] = _next_id
+			final_frame_path = frame_directory.path_join("%08d.jsonl.gz" % _next_id)
 		var final_frame_absolute := ProjectSettings.globalize_path(final_frame_path)
-		if FileAccess.file_exists(final_frame_path):
-			DirAccess.remove_absolute(final_frame_absolute)
 		var rename_error := DirAccess.rename_absolute(
 			ProjectSettings.globalize_path(frame_temp_path), final_frame_absolute
 		)
@@ -137,6 +172,7 @@ func record_match(payload: Dictionary, frame_temp_path: String = "", frame_count
 		_fail("写入战绩失败")
 		return {}
 	file.flush()
+	_known_bytes = file.get_position()
 	file.close()
 	_records.append(record)
 	_next_id += 1
@@ -150,7 +186,7 @@ func _discard_file(path: String) -> void:
 
 
 func get_records() -> Array[Dictionary]:
-	_ensure_loaded()
+	_refresh_history()
 	return _records.duplicate(true)
 
 

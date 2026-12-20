@@ -1,4 +1,8 @@
 extends Control
+const Print=preload("res://scripts/presentation/manga.gd")
+const Panels=preload("res://scripts/presentation/duel_panels.gd")
+const Finish=preload("res://scripts/presentation/round_finish.gd")
+const CameraFrame=preload("res://scripts/presentation/duel_camera.gd")
 
 const River = preload("res://scripts/presentation/fx/ink.gd")
 static var face_ink: Texture2D
@@ -33,12 +37,27 @@ const COLORS := [Color("54f5de"), Color("ff955e")]
 const INK := Color("111328")
 const PAPER := Color("fff5df")
 var keys := [[],[]]
+var drill_key_available:=true
 
 func _ready():
+	if not adventure_mode and not inn_encounter:texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	GameInput.prompt_device_changed.connect(_read_keys)
+	GameInput.bindings_changed.connect(_read_keys)
+	_read_keys()
+
+func _read_keys():
+	keys=[[],[]]
+	drill_key_available=true
+	for action in GameInput.REBINDABLE_ACTIONS:
+		if not String(action).begins_with("p1_"):continue
+		for binding in InputMap.action_get_events(action):
+			if binding is InputEventKey and (binding.keycode==KEY_F3 or binding.physical_keycode==KEY_F3):
+				drill_key_available=false
 	var online := NetDuel.phase >= NetDuel.LOADING or NetRoom.phase >= NetRoom.LOADING
 	for i in 2:
-		for suffix in ["left","right","jump","dash","attack","guard","skill","ranged"]:
-			keys[i].append(GameInput.binding_text("p%d_"%(1 if online else i+1)+suffix))
+		for suffix in SUFFIX:
+			keys[i].append(GameInput.prompt_text("p%d_"%(1 if online else i+1)+suffix))
+	queue_redraw()
 
 const ACTIONS := ["移动","","跳跃","冲刺","普攻","防御","技能","远攻"]
 var duel
@@ -49,18 +68,37 @@ var adventure_result := false
 var inn_encounter := false
 var adventure_won := false
 var counts := [0,0]
+var best := [0,0]
+var blocks := [0,0]
+var perfect := [0,0]
+var round_mark:=""
+var intro_shutters:=false
+var round_status:=""
+var outcome_owner:=false
+const SUFFIX=["left","right","jump","dash","attack","guard","skill","ranged"]
 var last_hit := [-100,-100]
 
 func clear_hits() -> void:
+	end_slot=Rect2()
+	for i in 2:
+		trail[i]=float(duel.players[i].health)
+		_last_hp[i]=trail[i]
+		_hold[i]=0.
 	counts = [0,0]
+	best=[0,0]
+	blocks=[0,0]
+	perfect=[0,0]
 	last_hit = [-100,-100]
 
 func register_hit(event: Dictionary) -> void:
 	var i: int = event.source
 	if event.blocked:
 		counts[i] = 0
+		blocks[1-i]+=1
+		if event.get("perfect",false):perfect[1-i]+=1
 		return
 	counts[i] = counts[i]+1 if event.continued else 1
+	best[i]=maxi(best[i],counts[i])
 	last_hit[i] = duel.tick
 
 func _draw_chain(i: int,hue: Color) -> void:
@@ -70,6 +108,12 @@ func _draw_chain(i: int,hue: Color) -> void:
 	var a:=clampf((42-age)/10.0,0,1)
 	var shift:=0 if reduced else maxi(0,6-age)
 	var x:float=24-shift if i==0 else 535+shift
+	if not adventure_mode and not inn_encounter and panel_clearance(i,113.,104.)<.98:
+		x=132. if i==0 else 424.
+		for foot in projected:
+			if foot.x>=x-33. and foot.x<=x+119. and foot.y-projected_height<117.:
+				x=179. if i==0 else 377.
+				break
 	bar(x,70,84,25,-7,Color(INK,a*0.88))
 	bar(x,70,4,25,-7,Color(hue,a))
 	label(str(counts[i]),x+3,90,21,Color(hue,a),27)
@@ -82,20 +126,34 @@ func _draw_breath(i:int,p) -> void:
 	var fire:=Color("ff9b45")
 	var text:="灵狐 · 焚息" if elapsed>=0 else "灵狐 · 蓄势"
 	if elapsed>=spec.active: text="灵狐 · 收势"
+	var pct:=clampf(1.0-float(elapsed)/spec.active,0,1)
+	if elapsed<0: pct=float(p.age)/spec.start
+	if not adventure_mode and not inn_encounter:
+		# This move has already spent the meter. Its eight segments can
+		# show the remaining breath without covering a high-platform fight.
+		var from:=56. if i==0 else 584.
+		var cell:=155./float(spec.hits)
+		for n in spec.hits:
+			var xx:float=from+cell*n if i==0 else from-cell*(n+1)
+			var lit:=(cell-2.)*clampf(pct*spec.hits-n,0,1)
+			bar(xx,48,cell-2.,5,-2,Color("523944"))
+			bar(xx if i==0 else xx+cell-2.-lit,48,lit,5,-2,fire)
+		label("%s %d"%[text.right(2),p.dealt],211 if i==0 else 363,55,10,Color("ffdb93"),66)
+		return
 	bar(x,104,140,26,-6,Color("191329ef"))
 	bar(x,104,4,26,-6,fire)
 	label(text,x+6,120,12,Color("ffe2a5"),82)
 	label("%d 伤害"%p.dealt,x+84,120,10,PAPER,48)
-	var pct:=clampf(1.0-float(elapsed)/spec.active,0,1)
-	if elapsed<0: pct=float(p.age)/spec.start
 	for n in spec.hits:
 		bar(x+3+n*16,124,14,3,-1,Color("493447"))
 		bar(x+3+n*16,124,14*clampf(pct*8-n,0,1),3,-1,fire)
 
 var trail := [100.0,100.0]
+var _last_hp := [100.,100.]
+var _hold := [0.,0.]
 
 func label(s: String,x: float,y: float,size_px: int,c: Color=PAPER,span: int=-1) -> void:
-	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER if span>0 else HORIZONTAL_ALIGNMENT_LEFT,span,size_px,c)
+	Print.text(self,s,x,y,size_px,c,span,1 if span>0 else 0,760 if size_px>=13 else 620)
 
 func bar(x: float,y: float,w: float,h: float,slant: float,c: Color) -> void:
 	if w<=0:
@@ -105,12 +163,80 @@ func bar(x: float,y: float,w: float,h: float,slant: float,c: Color) -> void:
 
 func _process(delta: float) -> void:
 	for i in 2:
-		trail[i] = move_toward(trail[i],duel.players[i].health,delta*27)
+		var hp:=float(duel.players[i].health)
+		if adventure_mode or inn_encounter:
+			trail[i]=move_toward(trail[i],hp,delta*27.)
+			continue
+		if hp>_last_hp[i] or duel.result:
+			trail[i]=hp
+			_hold[i]=0.
+		elif hp<_last_hp[i]:
+			_hold[i]=.11 if not reduced else 0.
+		_last_hp[i]=hp
+		_hold[i]=maxf(0.,_hold[i]-delta)
+		if _hold[i]<=0.:
+			trail[i]=move_toward(trail[i],hp,delta*maxf(38.,4.*absf(trail[i]-hp)))
 	queue_redraw()
 
 const PORTRAITS = preload("res://assets/arena/cutins.png")
 var portrait_ticks := [0,0]
 var rightmost_x := 0.0
+var leftmost_x:=640.0
+var projected:=[Vector2(160,280),Vector2(480,280)]
+var projected_height:=65.
+var end_slot:=Rect2()
+var portrait_right:=[true,false]
+var portrait_compact:=[false,false]
+var portrait_bottom:=[false,false]
+
+func track_actors(a):
+	for i in 2:
+		projected[i]=a.position+Vector2(CameraFrame.pose(a,i),280.+a.players[i].y)*a.camera_zoom
+	projected_height=66.*a.camera_zoom
+	if not adventure_mode and not inn_encounter and not training and duel.pending_result!="" and not end_slot.has_area():
+		end_slot=Finish.dock(projected,projected_height,round_mark!="")
+	leftmost_x=minf(projected[0].x,projected[1].x)
+	rightmost_x=maxf(projected[0].x,projected[1].x)
+	# The resting close-up lasts longer than the approach. Reserve the
+	# empty side of that shot before the card is revealed.
+	var gaps:=Vector2(leftmost_x,640.-rightmost_x)
+	var tight:bool=not reduced and not a.cinematic.is_empty() and not adventure_mode and not inn_encounter
+	if tight and (portrait_ticks[0]==36 or portrait_ticks[1]==36):
+		var z:=CameraFrame.CAST_ZOOM
+		var origin:=CameraFrame.cast_x(CameraFrame.pose(a,int(a.cinematic.player)),z,a.players[0].right_wall)
+		var x0:=origin+CameraFrame.pose(a,0)*z
+		var x1:=origin+CameraFrame.pose(a,1)*z
+		# A distant opponent outside the close-up cannot obscure a panel.
+		if x0 < -36. or x0 > 676.:x0=x1
+		if x1 < -36. or x1 > 676.:x1=x0
+		gaps=Vector2(minf(x0,x1),640.-maxf(x0,x1))
+	for i in 2:
+		if portrait_ticks[i]==0:portrait_compact[i]=false
+		if portrait_ticks[i]==36:
+			if portrait_ticks[1-i]==36:portrait_right[i]=i==1
+			elif portrait_ticks[1-i]>0:portrait_right[i]=not portrait_right[1-i]
+			else:portrait_right[i]=gaps.y>=gaps.x
+			portrait_compact[i]=maxf(gaps.x,gaps.y)<268.
+		# Keep the narrow panel through fade-out even after the other move
+		# is interrupted. Expanding here would briefly hide the survivor.
+		if portrait_ticks[i]>0 and portrait_ticks[1-i]>0:
+			portrait_compact[i]=true
+			if a.players[0].right_wall>608 and maxf(projected[0].y,projected[1].y)<200.:
+				portrait_bottom[i]=true
+				continue
+		if portrait_ticks[i]==36:
+			var edge:=int(portrait_right[i])
+			var wide:=184. if portrait_compact[i] else 232.
+			portrait_bottom[i]=(not tight or portrait_ticks[1-i]>0) and panel_clearance(edge,wide,169. if portrait_compact[i] else 210.)<.7 and panel_clearance(edge,184.,300.,202.)>.74
+
+func panel_clearance(right:int,w:float,end_y:float,start_y:=0.)->float:
+	var clear:=1.
+	for at in projected:
+		var x:float=640.-at.x if right else at.x
+		if x< -36 or x>w+41:continue
+		var vertical:=maxf(smoothstep(end_y-6,end_y+10,at.y-projected_height),1.-smoothstep(start_y-15,start_y,at.y))
+		clear=minf(clear,maxf(smoothstep(w-2,w+38,x),vertical))
+	return clear
 
 func advance_portraits(started: bool):
 	for i in 2:
@@ -177,6 +303,9 @@ func _portrait(i:int):
 	var t:int = portrait_ticks[i]
 	if t<=0: return
 	var p=duel.players[i]
+	if not adventure_mode and not inn_encounter and p.kind!=2:
+		Panels.strip(self,i)
+		return
 	var cell:int = -1
 	if p.kind < 4 and not p.spirit:
 		cell = [3,1,-1,0][p.kind]
@@ -226,109 +355,252 @@ func _portrait(i:int):
 	bar(0,-4,183,5,-5,Color(COLORS[i],opacity))
 	draw_set_transform(Vector2.ZERO)
 
+const JADE := [Color("65e6bc"),Color("ff8967")]
+const BRASS := Color("ebc480")
+const WASH := Color("0b1b21f5")
+
+func _diamond(x:float,y:float,r:float,tint:Color):
+	draw_colored_polygon(PackedVector2Array([Vector2(x-r,y),Vector2(x,y-r),
+		Vector2(x+r,y),Vector2(x,y+r)]),tint)
+
+func _round_face(i:int,p):
+	var center:=Vector2(32,32)
+	draw_circle(center,24.,WASH)
+	var rim:=PackedVector2Array()
+	for j in 40:
+		rim.append(center+Vector2.from_angle(TAU*j/40.)*20.)
+	if p.kind==2:
+		# This fighter uses its original directional atlas.
+		var uv:=PackedVector2Array()
+		for point in rim:
+			var local:Vector2=(point-center)/40.
+			if i==1:local.x*=-1.
+			uv.append((Vector2(40,19.5)+local*Vector2(28,27))/NAR[i].get_size())
+		draw_polygon(rim,PackedColorArray([Color.WHITE]),uv,NAR[i])
+	else:
+		var slot:=Panels.slot(p)
+		Panels._paint(self,slot,rim,center,40./Panels.SCALE[slot],1.)
+	draw_arc(center,20.5,0.,TAU,48,BRASS,1.2,true)
+	draw_arc(center,23.,.55,TAU-.55,48,BRASS,1.,true)
+
+func _ink_gauge(i:int,p):
+	# Both sides paint from the portrait inwards. The transform only mirrors art.
+	var hp:=clampf(float(p.health),0.,100.)
+	var critical:=hp<=25. and hp>0.
+	var color:Color=Color("ff5153") if critical else JADE[i]
+	draw_texture_rect(SCROLL,Rect2(-9,-17,310,110),false)
+	if p.kind==3:
+		draw_texture_rect(SCROLL,Rect2(143,4,100,34),false)
+	bar(68,15,28,13,-4,Color("ae3424"))
+	bar(66,16,32,10,-5,Color("b83323a8"))
+	# Gilded outline, buffered damage, then the actual health and its bright tip.
+	var border:=PackedVector2Array([Vector2(62,31),Vector2(279,31),Vector2(284,38),
+		Vector2(277,45),Vector2(60,45),Vector2(56,38),Vector2(62,31)])
+	draw_colored_polygon(border.slice(0,6),Color("212635"))
+	draw_polyline(border,BRASS,1.,true)
+	for x in [56,284]:_diamond(x,38,1.9,BRASS)
+	var width:=2.15*hp
+	if not duel.result:
+		bar(63,32.5,2.15*clampf(trail[i],hp,100.),11,-3,Color("ffcf8c"))
+	bar(63,32.5,width,11,-3,color)
+	bar(63,32.5,width,2,-.55,Color("ffffff63"))
+	bar(60.55,41.5,width,2,-.55,Color("0d182838"))
+	if hp>0.:bar(63+width-1.4,32.5,1.4,11,-3,PAPER)
+	bar(169,32,1,12,0,Color("795639a8"))
+	_diamond(169.5,31,2.5,BRASS)
+	_diamond(169.5,45,2.5,BRASS)
+	if not (p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result):
+		for j in 2:
+			var fill:=clampf((p.energy-j*50)/50.,0.,1.)
+			bar(60+j*76,48,74,7,-3,BRASS)
+			bar(61+j*76,49,72,5,-2,Color("322f36"))
+			bar(61+j*76,49,72*fill,5,-2,Color("edb451"))
+			bar(61+j*76,49,72*fill,2,-.8,Print.GOLD)
+	_round_face(i,p)
+	draw_set_transform(Vector2.ZERO)
+	var player:="P1" if i==0 else ("陪练" if training else "CPU" if GameInput.solo or NetRoom.cpu_battle() else "P2")
+	label(player,65 if i==0 else 545,25,11,PAPER,30)
+	_brushed(_fighter_title(i,p),98 if i==0 else 478,26,64,16,PAPER)
+	label(str(int(hp)),232 if i==0 else 360,28,21,Color("ff897a") if critical else Print.GOLD,48)
+
+const SCROLL=preload("res://assets/ui/duel_scroll.png")
+const BRUSH=preload("res://assets/fonts/DuelBrush.ttf")
+
+func _brushed(text:String,x:int,y:int,w:int,px:int,tint:Color):
+	for k in text.length():
+		if not BRUSH.has_char(text.unicode_at(k)):
+			label(text,x,y,px,tint,w)
+			return
+	draw_string(BRUSH,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_CENTER,w,px,tint)
+
+func _seal():
+	draw_set_transform(Vector2(320,32),-.23)
+	draw_rect(Rect2(-20,-20,40,40),Color("9d241c"))
+	draw_rect(Rect2(-18,-18,36,36),Color("ffd9a9"),false,1.)
+	_brushed("训练" if training else "战",-18,7 if training else 10,36,16 if training else 27,PAPER)
+	draw_set_transform(Vector2.ZERO)
+
+func _stage_title(online:bool):
+	var y:=318 if online else 336
+	draw_set_transform(Vector2(320,y))
+	draw_texture_rect(SCROLL,Rect2(-82,-26,164,54),false,Color(1,1,1,.8))
+	for i in 2:
+		draw_set_transform(Vector2(320,y),0.,Vector2(1-2*i,1))
+		draw_line(Vector2(41,5),Vector2(63,-6),BRASS,.8,true)
+		for j in 3:
+			var stem:=Vector2(45+j*5,3-j*2.5)
+			var tip:=stem+Vector2(5,-8) if j!=1 else stem+Vector2(10,1)
+			var dir:=(tip-stem).orthogonal().normalized()*1.6
+			draw_colored_polygon(PackedVector2Array([stem,stem.lerp(tip,.5)+dir,tip,stem.lerp(tip,.6)-dir]),BRASS)
+	draw_set_transform(Vector2.ZERO)
+	_brushed(GameInput.map_name() if round_status=="" else "六境连战",273,y+6,94,16,Print.GOLD)
+
+func _action_label(p,j:int)->String:
+	var action: String = ACTIONS[j]
+	if j==7 and p.kind==3 and not p.ink.is_empty() and p.can_ranged():
+		action="换位"
+	elif j==7 and p.kind==3: action="落款"
+	elif j==6 and p.kind==3: action="泼墨"
+	elif j==6 and p.kind==4: action="扇阵"
+	elif j==7 and p.kind==4: action="血步"
+	elif j==6 and p.kind==5: action="风斩"
+	elif j==7 and p.kind==5: action="云突"
+	return action
+
 func _draw() -> void:
+	var versus:=not adventure_mode and not inn_encounter
 	for slot in 2: _portrait(slot)
 	for i in 2:
 		var p = duel.players[i]
 		var hue: Color = COLORS[i]
 		draw_set_transform(Vector2(i*640,0),0,Vector2(1-2*i,1))
-		bar(14,12,282,34,-8,INK)
-		bar(11,45,205,11,-4,INK)
-		bar(62,30,223,12,-4,Color("3c3550"))
-		bar(62,30,2.23*(p.health if duel.result else trail[i]),12,-4,Color("fff3bf"))
-		bar(62,30,2.23*p.health,12,-4,hue)
-		bar(62,30,2.23*p.health,3,-1,Color("ffffff70"))
-		for j in range(1,10):
-			bar(62+22.3*j,30,1,12,-4,Color("17142f70"))
-		for j in 2:
-			bar(56+j*79,48,76,5,-2,Color("39334f"))
-			bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
-		bar(17,15,43,38,-9,hue)
-		bar(20,18,36,32,-8,INK.lightened(0.1))
-		if p.kind==3:
-			draw_set_transform(Vector2.ZERO)
-			ink_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
-		elif p.kind==2:
-			draw_set_transform(Vector2.ZERO)
-			nar_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
-		elif p.kind==1:
-			draw_set_transform(Vector2.ZERO)
-			boxer_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
-		elif p.kind==4:
-			draw_set_transform(Vector2.ZERO)
-			xuanyi_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
-		elif p.kind==5:
-			draw_set_transform(Vector2.ZERO)
-			qingya_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
-		elif xuanling[i]:
-			draw_set_transform(Vector2.ZERO)
-			draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
-				Rect2(130 if i==0 else 114,31,76,72))
+		if versus:
+			_ink_gauge(i,p)
 		else:
-			draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
-			draw_set_transform(Vector2.ZERO)
+			bar(14,12,282,34,-8,INK)
+			bar(11,45,205,11,-4,INK)
+			bar(210,45,65,13,-4,Color(INK,.94))
+			bar(62,30,223,12,-4,Color("3c3550"))
+			bar(62,30,2.23*(p.health if duel.result else trail[i]),12,-4,Color("fff3bf"))
+			bar(62,30,2.23*p.health,12,-4,hue)
+			bar(62,30,2.23*p.health,3,-1,Color("ffffff70"))
+			for j in range(1,10):
+				bar(62+22.3*j,30,1,12,-4,Color("17142f70"))
+			for j in 2:
+				bar(56+j*79,48,76,5,-2,Color("39334f"))
+				bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
+			bar(17,15,43,38,-9,hue)
+			bar(20,18,36,32,-8,INK.lightened(0.1))
+			if p.kind==3:
+				draw_set_transform(Vector2.ZERO)
+				ink_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+			elif p.kind==2:
+				draw_set_transform(Vector2.ZERO)
+				nar_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+			elif p.kind==1:
+				draw_set_transform(Vector2.ZERO)
+				boxer_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+			elif p.kind==4:
+				draw_set_transform(Vector2.ZERO)
+				xuanyi_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+			elif p.kind==5:
+				draw_set_transform(Vector2.ZERO)
+				qingya_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+			elif xuanling[i]:
+				draw_set_transform(Vector2.ZERO)
+				draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
+					Rect2(130 if i==0 else 114,31,76,72))
+			else:
+				draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
+				draw_set_transform(Vector2.ZERO)
 		if p.kind == 5:
 			var intent_x := 214 if i == 0 else 362
-			label("剑意",intent_x,55,8,PAPER,22)
+			label("剑意",intent_x+4,55,9,PAPER,22)
 			for j in 2:
-				bar(intent_x+23+j*10,50,7,5,-1,Color("ffe08a") if j<p.sword_intent else Color("39334f"))
-		var title := _fighter_title(i,p)
-		label(title,65 if i==0 else 520,26,12 if p.kind or title.length()>2 else 15,hue,60)
-		label("P1" if i==0 else ("陪练" if training else "敌方" if adventure_mode else ("CPU" if GameInput.solo else "P2")),(125 if i==0 else 487) if training else (108 if i==0 else 503),25,10,PAPER,30)
+				var tint:=Color("ffe08a") if j<p.sword_intent else Color("554e65")
+				if versus:
+					_diamond(intent_x+33+j*11,52,4.5,BRASS)
+					_diamond(intent_x+33+j*11,52,3.5,tint)
+				else:bar(intent_x+30+j*10,49,7,6,-1,tint)
+		if not versus:
+			var title := _fighter_title(i,p)
+			label(title,65 if i==0 else 515,26,12 if p.kind or title.length()>2 else 14,hue,60)
+			label("P1" if i==0 else ("陪练" if training else "敌方" if adventure_mode else ("CPU" if GameInput.solo or NetRoom.cpu_battle() else "P2")),126 if i==0 else 484,25,10,PAPER,30)
+			label("%3d HP"%p.health,241 if i==0 else 354,26,11)
 		_draw_chain(i,hue)
-		label("%3d HP"%p.health,241 if i==0 else 354,26,11)
 		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
 			_draw_breath(i,p)
 		elif p.spirit and p.energy==100 and not duel.result:
-			label("焚息可用",216 if i==0 else 366,55,10,Color("ffbd64"),58)
+			label("焚息可用",214 if i==0 else 367,55,9,Color("ffcf7c"),58)
 		elif p.energy>=50 and p.kind != 5 and not duel.result:
-			label("MAX" if p.energy==100 else "READY",220 if i==0 else 381,55,9,Color("ffea91"))
-	draw_colored_polygon(PackedVector2Array([Vector2(320,5),Vector2(349,30),Vector2(320,58),Vector2(291,30)]),Color("ffda91"))
-	draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
-	label("训练" if training else "VS",290,36,14 if training else 17,PAPER,60)
+			label("满气" if p.energy==100 else "可用",213 if i==0 else 369,55,9,Color("ffea91"),57)
+		elif p.kind!=5 and not duel.result:
+			label("%d 气"%p.energy,213 if i==0 else 369,55,9,Print.DIM,57)
+	if versus:
+		_seal()
+	else:
+		draw_colored_polygon(PackedVector2Array([Vector2(320,5),Vector2(349,30),Vector2(320,58),Vector2(291,30)]),Color("ffda91"))
+		draw_colored_polygon(PackedVector2Array([Vector2(320,8),Vector2(346,30),Vector2(320,55),Vector2(294,30)]),INK)
+		label("训练" if training else "VS",290,36,14 if training else 17,PAPER,60)
+	if not versus and not inn_encounter:
+		draw_rect(Rect2(0,304,640,56),Color("091326ec"))
+		draw_rect(Rect2(0,304,640,1),Color("415570"))
+		for i in 2:bar(12+i*407,304,206,2,-1,COLORS[i])
+	if round_mark!="" and not intro_shutters:
+		bar(266,60,116,19,-6,Color(INK,.95))
+		label(round_mark,263,74,11,Print.GOLD,116)
 	for i in 2:
 		if training and i == 1: continue
 		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5]
 		if duel.players[i].kind == 3:
 			var painter = duel.players[i]
-			var icon_x := 77 if i==0 else 562
+			var icon_x := (174 if i==0 else 466) if versus else (169 if i==0 else 471)
 			for k in 3:
-				var at := Vector2(icon_x+(1-2*i)*23*k,61)
+				var at := Vector2(icon_x+(1-2*i)*20*k,20 if versus else 21)
 				var ready: bool = [painter.can_ranged(),painter.energy>=50,painter.energy>=100][k]
-				River.stamp(self,[12,6,11][k],at,Vector2(21,21),1,1.0 if ready else .35)
+				River.stamp(self,[12,6,11][k],at,Vector2(17,17),1,1.0 if ready else .35)
 		if duel.players[i].kind == 3 and duel.players[i].ink_cooldown > 0:
 			var width: float = 22.0 * (1.0-duel.players[i].ink_cooldown/float(duel.players[i].moves[8].cooldown))
-			bar(201+i*405,347,width,2,0,COLORS[i])
+			if versus:
+				bar(163 if i==0 else 477-width,28,width,1.5,0,COLORS[i])
+			else:
+				bar(201+i*405,347,width,2,0,COLORS[i])
+		var net=NetDuel.phase>=NetDuel.LOADING or NetRoom.phase>=NetRoom.LOADING
+		var seat=NetDuel.seat if NetDuel.phase>=NetDuel.LOADING else NetRoom.seat
+		if not inn_encounter and not adventure_mode and ((net and i!=seat) or (not net and GameInput.solo and i==1)):
+			var pos=415 if i==1 else 9
+			bar(pos,312,215,36,-4,WASH)
+			var name_line="对手  /  P%d"%(i+1) if net else "电脑  /  "+GameInput.ai_level_name()
+			if NetRoom.cpu_battle():name_line="电脑  /  "+GameInput.ai_level_name(NetRoom.ai_level)
+			label(round_status if round_status!="" else name_line,pos,327,11,COLORS[i],215)
+			label("最高连击  %d      防御  %d      完防  %d"%[best[i],blocks[i],perfect[i]],pos,342,10,PAPER,215)
+			continue
+		if versus:continue
 		for j in (8 if ranged else 7):
 			var x := 10+i*(405 if ranged else 431)+j*26+(9 if j>=4 else 0)
-			bar(x,324,21,20,-3,Color("2a2943"))
-			bar(x-3,344,21,1,0,Color(COLORS[i],0.6))
 			var key := String(keys[i][j]).trim_prefix("手柄 ").trim_prefix("左摇杆")
-			label(key,x-2,339,13 if key.length() == 1 else 9,COLORS[i],21)
+			var held=Input.is_action_pressed("p%d_"%(1 if net else i+1)+SUFFIX[j])
+			Print.key(self,key,Rect2(x-2,326,22,20),COLORS[i],held)
 			if ACTIONS[j] != "":
-				var action: String = ACTIONS[j]
-				if j==7 and duel.players[i].kind==3 and not duel.players[i].ink.is_empty() and duel.players[i].can_ranged():
-					action="换位"
-				elif j==7 and duel.players[i].kind==3: action="落款"
-				elif j==6 and duel.players[i].kind==3: action="泼墨"
-				elif j==6 and duel.players[i].kind==4: action="扇阵"
-				elif j==7 and duel.players[i].kind==4: action="血步"
-				elif j==6 and duel.players[i].kind==5: action="风斩"
-				elif j==7 and duel.players[i].kind==5: action="云突"
-				label(action,(x+10) if j == 0 else x-5,320,10,Color(COLORS[i],0.94),27)
-	var hint:="Esc 暂歇   /   满气 防御 + 技能" if inn_encounter else "Tab 帮助   /   满能量 防御 + 技能"
-	if adventure_mode:
-		hint="↑ 可登屋脊、石柱与廊桥  /  Tab"
-	for i in 2:
-		if xuanling[i] and duel.players[i].energy==100:
-			hint="焚息  /  按住 %s 再按 %s"%[keys[i][5],keys[i][6]]
-			break
+				var action:=_action_label(duel.players[i],j)
+				label(action,(x+10) if j == 0 else x-5,321,10,COLORS[i],27)
+	var hint:=""
+	var pad_hint:bool=GameInput.prompt_devices[0]==1
+	if not versus:
+		hint="↑ 可登屋脊、石柱与廊桥  /  Tab" if adventure_mode else "Esc 暂歇   /   满气 防御 + 技能"
+		for i in 2:
+			if xuanling[i] and duel.players[i].energy==100 and (i==0 or not GameInput.solo):
+				hint="焚息  /  按住 [%s] 再按 [%s]"%[keys[i][5],keys[i][6]]
+				break
 	if NetDuel.phase>=NetDuel.LOADING:
-		hint="你是 P%d   ·   %d ms   ·   Esc 离开"%[NetDuel.seat+1,NetDuel.latency]
-		if not duel.result and (NetDuel.countdown>0 or NetDuel.stall>24):
-			var prompt:="等待对方" if NetDuel.stall>24 or NetDuel.phase==NetDuel.LOADING else ("开战" if NetDuel.countdown<=24 else str(ceili((NetDuel.countdown-24)/42.0)))
-			bar(250,110,150,49,-10,INK)
-			label(prompt,245,144,26,Color("ffda91"),150)
+		hint="你是 P%d   ·   %s   ·   Esc 离开"%[NetDuel.seat+1,NetDuel.connection_text()]
+	if NetRoom.phase>=NetRoom.LOADING:
+		hint="你是 P%d   ·   %s   ·   Esc 离开"%[NetRoom.seat+1,NetRoom.connection_text()]
+	# The lock owns the 3, 2, 1 countdown. Only show status if play stalls.
+	if not duel.result and ((NetDuel.phase==NetDuel.PLAY and NetDuel.stall>24) or (NetRoom.phase==NetRoom.PLAY and NetRoom.stall>24)):
+		bar(261,67,122,22,-6,INK)
+		label("等待同步…",260,82,12,Print.GOLD,120)
+	if pad_hint and (NetRoom.phase>=NetRoom.LOADING or NetDuel.phase>=NetDuel.LOADING):hint=hint.replace("Esc 离开","Back 离开")
 	if training:
 		var dummy = duel.players[1]
 		bar(240,307,391,39,-5,Color("10192cf2"))
@@ -338,11 +610,32 @@ func _draw() -> void:
 			var sx := 250 + 95*j
 			label(["连击","本次伤害","连招伤害","最高伤害"][j],sx,323,10,PAPER,48)
 			label(str(stats[j]),sx+48,324,14,COLORS[0] if j<3 else Color("ffd478"),36)
-		label("R  复位     收招回满能量     防御 + 技能  大招     Esc  菜单",246,340,10,COLORS[0],378)
+		var prefix: String="Start" if pad_hint else "F3" if drill_key_available else "Esc"
+		var tip: String=dummy.cue(duel.tick)
+		label(prefix+"  "+dummy.NAMES[dummy.drill],247,341,11,Print.CYAN,101)
+		label(tip,352,341,11,Print.GOLD if dummy.report_for>0 or tip=="出拳" else PAPER,158)
+		label("Start  训练菜单" if pad_hint else "R  复位    Esc  菜单",513,341,10,Print.DIM,110)
+		if dummy.drill==dummy.Drill.PULSE:
+			var wait:=posmod(dummy.STRIKE-duel.tick,dummy.TEMPO)
+			bar(358,345,144,2,0,Color("344259"))
+			bar(358,345,144*(1.-float(wait)/dummy.TEMPO),2,0,COLORS[0] if wait>12 else Print.GOLD)
 		if dummy.idle_ticks > 0:
-			bar(235,345,391.0*dummy.idle_ticks/dummy.REFILL_TICKS,2,0,COLORS[1])
+			bar(238,348,391.0*dummy.idle_ticks/dummy.REFILL_TICKS,2,0,COLORS[1])
+	elif versus:
+		_stage_title(hint!="")
+		if hint!="":
+			bar(231,330,178,16,-3,WASH)
+			label(hint,233,342,10,PAPER,174)
 	else:
-		label(hint,233,339,10,PAPER,174)
+		if not inn_encounter:
+			label(GameInput.map_name() if round_status=="" else "六境连战",233,323,11,Print.GOLD,174)
+		label(hint,233,341,10,PAPER,174)
+	if duel.pending_result!="" and not inn_encounter and not adventure_mode and not training:
+		Finish.mark(self)
+	if duel.result and outcome_owner:return
+	if duel.result and not inn_encounter and not adventure_result:
+		_result_panel()
+		return
 	if duel.result:
 		draw_rect(Rect2(0,0,640,360),Color("0a0a204d"))
 		var hue: Color = PAPER if duel.result=="DRAW" else COLORS[0 if duel.players[0].health else 1]
@@ -367,3 +660,22 @@ func _draw() -> void:
 			elif NetDuel.votes[1-NetDuel.seat]: line="对手邀请再战    /    R 同意    /    Esc 离开"
 		if inn_encounter:line="归 入 画 卷"
 		label(line,0,202,11,hue,640)
+
+func _result_panel():
+	var winner=-1 if duel.result=="DRAW" else 0 if duel.result=="P1 WINS" else 1
+	var hue=PAPER if winner<0 else COLORS[winner]
+	var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
+	var caption="平局" if winner<0 else _fighter_title(winner,duel.players[winner])+"  胜"
+	var tag="DRAW" if winner<0 else "P%d   /   WIN"%(winner+1)
+	if winner>=0 and (net or GameInput.solo):
+		var me=net.seat if net else 0
+		tag="本局胜利" if winner==me else "本局惜败"
+	var hint="R  再战      ·      Esc  菜单"
+	if net:
+		hint="R  再战      ·      Esc  离开"
+		if NetRoom.cpu_battle():hint="R  再战      ·      Esc 离开"
+		elif net.votes[net.seat]:hint="等待对手同意再战    /    Esc 离开"
+		elif net.votes[1-net.seat]:hint="对手邀请再战    /    R 同意    /    Esc 离开"
+	if GameInput.prompt_devices[0]==1 or (not net and not GameInput.solo and GameInput.prompt_devices[1]==1):
+		hint=hint.replace("R  再战","Start 再战").replace("R 同意","Start 同意").replace("Esc 离开","Back 离开") if net else "Start  菜单    /    选择「重新开始」"
+	Finish.plaque(self,winner,hue,caption,tag,hint)

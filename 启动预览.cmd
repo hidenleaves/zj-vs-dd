@@ -16,18 +16,5 @@ if not exist "%GODOT_BIN%" (
   call "%~dp0download-complete-package.cmd"
   exit /b %errorlevel%
 )
-"%GODOT_BIN%" --version | findstr /b /c:"4.8.stable." >nul
-if errorlevel 1 (
-  echo Expected Godot 4.8 stable. Please check GODOT_BIN.
-  pause
-  exit /b 1
-)
-if not exist "%~dp0artifacts" mkdir "%~dp0artifacts"
-"%GODOT_BIN%" --headless --path "%~dp0." --editor --import --log-file "%~dp0artifacts\import.log"
-if errorlevel 1 exit /b 1
-findstr /b /c:"SCRIPT ERROR:" /c:"ERROR:" "%~dp0artifacts\import.log" >nul
-if not errorlevel 1 (
-  echo Godot import logged errors. See artifacts\import.log.
-  exit /b 1
-)
-"%GODOT_BIN%" --path "%~dp0." --log-file "%~dp0artifacts\window.log"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\start.ps1" -GodotBin "%GODOT_BIN%"
+exit /b %errorlevel%

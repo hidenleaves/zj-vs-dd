@@ -78,7 +78,7 @@ func think(d) -> Dictionary:
 	if direction==0 or direction!=int(aimed.side):
 		return normal
 	var before_gap := direction*(int(aimed.x)-own.x)
-	var end_x := clampi(own.x+70*direction,32,608)
+	var end_x := clampi(own.x+70*direction,32,own.right_wall)
 	var remaining := direction*(int(aimed.x)-end_x)
 	if before_gap<=65:
 		# Already in ordinary punch range; let stock take the opportunity.
@@ -112,7 +112,7 @@ func first_lane(snap: Dictionary, own_x: int, now: int, expected_start: int, roo
 	var remaining := int(e.current.end)+1-current_age
 	var signed_gap := int(e.x)-own_x
 	var direction := signi(signed_gap)
-	var endpoint := clampi(own_x+70*direction,32,608)
+	var endpoint := clampi(own_x+70*direction,32,int(snap.get("right_wall",608)))
 	var end_gap := direction*(int(e.x)-endpoint)
 	if direction==0 or absi(endpoint-own_x)!=70:
 		return {}

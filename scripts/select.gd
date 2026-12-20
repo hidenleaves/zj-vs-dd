@@ -1,9 +1,19 @@
 extends Control
 
+const Print = preload("res://scripts/presentation/manga.gd")
 const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
 
-const SKY = preload("res://scripts/presentation/skyline.gd")
-const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
+# Selection uses a still rendered by tools/review/venue_art.gd. The large
+# audio/scene packs are only needed on entry into the actual arena.
+class MapArt extends Sprite2D:
+	var stage_index:=0
+
+	func configure(index:int,picture:Texture2D):
+		centered=false
+		stage_index=index
+		texture=picture
+		texture_filter=TEXTURE_FILTER_NEAREST
+
 const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")
 const ROSTER_BUTTON = preload("res://scripts/select/select_roster_button.gd")
 const HERO_CARD = preload("res://scripts/select/select_hero_card.gd")
@@ -40,17 +50,17 @@ const HEADSHOT_ANCHORS: Array[Vector2] = [
 	Vector2(0.58, 0.00),
 ]
 const MAP_THUMBNAILS: Array[Texture2D] = [
-	preload("res://assets/ui/map_thumbs/rooftop.png"),
-	preload("res://assets/arena/adventure/backgrounds/liuhunjie_640x360.png"),
-	preload("res://assets/arena/adventure/backgrounds/zoulang_640x360.png"),
-	preload("res://assets/arena/adventure/backgrounds/louding_640x360.png"),
-	preload("res://assets/arena/adventure/backgrounds/pubu_640x360.png"),
-	preload("res://assets/arena/adventure/backgrounds/shuangji_640x360.png"),
+	preload("res://assets/ui/map_thumbs/duel/rooftop.png"),
+	preload("res://assets/ui/map_thumbs/duel/liuhunjie_640x360.png"),
+	preload("res://assets/ui/map_thumbs/duel/zoulang_640x360.png"),
+	preload("res://assets/ui/map_thumbs/duel/louding_640x360.png"),
+	preload("res://assets/ui/map_thumbs/duel/pubu_640x360.png"),
+	preload("res://assets/ui/map_thumbs/duel/shuangji_640x360.png"),
 ]
 const HERO_PORTRAIT_ASPECT := 250.0 / 142.0
 const AVATAR_ASPECT := 55.0 / 27.0
-const ROW_START := Vector2(84, 188)
-const ROW_GAP := 44.0
+const ROW_START := Vector2(84, 191)
+const ROW_GAP := 47.0
 const WHEEL_ROW_WIDTH := 473.0
 const WHEEL_STEP := 68.0
 const WHEEL_CENTER_INDEX := 3
@@ -72,8 +82,8 @@ var _wheel_slots: Array[Array] = [[], []]
 var _wheel_active: Array[int] = [-1, -1]
 var _wheel_tweens: Array[Array] = [[], []]
 var _transition: Control
-var _display_font: SystemFont
-var _body_font: SystemFont
+var _display_font: Font
+var _body_font: Font
 var _roster_theme: Theme
 var _starting_fight: bool = false
 
@@ -82,8 +92,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_display_font = _make_font(900)
-	_body_font = _make_font(600)
+	_display_font = Print.face(840)
+	_body_font = Print.face(670)
 	_roster_theme = _build_theme()
 	theme = _roster_theme
 	_build_background()
@@ -105,16 +115,6 @@ func _focus_ready() -> void:
 		fight_button.grab_focus()
 
 
-func _make_font(weight: int) -> SystemFont:
-	var font := SystemFont.new()
-	font.fallbacks = [preload("res://assets/fonts/NotoSansSC-VF.ttf")]
-	font.font_names = PackedStringArray([
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Black", "sans-serif",
-	])
-	font.font_weight = weight
-	return font
-
-
 func _build_theme() -> Theme:
 	var interface_theme := Theme.new()
 	interface_theme.default_font = _body_font
@@ -127,12 +127,13 @@ func _build_theme() -> Theme:
 
 
 func _build_background() -> void:
-	_sky = SKY.new()
+	_sky = MapArt.new()
+	_sky.configure(-1,MAP_THUMBNAILS[0])
 	_sky.name = "RooftopBackdrop"
 	_sky.z_index = -3
 	_sky.modulate = Color(0.62, 0.67, 0.80, 1.0)
 	add_child(_sky)
-	_map_backdrop = AdventureBackdrop.new()
+	_map_backdrop = MapArt.new()
 	_map_backdrop.name = "SelectedMapBackdrop"
 	_map_backdrop.z_index = -3
 	_map_backdrop.modulate = Color(0.66, 0.70, 0.82, 1.0)
@@ -206,6 +207,15 @@ func _build_header() -> void:
 	accent_tip.size = Vector2(20, 2)
 	accent_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(accent_tip)
+	var mode_text := "训练模式    /    自选陪练" if GameInput.training else "单人模式    /    "+GameInput.ai_level_name()+" 电脑" if GameInput.solo else "双人模式    /    本地同屏"
+	var mode := _label(mode_text,13,_display_font,CYAN_BRIGHT)
+	mode.name="ModeInfo"
+	mode.position=Vector2(357,10)
+	mode.size=Vector2(256,25)
+	mode.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	mode.add_theme_color_override("font_outline_color",Color("0b1428"))
+	mode.add_theme_constant_override("outline_size",3)
+	add_child(mode)
 
 
 func _build_roster() -> void:
@@ -280,6 +290,14 @@ func _build_actions() -> void:
 	map_button.pressed.connect(cycle_map)
 	map_button.gui_input.connect(_pointer_focus.bind(map_button))
 	add_child(map_button)
+	var opponent := "陪练" if GameInput.training else "电脑" if GameInput.solo else "P2"
+	var legend := _label("A / D  选 P1      ← / →  选 "+opponent+"\nM  换场地       回车  确认",10,_display_font,Color("def7ff"))
+	legend.name="SelectionKeys"
+	legend.position=Vector2(18,303)
+	legend.size=Vector2(142,45)
+	legend.add_theme_color_override("font_outline_color",Color("081422"))
+	legend.add_theme_constant_override("outline_size",3)
+	add_child(legend)
 
 
 func _build_transition() -> void:
@@ -473,9 +491,10 @@ func _refresh_map_preview(animate: bool) -> void:
 	var custom := map_id > 0
 	_sky.visible = not custom
 	_map_backdrop.visible = custom
+	var picture:Texture2D=MAP_THUMBNAILS[map_id]
 	if custom:
-		_map_backdrop.call("configure", map_id - 1)
-	map_button.call("set_map", GameInput.map_name(map_id), MAP_THUMBNAILS[map_id], animate)
+		_map_backdrop.call("configure", map_id - 1, picture)
+	map_button.call("set_map", GameInput.map_name(map_id), picture, animate)
 
 
 func _wire_focus() -> void:
@@ -542,6 +561,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.keycode
+		if key==KEY_M:
+			cycle_map()
+			fight_button.grab_focus()
+			get_viewport().set_input_as_handled()
+			return
 		if key in [KEY_A, KEY_D] or (fight_button.has_focus() and key in [KEY_LEFT, KEY_RIGHT]):
 			var i := 0 if key in [KEY_A, KEY_D] else 1
 			var current := CYCLE_ORDER.find(selected(i))

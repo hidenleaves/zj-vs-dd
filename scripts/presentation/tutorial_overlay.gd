@@ -1,70 +1,46 @@
 extends Control
-
+## Field guide. Both text bands stay outside the standing and landing areas.
 signal start_requested
 signal restart_requested
 signal menu_requested
 
-const HUD = preload("res://scripts/presentation/duel_hud.gd")
-const PAPER := Color("fff7e9")
-const MUTED := Color("aab3c4")
-const GOLD := Color("25d9d4")
-const CYAN := Color("25d9d4")
-const ORANGE := Color("ff765f")
-const INK := Color("171824")
-const PANEL := Color("202431f7")
-const BORDER := Color("25d9d4")
-const SUCCESS := Color("78e7ac")
-
+const Print = preload("res://scripts/presentation/manga.gd")
+const MENTOR = preload("res://assets/ui/duel/mentor.webp")
+const PAPER := Print.PAPER
+const MUTED := Print.DIM
+const GOLD := Print.GOLD
+const CYAN := Print.CYAN
+const ORANGE := Print.CORAL
+const INK := Print.INK
+const PANEL := Color("0e172bf5")
+const SUCCESS := Color("87f8b3")
 var view: Dictionary = {}
 var start_button: Button
 var restart_button: Button
 var menu_button: Button
 var _last_phase := ""
 
-
 func _ready() -> void:
 	position = Vector2.ZERO
 	size = Vector2(640, 360)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_NEAREST
-	start_button = _make_button("开始训练   /   ENTER", Rect2(205, 278, 230, 38))
+	start_button = _make_button("开始训练     ›     ENTER", Rect2(321, 269, 262, 36))
 	start_button.pressed.connect(func(): start_requested.emit())
-	restart_button = _make_button("再来一局   /   R", Rect2(154, 222, 152, 38))
+	restart_button = _make_button("再来一局   /   R", Rect2(157, 219, 152, 35))
 	restart_button.pressed.connect(func(): restart_requested.emit())
-	menu_button = _make_button("返回主菜单   /   ESC", Rect2(334, 222, 152, 38))
+	menu_button = _make_button("返回主菜单   /   ESC", Rect2(333, 219, 152, 35))
 	menu_button.pressed.connect(func(): menu_requested.emit())
 	sync({"phase": "welcome"})
-
 
 func _make_button(title: String, rect: Rect2) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.position = rect.position
 	button.size = rect.size
-	button.add_theme_font_size_override("font_size", 14)
-	button.add_theme_color_override("font_color", INK)
-	button.add_theme_color_override("font_hover_color", INK)
-	button.add_theme_color_override("font_pressed_color", INK)
-	button.add_theme_color_override("font_focus_color", INK)
-	var normal := _style(GOLD, INK)
-	var hover := _style(Color("8ffff8"), INK)
-	var pressed := _style(ORANGE, INK)
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("focus", hover)
+	Print.button(button, INK, CYAN, 14)
 	add_child(button)
 	return button
-
-
-func _style(bg: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(1)
-	return style
-
 
 func sync(data: Dictionary) -> void:
 	view = data
@@ -81,123 +57,128 @@ func sync(data: Dictionary) -> void:
 	queue_redraw()
 
 
-func _text(value: String, x: float, y: float, px: int, color: Color = PAPER, width: int = 0, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	draw_string(ThemeDB.fallback_font, Vector2(x, y), value, align, width, px, color)
-
-
-func _box(rect: Rect2, fill: Color, border: Color = Color.TRANSPARENT, width: int = 1) -> void:
-	draw_rect(rect, fill)
-	if border.a > 0.0:
-		draw_rect(rect, border, false, width)
-
+func _text(s:String,x:float,y:float,px:int,c:Color=PAPER,w:int=-1,a:int=0) -> void:
+	Print.text(self,s,x,y,px,c,w,a,840 if px>=17 else 620)
 
 func _draw() -> void:
 	match String(view.get("phase", "welcome")):
-		"welcome":
-			_draw_welcome()
-		"lesson", "success":
-			_draw_lesson()
-		"practice", "practice_over":
-			_draw_practice()
-
+		"welcome":_draw_welcome()
+		"lesson", "success":_draw_lesson()
+		"practice", "practice_over":_draw_practice()
 
 func _draw_welcome() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("080d1df0"))
-	_box(Rect2(48, 24, 544, 316), Color("0e1730f7"), BORDER, 1)
-	draw_rect(Rect2(48, 24, 544, 3), CYAN)
-	draw_rect(Rect2(580, 24, 12, 3), ORANGE)
-	_text("新 手 教 程", 0, 65, 30, PAPER, 640, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("契灵使 · 玄铃", 0, 91, 17, CYAN, 640, HORIZONTAL_ALIGNMENT_CENTER)
-	_box(Rect2(82, 108, 108, 102), Color("17233f"), GOLD, 2)
-	draw_texture_rect_region(HUD.HERO_PORTRAITS[0], Rect2(86, 111, 100, 96), Rect2(130, 31, 76, 72))
-	_text("8 节互动课", 0, 232, 12, GOLD, 272, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("1 场人机练手", 0, 250, 11, MUTED, 272, HORIZONTAL_ALIGNMENT_CENTER)
-	var roadmap := [
-		"01   基础移动：走位、跳跃、冲刺",
-		"02   四段普攻：直拳 → 上勾拳 → 击飞 → 追踢",
-		"03   独立远攻、灵狼召唤与满能量焚息",
-		"04   最后和简单人机实战一局",
+	draw_rect(Rect2(0,0,640,360),INK)
+	draw_circle(Vector2(122,164),177,Color("5b2461"))
+	draw_circle(Vector2(118,155),163,Color("b43a5a"))
+	draw_circle(Vector2(118,155),136,ORANGE)
+	Print.tone(self,Vector2(3,3),64,63,Color("3d133476"),5.)
+	for j in 18:
+		var a := Vector2.RIGHT.rotated(j*.349)
+		draw_line(Vector2(126,190)+a*73,Vector2(126,190)+a*232,Color("fff3cb55"),j%3+1)
+	Print.skew(self,313,0,440,360,CYAN,-81)
+	Print.skew(self,321,0,440,360,PAPER,-81)
+	Print.tone(self,Vector2(556,4),18,13,Color("d881681f"),5.)
+	Print.tone(self,Vector2(279,286),14,18,Color("40105419"),5.)
+	draw_texture_rect(MENTOR,Rect2(-11,2,290,435),false)
+	Print.skew(self,20,290,207,46,INK,-10,Color("522840"))
+	Print.skew(self,28,285,194,45,Color("a72b50"),-10,PAPER)
+	_text("契灵使",38,314,14,PAPER)
+	_text("玄 铃",100,316,23,PAPER)
+	_text("01",185,313,13,GOLD)
+	Print.skew(self,351,38,98,20,INK,-5)
+	_text("入 门 卷   /   01",349,52,11,CYAN,98,1)
+	_text("新手教程",342,102,38,INK)
+	_text("八课  +  实战",512,98,12,Color("9b3151"),89,2)
+	draw_line(Vector2(338,113),Vector2(604,113),INK,2)
+	draw_line(Vector2(338,113),Vector2(401,113),Color("c12d51"),3)
+	var rows := [
+		["身法","走位、跳跃与冲刺"],
+		["拳法","从直拳起手，接四段连招"],
+		["灵契","远攻、召唤灵狼与焚息"],
+		["实战","和 ZJ 陪练打完一局"],
 	]
-	for index in roadmap.size():
-		_text(roadmap[index], 208, 125 + index * 27, 13, PAPER if index < 3 else GOLD)
-	_text("全程使用你当前设置的 P1 键位，按 Esc 可随时返回主菜单。", 0, 266, 11, MUTED, 640, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _draw_header(lesson_mode: bool) -> void:
-	_box(Rect2(0, 0, 640, 54), Color("0a1024f4"))
-	draw_rect(Rect2(0, 53, 640, 1), Color("6f6b8f"))
-	draw_rect(Rect2(18, 53, 118, 2), CYAN)
-	draw_rect(Rect2(504, 53, 118, 2), ORANGE)
-	_text("TUTORIAL  /  玄铃", 18, 22, 10, GOLD)
-	_text("新手训练" if lesson_mode else "简单人机 · 实战练手", 18, 43, 16, PAPER)
-	var health := int(view.get("health", 100))
-	var energy := int(view.get("energy", 50))
-	_text("HP %3d   ENERGY %3d" % [health, energy], 238, 35, 12, CYAN if energy >= 50 else MUTED, 150, HORIZONTAL_ALIGNMENT_CENTER)
-	if lesson_mode:
-		var current := int(view.get("stage_index", 0))
-		var total := int(view.get("total", 8))
-		_text("%02d / %02d" % [current + 1, total], 502, 22, 11, GOLD, 120, HORIZONTAL_ALIGNMENT_CENTER)
-		var start_x := 536.0 - (total * 11.0) * 0.5
-		for index in total:
-			var color := CYAN if index < current else (GOLD if index == current else Color("34415f"))
-			draw_rect(Rect2(start_x + index * 11, 32, 7, 5), color)
-		if bool(view.get("success", false)):
-			draw_rect(Rect2(488, 36, 124, 2), SUCCESS)
-	else:
-		_text("玄铃  VS  ZJ 陪练", 486, 35, 12, ORANGE, 136, HORIZONTAL_ALIGNMENT_CENTER)
-
+	for i in rows.size():
+		var y := 141+i*31
+		var x := 338-i*4
+		Print.skew(self,x,y-15,45,21,INK if i<3 else Color("9b3151"),-4)
+		_text(rows[i][0],x-2,y,12,PAPER,45,1)
+		_text(rows[i][1],x+56,y,14,INK,212)
+	_text("使用当前 P1 键位       /       Esc 返回主菜单",304,331,11,Color("474359"),286,1)
 
 func _draw_lesson() -> void:
-	_draw_header(true)
-	_box(Rect2(404, 62, 224, 246), PANEL, BORDER, 1)
-	draw_rect(Rect2(404, 62, 3, 246), CYAN)
-	var lesson: Dictionary = view.get("lesson", {})
-	_text("LESSON %02d  ·  %s" % [int(view.get("stage_index", 0)) + 1, String(lesson.get("tag", ""))], 416, 82, 10, GOLD)
-	_text(String(lesson.get("title", "")), 416, 105, 18, PAPER)
-	var completed := bool(view.get("success", false))
-	var key_rect := Rect2(416, 115, 200, 33)
-	_box(key_rect, Color("12322f") if completed else Color("17233f"), SUCCESS if completed else Color("5e7897"), 1)
-	_text("✓  本项完成  ·  正在进入下一课" if completed else String(lesson.get("key_hint", "")), 420, 137, 13, SUCCESS if completed else GOLD, 192, HORIZONTAL_ALIGNMENT_CENTER)
-	var lines: Array = lesson.get("lines", [])
-	for index in lines.size():
-		_text(String(lines[index]), 416, 166 + index * 16, 11, PAPER if index == 0 else Color("d7dfeb"))
-	var goal_header := 166 + lines.size() * 16 + 6
-	_text("本课目标", 416, goal_header, 10, GOLD)
-	var goals: Array = view.get("goals", [])
-	for index in goals.size():
-		var goal: Dictionary = goals[index]
-		var y := goal_header + 18 + index * 16
-		var done := bool(goal.get("done", false))
-		_box(Rect2(416, y - 10, 10, 10), SUCCESS if done else Color("17233f"), SUCCESS if done else Color("667a98"), 1)
+	var step := int(view.get("stage_index",0))
+	var lesson:Dictionary = view.get("lesson",{})
+	var completed := bool(view.get("success"))
+	var hue := SUCCESS if completed else CYAN
+	draw_rect(Rect2(0,0,640,70),PANEL)
+	draw_rect(Rect2(0,69,640,1),Color("536880"))
+	Print.skew(self,0,0,79,70,hue,-12)
+	_text("%02d"%(step+1),0,35,25,INK,72,1)
+	_text("共 08 课",0,55,10,INK,68,1)
+	_text(lesson.tag,88,21,11,hue,142)
+	_text(lesson.title,87,46,18,PAPER,182)
+	for j in int(view.total):
+		Print.skew(self,88+20*j,56,16,4,hue if j<step or completed and j==step else GOLD if j==step else Color("43526d"),-2)
+	var energy := int(view.get("energy",0))
+	_text("灵力  %d"%energy,257,29,11,GOLD if energy>=50 else MUTED,84,1)
+	Print.skew(self,269,39,66,6,Color("33455c"))
+	Print.skew(self,269,39,energy*.66,6,GOLD)
+	draw_line(Vector2(365,9),Vector2(354,60),Color("5d7284"),1.)
+	for j in lesson.lines.size():
+		_text(lesson.lines[j],379,19+18*j,12,PAPER if j==0 else MUTED,247)
+	draw_rect(Rect2(0,300,640,60),PANEL)
+	draw_rect(Rect2(0,300,640,1),hue)
+	Print.skew(self,0,301,236,59,Color("1d3450") if not completed else SUCCESS,-14)
+	if completed:
+		_text("本课完成",14,329,17,INK,193,1)
+		_text("进入实战" if step==7 else "下一课   ›",14,348,11,INK,193,1)
+	else:
+		if view.ready:Print.skew(self,0,301,236,59,Color("19505a"),-14)
+		_text("追击时机" if view.ready else "再试一次" if view.recovery else "出招提示",16,321,11,hue)
+		if step in [1,2,3,4]:
+			for j in step:Print.skew(self,91+j*25,314,20,5,hue if j<view.combo_hits else Color("557085"),-2)
+		_text(lesson.key_hint,15,344,14,GOLD,197)
+	var goals: Array = view.get("goals",[])
+	for j in goals.size():
+		var done := bool(goals[j].done)
+		var x := 246+121*(j%2) if goals.size()>2 else 246
+		var y := 325+22*floori(j*.5) if goals.size()>2 else 325+22*j if goals.size()==2 else 336
+		var tint := SUCCESS if done else MUTED
+		draw_rect(Rect2(x,y-10,10,10),tint,done)
 		if done:
-			draw_line(Vector2(418, y - 5), Vector2(420, y - 2), INK, 2)
-			draw_line(Vector2(420, y - 2), Vector2(424, y - 8), INK, 2)
-		_text(String(goal.get("text", "")), 433, y, 11, SUCCESS if done else Color("b7c6d9"))
-	_box(Rect2(0, 312, 640, 48), Color("0a1024f4"))
-	draw_rect(Rect2(0, 312, 640, 1), Color("6f6b8f"))
-	_text("使用自己的 P1 键位   ·   目标完成后自动进入下一课", 0, 332, 11, MUTED, 640, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("R  重练本课        Esc  返回主菜单", 0, 351, 11, GOLD, 640, HORIZONTAL_ALIGNMENT_CENTER)
-
+			draw_polyline(PackedVector2Array([Vector2(x+1,y-5),Vector2(x+4,y-2),Vector2(x+9,y-9)]),INK,2)
+		_text(goals[j].text,x+16,y,12,tint,103 if goals.size()>2 else 247)
+	draw_line(Vector2(528,311),Vector2(520,349),Color("5d7284"),1.)
+	_text("R     重练本课",538,325,11,PAPER,94)
+	_text("Esc  返回菜单",538,347,11,MUTED,94)
 
 func _draw_practice() -> void:
-	_draw_header(false)
-	if String(view.get("phase", "practice")) == "practice":
-		_box(Rect2(14, 64, 250, 49), Color("0d1528e8"), Color("52677f"), 1)
-		draw_rect(Rect2(14, 64, 3, 49), GOLD)
-		_text("自由练手", 27, 83, 13, GOLD)
-		_text("用四段连招、远攻、灵狼和焚息试试看。", 27, 102, 11, PAPER)
-	_box(Rect2(0, 312, 640, 48), Color("0a1024f4"))
-	draw_rect(Rect2(0, 312, 640, 1), Color("6f6b8f"))
-	_text(String(view.get("legend", "")), 0, 331, 10, Color("d7dfeb"), 640, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("R  重开练习        Esc  返回主菜单", 0, 350, 11, GOLD, 640, HORIZONTAL_ALIGNMENT_CENTER)
-	if String(view.get("phase", "practice")) == "practice_over":
-		draw_rect(Rect2(0, 0, 640, 360), Color("060a16b8"))
-		_box(Rect2(140, 92, 360, 184), Color("0e1730fa"), GOLD, 2)
-		draw_rect(Rect2(140, 92, 360, 3), CYAN)
-		draw_rect(Rect2(488, 92, 12, 3), ORANGE)
-		var result := String(view.get("practice_result", ""))
-		var title := "练习完成 · 你赢了！" if result == "P1 WINS" else ("陪练获胜 · 再来一次" if result == "P2 WINS" else "平局 · 再来一局")
-		_text("PRACTICE  /  RESULT", 0, 121, 10, GOLD, 640, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(title, 0, 154, 24, PAPER, 640, HORIZONTAL_ALIGNMENT_CENTER)
-		_text("试着把四段连招和满能量焚息接进下一局。", 0, 183, 12, MUTED, 640, HORIZONTAL_ALIGNMENT_CENTER)
-		_text("玄铃   VS   ZJ 陪练", 0, 206, 11, ORANGE, 640, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(0,0,640,57),PANEL)
+	Print.skew(self,272,0,107,56,Color("223049"),-10)
+	_text("实战练手",262,23,14,GOLD,116,1)
+	_text("简单",262,42,11,PAPER,116,1)
+	for i in 2:
+		var x := 19+373*i
+		var hue := CYAN if i==0 else ORANGE
+		var hp := int(view.health if i==0 else view.rival_hp)
+		var energy := int(view.energy if i==0 else view.rival_energy)
+		_text("玄铃   /   P1" if i==0 else "ZJ   /   陪练",x,22,13,hue,104)
+		_text("%d 灵力     %d HP"%[energy,hp],x+97,22,11,PAPER,133,2)
+		Print.skew(self,x+2,29,230,9,Color("48546a"),-2)
+		Print.skew(self,x+2,29,230*clampf(hp/100.,0,1),9,hue,-2)
+		Print.skew(self,x,42,230,4,Color("293f56"),-1)
+		Print.skew(self,x,42,energy*2.30,4,GOLD,-1)
+	draw_rect(Rect2(0,304,640,56),PANEL)
+	_text(view.legend,15,326,12,PAPER,610,1)
+	_text("满灵力时按住防御再按技能     /     R  重开练习     /     Esc  返回主菜单",16,348,11,GOLD,608,1)
+	if String(view.phase)!="practice_over":return
+	draw_rect(Rect2(0,0,640,360),Color("060a16b8"))
+	Print.skew(self,143,88,396,188,CYAN,-31)
+	Print.skew(self,138,82,396,188,INK,-31)
+	Print.tone(self,Vector2(157,96),9,12,Color("5ef6dd32"))
+	var result := String(view.get("practice_result",""))
+	var title := "实战告捷" if result=="P1 WINS" else "陪练获胜" if result=="P2 WINS" else "平局"
+	_text("入 门 卷   /   八 课 完 成",0,112,12,CYAN,640,1)
+	_text(title,0,151,27,PAPER,640,1)
+	_text("最高连击  %d      ·      用时  %d:%02d"%[view.best,view.clock/3600,view.clock/60%60],0,179,12,GOLD,640,1)
+	_text("再试一次，把第四段追踢接进连招。",0,202,11,MUTED,640,1)

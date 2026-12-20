@@ -197,7 +197,14 @@ func run() -> void:
 	print("CLIENT_RESULT role=%s result=%s round=%d frame=%d digest=%d tick=%d" % [
 		role, result, net.round_id, net.frame, Protocol.digest(arena.duel), arena.duel.tick])
 
-	net.rematch()
+	if role=="a":net.rematch()
+	var invitation_deadline:=Time.get_ticks_msec()+3500
+	while net.phase==net.OVER and not net.votes[0] and Time.get_ticks_msec()<invitation_deadline:
+		await process_frame
+	check(net.phase==net.OVER and net.votes==[true,false], "one rematch vote is visible on both peers before accepting")
+	if role=="b":
+		await create_timer(.35).timeout
+		net.rematch()
 	if not await until(net.PLAY, 20000):
 		fail("rematch never started: " + net.note)
 		return

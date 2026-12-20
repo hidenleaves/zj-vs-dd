@@ -26,7 +26,7 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 static func on_attack(p, spec: Dictionary) -> void:
 	if p.move == 4 and p.age < spec.start:
 		var step_size := 4 + 6 * int(p.cast_intent)
-		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-36,0,step_size),32,608)
+		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-36,0,step_size),32,p.right_wall)
 
 
 static func strike(p, spec: Dictionary) -> Rect2i:

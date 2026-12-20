@@ -23,6 +23,7 @@ func _check(condition: bool, label: String) -> void:
 
 func _run() -> void:
 	_test_append_reader_and_repair()
+	_test_two_windows()
 	await _test_arena_hook()
 	_cleanup()
 	print("MATCH_LOG_TESTS checks=%d failures=%d" % [checks, failures])
@@ -108,6 +109,39 @@ func _test_append_reader_and_repair() -> void:
 	_check(reloaded.corrupt_lines == 0 and reloaded.get_records().size() == 4, "repaired log reloads cleanly")
 	store.free()
 	reloaded.free()
+
+
+func _test_two_windows() -> void:
+	# The two peers in a local loopback game share user:// and load the history
+	# before either has finished the first match.
+	var path := _temp_path("windows")
+	var directory := "user://match_log_shared_%d" % Time.get_ticks_usec()
+	_directories.append(directory)
+	var windows := [MatchLogScript.new(), MatchLogScript.new()]
+	for store in windows:
+		store.history_path = path
+		store.frame_directory = directory
+		store.reload()
+	for i in 4:
+		var store = windows[i % 2]
+		var writer = store.create_frame_recorder({"window": i})
+		_check(writer.is_open() and writer.write_frame({"frame": 1}) and writer.finish(), "two clients finish distinct files")
+		var entry: Dictionary = store.record_match(_payload(
+			"online_room", 1765869900, 1,
+			"local_p1", "human", "xuanling", "win", 100, 6, 2, 1,
+			"remote", "remote", "boxer", "loss", 24, 1, 0, 0
+		), writer.path, 1)
+		_check(int(entry.get("id", 0)) == i + 1, "second window respects IDs already on disk")
+	for store in windows:
+		var records = store.get_records()
+		_check(records.size() == 4, "F9 in either window sees both players' records")
+		store.reload()
+		records = store.get_records()
+		_check(records.size() == 4 and store.corrupt_lines == 0, "all four rows round-trip")
+		for i in records.size():
+			var frames = store.read_frames(records[i])
+			_check(frames.size() == 2 and int(frames[0].get("window", -1)) == i, "a later save never replaces the earlier frame archive")
+		store.free()
 
 
 func _test_arena_hook() -> void:

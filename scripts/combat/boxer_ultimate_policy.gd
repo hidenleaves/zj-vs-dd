@@ -58,7 +58,7 @@ static func decide(own: Dictionary, observed: Dictionary, now_tick: int, expecte
 			return result(false, &"faster_ranged_counter_risk", 0.0, eta)
 	if state != Fighter.State.GUARD:
 		return result(false, &"no_observed_guard_pressure", 0.0, eta)
-	var back_wall := 608 - foe_x if dx > 0 else foe_x - 32
+	var back_wall := int(observed.get("right_wall",608)) - foe_x if dx > 0 else foe_x - 32
 	if back_wall > 52:
 		return result(false, &"target_has_retreat_room", 0.0, eta)
 	# Guard/corner is a risky pressure cue, never a guaranteed punish.

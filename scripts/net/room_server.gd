@@ -13,6 +13,7 @@ const Rooms = preload("res://scripts/net/rooms.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
 const AdminPanel = preload("res://scripts/net/admin_panel.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
+const AIController = preload("res://scripts/combat/ai_controller.gd")
 
 signal joined(code: int, seat: int, state: Dictionary)
 signal room_state(state: Dictionary)
@@ -115,6 +116,9 @@ func request_rejoin(token: String, code: int) -> void:
 
 func request_quick(token: String) -> void:
 	_c_quick.rpc_id(1, token)
+
+func request_cpu(token: String, level: int) -> void:
+	_c_cpu.rpc_id(1, token, level)
 
 func request_choose(code: int, choice: int, locked: bool) -> void:
 	_c_choose.rpc_id(1, code, choice, locked)
@@ -255,7 +259,7 @@ func _c_rejoin(token: String, code: int) -> void:
 	if was_match:
 		for i in 2:
 			var p = res.room.seats[i]
-			if p != null and p.online and p.peer != id:
+			if p != null and p.online and p.peer > 0 and p.peer != id:
 				_s_to_lobby.rpc_id(p.peer, "对手已重新连接，请重新选择并准备")
 	_broadcast(res.room)
 	print("ROOM_REJOIN code=%s peer=%d seat=%d" % [Protocol.code_text(res.room.code), id, int(res.seat)])
@@ -274,6 +278,18 @@ func _c_quick(token: String) -> void:
 	print("ROOM_QUICK code=%s peer=%d seat=%d" % [Protocol.code_text(res.room.code), id, int(res.seat)])
 
 @rpc("any_peer", "call_remote", "reliable")
+func _c_cpu(token: String, level: int) -> void:
+	if not server_mode: return
+	var id := _sender()
+	if not _ready_peer(id) or not Protocol.valid_token(token): return
+	var res = rooms.create_cpu(id, token, level, Time.get_ticks_msec())
+	if not res.ok:
+		_fail(id, String(res.message))
+		return
+	_send_joined(id, res)
+	print("ROOM_CPU code=%s peer=%d level=%d" % [Protocol.code_text(res.room.code), id, int(res.room.ai_level)])
+
+@rpc("any_peer", "call_remote", "reliable")
 func _c_choose(code: int, choice: int, locked: bool) -> void:
 	if not server_mode: return
 	var id := _sender()
@@ -286,6 +302,8 @@ func _c_choose(code: int, choice: int, locked: bool) -> void:
 	if seat < 0: return
 	room.choices[seat] = choice
 	room.votes[seat] = locked
+	if room.cpu[1]:
+		room.votes[1] = true
 	room.changed = Time.get_ticks_msec()
 	_broadcast(room)
 	if room.phase == "room" and room.online_count() == 2 \
@@ -318,6 +336,8 @@ func _c_loaded(round_id: int) -> void:
 	var seat = room.seat_of(id)
 	if seat < 0: return
 	room.loaded[seat] = true
+	if room.cpu[1]:
+		room.loaded[1] = true
 	if room.loaded[0] and room.loaded[1] and room.seats[0] != null and room.seats[1] != null:
 		_go_round(room)
 
@@ -356,12 +376,17 @@ func _c_again(code: int, round_id: int) -> void:
 	if room == null or room.code != code: return
 	if room.phase != "over" or round_id != room.round_id: return
 	var seat = room.seat_of(id)
-	if seat < 0: return
+	if seat < 0 or room.votes[seat]: return
 	if room.seats[0] == null or room.seats[1] == null: return
 	room.votes[seat] = true
+	if room.cpu[1]:
+		room.votes[1] = true
 	room.changed = Time.get_ticks_msec()
 	if room.online_count() == 2 and room.votes[0] and room.votes[1]:
 		_start_round(room)
+	else:
+		# While only one peer has voted, show the invitation on both result screens.
+		_broadcast(room)
 
 @rpc("any_peer", "call_remote", "reliable")
 func _c_bye(code: int) -> void:
@@ -397,17 +422,18 @@ func _start_round(room) -> void:
 	if room.online_count() < 2: return
 	room.round_id += 1
 	room.phase = "loading"
-	room.votes = [false, false]
+	room.votes = [false, true] if room.cpu[1] else [false, false]
 	room.loaded = [false, false]
 	room.pending = [[], []]
 	room.frame = 0
 	room.countdown = 0
 	room.result = ""
 	room.duel = null
+	room.ai = null
 	room.changed = Time.get_ticks_msec()
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online:
+		if p != null and p.online and p.peer > 0:
 			_s_begin.rpc_id(p.peer, room.round_id, int(room.choices[0]), int(room.choices[1]), int(room.map_id))
 	print("ROOM_BEGIN code=%s round=%d" % [Protocol.code_text(room.code), room.round_id])
 
@@ -418,26 +444,36 @@ func _go_round(room) -> void:
 	room.pending = [[], []]
 	room.result = ""
 	room.duel = Duel.new()
+	room.duel.map_id = int(room.map_id)
 	room.duel.platforms = StagePlatforms.for_map(int(room.map_id))
 	for i in 2:
 		var choice := int(room.choices[i])
 		room.duel.players[i].select(maxi(0,choice-1), choice == 0)
+	room.ai = null
+	if room.cpu[1]:
+		room.ai = AIController.new(1, int(room.ai_level), room.cpu_seed + room.round_id)
 	room.changed = Time.get_ticks_msec()
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online:
+		if p != null and p.online and p.peer > 0:
 			_s_go.rpc_id(p.peer, room.round_id)
-	print("ROUND_GO code=%s round=%d" % [Protocol.code_text(room.code), room.round_id])
+	print("ROUND_GO code=%s round=%d%s" % [Protocol.code_text(room.code), room.round_id, " cpu=%d" % int(room.ai_level) if room.cpu[1] else ""])
 
 func _try_commit(room) -> void:
-	while room.phase == "play" and room.pending[0].size() > 0 and room.pending[1].size() > 0:
+	while room.phase == "play" and room.pending[0].size() > 0 and (room.cpu[1] or room.pending[1].size() > 0):
 		var a: int = room.pending[0].pop_front()
-		var b: int = room.pending[1].pop_front()
+		var b: int = 1
+		if room.cpu[1]:
+			# The server drives the CPU seat and commits its inputs like a human peer.
+			if room.countdown <= 0 and room.ai != null:
+				b = Protocol.room_cpu_input(room.ai, room.duel)
+		else:
+			b = room.pending[1].pop_front()
 		var n: int = room.frame
 		room.frame += 1
 		for i in 2:
 			var p = room.seats[i]
-			if p != null and p.online:
+			if p != null and p.online and p.peer > 0:
 				_s_commit.rpc_id(p.peer, room.round_id, n, a, b)
 		if room.countdown > 0:
 			room.countdown -= 1
@@ -450,19 +486,19 @@ func _try_commit(room) -> void:
 				var h := Protocol.digest(room.duel)
 				for i in 2:
 					var p = room.seats[i]
-					if p != null and p.online:
+					if p != null and p.online and p.peer > 0:
 						_s_verify.rpc_id(p.peer, room.round_id, room.frame, h)
 	room.changed = Time.get_ticks_msec()
 
 func _finish(room, result: String, note: String) -> void:
 	room.phase = "over"
 	room.result = result
-	room.votes = [false, false]
+	room.votes = [false, true] if room.cpu[1] else [false, false]
 	room.loaded = [false, false]
 	room.changed = Time.get_ticks_msec()
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online:
+		if p != null and p.online and p.peer > 0:
 			_s_over.rpc_id(p.peer, room.round_id, result, note)
 	print("ROUND_OVER code=%s round=%d result=%s" % [Protocol.code_text(room.code), room.round_id, result])
 
@@ -470,11 +506,11 @@ func _abort(room, note: String) -> void:
 	if room.phase != "play": return
 	room.phase = "over"
 	room.result = "中断"
-	room.votes = [false, false]
+	room.votes = [false, true] if room.cpu[1] else [false, false]
 	room.changed = Time.get_ticks_msec()
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online:
+		if p != null and p.online and p.peer > 0:
 			_s_over.rpc_id(p.peer, room.round_id, "中断", note)
 	_broadcast(room)
 	print("ROUND_ABORT code=%s %s" % [Protocol.code_text(room.code), note])
@@ -489,13 +525,13 @@ func _broadcast(room) -> void:
 	var state: Dictionary = room.snapshot()
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online:
+		if p != null and p.online and p.peer > 0:
 			_s_room.rpc_id(p.peer, state)
 
 func _other_online(room, id: int) -> int:
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online and p.peer != id:
+		if p != null and p.online and p.peer > 0 and p.peer != id:
 			return p.peer
 	return -1
 
@@ -541,12 +577,12 @@ func _peer_disconnected(id: int) -> void:
 	if room.phase in ["loading", "play"]:
 		room.phase = "over"
 		room.result = "对手已离线"
-		room.votes = [false, false]
+		room.votes = [false, true] if room.cpu[1] else [false, false]
 		room.loaded = [false, false]
 		room.changed = Time.get_ticks_msec()
 		for i in 2:
 			var p = room.seats[i]
-			if p != null and p.online:
+			if p != null and p.online and p.peer > 0:
 				_s_over.rpc_id(p.peer, room.round_id, "对手已离线", "等待对手重连（30 秒）")
 	_broadcast(room)
 	print("PEER_LOST id=%d room=%s seat=%d" % [id, Protocol.code_text(room.code), int(res.seat)])
@@ -574,7 +610,7 @@ func _process(_dt: float) -> void:
 			continue
 		for i in 2:
 			var p = room.seats[i]
-			if p != null and p.online:
+			if p != null and p.online and p.peer > 0:
 				_s_to_lobby.rpc_id(p.peer, "对手离线超时，房间继续等待新对手")
 				_s_room.rpc_id(p.peer, room.snapshot())
 		print("SEAT_EXPIRE code=%s seat=%d" % [Protocol.code_text(room.code), int(ev.seat)])

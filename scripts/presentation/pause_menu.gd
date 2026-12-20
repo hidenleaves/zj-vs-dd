@@ -1,133 +1,152 @@
 extends Control
-## Pause overlay. Holds keyboard and gamepad focus while visible.
-
+## The diagram reads InputMap, including player two's actual gamepad and aliases.
 signal resume
 signal restart
 signal quit
+signal next_drill
 
 const Hud = preload("res://scripts/presentation/duel_hud.gd")
+const Print = Hud.Print
 const COLORS = Hud.COLORS
-const INK = Hud.INK
-const PAPER = Hud.PAPER
-const ICON = preload("res://assets/arena/hitbox_2d.svg")
-const ACTIONS := ["MOVE","JUMP","DASH","HIT","GUARD","SKILL","远攻"]
-const PAD := [["←","→"],["A"],["B"],["X"],["LB"],["RB"],["Y"]]
+const INK = Print.INK
+const PAPER = Print.PAPER
+const Roster = preload("res://scripts/characters/roster.gd")
 var hud
 var page := "main"
 var _main: VBoxContainer
 var _resume: Button
 var _back: Button
-
+var _restart_button: Button
+var _controls_button: Button
+var _leave: Button
+var drill_button: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_main = VBoxContainer.new()
-	_main.add_theme_constant_override(&"separation", 6)
+	_main.add_theme_constant_override(&"separation", 9)
 	add_child(_main)
 	var title := Label.new()
-	title.text = "PAUSED"
+	title.text = "对局暂停"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override(&"font_size", 24)
-	title.add_theme_color_override(&"font_color", PAPER)
+	title.add_theme_font_override("font",Print.face(840))
+	title.add_theme_font_size_override("font_size",24)
+	title.add_theme_color_override("font_color",PAPER)
 	_main.add_child(title)
-	_resume = _button("RESUME", resume.emit)
-	_main.add_child(_resume)
-	_main.add_child(_button("RESTART", restart.emit))
-	_main.add_child(_button("CONTROLS", _show_controls))
-	_main.add_child(_button("MAIN MENU", quit.emit))
-	_main.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_back = _button("BACK", _show_main)
-	_back.position = Vector2(245, 222)
+	_resume = _button("继续对局",resume.emit)
+	_restart_button = _button("重新开始",restart.emit)
+	_leave = _button("返回主菜单",quit.emit)
+	drill_button=_button("切换陪练",next_drill.emit)
+	drill_button.hide()
+	_controls_button=_button("操作一览",_show_controls)
+	for b in [_resume,_restart_button,drill_button,_controls_button,_leave]:
+		_main.add_child(b)
+	_main.position = Vector2(330,79)
+	_main.size = Vector2(184,200)
+	_back = _button("返回暂停菜单",_show_main)
+	_back.position = Vector2(228,292)
 	add_child(_back)
-
 
 func open(target: String) -> void:
 	page = target
-	_main.visible = target == "main"
-	_back.visible = target == "controls"
+	_main.visible = target=="main"
+	_back.visible = target=="controls"
+	var streak:bool = hud!=null and hud.outcome_owner
+	var practice:bool = hud!=null and hud.training
+	drill_button.visible=practice
+	if practice:
+		var dummy=hud.duel.players[1]
+		drill_button.text="陪练  /  "+dummy.NAMES[dummy.drill]+"  ›"
+	_main.position.y=61 if practice else 79
+	_main.add_theme_constant_override(&"separation",5 if practice else 9)
+	_restart_button.text = "重试本境" if streak else "复位训练" if hud and hud.training else "重新开始"
+	_leave.text = "结束挑战" if streak else "返回主菜单"
 	visible = true
 	queue_redraw()
-	if target == "main":
-		_resume.grab_focus()
-	else:
-		_back.grab_focus()
-
+	if target=="main": _resume.grab_focus()
+	else: _back.grab_focus()
 
 func close() -> void:
 	visible = false
 
-
 func _show_controls() -> void:
 	open("controls")
-
 
 func _show_main() -> void:
 	open("main")
 
-
-func _button(text: String, action: Callable) -> Button:
+func _button(title:String, action:Callable) -> Button:
 	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(150, 28)
-	button.add_theme_font_size_override(&"font_size", 13)
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("182438")
-	panel.border_color = Color("33465f")
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(4)
-	var hover := panel.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("293c52")
-	hover.border_color = Color("8b9bb2")
-	var focused := panel.duplicate() as StyleBoxFlat
-	focused.border_color = Color("ffda91")
-	focused.set_border_width_all(2)
-	button.add_theme_stylebox_override(&"normal", panel)
-	button.add_theme_stylebox_override(&"hover", hover)
-	button.add_theme_stylebox_override(&"pressed", hover)
-	button.add_theme_stylebox_override(&"focus", focused)
+	button.text=title
+	button.custom_minimum_size=Vector2(184,31)
+	Print.button(button,Print.NAVY,Print.CYAN,14)
 	button.pressed.connect(action)
 	return button
 
+func _text(s:String,x:float,y:float,px:int,c:Color,w:float=-1,align:int=0):
+	Print.text(self,s,x,y,px,c,w,align,800 if px>=15 else 620)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("0a0a20b8"))
-	if page == "controls":
+	if hud==null or hud.duel==null:return
+	draw_rect(Rect2(0,0,640,360),Color("080b1dcc"))
+	if page=="controls":
 		_draw_controls()
-
+		return
+	Print.skew(self,118,58,456,253,Print.CORAL,-42)
+	Print.skew(self,113,52,456,253,INK,-42,PAPER)
+	Print.skew(self,113,52,195,253,PAPER,-42)
+	Print.tone(self,Vector2(122,61),31,9,Color("482b4e21"))
+	Print.tone(self,Vector2(519,64),6,10,Color("cfffea36"))
+	Print.skew(self,124,79,143,22,INK,-5)
+	var mode := "自由训练" if hud.training else "六境连战" if hud.outcome_owner else "人机对战" if GameInput.solo else "同屏对战"
+	_text(mode,120,95,13,Print.CYAN,144,1)
+	_text(GameInput.map_name(),105,135,21,INK,157,1)
+	var tick:int = hud.duel.tick
+	_text("%02d:%02d"%[tick/3600,tick/60%60],103,160,13,Color("8a3753"),156,1)
+	for i in 2:
+		var p=hud.duel.players[i]
+		var x:=110-i*6
+		var y:=193+i*41
+		var name_text:String = Roster.CHARACTER_NAMES.get(Roster.character_id(p.kind,p.spirit),"P%d"%(i+1))
+		_text(name_text,x,y,13,INK,84)
+		_text("%d HP"%p.health,x+81,y,11,INK,59,2)
+		Print.skew(self,x,y+7,141,6,Color("d1bfb8"),-1)
+		Print.skew(self,x,y+7,clampf(p.health*.01,0,1)*141,6,Color("15817b") if i==0 else Color("c3433f"),-1)
+	_text("Esc   /   Start    继续",87,281,11,INK,159,1)
+	_text("切换陪练会复位双方" if hud.training else "Tab  查看操作",312,294 if hud.training else 289,11,Print.DIM,200,1)
 
 func _draw_controls() -> void:
-	draw_rect(Rect2(73, 64, 494, 146), INK)
-	for j in 7:
-		_text(ACTIONS[j], 118 + j * 62, 84, 11, PAPER, 62)
-	for i in 2:
-		_text("P1" if i == 0 else "P2", 86, 105 + 22 * i, 11, COLORS[i])
-		var keys: Array = hud.keys[i]
-		for j in 7:
-			var shown := [keys[j + 1]] if j else [keys[0], keys[1]]
-			_keys(149 + j * 62, 92 + 22 * i, shown, COLORS[i])
-	_text("PAD", 80, 149, 10, Color(PAPER, 0.8))
-	for j in 7:
-		_keys(149 + j * 62, 136, PAD[j], PAPER)
-	var footer := "F1 BOXES    F2 FX %s    ESC / START  BACK" % ("LOW" if hud.reduced else "FULL")
-	var width := ThemeDB.fallback_font.get_string_size(footer, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	draw_texture(ICON, Vector2(320 - width * 0.5 - 20, 165))
-	_text(footer, 0, 176, 11, PAPER, 640)
-	_text("PAD 1 → P1    PAD 2 → P2", 0, 196, 10, Color(PAPER, 0.8), 640)
-
-
-func _keys(cx: float, y: float, labels: Array, color: Color) -> void:
-	var start := cx - 13.0 * (labels.size() - 1)
-	for k in labels.size():
-		var x := start + 26.0 * k
-		_bar(x - 11, y, 22, 18, -3, Color("2a2943"))
-		_bar(x - 14, y + 18, 22, 1, 0, Color(color, 0.6))
-		_text(labels[k], x - 12, y + 14, 12, color, 24)
-
-
-func _text(s: String, x: float, y: float, size_px: int, c: Color, span: int = -1) -> void:
-	draw_string(ThemeDB.fallback_font, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_CENTER if span > 0 else HORIZONTAL_ALIGNMENT_LEFT, span, size_px, c)
-
-
-func _bar(x: float, y: float, w: float, h: float, slant: float, c: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + w, y),
-		Vector2(x + w + slant, y + h), Vector2(x + slant, y + h)]), c)
+	Print.skew(self,54,35,556,241,Print.CYAN,-20)
+	Print.skew(self,49,30,556,241,INK,-20,PAPER)
+	Print.skew(self,52,22,143,35,PAPER,-9)
+	_text("操作一览",46,47,18,INK,144,1)
+	_text("按住防御 + 技能    /    满灵力释放大招",215,50,12,Print.GOLD,360,2)
+	var x0 := 137
+	for j in 8:
+		_text(["左移","右移","跳跃","冲刺","普攻","防御","技能","远攻"][j],x0+j*55,83,12,PAPER,44,1)
+	var solo:bool = GameInput.solo or hud.training
+	var lines := 2 if solo else 4
+	for i in lines:
+		var y := 94+i*30
+		var seat := i/2
+		var device := i%2
+		var hue:Color = COLORS[seat]
+		_text("P%d  %s"%[seat+1,"键鼠" if device==0 else "手柄"],57,y+17,11,hue,66,1)
+		for j in 8:
+			var action := StringName("p%d_"%(seat+1)+Hud.SUFFIX[j])
+			var key := GameInput.device_text(action,device)
+			if device==0:
+				var mouse := GameInput.device_text(action,2)
+				if not mouse.is_empty(): key = mouse if key.is_empty() else key+"/"+mouse
+			Print.key(self,key if key!="" else "—",Rect2(x0+j*55,y,44,22),hue)
+	if solo:
+		var info: String="对手由电脑控制    /    "+GameInput.ai_level_name()
+		if hud.training:
+			var dummy=hud.duel.players[1]
+			info=dummy.NAMES[dummy.drill]+"    /    "+dummy.INFO[dummy.drill]
+		_text(info,62,178,13,Print.CYAN,512,1)
+		_text("可在主菜单的「按键设置」里更改操作。",62,199,11,Print.DIM,512,1)
+	draw_line(Vector2(60,215),Vector2(560,215),Color("415470"))
+	_text("F1  判定框      F2  %s      Tab  收起      Esc  继续"%("恢复特效" if hud.reduced else "精简特效"),51,238,12,Print.GOLD,526,1)
+	var note := "R  重试本境会消耗一次重试机会" if hud.outcome_owner else "R  复位训练" if hud.training else "R  重新开始"
+	_text(note+"      /      手柄 Start  暂停或继续",51,258,11,Print.DIM,526,1)

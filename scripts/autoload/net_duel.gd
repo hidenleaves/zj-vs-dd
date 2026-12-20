@@ -3,7 +3,7 @@ extends Node
 const Protocol=preload("res://scripts/net/protocol.gd")
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=28
+const VERSION=30
 const PORT=24760
 const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋","玄一","青崖剑使"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]
@@ -42,6 +42,9 @@ func _ready():
 	multiplayer.connection_failed.connect(_failed)
 	multiplayer.server_disconnected.connect(_failed)
 
+func connection_text() -> String:
+	return "%d ms" % latency if latency>0 else "UDP"
+
 func open(host:bool,ip:String,number:int):
 	if phase!=OFF: return
 	if number<1 or number>65535:
@@ -54,6 +57,7 @@ func open(host:bool,ip:String,number:int):
 	address=ip
 	port=number
 	peer=ENetMultiplayerPeer.new()
+	if host and "--loopback-test" in OS.get_cmdline_user_args():peer.set_bind_ip("127.0.0.1")
 	var err:=peer.create_server(port,1) if host else peer.create_client(ip,port)
 	if err!=OK:
 		note="创建失败，请检查端口是否被占用" if host else "无法加入，请检查地址与端口"
@@ -105,10 +109,12 @@ func _connected(id:int):
 	if seat==1: _hello.rpc_id(1,VERSION)
 
 func _lost(id:int):
-	if phase!=OFF and rival==id: leave("对手已离线，房间已关闭")
+	if phase!=OFF and rival==id:
+		leave("版本验证时连接中断，请检查两边的游戏包版本和网络" if phase==CONNECTING else "对手已离线，房间已关闭")
 
 func _failed():
-	if phase!=OFF: leave("连接已断开，请检查房主 IP 和端口后重试")
+	if phase!=OFF:
+		leave("版本验证时连接中断，请检查两边的游戏包版本和网络" if phase==CONNECTING and rival>0 else "连接已断开，请检查房主 IP 和端口后重试")
 
 func _guest() -> bool:
 	return seat==0 and rival>1 and multiplayer.get_remote_sender_id()==rival

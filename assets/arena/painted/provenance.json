@@ -1,0 +1,78 @@
+{
+  "source": "OpenAI ImageGen · 为本项目生成。0–5 场景，6–7 平台，8 支柱。原稿保留于项目外。",
+  "processor": "tools/review/import_painted_arenas.gd",
+  "masters": [
+    {
+      "index": 0,
+      "source": "exec-2d4baf4b-e518-41f2-9ff2-10b238bdaf43.png",
+      "sha256": "2e7f81ee517232b159b262d671a6324bd2a5fc3cc3d6e8680a007069cf507400",
+      "verified": true
+    },
+    {
+      "index": 1,
+      "source": "exec-2608bee1-e0ad-42dc-a375-fcb1b3a973c3.png",
+      "sha256": "9e1900fa82096035b82e9f7758551bcb7dc58f301e2ff95fa550d387e3da46d8",
+      "verified": true
+    },
+    {
+      "index": 2,
+      "source": "exec-5a628dc3-ff39-4bfb-be39-d8f316719adc.png",
+      "sha256": "1cb01feeabf67650be870dcf26337340d48e0b4eca27819f726efdea13c565c4",
+      "verified": true
+    },
+    {
+      "index": 3,
+      "source": "exec-c4096f77-c1ac-48f2-9b52-5abbd0110a57.png",
+      "sha256": "747ebdf37077c9f4f60d5daa411aaade359af457997a3a124cf374b8ee3002c2",
+      "verified": true
+    },
+    {
+      "index": 4,
+      "source": "exec-f3350ee9-69c5-4218-9a1c-05644e7a1f1d.png",
+      "sha256": "ba8c56f160f54af0fff47bf05ae3cd02b1f0c920ab32e9d32abd3820893205c0",
+      "verified": true
+    },
+    {
+      "index": 5,
+      "source": "exec-e2f51b0b-efe5-417d-aeff-6507b61f38bd.png",
+      "sha256": "c994f09b0ec88a0e52768a63c6a22bd6d337271926a7f637f8bf165c6d614af0",
+      "verified": true
+    },
+    {
+      "index": 6,
+      "source": "exec-dac9d64c-f465-4e48-b042-5c216b1ff198.png",
+      "sha256": "a40d3be43f84029a397f646b9d8af6484d8056a2b51fb5913b95d99162e843ca",
+      "verified": true
+    },
+    {
+      "index": 7,
+      "source": "exec-f8160160-929b-4701-8902-b41776e70cb6.png",
+      "sha256": "40d07e87b1a71cfdd252d20bea7a971a8f9fdd1d08e4c90711ce1634a875fb6d",
+      "verified": true
+    },
+    {
+      "index": 8,
+      "source": "exec-0448e1b3-ec48-4992-b243-f9a7ddfa0862.png",
+      "sha256": "45d3377e21f728b93edd8a591ccef91db32362163ebd9ef3a4d2dbdcbf9f450a",
+      "verified": true
+    }
+  ],
+  "files": {
+    "falls.webp": "df4fff5b00759934ac4e16aeb0421246ef4995f77ae8dcab6c5c32b8765921e7",
+    "ledge_0.webp": "61fbbd118591999c5acde04453a9107758c988cf59fcd59a3c0d5024832d56d6",
+    "ledge_1.webp": "b5d4a6c30866345e103b9e62081afdd37eee78d6968aec8fee437bbf912c547f",
+    "ledge_2.webp": "e51d691fa6c086115ed269b369284f814144f9c295d6ed8ae9b8ed109c03711e",
+    "ledge_3.webp": "eeede7dbb5d98de8d472ace64956ce0e372d3185997080a81c8f5e6f203f157a",
+    "ledge_4.webp": "189e38615013b68620aaf59a8eaff1a4efa719a2be4a097243f7186e2d0d859b",
+    "ledge_5.webp": "9b8be1e44df0eea5c4725a65f461034c739f3af3f05a9269a14ede8df387944a",
+    "mirror.webp": "beaca44d6045f2087fdef0212d0c82a9a0c47cd95296a42a70b111478e519298",
+    "moon.webp": "2eebd833f684a9a358aa791cd21ed3191772904c4eda4a17f1e44151bdff6300",
+    "neon.webp": "378d02e1a4d2d6328850e850eb416fa0d527f07873b3b71cb6ba670a494e6b6d",
+    "post_0.webp": "7d80d9b7f62ebe6ef2739721a9b743bce51c5b1c10a13c461a0ec629510cc389",
+    "post_1.webp": "778d52deb677c1d1cfdf541239643ebd90d96acdc12374e530308b1ec84d0e56",
+    "post_2.webp": "df1ff8a03d1d59a20d356ddc9a88ab4e82afcecae5c2db808ce6ea2fba6aa385",
+    "post_3.webp": "6b852022724eb2c3b698942c6567ff1d84a24f607c5ce918ea3971fd2937409a",
+    "street.webp": "51ce9696fe9060e72c15bedb17b4e1459fa2e8e0f03f9833c9c05acb1c340602",
+    "terminal.webp": "e9fb55330b187c4b0ca374f95a1a9709dbcc0a9ffcb8c4d592f551b57da05f5b"
+  }
+}

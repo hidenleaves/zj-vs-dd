@@ -23,7 +23,7 @@ static func strike(p, spec: Dictionary) -> Rect2i:
 		if p.age >= spec.start + 3 and (not p.confirmed or p.age < p.last_hit+spec.interval):
 			return Rect2i()
 		# World coordinates relative to the floor, independent of camera and facing.
-		return Rect2i(0,-280,spec.reach,360)
+		return Rect2i(0,-280,p.right_wall+32,360)
 	return default_strike(p, spec)
 
 
@@ -31,7 +31,7 @@ static func ink_box(ink: Dictionary, moves: Dictionary) -> Rect2i:
 	if ink.is_empty() or ink.hit or ink.age < ink.strike or ink.age >= ink.strike + moves[8].active:
 		return Rect2i()
 	var width: int = moves[8].reach
-	return Rect2i(ink.x if ink.face > 0 else ink.x-width,-36,width,10)
+	return Rect2i(ink.x if ink.face > 0 else ink.x-width,int(ink.get("y",0))-36,width,10)
 
 
 static func on_begin(p, id: int, _connected: bool) -> void:
@@ -42,13 +42,23 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 	if id == 8:
 		if p.ink.is_empty():
 			var offset := clampi(absi(p.aim_x-p.x)-52,0,156)
-			p.ink = {x=clampi(p.x+p.face*offset,32,608),face=p.face,age=1,hit=false,swapped=false,strike=p.moves[8].start,again=0,expiry=p.moves[8].cooldown}
+			p.ink = {x=clampi(p.x+p.face*offset,32,p.right_wall),face=p.face,age=1,hit=false,swapped=false,strike=p.moves[8].start,again=0,expiry=p.moves[8].cooldown}
+			if p.raised_casts:p.ink.y=p.y
 			p.ink_cooldown = p.moves[8].cooldown
 		else:
 			var destination: int = p.ink.x
 			p.ink.x = p.x
 			p.ink.face = p.face
 			p.x = destination
+			if p.ink.has("y"):
+				# The echo stays where the exchange began. Gravity handles
+				# destinations over the edge just like walking off a roof.
+				var end_y:int=p.ink.y
+				p.ink.y=p.y
+				p.y=end_y
+				p.support_y=end_y
+				p.vy=0
+				p.grounded=true
 			p.face = 1 if p.aim_x >= p.x else -1
 			p.ink.swapped = true
 			# Early exchange accelerates the first sweep. Never stack both hits.
@@ -66,4 +76,4 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 
 static func on_attack(p, spec: Dictionary) -> void:
 	if p.move == 4 and p.cast_intent == 0 and p.age <= spec.start:
-		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-40,0,11),32,608)
+		p.x = clampi(p.x + p.face * clampi((p.aim_x-p.x)*p.face-40,0,11),32,p.right_wall)

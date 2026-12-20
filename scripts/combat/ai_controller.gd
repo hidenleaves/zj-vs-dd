@@ -7,6 +7,10 @@ const Roster = preload("res://scripts/characters/roster.gd")
 const Profiles = preload("res://scripts/combat/ai/profiles.gd")
 const Habits = preload("res://scripts/combat/ai/opponent_habits.gd")
 const PROFILE := Profiles.PROFILE
+const Pursuit = preload("res://scripts/combat/ai/ledge_pursuit.gd")
+const Spacing = preload("res://scripts/combat/ai/spacing.gd")
+var ledge_pursuit := Pursuit.new()
+var spacing := Spacing.new()
 
 var seat := 1
 var difficulty := 1
@@ -114,6 +118,8 @@ func _refresh_active_mode(duel) -> void:
 
 
 func reset(seed_value := 1) -> void:
+	ledge_pursuit = Pursuit.new()
+	spacing = Spacing.new()
 	rng.seed = maxi(1, seed_value)
 	_queue.clear()
 	_last_tick = -1
@@ -142,6 +148,24 @@ func profile() -> Dictionary:
 
 static func profile_for(level: int) -> Dictionary:
 	return PROFILE[clampi(level, 0, PROFILE.size() - 1)]
+
+
+func fight_input(duel) -> Dictionary:
+	var raw := think(duel)
+	if duel == null or _queue.is_empty():
+		return raw
+	var adjusted := ledge_pursuit.steer(duel, seat, difficulty, raw)
+	var navigating := ledge_pursuit.active or adjusted != raw
+	if not navigating:
+		adjusted = spacing.steer(duel, seat, _queue[0]["opponent"], raw)
+	if collect_telemetry and adjusted != raw:
+		last_reaction = {
+			"phase": "navigation",
+			"reason": "separate_floors" if navigating else "adjust_spacing",
+			"target": ledge_pursuit.target if navigating else spacing.focus.x,
+			"input": adjusted.duplicate(),
+		}
+	return adjusted
 
 
 func think(duel) -> Dictionary:
@@ -311,7 +335,8 @@ func _decision_snapshot(observed: Dictionary, duel) -> Dictionary:
 	out["self_x"] = int(me.x)
 	out["self_on_platform"] = int(me.support_y) < 0
 	out["corner_dist_left"] = int(me.x) - 32
-	out["corner_dist_right"] = 608 - int(me.x)
+	out["right_wall"] = me.right_wall
+	out["corner_dist_right"] = me.right_wall - int(me.x)
 	var opponent: Dictionary = out.get("opponent", {})
 	if opponent.has("x"):
 		out["gap"] = int(opponent["x"]) - int(me.x)
@@ -371,7 +396,8 @@ func _capture(duel) -> Dictionary:
 		"self_under_platform": self_under_platform,
 		"platform_edge_dist": platform_edge_dist,
 		"corner_dist_left": int(me.x) - 32,
-		"corner_dist_right": 608 - int(me.x),
+		"right_wall": me.right_wall,
+		"corner_dist_right": me.right_wall - int(me.x),
 	}
 
 

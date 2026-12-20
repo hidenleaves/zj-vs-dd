@@ -57,13 +57,23 @@ func run() -> void:
 	arena.menu._resume.pressed.emit()
 	check(not arena.paused and not arena.menu.visible, "resume closes")
 	tap(arena, KEY_ESCAPE)
-	arena.menu._main.get_child(3).pressed.emit()
+	check(not arena.menu.drill_button.visible and arena.menu._controls_button.is_visible_in_tree(),"duel exposes controls and hides training drill")
+	arena.menu._controls_button.pressed.emit()
 	check(arena.paused and arena.menu.page == "controls" and arena.menu._back.visible and not arena.menu._main.visible, "controls entry switches page")
 	arena.menu._back.pressed.emit()
 	check(arena.menu.page == "main" and arena.menu._main.visible and not arena.menu._back.visible, "back returns to main")
 	arena.players[1].health = 40
-	arena.menu._main.get_child(2).pressed.emit()
+	arena.hud._process(.05)
+	check(arena.hud.trail[1]==100., "lost health remains briefly visible")
+	arena.hud._process(.08)
+	check(arena.hud.trail[1]>40. and arena.hud.trail[1]<100., "damage trail decays")
+	arena.players[1].health = 85
+	arena.hud._process(.01)
+	check(arena.hud.trail[1]==85., "refill clears damage trail immediately")
+	arena.players[1].health = 40
+	arena.menu._restart_button.pressed.emit()
 	check(not arena.paused and arena.players[1].health == 100, "restart entry resets and resumes")
+	check(arena.hud.trail[1]==100., 'restart resets damage trail')
 	tap(arena, KEY_F2)
 	check(arena.hud.reduced, "f2 toggles reduced fx")
 	arena.players[0].x = 280

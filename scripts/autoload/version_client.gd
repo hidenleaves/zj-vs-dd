@@ -21,6 +21,9 @@ var _last_progress := -1
 
 func _ready() -> void:
 	status_text="当前版本 v%s"%current_version()
+	if ProjectSettings.get_setting("application/config/duel_preview",false):
+		status_text="本机试玩 v%s　·　请使用同一批客户端与房间服"%current_version()
+		return
 	if DisplayServer.get_name()=="headless":
 		return
 	_http=HTTPRequest.new()

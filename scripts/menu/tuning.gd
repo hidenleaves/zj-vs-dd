@@ -1,11 +1,13 @@
 extends Control
+const Print=preload("res://scripts/presentation/manga.gd")
+const Roster=preload("res://scripts/characters/roster.gd")
 const Moves=preload("res://scripts/combat/moves.gd")
 # Preserve legacy overrides for rollback without mixing old and V2 timings.
 const SAVE="user://balance_v2.cfg"
 const FIELDS=["damage","stun","push","pause"]
 const LIMITS=[100,90,150,15]
 const LABELS=["每击伤害","硬直帧","击退距离","停顿帧"]
-const TITLES=["","普攻一","普攻二","普攻三","技能","大招","空中攻击","普攻四","远攻","螺旋追击"]
+const Names=preload("res://scripts/presentation/move_labels.gd")
 var cfg=ConfigFile.new()
 var hero=OptionButton.new()
 var move=OptionButton.new()
@@ -43,13 +45,15 @@ func caption(s,x,y,w):
 	put(l,x,y,w)
 
 func _ready():
+	Print.theme_for(self)
 	cfg.load(SAVE)
+	for field in [hero,move]:Print.popup(field.get_popup())
 	caption("开发者模式    /    本地数值调整",36,14,380)
 	enabled.text="启用自定义数值"
 	enabled.button_pressed=cfg.get_value("global","enabled",false)
 	put(enabled,430,14,185)
 	enabled.toggled.connect(_toggle_enabled)
-	for n in ["ZJ","拳术师","玄铃","鸣人","砚秋"]: hero.add_item(n)
+	for n in Roster.display_names(): hero.add_item(n)
 	put(hero,38,61,155)
 	put(move,214,61,178)
 	caption("初始能量",421,61,88)
@@ -71,16 +75,28 @@ func _ready():
 		var b=Button.new()
 		b.text=buttons[i]
 		put(b,38+190*i,255,175)
+		Print.button(b,Print.NAVY,Print.CYAN)
 		b.pressed.connect(_click.bind(i))
-	caption("仅影响单人和同屏新对局。联网使用统一默认值。Esc 返回。",38,307,570)
+	caption("仅影响单人、双人和训练。挑战、教程与联网使用默认值。",38,307,570)
 	hero.select(1)
 	_hero(1)
+	hero.grab_focus()
+
+func _draw():
+	draw_rect(Rect2(0,0,640,360),Print.INK)
+	Print.skew(self,0,0,373,43,Color("203350"),-18)
+	Print.skew(self,0,0,19,43,Print.CYAN,-9)
+	Print.tone(self,Vector2(380,4),8,8,Color("72efea24"))
+	Print.skew(self,30,104,598,90,Color("1b2941"),-16)
+	Print.skew(self,30,104,5,90,Print.CORAL,-16)
+	Print.skew(self,29,231,574,1,Color("425573"))
+	Print.text(self,"Esc  返回",513,323,11,Print.DIM,88,2)
 
 func _hero(i):
 	move.clear()
 	var profile=Moves.profile(i-1 if i>=3 else int(i==1),i==2)
-	for id in [1,2,3,7,4,9,5,6,8]:
-		if profile.has(id): move.add_item(TITLES[id]+" ×"+str(profile[id].get("hits",1)),id)
+	for id in [1,2,3,7,10,11,4,9,5,6,8]:
+		if profile.has(id): move.add_item(Names.caption(Roster.IDS[i],id)+" ×"+str(profile[id].get("hits",1)),id)
 	energy.set_value_no_signal(cfg.get_value(str(i),"energy",50))
 	move.select(0)
 	_move(0)
@@ -113,6 +129,7 @@ func _mark_dirty():
 	status.text="有未保存的修改 · 保存后下一局生效"
 
 func _toggle_enabled(on:bool):
+	dirty=true
 	status.text="自定义数值已启用" if on else "自定义数值已关闭，当前使用默认值"
 
 func _click(i):
@@ -128,6 +145,7 @@ func _click(i):
 		for section in cfg.get_sections():
 			if section==str(hero.selected) or section.begins_with(str(hero.selected)+"_"): cfg.erase_section(section)
 		_hero(hero.selected)
+		dirty=true
 		status.text="已重置当前角色，点击保存以确认"
 	else: get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 

@@ -25,6 +25,9 @@ static func strike(p, spec: Dictionary) -> Rect2i:
 	return default_strike(p, spec)
 
 
+static func on_begin(p, id: int, _connected:bool) -> void:
+	if id==4:p.kick_origin_y=p.cast_y()
+
 static func on_attack(p, _spec: Dictionary) -> void:
 	if p.move==4:
 		if p.confirmed:
@@ -32,9 +35,9 @@ static func on_attack(p, _spec: Dictionary) -> void:
 			p.vy=-11
 			p.grounded=false
 		elif not p.contact and p.age<=15:
-			p.x=clampi(p.x+p.face*mini(12,maxi(0,(p.aim_x-p.x)*p.face-40)),32,608)
-			p.y=-roundi(9*sin(PI*(p.age-1)/15.0))
+			p.x=clampi(p.x+p.face*mini(12,maxi(0,(p.aim_x-p.x)*p.face-40)),32,p.right_wall)
+			p.y=p.kick_origin_y-roundi(9*sin(PI*(p.age-1)/15.0))
 			p.vy=0
 			p.grounded=false
 	if p.move in [1,2,3,7] and p.age<=p.moves[p.move].start:
-		p.x=clampi(p.x+p.face*mini(2,maxi(0,(p.aim_x-p.x)*p.face-40)),32,608)
+		p.x=clampi(p.x+p.face*mini(2,maxi(0,(p.aim_x-p.x)*p.face-40)),32,p.right_wall)

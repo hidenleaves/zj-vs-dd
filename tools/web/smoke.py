@@ -1,4 +1,5 @@
 """Exercise the actual exported Web build with HTTP caching disabled."""
+import contextlib
 import functools
 import http.server
 import sys
@@ -40,10 +41,15 @@ def wait_for(page, marker):
 
 
 def test(root):
+    requests.clear()
+    errors.clear()
+    mounts.clear()
     handler = functools.partial(Handler, directory=root)
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw, contextlib.ExitStack() as cleanup:
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        cleanup.callback(server.shutdown)
         browser = pw.chromium.launch(channel="msedge", headless=True, args=["--enable-unsafe-swiftshader"])
+        cleanup.callback(browser.close)
         page = browser.new_page()
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.on("console", log)
@@ -71,9 +77,12 @@ def test(root):
                     page.keyboard.press(key)
                     page.wait_for_timeout(70)
             if attempt == 4:
-                with wait_for(page, "WEB_MOUNT map1"):
-                    page.mouse.click(900, 650)
+                # The six in-game previews ship with select. Only mount a map
+                # once when a match actually starts, even after cycling it.
+                before_preview = len(requests)
+                page.mouse.click(900, 650)
                 page.wait_for_timeout(250)
+                assert mounts == ["select"] and len(requests) == before_preview, mounts
                 expected.add("map1")
             with wait_for(page, "TRAINING_READY" if attempt == 5 else "WEB_ARENA_READY"):
                 if attempt == 4:
@@ -93,8 +102,6 @@ def test(root):
         assert mounts == ["video"], mounts
         assert not errors, errors[:3]
         print("Idle menu video OK")
-        browser.close()
-        server.shutdown()
 
 
 if __name__ == "__main__":

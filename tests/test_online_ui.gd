@@ -50,6 +50,15 @@ func run() -> void:
 	net.block_auto = true
 	net.phase = net.OFF
 	nd.phase = nd.OFF
+	net.address="127.0.0.1"
+	net.latency=0
+	check(net.connection_text()=="UDP" and nd.connection_text()=="UDP","unmeasured latency is not 0 ms")
+	net.latency=42
+	check(net.connection_text()=="42 ms","measured ENet latency")
+	for url in ["ws://127.0.0.1:24762","wss://rooms.invalid/ws"]:
+		net.address=url
+		check(net.connection_text()=="WebSocket","WS never prints old ENet ping")
+	net.latency=0
 	net.address = "10.0.0.5"
 	net.port = 24760
 
@@ -87,11 +96,15 @@ func run() -> void:
 	net.online_players = 3
 	net.open_rooms = 1
 	menu.call("_refresh")
-	check(menu.get("create_btn").visible and menu.get("quick_btn").visible and menu.get("cut_btn").visible, "lobby buttons visible")
+	check(menu.get("create_btn").visible and menu.get("quick_btn").visible and menu.get("cpu_btn").visible and menu.get("cut_btn").visible, "lobby buttons visible")
 	check(menu.get("code_in").visible and menu.get("code_join").visible, "room code join visible")
 	check(viewport.gui_get_focus_owner() == menu.get("create_btn"), "lobby focuses create")
-	for control in [menu.get("create_btn"), menu.get("quick_btn"), menu.get("cut_btn"), menu.get("code_in"), menu.get("code_join")]:
+	for control in [menu.get("create_btn"), menu.get("quick_btn"), menu.get("cpu_btn"), menu.get("cut_btn"), menu.get("code_in"), menu.get("code_join")]:
 		check(inside(control), "lobby control inside: %s" % control.name)
+	var lobby_row := [menu.get("create_btn"), menu.get("quick_btn"), menu.get("cpu_btn"), menu.get("cut_btn")]
+	for i in lobby_row.size():
+		for j in range(i + 1, lobby_row.size()):
+			check(not lobby_row[i].get_global_rect().intersects(lobby_row[j].get_global_rect()), "lobby buttons do not overlap: %d/%d" % [i, j])
 
 	await click_control(menu.code_in)
 	await type_digits("123456")
@@ -116,6 +129,7 @@ func run() -> void:
 	menu.call("_refresh")
 	var ui = menu.selector
 	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==7 and ui.portraits[1].size()==7,"shared two-player roster")
+	check("UDP" in ui.get_node("SelectSubtitle").text and "0 ms" not in ui.get_node("SelectSubtitle").text,"selector uses the transport in the absence of a measurement")
 	check(ui.selected(0)==2 and ui.selected(1)==1,"network spirit and boxer map to local slots")
 	check(not ui.map_button.disabled and inside(ui.map_button),"host can edit map")
 	check(inside(ui.fight_button) and ui.fight_button.has_focus(),"focus ready")
@@ -133,6 +147,16 @@ func run() -> void:
 	net.votes = [true,false]
 	menu.call("_refresh")
 	check(ui.map_button.disabled and ui.cards[0].disabled and ui.fight_button.title_label.text=="取消准备","ready locks host picks")
+	net.votes = [false,false]
+	net.cpu = [false,true]
+	net.votes = [false,true]
+	net.ai_level = 1
+	menu.call("_refresh")
+	check(ui.get_node("RosterTagP2/TagText").text == "电脑 就绪","cpu seat labelled as computer")
+	check(ui.get_node("RosterTagP1/TagText").text == "我方 选角","host seat still editable against cpu")
+	check(not ui.cards[0].disabled and ui.cards[1].disabled,"cpu row is not editable")
+	check(ui.get_node("SelectSubtitle") != null and "人机 普通" in ui.get_node("SelectSubtitle").text,"cpu difficulty shown in subtitle")
+	net.cpu = [false,false]
 	net.votes = [false,false]
 
 	net.phase = net.OFF

@@ -1,0 +1,9 @@
+{
+ "source": "https://github.com/google/fonts/tree/406197b/ofl/mashanzheng",
+ "original": "MaShanZheng-Regular.ttf",
+ "source_sha256": "6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb",
+ "license": "OFL-1.1",
+ "license_file": "OFL-Brush.txt",
+ "modifications": "Subset with fontTools to the duel names, map titles and seal. Renamed Duel Brush. Original copyright and license retained.",
+ "sha256": "cdd0a62d8c7f11c9704bf406b963e26e7044a05260d61bda293ef5485b48f77b"
+}

@@ -89,7 +89,11 @@ def main():
         'expected_size': [24, 30], 'anchor': 'bottom-centre',
         'sha256': hashlib.sha256(target.read_bytes()).hexdigest(), 'technical_checks_passed': False,
     })
-    (project / 'assets/manifest.json').write_text(json.dumps({'schema_version': 1, 'assets': manifest}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    index = project / 'assets/manifest.json'
+    data = json.loads(index.read_text(encoding='utf-8')) if index.exists() else {'schema_version': 1}
+    replaced = {item['id'] for item in manifest}
+    data['assets'] = manifest + [e for e in data.get('assets', []) if e['id'] not in replaced]
+    index.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'Imported {len(manifest)} reviewed placeholder assets; no upstream scripts executed.')
 
 

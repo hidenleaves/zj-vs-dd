@@ -276,8 +276,6 @@ func run():
 	await process_frame
 	arena._restart()
 	check(arena.hud.portrait_ticks==[0,0],"clear both on restart")
-	arena.stop_audio()
-	arena.queue_free()
-	await create_timer(0.15).timeout
+	await preload("res://tests/support/arena_teardown.gd").release(arena, arena)
 	print("YANQIU checks=",checks," failures=",failures)
 	quit(1 if failures else 0)

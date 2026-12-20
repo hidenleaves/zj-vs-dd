@@ -2,7 +2,7 @@ extends SceneTree
 
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
-const EXPECTED_COUNTS := [0, 4, 0, 1, 4, 3]
+const EXPECTED_COUNTS := [2, 4, 3, 1, 4, 3]
 
 var checks := 0
 var failures := 0
@@ -92,7 +92,7 @@ func run() -> void:
 		check(arena.duel.platforms == expected, "room map %d installs matching surfaces" % map_id)
 		check(arena.duel.platforms.size() == EXPECTED_COUNTS[map_id], "room map %d surface count" % map_id)
 		if map_id > 0:
-			check(arena.duel.platforms == adv.STAGE_PLATFORMS[map_id - 1], "room map %d shares adventure platform table" % map_id)
+			check(arena.duel.platforms != adv.STAGE_PLATFORMS[map_id - 1], "room map %d isolates adventure platform table" % map_id)
 		check(not arena.adventure_battle and not adv.battle_active, "room map %d stays in online mode" % map_id)
 		check(arena.combat_ai == null and arena.players[0].health == 100 and arena.players[1].health == 100,
 			"room map %d keeps normal online fighters" % map_id)
@@ -101,20 +101,23 @@ func run() -> void:
 			if child.get_script() == AdventureBackdrop:
 				backdrops += 1
 				check(child.stage_index == map_id - 1, "room map %d backdrop matches surface stage" % map_id)
-		check(backdrops == (0 if map_id == 0 else 3), "room map %d backdrop layer count" % map_id)
+		check(backdrops == 3, "room map %d backdrop layer count" % map_id)
 
-		if map_id == 0 or map_id == 2:
-			check(jump_until_landed(arena.duel, 300) == 0, "map %d remains flat" % map_id)
+		if map_id == 0:
+			check(jump_until_landed(arena.duel, 300) == 0, "rooftop centre stays open")
+			check(jump_until_landed(arena.duel, 100) == -86, "side catwalk")
+		elif map_id == 2:
+			check(jump_until_landed(arena.duel, 120) == -80, "mirror side ledge")
 		elif map_id == 1:
 			check(jump_until_landed(arena.duel, 500) == -73, "street roof catches first online jump")
-			check(jump_until_landed(arena.duel, 500) == -135, "street tower roof catches second online jump")
+			check(jump_until_landed(arena.duel, 475) == -147, "street tower roof catches second online jump")
 		elif map_id == 3:
 			check(jump_until_landed(arena.duel, 300) == -94, "moon ridge catches online jump")
 		elif map_id == 4:
-			check(jump_until_landed(arena.duel, 230) == -59, "altar pillar catches online jump")
+			check(jump_until_landed(arena.duel, 230) == -101, "altar pillar catches online jump")
 		elif map_id == 5:
-			check(jump_until_landed(arena.duel, 160) == -31, "terminal middle deck catches first online jump")
-			check(jump_until_landed(arena.duel, 160) == -129, "terminal upper deck catches second online jump")
+			check(jump_until_landed(arena.duel, 160) == -68, "terminal middle deck catches first online jump")
+			check(jump_until_landed(arena.duel, 160) == -148, "terminal upper deck catches second online jump")
 		await release_online_arena(arena)
 
 	var direct_arena = make_online_arena(false, 3)

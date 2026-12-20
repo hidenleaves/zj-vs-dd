@@ -58,7 +58,7 @@ func configure(player_side: int, heading_font: Font) -> void:
 	portrait.texture = _atlas
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_SCALE
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	portrait.position = Vector2.ZERO
 	portrait.size = CARD_SIZE
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE

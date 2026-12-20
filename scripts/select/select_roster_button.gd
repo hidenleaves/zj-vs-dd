@@ -53,10 +53,10 @@ func configure(
 	avatar.texture = crop
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_SCALE
-	avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# ZJ's source faces left while the other six supplied portraits face right.
 	avatar.flip_h = id == 0
-	avatar.position = Vector2(5, 4)
+	avatar.position = Vector2(5, 2)
 	avatar.size = Vector2(BASE_SIZE.x - 10.0, 27)
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(avatar)
@@ -64,31 +64,33 @@ func configure(
 	name_label = Label.new()
 	name_label.name = "Name"
 	name_label.text = display_name
-	name_label.position = Vector2(2, 29)
+	name_label.position = Vector2(2, 26)
 	name_label.size = Vector2(BASE_SIZE.x - 4.0, 13)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_override(&"font", font)
-	name_label.add_theme_font_size_override(&"font_size", 7 if display_name.length() >= 4 else 8)
+	name_label.add_theme_constant_override(&"line_spacing", 0)
+	name_label.add_theme_font_size_override(&"font_size", 9)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(name_label)
 
 	tag_label = Label.new()
 	tag_label.name = "PlayerTag"
 	tag_label.text = "P1" if side == 0 else ("陪练" if GameInput.training else "CPU" if GameInput.solo else "P2")
-	tag_label.position = Vector2(4, 3)
-	tag_label.size = Vector2(22, 11)
+	tag_label.clip_text = true
+	tag_label.position = Vector2(2, 2)
+	tag_label.size = Vector2(16 if tag_label.text.length()<3 else 19, 10)
 	tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag_label.add_theme_font_override(&"font", font)
-	tag_label.add_theme_font_size_override(&"font_size", 6)
+	tag_label.add_theme_font_override(&"font",preload("res://scripts/presentation/manga.gd").face(780))
+	tag_label.add_theme_font_size_override(&"font_size", 7)
 	tag_label.add_theme_color_override(&"font_color", Color("071426"))
 	var tag_style := StyleBoxFlat.new()
 	tag_style.bg_color = accent
 	tag_style.border_color = Color("071426")
 	tag_style.set_border_width_all(1)
-	tag_style.content_margin_left = 2
-	tag_style.content_margin_right = 2
+	tag_style.content_margin_left = 0
+	tag_style.content_margin_right = 0
 	tag_style.content_margin_top = 0
 	tag_style.content_margin_bottom = 0
 	tag_label.add_theme_stylebox_override(&"normal", tag_style)

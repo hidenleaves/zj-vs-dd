@@ -10,6 +10,15 @@ var shown_map := -1
 var pending := -1
 var expires := 0
 var state_key := ""
+var warm_key := ""
+var warm_at := 0
+var preparing := false
+
+func _process(_delta):
+	if warm_at and Time.get_ticks_msec() >= warm_at:
+		warm_at = 0
+		if net.phase == net.ROOM:
+			lobby.packs.warm_match(selected(0),selected(1),net.map_id)
 
 func _ready() -> void:
 	super()
@@ -50,7 +59,21 @@ func fight() -> void:
 	if net == NetRoom and net.phase == NetRoom.OVER:
 		NetRoom.rematch()
 	elif net.phase == net.ROOM and net.seat in [0,1]:
-		lobby._toggle(SLOT.find(selected(net.seat)))
+		if preparing: return
+		var id := SLOT.find(selected(net.seat))
+		if lobby.packs!=null and not net.votes[net.seat]:
+			preparing = true
+			var room:int = net.code
+			while net.phase == net.ROOM and net.code == room:
+				var pair := [selected(0),selected(1),net.map_id]
+				if not await lobby.packs.ready_match(pair[0],pair[1],pair[2]):
+					preparing = false
+					return
+				if pair == [selected(0),selected(1),net.map_id]: break
+			preparing = false
+			if net.phase != net.ROOM or net.code != room or net.seat < 0: return
+			id = SLOT.find(selected(net.seat))
+		lobby._toggle(id)
 
 func back() -> void:
 	lobby._back()
@@ -60,6 +83,9 @@ func _input(event:InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			back()
+		elif event.keycode==KEY_M:
+			get_viewport().set_input_as_handled()
+			cycle_map()
 		elif event.keycode in [KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT] and net.seat in [0,1]:
 			get_viewport().set_input_as_handled()
 			var direction := 1 if event.keycode in [KEY_D,KEY_RIGHT] else -1
@@ -73,17 +99,31 @@ func sync_room():
 	if pending >= 0 and (not editable(net.seat) or pending == net.choices[net.seat] or Time.get_ticks_msec() >= expires):
 		pending = -1
 	var code := "直连" if net == NetDuel else "房间 "+Protocol.code_text(net.code)
-	var info := "%s   ·   %d ms   ·   左右选人" % [code,net.latency]
+	var info := "%s   ·   %s   ·   左右选人" % [code,net.connection_text()]
+	if net == NetRoom and NetRoom.cpu[1]:
+		info = "%s   ·   %s   ·   人机 %s   ·   左右选人" % [code,net.connection_text(),GameInput.ai_level_name(int(NetRoom.ai_level))]
 	if $SelectSubtitle.text != info: $SelectSubtitle.text = info
-	var key := str([net.phase,net.seat,net.votes,NetRoom.online,net.choices,net.map_id,pending])
+	var key := str([net.phase,net.seat,net.votes,NetRoom.online,NetRoom.cpu,net.choices,net.map_id,pending])
 	if key == state_key: return
 	state_key = key
+	var seated:bool=net.seat in [0,1]
+	var locked:bool=seated and net.votes[net.seat]
+	$ModeInfo.text=("我方 P%d    /    "%[net.seat+1]+("等待开战" if locked else "选择角色")) if seated else "进入房间"
+	$SelectionKeys.text=("已就绪    /    回车取消" if locked else "A / D  选人    回车准备")+"\n"+("M  换场地" if editable(0) else "房主设置场地")+"    Esc  返回"
+	if lobby.packs!=null:
+		var plan := str([selected(0),selected(1),net.map_id])
+		if warm_key != plan:
+			warm_key = plan
+			warm_at = Time.get_ticks_msec()+450
+			if shown_map < 0: lobby.packs.require_pack("battle")
 	for i in 2:
 		var mine:bool = net.seat == i
 		var offline:bool = net == NetRoom and not NetRoom.online[i]
+		var is_cpu:bool = net == NetRoom and NetRoom.cpu[i]
+		var side_title := "我方" if mine else ("电脑" if is_cpu else "对手")
 		var status := "掉线" if offline else ("就绪" if net.votes[i] else "选角")
 		var tag = get_node("RosterTagP%d/TagText" % (i+1))
-		tag.text = ("我方" if mine else "对手") + " " + status
+		tag.text = side_title + " " + status
 		tag.position.x = 5 if i==0 else -5
 		tag.add_theme_font_size_override("font_size",9)
 		for button in [cards[i]] + portraits[i]:

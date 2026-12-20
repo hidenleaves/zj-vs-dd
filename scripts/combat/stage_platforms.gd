@@ -1,5 +1,5 @@
 extends RefCounted
-## Shared one-way surfaces used by adventure battles, ordinary map selection,
+## Separate adventure surfaces and versus layouts shared by local play
 ## and the dedicated room server. Coordinates are relative to the main floor.
 
 const STAGES := [
@@ -31,7 +31,29 @@ static func for_stage(stage_index: int) -> Array:
 	return STAGES[clampi(stage_index, 0, STAGES.size() - 1)].duplicate(true)
 
 
+# X endpoints are open; Y is the offset from the continuous fighting lane.
+# A running jump rises 105 and travels 87 on level ground. Keep the gaps
+# to elevated transfer points shorter than the descending jump's reach.
+const VERSUS := [
+	[[18,152,-86],[488,622,-86]], # rooftop: open centre and two exits from pressure
+	[[8,192,-72],[146,273,-147],[367,494,-147],[448,632,-73]], # market eaves
+	[[63,203,-80],[247,393,-148],[437,577,-80]], # mirror crown
+	[[144,496,-94]], # ridge: a single long upper lane with two open ends
+	[[56,146,-74],[180,274,-101],[310,398,-135],[453,556,-86]], # broken causeway
+	[[128,832,-68],[36,252,-148],[708,924,-148]], # stacked flight decks
+]
+const MATERIALS := ["skywalk","awning","mirror","moon_ridge","stone_pillar","upper_deck"]
+
+static func width_for(map_id:int)->int:
+	return 960 if map_id==5 else 640
+
 static func for_map(map_id: int) -> Array:
-	if map_id <= 0 or map_id > STAGES.size():
-		return []
-	return for_stage(map_id - 1)
+	var surfaces: Array = []
+	if map_id < 0 or map_id >= VERSUS.size():
+		return surfaces
+	for ledge in VERSUS[map_id]:
+		var kind: String = MATERIALS[map_id]
+		if map_id == 5 and ledge[2] == -68:
+			kind = "middle_deck"
+		surfaces.append({"x_from":ledge[0],"x_to":ledge[1],"y":ledge[2],"kind":kind})
+	return surfaces

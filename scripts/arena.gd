@@ -4,7 +4,11 @@ const XuanlingMotion = preload("res://scripts/characters/xuanling/motion.gd")
 const ArenaRenderer = preload("res://scripts/presentation/arena_renderer.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
 const Controls = preload("res://scripts/combat/controls.gd")
-const Stage = preload("res://scripts/presentation/skyline.gd")
+const Venues = preload("res://scripts/presentation/venues.gd")
+const DuelCamera = preload("res://scripts/presentation/duel_camera.gd")
+const VenueEdges = preload("res://scripts/presentation/venue_edges.gd")
+var venue: Venues
+var painted_bays: Array[Node2D] = []
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const HUD = preload("res://scripts/presentation/duel_hud.gd")
 const PauseMenu = preload("res://scripts/presentation/pause_menu.gd")
@@ -34,6 +38,7 @@ const COLORS = HUD.COLORS
 const MatchCapture = preload("res://scripts/recording/match_capture.gd")
 const TrainingDummy = preload("res://scripts/combat/training_dummy.gd")
 var training := false
+var drill:=TrainingDummy.Drill.IDLE
 var duel := Duel.new()
 var players := duel.players
 var debug_boxes := false
@@ -61,6 +66,7 @@ var battle_intro: Control
 var intro_active := false
 var force_intro_for_test := false
 var chapter_duel := false
+var chapter_lead
 var chapter_boss := false
 var chapter_exit := 0.0
 var chapter_pulse := 0.0
@@ -69,6 +75,9 @@ var adventure_battle := false
 var adventure_resolved := false
 var adventure_won := false
 var record_mode_override := ""
+signal challenge_action(request:String)
+var challenge_health:=100
+var challenge_energy:=50
 var capture := MatchCapture.new()
 var match_capture_active: bool:
 	get: return capture.match_capture_active
@@ -78,6 +87,7 @@ var _falls: ColorRect
 func _update_falls() -> void:
 	if _falls != null:
 		_falls.visible = false
+	if chapter_lead!=null and chapter_lead.encounter=="shade":return
 	if debug_suppress_combat_fx:
 		return
 	for painter in players:
@@ -98,6 +108,11 @@ func _update_falls() -> void:
 		_falls.material.set_shader_parameter("age",float(painter.age))
 		_falls.material.set_shader_parameter("facing",float(painter.face))
 		_falls.material.set_shader_parameter("intensity",0.48 if hud.reduced or not GameInput.flash else 1.0)
+		# A full-screen ink wash must cover the whole viewport when either
+		# fighter takes a high platform or the camera pushes into a corner.
+		if not chapter_duel and not adventure_battle:
+			_falls.scale=Vector2.ONE/scale
+			_falls.position=(Vector2(-80,-30)-position)/scale
 		_falls.visible = true
 		break
 
@@ -131,6 +146,11 @@ func _setup_blood_night() -> void:
 	_night_layer.material = _night_material
 	_night_layer.position = Vector2(-640, 0)
 	_night_layer.size = Vector2(1920, 360)
+	if not adventure_battle and not chapter_duel:
+		_night_layer.position.y=-280.
+		_night_layer.size.y+=560.
+		_night_material.set_shader_parameter("height_pad",280.)
+	_night_material.set_shader_parameter("painted_versus",not adventure_battle and not chapter_duel)
 	_night_material.set_shader_parameter("stage_id", AdventureRun.stage_index + 1 if adventure_battle else GameInput.map_id)
 	_night_layer.visible = false
 	add_child(_night_layer)
@@ -167,17 +187,26 @@ func _ready() -> void:
 	_setup_audio()
 	for offset in [-640,0,640]:
 		if chapter_duel:break
-		if adventure_battle or GameInput.map_id > 0:
-			var backdrop := AdventureBackdrop.new()
-			backdrop.position.x = offset
-			backdrop.z_index = -1
-			backdrop.configure(AdventureRun.stage_index if adventure_battle else GameInput.map_id - 1)
-			add_child(backdrop)
+		var backdrop := AdventureBackdrop.new()
+		backdrop.position.x = offset
+		backdrop.z_index = -1
+		if adventure_battle:
+			backdrop.configure(AdventureRun.stage_index)
 		else:
-			var stage := Stage.new()
-			stage.position.x = offset
-			stage.z_index = -1
-			add_child(stage)
+			backdrop.configure_versus(GameInput.map_id)
+			painted_bays.append(backdrop)
+			if offset:
+				backdrop.position.x=0 if offset<0 else 2*StagePlatforms.width_for(GameInput.map_id)
+				backdrop.scale.x=-1
+		add_child(backdrop)
+	if not adventure_battle and not chapter_duel:
+		var border:=VenueEdges.new()
+		border.map=GameInput.map_id
+		border.z_index=-1
+		add_child(border)
+		venue=Venues.new()
+		venue.setup(GameInput.map_id,duel.platforms)
+		add_child(venue)
 	if not chapter_duel:_setup_blood_night()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -190,7 +219,11 @@ func _ready() -> void:
 	menu.visible = false
 	menu.resume.connect(_close_menu)
 	menu.restart.connect(_restart)
+	menu.next_drill.connect(_cycle_drill)
 	menu.quit.connect(func():
+		if record_mode_override=="challenge":
+			challenge_action.emit("leave")
+			return
 		if adventure_battle and not adventure_resolved:
 			AdventureRun.cancel_battle()
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
@@ -212,7 +245,9 @@ func _physics_process(_dt: float) -> void:
 		return
 	var opponent := {}
 	if not training:
-		opponent = combat_ai.think(duel) if combat_ai != null else Controls.read(1)
+		if combat_ai==null:opponent=Controls.read(1)
+		elif adventure_battle or chapter_duel:opponent=combat_ai.think(duel)
+		else:opponent=combat_ai.fight_input(duel)
 	_advance_match([Controls.read(0),opponent])
 
 func _advance_match(inputs: Array) -> void:
@@ -222,7 +257,7 @@ func _advance_match(inputs: Array) -> void:
 	var releasing := int(duel.cinematic.player) if duel.cinematic.get("phase") == &"stop" else -1
 	var previous_x := [players[0].x, players[1].x]
 	var grounded_before := [players[0].grounded, players[1].grounded]
-	duel.advance([inputs[0],{}] if training else inputs)
+	duel.advance([inputs[0],players[1].practice_input(before,players[0])] if training else inputs)
 	if training and players[0].state == State.FREE:
 		players[0].energy = 100
 	if match_capture_active and before != duel.tick:
@@ -238,10 +273,11 @@ func _advance_match(inputs: Array) -> void:
 	if duel.ultimate_event!=last_ultimate_event:
 		last_ultimate_event=duel.ultimate_event
 		var source_index: int = duel.ultimate_event_player
-		var duration := ultimate_voice.start_line(players[source_index] if source_index >= 0 else null)
+		var duration := 0.0 if chapter_lead!=null and (source_index==0 or chapter_lead.encounter=="shade") else ultimate_voice.start_line(players[source_index] if source_index >= 0 else null)
 		if source_index < 0:
 			# A simultaneous cast has no cut-in. Keep both identities without talking over one another.
 			for side in 2:
+				if chapter_lead!=null and (side==0 or chapter_lead.encounter=="shade"):continue
 				var cue := action_voices[side]
 				cue.stream = ActionAudio.cast_accent(players[side])
 				cue.volume_db = -12.0
@@ -266,12 +302,13 @@ func _advance_match(inputs: Array) -> void:
 	if releasing >= 0 and cinematic.is_empty() and before == duel.tick:
 		var released: Duel.Fighter = players[releasing]
 		if released.state == released.State.ATTACK and released.move == 5 and released.age == released.moves[5].start:
-			if released.kind == 3:
+			if released.kind == 3 and (chapter_lead==null or chapter_lead.encounter!="shade"):
 				RiverSound.cue(self,"crane",-10)
 			else:
 				ActionAudio.advance(action_voices[releasing],released,released.grounded)
 	var advanced := before != duel.tick
 	if advanced:
+		if venue:venue.step(duel,grounded_before,hud.reduced or not GameInput.flash)
 		_update_debug_hit_boxes()
 	if advanced and duel.result != "" and not result_sound_played:
 		result_sound_played = true
@@ -286,24 +323,33 @@ func _advance_match(inputs: Array) -> void:
 		if match_capture_active and not capture.match_recorded:
 			capture.finish()
 	_update_camera()
-	hud.rightmost_x=maxf(players[0].x,players[1].x)*camera_zoom+position.x
+	hud.track_actors(self)
 	if advanced:
 		for spark in sparks:
 			spark.age += 1
 		while sparks and sparks.front().age > 13:
 			sparks.pop_front()
 		for i in 2:
+			if chapter_lead!=null and i==0:continue
 			ActionAudio.footstep(step_voices[i], players[i], previous_x[i])
 			ActionAudio.advance(action_voices[i], players[i], grounded_before[i])
 			if costumes[i] != null:
 				costumes[i] = duel.poses[i]
-				if players[i].kind == 3:
+				if players[i].kind == 3 and (chapter_lead==null or chapter_lead.encounter!="shade"):
 					RiverSound.advance(self,players[i],costumes[i],step_voices[i])
 		for contact in duel.impacts:
 			hud.register_hit(contact)
+			if training:
+				var target=players[1]
+				if target.drill==TrainingDummy.Drill.PULSE and contact.source==1:
+					target.report="完美防御" if contact.get("perfect",false) else ("普通防御" if contact.blocked else "被击中")
+					target.report_for=48
+				elif target.drill==TrainingDummy.Drill.GAP and contact.blocked:
+					target.report="有空隙 · 已挡住"
+					target.report_for=42
 			var source: Duel.Fighter = players[contact.source]
 			var sound_fighter := 5 if source.kind == 4 else 6 if source.kind == 5 else 4 if source.spirit else source.kind
-			if source.kind == 3 and not contact.blocked:
+			if source.kind == 3 and not contact.blocked and (chapter_lead==null or chapter_lead.encounter!="shade"):
 				if contact.move == 8:
 					# Keep the harmonic tail independent of the rotating hit pool.
 					RiverSound.cue(self,"ranged_splash",0,action_voices[contact.source])
@@ -398,6 +444,9 @@ func _input(event: InputEvent) -> void:
 			KEY_F2:
 				hud.reduced = not hud.reduced
 				menu.queue_redraw()
+			KEY_F3:
+				if not training or not hud.drill_key_available:return
+				_cycle_drill()
 			KEY_R:
 				_restart()
 			_:
@@ -412,6 +461,16 @@ func _input(event: InputEvent) -> void:
 			_open_menu("main")
 		get_viewport().set_input_as_handled()
 
+
+func _cycle_drill():
+	if not training:return
+	var keep_menu:=paused
+	drill=(drill+1)%TrainingDummy.NAMES.size()
+	_restart()
+	_play_system_sound(preload("res://assets/audio/duel/stance.wav"),-8.0)
+	if keep_menu:
+		_open_menu("main")
+		menu.drill_button.grab_focus()
 
 func _open_menu(target: String) -> void:
 	for p in players:
@@ -436,9 +495,10 @@ func _pause_ultimate(value: bool) -> void:
 			if value: fade.pause()
 			else: fade.play()
 
-func stop_audio() -> void:
+func stop_audio(keep_bed:=false) -> void:
 	ultimate_voice.reset()
-	ambience.silence()
+	if keep_bed:ambience.recover()
+	else:ambience.silence()
 	if music_fade != null: music_fade.kill()
 	battle_music.volume_db = 0.0
 	for player in hit_voices + action_voices + step_voices + [
@@ -448,11 +508,14 @@ func stop_audio() -> void:
 		count_1_sound,
 		battle_music,
 	]:
-		player.stop()
+		if not keep_bed or player!=battle_music:player.stop()
 	next_voice = 0
 
 func _restart() -> void:
-	stop_audio()
+	if record_mode_override=="challenge":
+		challenge_action.emit("retry")
+		return
+	stop_audio(training or record_mode_override=="tutorial")
 	for voice in step_voices:
 		voice.set_meta("stride", 0)
 	cinematic = {}
@@ -464,6 +527,7 @@ func _restart() -> void:
 	duel = Duel.new()
 	players = duel.players
 	configure()
+	if venue:venue.reset()
 	if not chapter_duel:_setup_blood_night()
 	_update_falls()
 	camera_x = 0.0
@@ -526,12 +590,15 @@ func configure():
 	training = GameInput.training and not online_match and not adventure_battle and record_mode_override.is_empty()
 	hud.training = training
 	if training:
-		players[0].x = 293
+		players[0] = TrainingDummy.new(293)
+		players[0].operator=true
 		players[1] = TrainingDummy.new(347)
+		players[1].drill=drill
 		players[1].face = -1
 	adventure_resolved = false
 	adventure_won = false
 	duel.platforms = [] if chapter_duel else StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
+	if not chapter_duel and not adventure_battle:duel.map_id=GameInput.map_id
 	if adventure_battle:
 		selected_bgm = ADVENTURE_BGM[clampi(AdventureRun.stage_index, 0, ADVENTURE_BGM.size() - 1)]
 	elif GameInput.map_id > 0:
@@ -548,13 +615,13 @@ func configure():
 				players[i].select(int(adventure_stage.enemy_kind), bool(adventure_stage.enemy_spirit))
 		else:
 			players[i].select(GameInput.roster[i],GameInput.xuanling[i])
-		if not chapter_duel and not adventure_battle and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
+		if not chapter_duel and not adventure_battle and record_mode_override not in ["tutorial","challenge"] and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
 		var chosen: bool = bool(GameInput.xuanling[i]) and players[i].kind == 0
 		if adventure_battle:
 			chosen = players[i].spirit
 		hud.xuanling[i] = chosen
-		costumes[i] = Duel.motion_for(players[i])
+		costumes[i] = chapter_lead if chapter_lead!=null and i==0 else Duel.motion_for(players[i])
 		duel.poses[i] = costumes[i]
 		if costumes[i]!=null:
 			costumes[i].advance(players[i])
@@ -573,12 +640,22 @@ func configure():
 	elif chapter_duel:
 		combat_ai = null
 		return
+	elif record_mode_override=="tutorial":
+		# The tutorial owns its last sparring opponent. Short instruction drills
+		# and the welcome card must not open match recordings on every restart.
+		combat_ai=null
+		capture.abort()
+		return
 	elif training:
 		players[0].energy = 100
 		combat_ai = null
 		capture.abort()
 		return
 	elif GameInput.solo:
+		if record_mode_override=="challenge":
+			players[0].health=clampi(challenge_health,1,100)
+			players[0].energy=clampi(challenge_energy,0,100)
+			hud.trail[0]=float(players[0].health)
 		var cpu_seed := int(Time.get_ticks_usec() % 2147483647)
 		var hell_boxer: bool = int(GameInput.ai_level) == 5 and players[1].kind == 1 and not players[1].spirit
 		if hell_boxer:
@@ -686,21 +763,28 @@ func _setup_battle_intro() -> void:
 	battle_intro = BattleIntro.new()
 	intro_layer.add_child(battle_intro)
 	battle_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not chapter_duel and not adventure_battle and not training and record_mode_override!="tutorial":
+		battle_intro.roster(hud)
 	battle_intro.finished.connect(_on_battle_intro_finished)
 	battle_intro.countdown_changed.connect(_on_intro_countdown_changed)
 
 func _start_round() -> void:
+	if duel.map_id==5:
+		camera_x=320.-StagePlatforms.width_for(duel.map_id)*.5
+		position.x=camera_x
 	ultimate_voice.prepare(players)
 	if chapter_duel:
 		intro_active = false
 		battle_intro.hide()
 		return
-	ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
-	if training:
+	var warm:=training or record_mode_override=="tutorial"
+	if not warm or not ambience.playing:
+		ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
+	if warm:
 		intro_active = false
 		battle_intro.hide()
-		battle_music.play()
-		print("TRAINING_READY")
+		if not battle_music.playing:battle_music.play()
+		if training:print("TRAINING_READY")
 		return
 	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
 	if not local_match:
@@ -794,20 +878,21 @@ func _update_camera() -> void:
 	if chapter_duel:
 		_chapter_camera()
 		return
-	var target_zoom := 1.55 if not cinematic.is_empty() else 1.0
-	var zoom_speed := 0.045 if not cinematic.is_empty() else 0.055
-	camera_zoom = move_toward(camera_zoom,target_zoom,zoom_speed)
-	var target_x := 0.0
-	var target_y := 0.0
-	if not cinematic.is_empty():
-		var index: int = int(cinematic.player)
-		var p: Duel.Fighter = players[index]
-		var visual_x := XuanlingMotion.pose_x(p) if costumes[index] != null else p.x
-		target_x = 320.0-float(visual_x)*camera_zoom
-		target_y = 180.0-float(250+p.y)*camera_zoom
-	var speed := 24.0 if not cinematic.is_empty() else 16.0
-	camera_x = move_toward(camera_x,target_x,speed)
-	camera_y = move_toward(camera_y,target_y,speed)
+	if adventure_battle:
+		var target_zoom := 1.55 if not cinematic.is_empty() else 1.0
+		var zoom_speed := 0.045 if not cinematic.is_empty() else 0.055
+		camera_zoom = move_toward(camera_zoom,target_zoom,zoom_speed)
+		var target_x := 0.0
+		var target_y := 0.0
+		if not cinematic.is_empty():
+			var index: int = int(cinematic.player)
+			var p: Duel.Fighter = players[index]
+			var visual_x := XuanlingMotion.pose_x(p) if costumes[index] != null else p.x
+			target_x = 320.0-float(visual_x)*camera_zoom
+			target_y = 180.0-float(250+p.y)*camera_zoom
+		var speed := 24.0 if not cinematic.is_empty() else 16.0
+		camera_x = move_toward(camera_x,target_x,speed)
+		camera_y = move_toward(camera_y,target_y,speed)
 	var shake := duel.freeze > 0 and cinematic.is_empty() and GameInput.shake and not hud.reduced
 	var shake_scale := 1.0
 	if shake and not sparks.is_empty():
@@ -823,6 +908,11 @@ func _update_camera() -> void:
 				shake_scale = 0.9
 	var shake_x := 2.0*shake_scale*(1 if duel.freeze%2 else -1) if shake else 0.0
 	var shake_y := 1.0*shake_scale*(1 if duel.freeze%3 else -1) if shake else 0.0
+	if not adventure_battle:
+		DuelCamera.frame(self,Vector2(shake_x,shake_y))
+		for bay in painted_bays:
+			bay.follow_vertical(position.y,scale.y)
+		return
 	position = Vector2(roundi(camera_x+shake_x),roundi(camera_y+shake_y))
 	scale = Vector2.ONE*camera_zoom
 

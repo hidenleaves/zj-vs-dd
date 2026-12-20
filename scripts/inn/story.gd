@@ -1,16 +1,26 @@
 extends RefCounted
-const C=preload("res://scripts/inn/chapter.gd")
-const GATES={hall="board",town="bridge",path="tracks",grove="bell",shrine="key"}
+const C=preload("chapter.gd")
+const Volume=preload("volume.gd")
 const COST={med=8,qi=10,fish=4}
+# These values stay compatible with every existing slot. Local variations of
+# a chapter do not unlock or name any of the three final endings of the book.
+const TITLES={"梦未醒":"枕边红绳","又一次":"雨中留扇","故人不识":"画里有两人"}
 const ENDS={
-	"梦未醒":["扇骨断了。玄一没有去捡，只伸手捂住了你的耳朵。","你没听见钟响。可是山下，整条街的灯一起灭了。","客栈西窗透进晨光，枕边落着一片烧焦的扇纸。"],
-	"又一次":["你倒在最后一级石阶上。那柄折扇替你遮住了月光。","「疼么？……这一次，换我记着。」","有人一笔一笔涂掉了今天。窗外，茶娘又在叫卖头一笼桂花糕。"],
-	"故人不识":["两半玉合在一起。玄一垂下折扇，连惯常的笑都忘了。","「你还记得怎么打这个结。可惜……已经不认得我了。」","他把红绳系回你的手腕。钟声倒着响了七下。","清晨第一缕光里，红绳仍在。另一端有一根细细的白发。"]}
+	"梦未醒":["折扇又断了。他替我系好红绳，捂住我的耳朵。","他说，天亮我就会忘记。","我全记得。信纸翻过来，多了一行我的字。","「别再杀他了。」"],
+	"又一次":["输掉这一场，雨却没淋在我身上。","那柄赤金折扇，替我遮住了月亮。","醒来时，信封还是湿的。"],
+	"故人不识":["守夜的铜壁里，有人在三步之外等我。","那夜雨下得大，扇下的阿霜没淋着。","画中人白袖下，也多了一根红绳。","「这一回，咱俩把话问清楚。」"]
+}
+const THEN={
+	"chimes":"outward","keeper":"read:permission","permission":"unlock",
+	"first_tea":"read:offer","offer":"parley","fan_light":"parley",
+	"fan_cost":"parley","listen":"parley","challenge":"fight:boss",
+	"leave":"read:knot","knot":"tie","loop":"cross","pull":"fasten","road":"sent","qin":"invite","turn":"flip","again":"answer",
+	"fox":"remedy","debt":"brace","uphill":"signed"
+}
 var a
 var r:Dictionary
 var f:Dictionary
 var m:Dictionary
-
 func bind(scene):
 	a=scene
 	r=a.book.run
@@ -19,6 +29,121 @@ func bind(scene):
 
 func say(who:String,line:String,options:Array=[]):
 	a.talk(who,line,options)
+
+func read(id:String,i:=0):
+	var lines:Array=Volume.SPREADS[id]
+	var page:Array=lines[i]
+	var next:String="read:"+id+":"+str(i+1) if i<lines.size()-1 else THEN.get(id,"")
+	var choices=[]
+	match next:
+		"tie":choices=[["一绕","read:loop"]]
+		"cross":choices=[["一穿","read:pull"]]
+		"fasten":choices=[["一抽，系紧","read:road"]]
+		"invite":choices=[["点到为止","fight:spar"],["问他可见过持扇人","read:qin_wait"],["待会儿再来",""]]
+		"flip":choices=[["翻到背面","reverse"]]
+		"answer":choices=[["接话 · 浓一点","strong"],["把茶端起来","cold"]]
+		"remedy":
+			if r.bag.has("herb"):choices.append(["以灵草拔去黑气","treat"])
+			choices.append(["用随身的药包扎","wrap"])
+			choices.append(["先放下药囊",""])
+		"brace":choices=[["撑到铃响 · 留心突进","fight:shade"],["退开",""]]
+	if choices:next=""
+	# The courier only learns the name after asking for it. Keep the
+	# speaker's identity for animation while the reader sees his description.
+	var unnamed=id=="first_tea" and i<4 and page[0]=="玄一" and not m.loops
+	a.talk(page[0],page[1],choices,"白衣人" if unnamed else "")
+	a.advance_to=next
+	a.shot=page[2] if page.size()>2 else ""
+	if a.shot!=a.previous_shot:
+		a.shot_start=a.t
+		a.previous_shot=a.shot
+	a.portrait=page[3] if page.size()>3 else ""
+	if page.size()>4:a.music.cue(page[4])
+	r.erase("prompt")
+	r.reading=[id,i]
+
+func resume():
+	var mark=r.get("reading",[])
+	var previous=r.history.duplicate()
+	if mark.size()==2:read(mark[0],mark[1])
+	elif r.has("prompt") and a.book.can_resume(r,r.prompt):
+		# Only the original question is repeatable. No stored command may buy,
+		# resolve a quest, grant a reward or answer on the player's behalf.
+		act(r.prompt)
+	if previous:r.history=previous
+
+func parley():
+	var choices=[]
+	if f.has("gear") and not f.has("truth"):choices.append(["给他听守夜残音","truth"])
+	choices.append(["茶尽，出手","read:challenge"])
+	if not f.has("asked_lamp"):choices.append(["桥上的灯，是你添的？","last"])
+	if not f.has("asked_price"):choices.append(["为什么不把话说清楚？","moon"])
+	choices.append(["我再去看看",""])
+	say("玄一","你听出了两个人的脚步。还有什么想问的？" if f.has("truth") else "还想问什么？趁茶还没彻底凉透。",choices)
+	a.portrait="cup"
+
+func blocked(place:String)->bool:
+	return not C.pending(place,f).is_empty()
+
+func onward():
+	if blocked(r.room):
+		say("送信簿",C.goal(f,r.room)+"。")
+		return
+	if C.afterword(r):
+		a.travel("hall",110)
+		return
+	if r.room=="hall" and not f.has("travel_day"):
+		read("chimes")
+		return
+	var index=C.ROAD.find(r.room)
+	if index<0 or index>=C.ROAD.size()-1:return
+	if r.room=="grove":r.day=7
+	a.travel(C.ROAD[index+1],109)
+
+func departure(id:String):
+	match id:
+		"prev":a.travel("room",1140)
+		"next":onward()
+		"letter":
+			if not f.has("turned"):read("turn")
+			else:read("reverse")
+		"reverse":
+			f.turned=true
+			read("reverse")
+		"echo":
+			if not f.has("ash"):
+				f.ash=true
+				f.echo=true
+				if not r.bag.has("cinder"):give("cinder",1,"paper")
+			say("沈归","还在。只有指节那么大。我记得他说……那角扇纸，别扔。")
+			a.shot="sliver"
+		"jade":say("沈归","窗缝是空的。那半枚玉还揣在我身上，这一回，凉透了。")
+		"journal":
+			if not f.has("turned") or not f.has("ash"):say("沈归","先把枕边的两样东西看清楚。")
+			else:
+				f.checked=true
+				read("register")
+		"host":read("again")
+		"strong","cold":
+			f.abacus=true
+			f.tea_answer=id
+			read(id)
+		"boxer":read("vacant")
+		"portrait":
+			f.ribbon=true
+			f.portrait_back=true
+			read("remembered")
+		"stove":say("阿蘅","给您留了焦边的。客官脸色不好……梦都是反的。吃糕，甜的压惊。")
+		"dispatch":
+			if not f.has("abacus") or not f.has("ribbon"):say("送信簿",C.goal(f,r.room)+"。")
+			else:read("leave")
+		"sent":
+			f.sent=true
+			f.afterword="done"
+			a.book.remember()
+			a.music.cue("paper")
+			a.music.play("end")
+			a.panel("summary")
 
 func give(id:String,n:=1,sound:="pick"):
 	r.bag[id]=r.bag.get(id,0)+n
@@ -54,6 +179,28 @@ func use(id:String):
 	a.toast("已用 · "+C.ITEMS[id][0],"use")
 
 func act(id:String):
+	if id.begins_with("read:"):
+		var ix=int(id.get_slice(":",2)) if id.count(":")==2 else 0
+		read(id.get_slice(":",1),ix)
+		return
+	if C.afterword(r):return departure(id)
+	if id.begins_with("brook:"):
+		f.brook_time=id.get_slice(":",1)
+		a.fade=.35
+		a.music.place("path",f,m.loops)
+		a.music.cue("rill")
+		return
+	if id=="ferry_tea":
+		a.music.cue("pot")
+		say("茶盏里的渡口","两盏茶，一凉一热。水中晃过几幅不同的天色。",[["天明","weather:day"],["日暮","weather:dusk"],["夜灯","weather:night"],["听雨","weather:rain"],["血月","weather:red"],["放下茶盏",""]])
+		return
+	if id.begins_with("weather:"):
+		f.ferry_time=id.get_slice(":",1)
+		a.fade=.33
+		a.music.place("inn",f,m.loops)
+		a.music.cue("secret")
+		return
+	if preload("byways.gd").act(a,id):return
 	if id.begins_with("origin:"):id=id.get_slice(":",1)
 	if id.begins_with("passage:") and f.has("seal"):
 		var exit_room=id.get_slice(":",1)
@@ -63,7 +210,7 @@ func act(id:String):
 		return
 	if f.has("passage") and id in ["altar","painting"]:
 		if id=="altar":r.hp=100
-		say("倒影","画中铜轮正缓缓转动。伸手，便可抵达地宫。",[["穿画返回地宫","passage:vault"],["留下",""]])
+		say("倒影","镜中铜轮正缓缓转动。伸手，便可抵达地宫。",[["借倒影返回地宫","passage:vault"],["留下",""]])
 		return
 	if preload("echoes.gd").inspect(self,id):return
 	if id.begins_with("fight:"):
@@ -71,7 +218,7 @@ func act(id:String):
 		return
 	if id.begins_with("buy:"):
 		var item=id.get_slice(":",1)
-		if r.coins<COST[item]:return say("茶娘","铜钱不够？往东走，浅滩有一眼不要钱的泉。")
+		if r.coins<COST[item]:return say("阿蘅","铜钱不够？过桥去，浅滩有一眼不要钱的泉。")
 		r.coins-=COST[item]
 		give(item)
 		return
@@ -88,32 +235,54 @@ func act(id:String):
 			found("tea","fish","碟底压着一张字条。『给桥边的孩子留一块。他还在等他爹。』")
 		"ledger":
 			found("ledger","qi","房钱已结，落款却是明天。账本里夹着一包回气散，纸上有半道扇痕。")
-		"prev":a.travel("temple" if r.room=="vault" else C.ROAD[C.ROAD.find(r.room)-1],1154 if r.room=="vault" else 1156)
-		"next":
-			if GATES.has(r.room) and not f.has(GATES[r.room]):say("行记",C.goal(f))
-			else:a.travel(C.ROAD[C.ROAD.find(r.room)+1],109)
+		"prev":
+			var index=C.ROAD.find(r.room)
+			if index>0:a.travel(C.ROAD[index-1],1154)
+		"next":onward()
+		"outward":
+			if not f.has("travel_day"):
+				f.travel_day=true
+				r.day=maxi(r.day,6)
+				give("fish",2,"pot")
+			a.travel("town",106)
 		"bed","altar","well":
 			r.hp=100
 			a.feedback.reward(a,"")
 			a.toast("静息片刻 · 气血已满","use")
-		"jade":found(id,id,"断口有个「还」字。凑近耳边，隐约能听见另半枚玉在碰着铜铃。")
+		"jade":
+			if f.has("jade"):say("沈归","半枚玉还在贴身的衣袋里。窗缝里空空的。")
+			else:
+				f.jade=true
+				give("jade")
+				read("jade")
 		"host":
-			if m.thread:say("掌柜","这根红绳……上回是两位一起来订的房。另一位呢？")
-			elif m.loops:say("掌柜","客官昨晚休息得可好？",[["你刚才已经问过了","repeat"],["只是做了个梦",""]])
-			else:say("掌柜","别问了，末班渡船还没走。……咦，你还没开口？快看堂里的告示吧。")
-		"repeat":say("掌柜","可我才上工呀。怪事，你房里的灯油，倒像是烧了七夜。")
+			if not f.has("host"):
+				f.host=true
+				read("abode")
+			elif m.loops:say("常掌柜","客官您怎么知道，房钱是明日结的？")
+			else:say("常掌柜","徐先生在这儿说了十年书，只收一枚旧铜钱。你听，他要拍醒木了。")
 		"board":
-			if not f.has("board"):a.music.cue("open")
 			f.board=true
-			say("告示 · 墨迹未干","寺钟已失铜舌，夜半仍鸣。过桥者若听见第三声，切莫回头。镇东石桥上留有寻山人的记号。")
+			read("storyteller")
+		"portrait":
+			f.portrait=true
+			read("remembered" if m.thread else "picture")
+		"stove":say("阿蘅","桂花糕！新出笼的桂花糕！秦爷那两碟，哪天少了一碟，他可是要跟我急的。")
 		"boxer":
 			if f.has("spar") and not f.has("gift") and r.bag.has("fish"):
-				say("拳术师","小时候他一哭，我就带他去吃镇口的桂花糕。",[["把桂花糕递给他","gift"],["留着赶路",""]])
-			elif f.has("spar"):say("拳术师","赢了也别回头。昨天我追着弟弟的声音进了竹林，里面站着的却是我自己。")
-			else:say("拳术师","我这只手，右边总要空一拳。给弟弟留的。他三年没来啦。……喂，借你双手，试试我还记不记得怎么赢？",[["点到为止","fight:spar"],["等人要紧",""]])
+				say("秦烈","小时候他一哭，我就带他去吃镇口的桂花糕。",[["把桂花糕递给他","gift"],["留着赶路",""]])
+			elif f.has("spar"):say("秦烈","我弟弟贪玩，过些日子就回来。你走后山道上，留神那个穿白衣的。")
+			elif f.has("met_qin"):say("秦烈","糕凉了得重新蒸，这身拳脚凉了可就麻烦了。",[["点到为止","fight:spar"],["再问问线索","read:qin_wait"],["待会儿再来",""]])
+			else:
+				f.met_qin=true
+				read("qin")
+		"qian":
+			f.qian=true
+			read("qian")
 		"guest":wet_guest()
-		"med":found(id,id,"掌柜压了张小条：一人一份，伤好了记得回来报平安。")
-		"trader":say("茶娘","水滚三遍，药才出味。身上还有 %d 文。"%r.coins,[["金疮药 · 八文","buy:med"],["回气散 · 十文","buy:qi"],["桂花糕 · 四文","buy:fish"],["告辞",""]])
+		"cache":found(id,"qi","铁匣里垫着半把干草。回气散的油纸上，还留着一枚铜指印。")
+		"med":found(id,id,"常掌柜压了张小条，一人一份。伤好了记得回来报平安。")
+		"trader":say("阿蘅","过桥了可没这口热茶喝。身上还有 %d 文。"%r.coins,[["金疮药 · 八文","buy:med"],["回气散 · 十文","buy:qi"],["桂花糕 · 四文","buy:fish"],["告辞",""]])
 		"child":
 			if f.has(id):say("阿满","你看，线在往天上飘，风却往地底下吹。")
 			elif f.has("kite"):
@@ -121,91 +290,128 @@ func act(id:String):
 				r.coins+=15
 				give("qi",1,"quest")
 				a.feedback.reward(a,"")
-				say("阿满","我的燕子！给你十五文和爹的回气散。寺里的石门藏在大树后头，我爹从那里出来过。")
+				say("阿满","我的燕子！给你十五文和爹的回气散。寺里的石门通着地底下，我爹从那里出来过。")
 			else:say("阿满","我的纸鸢让风刮到桥边了。翅膀断了一边。帮我拿回来，好么？")
 		"kite":
 			if f.has("kite"):return a.toast("只剩半截线" if f.has("child") else "纸鸢已收好 · 去找阿满")
 			f.kite=true
 			a.toast("已取纸鸢 · 回去找阿满" if not f.has("child") else "只剩半截线","pick")
-		"sword":say("青崖剑使","剑痕是我留下的。那人站在桥头，宁可断扇也不肯让开。可他身后……只有一座空镇。")
+		"sword":
+			f.sword=true
+			read("gu")
 		"bridge":
 			if not f.has("bridge"):a.music.cue("quest")
 			f.bridge=true
-			say("桥下三寸","水线下刻着一行字：听泉入竹，循爪痕而行。旁边还有一枚赤足印，脚尖朝着深水。")
-		"brook":say("泉碑","流水向西，鱼却悬在半空。岸边的灵草能止血。再往前，影子会比人先到。")
+			say("桥头黄纸","过桥者若听见第三声，切莫回头。\n纸边起了卷，底下那层浆糊却还是温的。")
+		"brook":
+			var prompt="流水向西，鱼却悬在半空。岸边的灵草能止血。再往前，影子会比人先到。"
+			if f.get("brook_time")=="mistred":prompt="那个影子终于停了。它蹲在溪边，替一只小兽洗去爪上的血迹。"
+			if f.get("brook_time")=="mistnight":prompt="一盏灯，两道影子。竹叶在风里翻了一面，露出一截烧焦的扇骨。"
+			if f.get("brook_time")=="fog":prompt="石桥从雾里露出来。桥上有口小箱子，跳上去就够得着。"
+			say("泉碑 · 水中时辰",prompt,[["沿溪走",""],["看雾","brook:fog"],["听夜泉","brook:mistnight"],["照血月","brook:mistred"],["看日光","brook:clear"]])
 		"herb":found(id,id,"根须沾着白毛。山里的小兽曾试着咬断它。")
 		"page1","page2":found(id,"page","两张残页合读，可在行囊中参悟武学。另一页在"+("寺前经箱。" if id=="page1" else "竹径山上的水帘洞。"))
 		"shade":
-			if f.has(id):say("竹影","影子散去，露出一道通往溪边的血线。")
-			else:say("无面客","你停下了，影子却多走了一步。它转身朝你伸出手。「把我的脚还来。」",[["迎战 · 留心对方突进","fight:shade"],["退开",""]])
+			if f.has(id):say("竹影","影子朝林子作了一揖。还在等谁呢？")
+			else:read("debt")
 		"tracks":
 			if not f.has("shade"):return act("shade")
 			if not f.has("tracks"):a.music.cue("quest")
 			f.tracks=true
-			say("石上爪痕","一大一小两行爪痕。大的一直护着小的，经过这里时，只剩下小的了。")
+			say("沈归","白毛，粗布条……有只伤了后腿的狐狸。铃声往那片浅滩去了。")
 		"fox":
-			if f.has("help"):say("灵狐","它用鼻尖推你的手，把一根红线放在玉佩原本该系绳的位置。")
-			elif r.bag.has("herb"):say("灵狐","它的前爪还在流血，喉间发出幼兽般的哀鸣。",[["捣碎灵草替它止血","treat"],["稍后再来",""]])
-			else:say("灵狐","小兽缩起受伤的爪子。竹径靠西的矮台上长着止血灵草。")
+			if f.has("help"):say("阿霜","白狐用耳朵蹭蹭你的手，后腿终于敢沾地了。")
+			elif not f.has("bandage"):read("fox")
+			elif r.bag.has("herb"):say("沈归","伤口合上了，还有一缕黑气压在里面。",[["敷上灵草","treat"],["过一会儿",""]])
+			else:say("沈归","布条缠稳了。要拔尽黑气，还得找一株竹径上的灵草。")
+		"wrap":
+			f.bandage=true
+			say("玄铃","……谢谢。你那金疮药止住了血。要是还能找到灵草，它就敢下地了。")
+			a.shot="tend"
 		"treat":
 			if f.has("help") or not r.bag.has("herb"):return
 			give("herb",-1)
+			f.bandage=true
 			f.help=true
-			a.feedback.reward(a,"quest")
-			say("玄铃","别怕，它记住你的气味了。等你撑不住时，听一听铃声。它还认得那半枚玉，地宫里也有一样的气味。")
+			a.feedback.reward(a,"")
+			read("mended")
 		"girl":
 			if f.has("ink"):
-				say("砚秋","你替我护住了那半张画。瞧，桥上那个小人会挥手了。寺里的三幅画，记得从清早读到深夜。")
+				say("砚秋","你替我护住了那半张画。瞧，桥上那个小人会挥手了。寺里那三双手，越常摸的越亮。")
 			elif f.has("scrap"):
-				say("砚秋","快，把纸放进水里！画上那位大叔等了三年，水一干，他就又得从那座桥上掉下去。",[["放进溪里","ink"],["再想想",""]])
-			else:say("砚秋","别踩水里的月亮！我才把它补好。寺里的三幅画，要从清早读到深夜。客栈那个浑身湿透的人，他还好吗？")
+				say("砚秋","快，把纸放进水里！画上那位客人等了三年，水一干，他就又得从那座桥上掉下去。",[["放进溪里","ink"],["再想想",""]])
+			else:say("砚秋","别踩水里的月亮！我才把它补好。寺里三尊像，最暗的留到最后。客栈那个浑身湿透的人，他还好吗？")
 		"bell":
-			if f.has("bell"):say("玄铃","寺里头最响的东西没有声音。要去地宫，先看碑。")
-			elif f.has("help") or f.has("jade"):say("玄铃","你……怎么知道它怕疼？上回也有个人这么蹲着，拿一把很贵的扇子，给它挡了整夜的雨。",[["询问铜钟","pass"],["试试御灵术","fight:fox"],["离开",""]])
-			else:say("玄铃","再走一步，我就放雷了！……你鞋底沾着它的血。要我信你，先把手里的家伙放下，或者，打赢我。",[["切磋","fight:fox"],["先去看看灵狐",""]])
-		"pass":
-			a.feedback.reward(a,"quest")
+			if not f.has("bandage"):
+				say("玄铃","阿霜刚才还肯伸腿给你。快！趁它没改主意。")
+			elif f.has("bell") and f.has("fox"):say("玄铃","你等我叫啊。你在人堆里走丢了，我也肯天天叫你的名字。")
+			else:
+				say("玄铃","写什么？送信簿？你走过的地方，还都得记一遍？",[["问去古寺的路","pass"],["切磋御灵术","fight:fox"],["先走一步",""]])
+		"pass":read("uphill")
+		"signed":
+			if not f.has("bell"):a.feedback.reward(a,"quest")
 			f.bell=true
-			say("玄铃","钟声是从地下往上传的。去无相殿，取下铜舌。若是见到另一只灵狐……替我告诉它，小的活下来了。")
-		"monk":say("守寺人","我聋了四十年。昨夜我竟听见了钟。你要进石门？看碑，再照着摸三尊像。记错了，就从早晨重来。")
-		"scroll":found(id,id,"早听泉，暮听钟，夜听风。\n依一日先后抚三像，石门自开。")
+			f.roll=true
+		"monk":say("守寺人","左边那尊掌心都叫人磨亮了。你拿火照一照。最暗的，留到最后。")
+		"scroll":
+			if not f.has("scroll"):
+				f.scroll=true
+				give("scroll",1,"paper")
+			say("无名残碑","一像掩耳，不听钟声。一像覆目，不见月明。一像缄口，不告姓名。\n三印皆按，是门自开。左像掌心最亮，正中最暗。")
 		"wind","water","chime":
-			if f.has("seal"):return a.toast("石门已开 · 往东走")
-			if id!=["water","chime","wind"][r.sequence.size()]:
+			if f.has("seal"):return a.toast("石门已开 · 顺台阶入地宫")
+			if not f.has("scroll"):return say("石像","掌心的磨痕深浅不一。先看左边那块碑。")
+			if r.sequence.size()>=3 or id!=C.SEALS[r.sequence.size()]:
 				r.sequence=[]
-				return a.toast("石像归寂 · 从清早重来","close")
+				f.mistakes=f.get("mistakes",0)+1
+				return a.toast("石像归寂 · 重看掌心明暗","close")
+			var timbre={"wind":"gust","chime":"bronze","water":"rill"}[id]
 			r.sequence.append(id)
 			if r.sequence.size()==3:
 				f.seal=true
 				a.lock_times.seal=a.t
-				a.music.cue("stone")
-				a.toast("老树下传来石门滑动声","secret")
-			else:a.toast("铭文亮起  %d / 3"%r.sequence.size(),"bell")
+				a.music.cue("hinge")
+				a.toast("石阶沉入地底 · 地宫已开",timbre)
+			else:a.toast("石座轻转  %d / 3"%r.sequence.size(),timbre)
 		"vault":
 			if f.has("seal"):a.travel("vault",115)
-			else:say("石门","门上三个凹槽。西边石碑也许留有开启的方法。")
-		"statue":say("残像","石胎里嵌着一片扇骨。上面刻满细道，像极了客栈里记账的正字。")
+			else:say("石门",C.goal(f,"temple")+"。")
+		"statue":say("残像","旧壁画里一道剑影垂着手。沈归动一动，它也动一动。")
 		"guard":
-			if f.has(id):say("空甲","壳内空无一人。甲片背后刻着「守住今日」。")
-			else:say("无相守卫","壁画里少了个人。你听见剑刃在背后拖过石砖。\n「过此线者，须交出明日。」",[["破阵 · 防备远剑","fight:guard"],["暂退",""]])
+			if f.has(id):say("壁画","剑影归了位。仔细看，他守的是一条通往地底的台阶。")
+			else:say("壁中剑影","墙上的剑锋轻轻敲向青砖。空出的半边像在邀你试剑。",[["切磋 · 防备远剑","fight:guard"],["先找无舌钟",""]])
 		"key":
-			if not f.has("guard"):return act("guard")
-			found(id,id,"铜舌上粘着新鲜的血。台阶尽头有人轻轻合上了扇。")
+			if not f.has("key"):
+				f.key=true
+				give("key",1,"paper")
+			read("bronze")
 		"record":say("铜壁残文","天裂之后，七日为一劫。死者归来，生者遗忘。唯有见月之人，不得安眠。")
 		"trial":
-			if f.has(id):say("夜巡铭牌","编号 ZJ。末条指令：留一盏灯，等他回来。")
-			else:say("守夜残影","「访客识别失败。是否接替守夜？」\n一具古老的机甲睁开双眼。",[["接受挑战","fight:trial"],["绕过它",""]])
+			if f.has(id):say("铜甲铭牌","兵俑安静地退回了壁龛。胸口的那盏蓝火，还在等下一次脚步声。")
+			else:say("铜甲兵俑","一排铜甲低着头。只有这一具将拳头递到你面前。",[["应下试拳","fight:trial"],["贴墙绕过",""]])
 		"gear":
-			if not f.has("jade"):return say("机芯","铜盘里映出客栈的窗。窗棂上，是不是有半块玉？从画里穿过去，再摸墙上的画就能回来。",[["穿画回西窗","passage:room"],["留下",""]])
-			if not f.has("help"):return say("机芯","玉片嵌好了，指针却还向着浅滩。把手伸进倒影，竟能碰到竹叶。带灵草去找灵狐，借灵泉返回。",[["折回竹径采药","passage:path"],["直往浅滩","passage:grove"],["留下",""]])
-			found(id,"memory","白狐的灵息点亮了铜盘。一个熟悉的声音说：「别问他月亮的事。把玉还给他，他就懂了。」")
-		"cache":found(id,"qi","铁匣里有一包新药。纸包上写着明天的日期。")
-		"scar":say("剑痕","剑尖朝外。有人在护着山下的小镇。再向前便是决战，最好先整理行囊。")
+			if not f.has("jade"):return say("守夜","铜盘映出东厢的窗棂。油纸包还在。",[["借镜回东厢","passage:room"],["留下",""]])
+			if not f.has("watchman"):
+				read("keeper")
+				return
+			if not f.has("help"):return say("守夜","残音尚缺一缕灵息。倒影里，阿霜的伤口还浮着一丝黑。",[["折回竹径采药","passage:path"],["直往浅滩","passage:grove"],["去庭院",""]])
+			if not f.has("gear"):
+				f.gear=true
+				a.feedback.reward(a,"secret")
+				give("memory",1,"waken")
+			say("守夜","铜壁里叠着两道脚步声。你若想知道是谁在等，带到庭院去。")
+		"unlock":
+			f.watchman=true
+			if f.has("help"):
+				say("守夜","你身上有白狐的气息。残音可取。",[["取出铜壁里的声音","gear"],["先往庭院",""]])
+			else:
+				a.toast("庭院已开 · 再碰铜像可循倒影回浅滩","quest")
+		"scar":say("石栏","老梅花瓣落在茶水里。前面的人背对院门，像是算准了来客的时辰。")
 		"fan":
-			var options=[["什么是上一次？","last"],["血月与你有什么关系？","moon"],["出手吧","fight:boss"]]
-			if f.has("gear"):options.push_front(["把半枚玉还给他","truth"])
-			options.append(["再等等",""])
-			say("玄一","别看脚下。水里那个我，刚才没跟着你动。你拿走了「归」字，我便只能守着这柄「留」。" if r.hero==4 else ("这次还肯回来？我替你在石阶上留了个位置。" if m.loops else "呵……竟然走到了这里。这次，倒是比上一次快了不少。"),options)
+			if not f.has("meeting"):
+				f.meeting=true
+				read("first_tea")
+			else:parley()
 		"scrap":
 			a.music.cue("pick")
 			f.scrap=true
@@ -215,20 +421,29 @@ func act(id:String):
 			f.ink=true
 			a.feedback.reward(a,"")
 			give("med",1,"quest")
-			say("砚秋","活啦！一笔留给他，一笔留给你。送你一帖药，回去时，替我看看他的衣服干了没有。")
+			say("砚秋","再添一笔……瞧，能走了！药给你。回客栈替我看看，他那身衣裳干了没？")
+			a.shot="paperbridge"
+			a.music.cue("wetbrush")
 		"gift":
 			if f.has("gift") or not r.bag.has("fish"):return
 			give("fish",-1)
 			f.gift=true
 			a.feedback.reward(a,"")
 			give("qi",1,"quest")
-			say("拳术师","他最爱这口。你听，糕纸里有字！「哥，我先过桥了。」……我要去找他。这包药，留给你。")
-		"last":say("玄一","你问到「次」字的时候，桥上那盏灯就灭了。你若不信……往下看。",[["追问血月","moon"],["接招","fight:boss"],["离开",""]])
-		"moon":say("玄一","若我说这把扇子遮得住月亮，你信么？……来，替我撑过这一阵风。",[["出手","fight:boss"],["离开",""]])
+			say("秦烈","他最爱这口。你吃我这份，别碰对面那只碟子。这包药，留给你。")
+		"last":
+			f.asked_lamp=true
+			read("fan_light")
+		"moon":
+			f.asked_price=true
+			read("fan_cost")
 		"truth":
+			if not f.has("gear"):return parley()
 			a.feedback.reward(a,"secret")
 			f.truth=true
-			say("玄一","我以为你会把它扔掉。两半玉一合，你我就只剩一道影子了。还敢吗？" if r.hero==4 else "……怎么偏偏找回了它。握紧了。这一回，看清楚我挡的是谁。",[["迎向扇影","fight:boss"]])
+			read("listen")
+		"parley":parley()
+		_:push_error("Unknown story action "+id)
 
 func wet_guest():
 	if f.has("ink"):

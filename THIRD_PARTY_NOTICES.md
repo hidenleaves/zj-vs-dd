@@ -1,6 +1,6 @@
 # 第三方素材与许可
 
-本仓库只纳入下列可再分发占位图片及许可文本；仓库本身不提交上游运行时、字体、音频、服务器或模型。`tools/build_server_package.ps1` 生成的 Windows 部署包会附带未修改的官方 Godot 4.8 stable 可执行文件及其 MIT 许可（见第 4 节）。以下内容是来源记录，不是执行第三方代码或发布其他资产的授权。
+本页记录项目素材的上游来源、使用范围和分发注意事项。`tools/build_server_package.ps1` 生成的 Windows 部署包会附带未修改的官方 Godot 4.8 stable 可执行文件及其 MIT 许可（见第 4 节）。以下内容是来源记录，不是执行第三方代码或发布其他资产的授权。
 
 ## 1. Anormal VFX Pix — MIT
 
@@ -47,10 +47,11 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 
 ## 4. Godot Engine — 部署包附带
 
-- 仅 `tools/build_server_package.ps1` 生成的 Windows 服务端部署包附带官方 Godot 4.8 stable `Godot_v4.8-stable_win64_console.exe`，未修改。仓库不提交该二进制。
+- `tools/build_server_package.ps1` 生成的 Windows 服务端部署包附带官方 Godot 4.8 stable `Godot_v4.8-stable_win64_console.exe`，未修改。仓库不提交该二进制。
 - Godot Engine，MIT License。Copyright (c) 2014-present Godot Engine contributors；Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur。
 - 官方来源：<https://godotengine.org/>，发布页 <https://github.com/godotengine/godot/releases/tag/4.8-stable>。
 - 打包时把许可文本放在 `Godot/LICENSE.txt`，并在部署包 README 中说明其来源与许可。
+- 对战私测包由 `packaging/windows/duel_preview.py` 构建，附带同一官方版本的 Windows 主程序与控制台程序，分别更名为 `versus.exe` 和 `versus_console.exe`。网页私测包使用官方 Web 导出模板。两包根目录均有 `GODOT-LICENSE.txt`。
 - 许可全文：<https://github.com/godotengine/godot/blob/4.8-stable/LICENSE.txt>。
 
 ## 普通鸣人及技能素材
@@ -66,3 +67,11 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 - 战斗 BGM 由本地 GAM Stable Audio 3 Medium 工作流生成，固定任务、seed、提示词、哈希和响度记录见 [battle_bgm_sources.json](assets/audio/music/battle_bgm_sources.json)。
 - 倒计时 `3`、`2`、`1` 由用户在 2026-12-14 从本机 BVN 全部音频试听目录指定。工程保存的是原版 Mono 16-bit PCM WAV，没有改写音频内容；设备响度平衡与哈希见 [count_voices_sources.json](assets/audio/combat/count_voices_sources.json)。该目录的来源和许可说明来自用户提供的参考包，公开再分发许可仍须单独核实。
 - 用户此前明确授权将审阅后的角色、音效、BGM 和倒计时人声随客户端发布；项目代码许可不替代这些素材各自的来源记录。
+
+## 浮生劫卷一手书
+
+冒险标题、署名、送信簿及账页使用 Ma Shan Zheng 的字形子集 Fusheng Brush。Copyright 2018 The Ma Shan Zheng Project Authors。原件来自 [Google Fonts 固定提交](https://github.com/google/fonts/tree/406197b91ff39a93061c2c2eeaee67ddf2ae1f0d/ofl/mashanzheng)。加工脚本为 `tools/inn/lettering.py`。子集保留 [SIL Open Font License 1.1](https://raw.githubusercontent.com/google/fonts/406197b91ff39a93061c2c2eeaee67ddf2ae1f0d/ofl/mashanzheng/OFL.txt)，字体内部和源码 `assets/inn/letters/OFL-Brush.txt` 都有许可全文。网页发布包根目录的 `OFL-Brush.txt` 与正文用的 `OFL.txt` 一并保留。
+
+## 灵契对决 · 六境连战与对战表现
+
+六境连战的场景、立绘、徽章、街市物件、信使、场地立柱、机械外甲、蓄力特效和决胜字标由本轮使用 OpenAI ImageGen 制作。教程立绘与天台远景参照项目已有设定。五段新声音由 `tools/review/six_music.py` 合成。选图缩略图取自运行中的场地，保留原场地的来源与许可要求。详见源码中的[制作记录](docs/对战素材.md)与[文件清单](assets/duel_manifest.json)。本地试玩没有改变既有素材的授权范围。

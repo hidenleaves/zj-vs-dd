@@ -21,9 +21,17 @@ func sky_tip() -> int:
 	return Moves.RULES.qingya.sky_tip(age, moves)
 
 var summon_x := 0
+var summon_y := 0
 var tracking := false
 var kick_origin := 0
+var kick_origin_y := 0
 var summon_age := 0
+var raised_casts := false
+
+# Ordinary one-way stages use the caster's layer. Scripted encounters
+# keep their authored zero-height anchors.
+func cast_y() -> int:
+	return y if raised_casts else 0
 
 func select(id: int, use_spirit := false) -> void:
 	clear_parry()
@@ -191,7 +199,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 		return
 	if state==State.KO:
 		var shift:=clampi(recoil,-6,6)
-		x=clampi(x+shift,32,608)
+		x=clampi(x+shift,32,right_wall)
 		recoil-=shift
 		if not grounded:
 			step(0,false,false,face,platforms)
@@ -230,7 +238,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
 		var shift := clampi(recoil,-recoil_speed,recoil_speed)
-		x = clampi(x+shift,32,608)
+		x = clampi(x+shift,32,right_wall)
 		recoil -= shift
 		lock -= 1
 		if lock <= 0 and (not fallen or grounded):

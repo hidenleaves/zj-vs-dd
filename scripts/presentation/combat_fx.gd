@@ -52,10 +52,11 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
 			c.draw_texture_rect(Pixels.SHURIKEN[frame_index],dst,false)
 		return
 	if p.kind==1 and p.move==5:
-		var origin:=Vector2(p.x+p.face*24,248)
+		var origin:=Vector2(p.x+p.face*24,248+p.y)
 		if t<0:
-			var u:float=p.age/60.0
-			var size:=Vector2.ONE*(6+36*u)
+			var u:float=p.age/maxf(1.,spec.start-1.)
+			var span:=36. if c.get("chapter_duel") or c.get("adventure_battle") else 28.
+			var size:=Vector2.ONE*(6+span*u)
 			c.draw_texture_rect(Pixels.WAVE,Rect2(origin-size/2,size),false)
 			c.draw_arc(origin,26,-PI/2,TAU*u-PI/2,40,ICE,2)
 			if not reduced:
@@ -280,8 +281,8 @@ static func duelist_guard(c: CanvasItem, p, motion, feet: Vector2, reduced: bool
 	Blade.duelist_guard(c, p, motion, feet, reduced)
 
 
-static func rune(c:CanvasItem,x:int,t:int,reduced:bool) -> void:
-	Fox.rune(c, x, t, reduced)
+static func rune(c:CanvasItem,x:int,t:int,reduced:bool,floor_y:=0) -> void:
+	Fox.rune(c, x, t, reduced, floor_y)
 
 
 static func summon_fire(c:CanvasItem,p,reduced:bool) -> void:

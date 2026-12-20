@@ -26,7 +26,15 @@ var ultimate_event := 0
 var ultimate_event_player := -1
 var guard_held := [false,false]
 var platforms: Array = []
-var map_id := 0
+var map_id := 0:
+	set(value):
+		if value == map_id:return
+		map_id = value
+		var width := preload("res://scripts/combat/stage_platforms.gd").width_for(value)
+		for i in 2:
+			players[i].right_wall = width - 32
+			if tick == 0:
+				players[i].x = width / 4 * (1 + 2*i)
 
 const CINEMATIC_SLOW_FRAMES := 24
 const CINEMATIC_SLOW_STEP := 3
@@ -82,6 +90,7 @@ func advance(inputs: Array) -> void:
 					players[i].aim_y = mini(players[i].aim_y, int(ledge.y))
 	for i in 2:
 		var fighter: Fighter = players[i]
+		fighter.raised_casts = not platforms.is_empty() and (map_id > 0 or platforms[0].get("kind","") == "skywalk")
 		var during_block := fighter.state == Fighter.State.BLOCK
 		fighter.advance(inputs[i],side if i == 0 else -side,platforms)
 		if fighter.parry_until >= 0:
@@ -104,7 +113,7 @@ func advance(inputs: Array) -> void:
 		right.clear_parry()
 	var dash_phase: bool = was_dashing[0] or was_dashing[1]
 	if not dash_phase and absi(left.y-right.y) < 52 and right.x-left.x < 40:
-		left.x = clampi(floori((left.x+right.x)*0.5)-20,32,568)
+		left.x = clampi(floori((left.x+right.x)*0.5)-20,32,left.right_wall-40)
 		right.x = left.x+40
 	for i in 2:
 		var caster: Fighter = players[i]

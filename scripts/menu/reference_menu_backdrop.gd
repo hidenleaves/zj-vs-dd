@@ -1,5 +1,6 @@
 extends Control
 const Hero=preload("res://scripts/menu/lobby_fighter.gd")
+const LETTER=preload("res://assets/inn/scroll/courier.webp")
 const INK:=Color("08182d")
 const PAPER:=Color("fff6de")
 const RED:=Color("ff6254")
@@ -25,10 +26,19 @@ func choose(index:int,hue:Color) -> void:
 	if index==mode: return
 	mode=index
 	target=hue
+	first.visible=index!=4
 	second.visible=index==1
-	swap([0,1,2,4,3,5][index])
+	if index==4:
+		# Shen Gui is the courier of this chapter, outside the duel roster.
+		slot=-1
+		timer=0.
+		fade=0.
+	else:swap([0,1,2,4,-1,5][index])
 
 func swap(index:int) -> void:
+	if mode==4:
+		timer=0.
+		return
 	slot=posmod(index,Hero.ORDER.size())
 	timer=0
 	fade=0
@@ -40,7 +50,7 @@ func _process(delta:float) -> void:
 	clock+=delta
 	if not paused:
 		timer+=delta
-		if timer>=10: swap(slot+1)
+		if timer>=10 and mode!=4: swap(slot+1)
 	fade=minf(1,fade+delta*3.8)
 	accent=accent.lerp(target,1-exp(-delta*7))
 	look=look.lerp((get_local_mouse_position()/size-Vector2(0.5,0.5)).clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5)),1-exp(-delta*4))
@@ -99,8 +109,16 @@ func _draw() -> void:
 		draw_string_outline(font,q,glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,26,4,INK)
 		draw_string(font,q,glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,26,PAPER if i<2 else accent)
 	draw_set_transform(Vector2.ZERO)
+	if mode==4:
+		var time=fposmod(timer,5.2)
+		var frame=0 if time<.34 or time>4.91 else 1 if time<1.80 or time>4.54 else 2 if time<2.80 else 3
+		var k=3.06*minf(size.y/360.,1.14)
+		var origin=base-Vector2(32*pow(1.-fade,2),0)
+		draw_set_transform(origin.round(),0.,Vector2.ONE*k)
+		draw_texture_rect_region(LETTER,Rect2(-48,-69,96,72),Rect2(frame*192,0,192,144),Color(1,1,1,fade))
+		draw_set_transform(Vector2.ZERO)
 	if not second.visible:
-		var label:String=first.display_title()
+		var label:String="沈归" if mode==4 else first.display_title()
 		var at:=base+Vector2(119,-114)
 		var h:=label.length()*17+18
 		draw_colored_polygon([at+Vector2(-13,-12),at+Vector2(13,-15),at+Vector2(10,h),at+Vector2(-11,h+6)],Color(INK,0.84*fade))
@@ -108,4 +126,4 @@ func _draw() -> void:
 		for i in label.length():
 			draw_string(font,at+Vector2(-7,6+i*17),label[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color(PAPER,fade))
 		draw_rect(Rect2(at+Vector2(-7,h-13),Vector2(13,13)),Color(RED,fade))
-		draw_string(font,at+Vector2(-5,h-2),"武",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(PAPER,fade))
+		draw_string(font,at+Vector2(-5,h-2),"信" if mode==4 else "武",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(PAPER,fade))

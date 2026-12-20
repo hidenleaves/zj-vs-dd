@@ -265,6 +265,8 @@ func _capture_match_tick(health_before: Array) -> void:
 
 
 func _recording_player_id(side: int, mode: String) -> String:
+	if mode == "online_room" and side == 1 and NetRoom.cpu_battle():
+		return "cpu"
 	if mode in ["online_direct", "online_room"]:
 		var local_seat := NetDuel.seat if mode == "online_direct" else NetRoom.seat
 		return "local_p1" if side == local_seat else "remote"
@@ -310,7 +312,7 @@ func _participant_record(side: int, mode: String, winner_side: int) -> Dictionar
 		"character_name": String(MatchLog.CHARACTER_NAMES.get(character_id, character_id)),
 		"kind": int(fighter.kind),
 		"spirit": bool(fighter.spirit),
-		"ai_level": int(GameInput.ai_level) if control == "cpu" else -1,
+		"ai_level": int(NetRoom.ai_level if mode == "online_room" else GameInput.ai_level) if control == "cpu" else -1,
 		"outcome": outcome,
 		"health_start": int(match_capture_start_health[side]),
 		"health_remaining": int(fighter.health),

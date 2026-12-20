@@ -95,7 +95,7 @@ func think(d) -> Dictionary:
 		reentry_until=now+40
 		_count_extra("pressure_block_retreats")
 		pressure_start_inputs["retreat"]={"tick":now,"x":own.x,"dir":-dir}
-		if own.cooldown<=1 and (own.x-32 if dir>0 else 608-own.x)>=48:
+		if own.cooldown<=1 and (own.x-32 if dir>0 else own.right_wall-own.x)>=48:
 			_count_extra("pressure_backdashes")
 			return {"axis":-dir,"burst":true}
 		retreat_walk_until=now+3

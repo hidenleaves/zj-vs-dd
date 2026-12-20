@@ -1,5 +1,8 @@
 {
   "schema_version": 1,
+  "collections": {
+    "duel": "assets/duel_manifest.json"
+  },
   "assets": [
     {
       "id": "dimensional_slash",

@@ -20,6 +20,11 @@ class Room:
 	var result := ""
 	var created := 0
 	var changed := 0
+	## Online-vs-CPU rooms fill seat 1 with a server-driven computer opponent.
+	var cpu := [false, false]
+	var ai_level := 1
+	var cpu_seed := 0
+	var ai = null
 
 	func occupied() -> int:
 		var n := 0
@@ -31,6 +36,12 @@ class Room:
 		var n := 0
 		for p in seats:
 			if p != null and p.online: n += 1
+		return n
+
+	func human_online() -> int:
+		var n := 0
+		for p in seats:
+			if p != null and p.online and not bool(p.get("cpu", false)): n += 1
 		return n
 
 	func seat_of(peer: int) -> int:
@@ -54,6 +65,9 @@ class Room:
 			occupied = occ,
 			round = round_id,
 			result = result,
+			cpu = cpu.duplicate(),
+			ai_level = ai_level,
+		cpu_seed = cpu_seed,
 		}
 
 var rooms := {}
@@ -72,10 +86,11 @@ func _player(peer: int, token: String, now: int) -> Dictionary:
 
 func _clear_match(room: Room) -> void:
 	room.result = ""
-	room.votes = [false, false]
+	room.votes = [false, true] if room.cpu[1] else [false, false]
 	room.loaded = [false, false]
 	room.pending = [[], []]
 	room.duel = null
+	room.ai = null
 	room.frame = 0
 	room.countdown = 0
 
@@ -113,6 +128,37 @@ func create(peer: int, token: String, now: int) -> Dictionary:
 	room.created = now
 	room.changed = now
 	room.seats[0] = _player(peer, token, now)
+	rooms[code] = room
+	peer_room[peer] = code
+	tokens[token] = {code = code, seat = 0}
+	return _result(true, room, 0)
+
+## Create a room whose second seat is a computer opponent. The CPU seat is
+## always online and ready; its character is picked at random.
+func create_cpu(peer: int, token: String, level: int, now: int) -> Dictionary:
+	var existing = room_of(peer)
+	if existing != null:
+		var seat = existing.seat_of(peer)
+		if seat >= 0: return _result(true, existing, seat)
+	if rooms.size() >= Protocol.MAX_ROOMS:
+		return _result(false, null, -1, "服务器房间已满")
+	if tokens.has(token):
+		return _result(false, null, -1, "连接标识已占用，请重新连接")
+	var code := _allocate()
+	if code == 0:
+		return _result(false, null, -1, "无法分配房间号")
+	var room := Room.new()
+	room.code = code
+	room.created = now
+	room.changed = now
+	room.seats[0] = _player(peer, token, now)
+	room.seats[1] = {peer = 0, token = "", online = true, lost = 0, joined = now, cpu = true}
+	room.cpu = [false, true]
+	room.cpu_seed = rng.randi_range(1, 2147483646)
+	room.ai_level = clampi(level, 0, 5)
+	room.choices[1] = rng.randi_range(0, 6)
+	room.votes = [false, true]
+	room.phase = "room"
 	rooms[code] = room
 	peer_room[peer] = code
 	tokens[token] = {code = code, seat = 0}
@@ -200,7 +246,7 @@ func leave(peer: int, now: int) -> Dictionary:
 		room.phase = "waiting"
 		room.votes = [false, false]
 	room.changed = now
-	if room.online_count() == 0:
+	if room.human_online() == 0:
 		_close(room)
 		return _result(true, room, seat, "closed")
 	return _result(true, room, seat)
@@ -237,7 +283,7 @@ func expire(now: int) -> Array:
 				room.votes = [false, false]
 			room.changed = now
 			events.append({room = room, kind = "freed", seat = i})
-		if room.occupied() == 0:
+		if room.human_online() == 0:
 			_close(room)
 			events.append({room = room, kind = "closed"})
 	return events

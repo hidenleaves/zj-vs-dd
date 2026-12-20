@@ -2,7 +2,7 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 25
+const VERSION := 28 # Six rebuilt versus layouts; older clients predict different landings.
 const MAP_COUNT := 6
 const PORT := 24760
 const PANEL_PORT := 8080
@@ -30,6 +30,11 @@ const HELLO_MS := 10000
 
 const BUTTONS := ["jump","burst","attack","guard","skill","ranged","ultimate"]
 
+## The local prediction and authoritative peer must run exactly the same
+## decision, platform navigation and input quantisation on every physics step.
+static func room_cpu_input(controller, duel) -> int:
+	return pack_input(controller.fight_input(duel))
+
 static func pack_input(input: Dictionary) -> int:
 	var bits := clampi(int(input.get("axis",0)),-1,1)+1
 	for i in BUTTONS.size():
@@ -51,6 +56,10 @@ static func digest(d) -> int:
 		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.cooldown,p.sword_intent,p.intent_ttl,p.cast_intent,p.confirmed,p.last_hit]
 		if p.kind in [2, 4, 5]:
 			row.append(p.rush_cooldown)
+		if p.raised_casts and p.spirit and p.state==p.State.ATTACK and p.move in [3,7]:
+			row.append_array([p.summon_x,p.summon_y,p.kick_origin,p.kick_origin_y,p.tracking])
+		if p.raised_casts and p.kind==1 and p.state==p.State.ATTACK and p.move==4:
+			row.append(p.kick_origin_y)
 		if p.kind == 5 and p.state == p.State.ATTACK and p.move == 8:
 			row.append(p.sword_mark)
 			row.append(p.flying_sword)

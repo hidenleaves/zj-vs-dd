@@ -26,6 +26,16 @@ var votes := [false, false]
 var map_id := 0
 var online := [false, false]
 var occupied := [false, false]
+var cpu := [false, false]
+var ai_level := 1
+# Only server-seeded single-human rooms simulate ahead of the echo.
+var cpu_seed := 0
+var local_cpu = null
+var attack_edge := false
+var attack_held := false
+var predicted := {}
+var predicted_hashes := {}
+const CPU_MAX_IN_FLIGHT := 60
 var online_players := 0
 var open_rooms := 0
 var latency := 0
@@ -73,6 +83,21 @@ func _ready() -> void:
 func is_web_client() -> bool:
 	return OS.has_feature("web")
 
+func connection_text() -> String:
+	# WebSocketMultiplayerPeer does not report round-trip time. A zero used
+	# by lookahead() must not appear to players as a measured ping.
+	if is_web_client() or peer_ref is WebSocketMultiplayerPeer or address.begins_with("ws://") or address.begins_with("wss://"):
+		return "WebSocket"
+	return "%d ms" % latency if latency>0 else "UDP"
+
+func local_web_preview() -> bool:
+	if not is_web_client():return false
+	var url:=_web_socket_url()
+	return url.begins_with("ws://127.0.0.1:18761/") or url.begins_with("ws://localhost:18761/")
+
+func cpu_battle() -> bool:
+	return phase >= LOADING and cpu[1]
+
 func connect_server(host: String, number: int) -> bool:
 	if phase != OFF:
 		return true
@@ -109,6 +134,7 @@ func auto_connect() -> bool:
 	return connect_server(address, port)
 
 func _open_peer() -> void:
+	latency = 0
 	close_at = 0
 	_close_peer()
 	phase = CONNECTING
@@ -198,7 +224,7 @@ func _failed() -> void:
 		_begin_retry("连接失败，正在重试…")
 	else:
 		_close_peer()
-		_reset_state("无法连接服务器，请检查地址与端口")
+		_reset_state("未能连接网页房间服，启动后可重新连接" if is_web_client() else "无法连接服务器，请检查地址与端口")
 
 func _on_lost() -> void:
 	if phase == OFF:
@@ -239,6 +265,7 @@ func _reset_state(reason: String) -> void:
 	phase = OFF
 	code = 0
 	seat = -1
+	cpu = [false, false]
 	_reset_match()
 	note = reason
 	rejoin_pending = false
@@ -271,6 +298,16 @@ func quick_match() -> void:
 	NetServer.request_quick(token)
 	note = "正在匹配…"
 
+## Create a room where seat 1 is a server-driven computer opponent.
+func create_cpu_room(level: int = -1) -> void:
+	if phase != LOBBY or not _has_peer():
+		return
+	_ensure_token()
+	var chosen := GameInput.ai_level if level < 0 else level
+	chosen = clampi(chosen, 0, GameInput.AI_LEVEL_NAMES.size() - 1)
+	NetServer.request_cpu(token, chosen)
+	note = "正在创建人机房间…"
+
 func refresh_lobby() -> void:
 	if phase == LOBBY and _has_peer():
 		NetServer.request_list()
@@ -291,9 +328,9 @@ func choose_map(id: int) -> void:
 	NetServer.request_map(code, id)
 
 func rematch() -> void:
-	if phase == OVER and code > 0 and _has_peer():
+	if phase == OVER and code > 0 and _has_peer() and seat in [0,1] and not votes[seat]:
 		NetServer.request_rematch(code, round_id)
-		note = "已申请再战，等待对手"
+		note = "正在准备下一局" if cpu_battle() else "已申请再战，等待对手"
 
 func arena_loaded() -> void:
 	if phase != LOADING or loaded or not _has_peer():
@@ -307,6 +344,7 @@ func leave_room(reason: String = "已离开房间") -> void:
 		NetServer.request_leave(code)
 	code = 0
 	seat = -1
+	cpu = [false, false]
 	_reset_match()
 	_restore_input()
 	note = reason
@@ -325,6 +363,7 @@ func disconnect_server(reason: String = "已断开服务器") -> void:
 		_close_peer()
 	code = 0
 	seat = -1
+	cpu = [false, false]
 	_reset_match()
 	_restore_input()
 	phase = OFF
@@ -335,10 +374,51 @@ func disconnect_server(reason: String = "已断开服务器") -> void:
 
 # ------------------------------------------------------------------- game loop
 
+func _input(event: InputEvent) -> void:
+	# A quick press and release can both arrive between Web physics callbacks.
+	if phase == PLAY and local_cpu != null and event.is_action_pressed("p1_attack"):
+		attack_edge = true
+
+func _step_cpu(arena, input: Dictionary) -> void:
+	# Never advance beyond a predicted KO. Wait for the server's match_over.
+	if arena.duel.result != "" or ending:
+		return
+	var held := Input.is_action_pressed("p1_attack")
+	input.attack = attack_edge or (held and not attack_held)
+	attack_edge = false
+	attack_held = held
+	var bits := Protocol.pack_input(input)
+	if sent - received >= CPU_MAX_IN_FLIGHT:
+		buffered |= bits & ~3
+		return
+	var a := bits | buffered
+	var b := 1
+	buffered = 0
+	if countdown > 0:
+		# Keep a short attack tap just before the start bell, never movement.
+		if countdown <= 5: buffered = a & 16
+		a = 1
+	else:
+		b = Protocol.room_cpu_input(local_cpu, arena.duel)
+	predicted[sent] = a | (b << 9)
+	NetServer.request_input(code, round_id, sent, a)
+	sent += 1
+	frame += 1
+	if countdown > 0:
+		countdown -= 1
+		if arena.intro_active: arena.sync_online_intro(Protocol.COUNT_IN - countdown)
+	else:
+		arena._advance_match([Protocol.unpack_input(a), Protocol.unpack_input(b)])
+		if frame % 120 == 0:
+			predicted_hashes[frame] = Protocol.digest(arena.duel)
+
 func step(arena, input: Dictionary) -> void:
 	if phase != PLAY:
 		return
 	world = arena
+	if local_cpu != null:
+		_step_cpu(arena, input)
+		return
 	if not ending:
 		var bits := Protocol.pack_input(input)
 		var ahead := Protocol.lookahead(latency)
@@ -481,12 +561,23 @@ func _on_begin(round: int, picked: Array, picked_map: int) -> void:
 	phase = LOADING
 	deadline = Time.get_ticks_msec() + 15000
 	note = "正在载入对局…"
+	var packs = get_node_or_null("/root/WebPacks")
+	if packs != null:
+		var room_code := code
+		var slots := [2,0,1,3,4,5,6]
+		var ok:bool = await packs.ready_match(slots[choices[0]], slots[choices[1]], map_id)
+		if phase != LOADING or round_id != round or code != room_code: return
+		if not ok:
+			leave_room("对局资源加载失败，请重新加入")
+			return
 	get_tree().call_deferred("change_scene_to_file", ARENA)
 
 func _on_go(round: int) -> void:
 	if phase != LOADING or round != round_id:
 		return
 	phase = PLAY
+	if seat == 0 and cpu[1] and cpu_seed > 0:
+		local_cpu = preload("res://scripts/combat/ai_controller.gd").new(1, ai_level, cpu_seed + round_id)
 	countdown = Protocol.COUNT_IN
 	stall = 0
 	deadline = Time.get_ticks_msec() + Protocol.STALL_MS
@@ -498,12 +589,25 @@ func _on_commit(round: int, n: int, a: int, b: int) -> void:
 		leave_room("同步序号异常，已离开房间")
 		return
 	received += 1
+	if local_cpu != null:
+		if predicted.get(n, -1) != (a | (b << 9)):
+			leave_room("人机输入校验不一致，已离开房间")
+			return
+		predicted.erase(n)
+		deadline = Time.get_ticks_msec() + Protocol.STALL_MS
+		return
 	stream.append(a | (b << 9))
 	if stream.size() > 90:
 		leave_room("同步缓冲溢出，已离开房间")
 
 func _on_verify(round: int, n: int, digest: int) -> void:
 	if phase != PLAY or round != round_id:
+		return
+	if local_cpu != null:
+		if not predicted_hashes.has(n) or predicted_hashes[n] != digest:
+			leave_room("人机状态校验不一致，已离开房间")
+		else:
+			predicted_hashes.erase(n)
 		return
 	if n < frame:
 		return
@@ -518,7 +622,7 @@ func _on_over(round: int, result: String, reason: String) -> void:
 	if round != round_id:
 		return
 	note = reason if not reason.is_empty() else result
-	votes = [false, false]
+	votes = [false, true] if cpu[1] else [false, false]
 	ending = true
 	deadline = 0
 	stall = 0
@@ -573,12 +677,22 @@ func _apply(state: Dictionary) -> void:
 	var oc = state.get("occupied", null)
 	if oc is Array and oc.size() == 2:
 		occupied = [bool(oc[0]), bool(oc[1])]
+	var cp = state.get("cpu", null)
+	if cp is Array and cp.size() == 2:
+		cpu = [bool(cp[0]), bool(cp[1])]
+	ai_level = int(state.get("ai_level", ai_level))
+	cpu_seed = int(state.get("cpu_seed", 0))
 	var picked_map := int(state.get("map_id", map_id))
 	if picked_map >= 0 and picked_map < GameInput.MAP_NAMES.size():
 		map_id = picked_map
 	round_id = int(state.get("round", round_id))
 
 func _reset_match() -> void:
+	local_cpu = null
+	attack_edge = false
+	attack_held = false
+	predicted.clear()
+	predicted_hashes.clear()
 	round_id = 0
 	frame = 0
 	countdown = 0
@@ -590,7 +704,7 @@ func _reset_match() -> void:
 	loaded = false
 	stall = 0
 	deadline = 0
-	votes = [false, false]
+	votes = [false, true] if cpu[1] else [false, false]
 	world = null
 	ending = false
 

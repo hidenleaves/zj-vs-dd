@@ -14,7 +14,7 @@ func _ready() -> void:
 
 func _process(delta:float) -> void:
 	var v:=move_toward(active,1 if is_hovered() or has_focus() else 0,delta*8)
-	if symbol<4: size.x=30+51*v
+	if symbol<4: size.x=80+6*v
 	if v!=active:
 		active=v
 		queue_redraw()
@@ -29,8 +29,8 @@ func _draw() -> void:
 	draw_colored_polygon(pts,Color(INK,0.84+0.15*active))
 	draw_line(pts[0],pts[3],JADE if side else color,1.4,true)
 	draw_line(pts[2],pts[3],Color(color,0.32+0.6*active),0.8,true)
-	if side and active>0.45:
-		draw_string(get_theme_font("font"),Vector2(31,h/2+3.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(color,(active-0.45)/0.55))
+	if side:
+		draw_string(get_theme_font("font"),Vector2(29+3*active,h/2+4),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,color)
 	elif not side:
 		draw_string(get_theme_font("font"),Vector2(20,h/2+3.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,color)
 	var s:=1.0 if side else 0.72

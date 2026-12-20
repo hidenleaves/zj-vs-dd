@@ -38,7 +38,7 @@ static func track_fan(p, target, platforms: Array) -> void:
 		var remaining := (3-int(p.hits))*int(p.moves[4].interval) - (int(p.age)-int(p.last_hit)) + 1
 		if remaining > 0:
 			var distance := mini(PULL_GAP,absi(target.x-p.x))
-			var goal := clampi(p.x+p.face*distance,32,608)
+			var goal := clampi(p.x+p.face*distance,32,p.right_wall)
 			target.x = roundi(lerpf(target.x,goal,1.0/remaining))
 			target.y = roundi(lerpf(target.y,p.y,1.0/remaining))
 			target.vy = 0

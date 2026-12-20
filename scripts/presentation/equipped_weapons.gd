@@ -166,7 +166,9 @@ static func _draw_slot(
 	face: float,
 	pose_scale: float,
 	tint: Color,
-	slot: String
+	slot: String,
+	chapter_light := false,
+	duel_light := false
 ) -> void:
 	var description := describe(p, motion)
 	var character := String(description.get("character", ""))
@@ -198,6 +200,9 @@ static func _draw_slot(
 		if texture == null:
 			continue
 		var draw_scale := float(item.get("scale", 1.0))
+		if duel_light:
+			if asset in ["sheathed","scabbard"]:draw_scale=.805
+			elif asset=="drawn":draw_scale=.566
 		var pivot := _pivot(character, asset)
 		c.draw_set_transform(
 			hand_world.round(),
@@ -206,12 +211,42 @@ static func _draw_slot(
 		)
 		var exposed := float(item.get("exposed", 1.0))
 		var color := Color(tint.r, tint.g, tint.b, 1.0)
-		if exposed < 1.0 and asset == "drawn":
-			var size := Vector2(15 + round(34 * exposed), 64)
-			c.draw_texture_rect_region(texture, Rect2(-pivot, size), Rect2(Vector2.ZERO, size), color)
+		# In a distant aerial shot the scabbard would be under two pixels wide.
+		# Respect the draw length and paint the sleeve last, even during the draw.
+		var size := Vector2(15 + round(34 * exposed), 64) if exposed < 1.0 and asset == "drawn" else texture.get_size()
+		var local := Rect2(-pivot, size)
+		var src := Rect2(Vector2.ZERO, size)
+		var enamel := color
+		if chapter_light:
+			var steel := character == "qingya"
+			var rim := Color(3.5, 6.4, 6.6, .88) if steel else Color(3.3, 4.5, 2.4, .86)
+			var offset := Vector2(0, -1.18 if steel else -1.32)
+			if asset in ["sheathed", "scabbard"]:
+				c.draw_texture_rect_region(texture, Rect2(-pivot - offset, size), src, Color(.13, .08, .17))
+			c.draw_texture_rect_region(texture, Rect2(-pivot + offset, size), src, rim)
+			enamel = Color(1.34, 1.39, 1.52) if steel else Color(1.2, 1.17, 1.05)
+		elif duel_light:
+			var blade:=character=="qingya"
+			var worn:=asset in ["sheathed","scabbard"]
+			var d:=Vector2(0.,1.08 if worn else 1.42)
+			var rim:=Color(3.4,4.5,4.6,.72) if blade else Color(2.46,3.5,1.84,.74)
+			c.draw_texture_rect_region(texture,Rect2(-pivot+d,size),src,Color("100d23ad"))
+			c.draw_texture_rect_region(texture,Rect2(-pivot-d,size),src,rim)
+			enamel=Color(1.32,1.25,1.18) if blade else Color(1.25,1.1,1.13)
+		if duel_light or chapter_light or (asset == "drawn" and exposed < 1.0):
+			c.draw_texture_rect_region(texture, local, src, enamel)
 		else:
 			c.draw_texture(texture, -pivot, color)
 		if asset in ["sheathed", "scabbard"]:
+			if duel_light:
+				# Pale inlaid line, gilt scabbard end, cross-guard and bound grip.
+				c.draw_line(Vector2(-28,-1),Vector2(-2,-1),Color("7ce8ee"),1.05)
+				c.draw_line(Vector2(-29,-2),Vector2(-29,2),Color("ffe395"),2.)
+				if asset=="sheathed":
+					c.draw_line(Vector2(-1,-6),Vector2(-1,6),Color("11112d"),3.8)
+					c.draw_line(Vector2(-1,-6),Vector2(-1,6),Color("ffd785"),1.55)
+					c.draw_line(Vector2(1,0),Vector2(13,0),Color("211325"),3.7)
+					for x in [3,6,9,12]:c.draw_line(Vector2(x,-1.3),Vector2(x+1,1.3),Color("ffd47d"),1.65)
 			_draw_near_arm(c, motion, feet, character_angle, face, pose_scale, tint)
 		else:
 			var patch := Rect2(uv * frame_size - Vector2(2, 2), Vector2(5, 5))
@@ -241,9 +276,11 @@ static func draw_front(
 	character_angle: float,
 	face: float,
 	pose_scale: float,
-	tint: Color
+	tint: Color,
+	chapter_light := false,
+	duel_light := false
 ) -> void:
-	_draw_slot(c, p, motion, feet, character_angle, face, pose_scale, tint, "front")
+	_draw_slot(c, p, motion, feet, character_angle, face, pose_scale, tint, "front", chapter_light,duel_light)
 
 
 
