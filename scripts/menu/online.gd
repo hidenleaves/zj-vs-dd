@@ -206,11 +206,11 @@ func _set_tab(which:String):
 func _pick(i:int):
 	if tab=="direct":
 		if not NetDuel.votes[NetDuel.seat]:
-			MenuSounds.pick_online(self, i)
+			MenuSounds.pick_online(self, preload("res://scripts/combat/relay.gd").lead(i))
 			NetDuel.choose(i,false)
 	else:
 		if NetRoom.seat>=0 and not NetRoom.votes[NetRoom.seat]:
-			MenuSounds.pick_online(self, i)
+			MenuSounds.pick_online(self, preload("res://scripts/combat/relay.gd").lead(i))
 			NetRoom.choose(i,false)
 
 func _toggle(id:int):

@@ -3,12 +3,12 @@ extends Control
 const Panels=preload("res://scripts/presentation/duel_panels.gd")
 const Print=preload("res://scripts/presentation/manga.gd")
 const HINTS=[
-	"平坦天台  ·  近身按住防御，抓准时机可完美防御。",
-	"三处街铺可落脚，从右侧矮檐再跳一次可登上高楼。",
-	"回廊没有高台，冲刺可以穿过对手，换到背后出招。",
+	"天台两翼  ·  近身按住防御，抓准时机可完美防御。",
+	"两侧矮檐可落脚，再向中央跳一次登上高楼。",
+	"从两侧镜台跃向中央，抢占回廊最高处。",
 	"借月下的长屋脊换位，沿屋脊两端可落回地面。",
 	"两尊石狮之间有四根石柱，金色边沿标出落脚点。",
-	"先跳上中央平台，再向两侧跃上浮空甲板。"
+	"宽阔长街利于远攻，借两侧甲板避开地面弹道。"
 ]
 var hud
 var frame:=0

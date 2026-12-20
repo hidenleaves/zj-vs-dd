@@ -1,4 +1,6 @@
 extends Node
+
+const Relay=preload("res://scripts/combat/relay.gd")
 ## Dedicated room server for zj vs dd.
 ##
 ## Inert on game clients. Started with `-- --server` (headless):
@@ -297,7 +299,7 @@ func _c_choose(code: int, choice: int, locked: bool) -> void:
 	var room = rooms.room_of(id)
 	if room == null or room.code != code: return
 	if room.phase not in ["waiting", "room"]: return
-	if choice < 0 or choice > 6: return
+	if not Relay.legal(choice): return
 	var seat = room.seat_of(id)
 	if seat < 0: return
 	room.choices[seat] = choice
@@ -447,8 +449,9 @@ func _go_round(room) -> void:
 	room.duel.map_id = int(room.map_id)
 	room.duel.platforms = StagePlatforms.for_map(int(room.map_id))
 	for i in 2:
-		var choice := int(room.choices[i])
+		var choice := Relay.lead(int(room.choices[i]))
 		room.duel.players[i].select(maxi(0,choice-1), choice == 0)
+	room.duel.start_team(Relay.lineup(room.choices))
 	room.ai = null
 	if room.cpu[1]:
 		room.ai = AIController.new(1, int(room.ai_level), room.cpu_seed + room.round_id)

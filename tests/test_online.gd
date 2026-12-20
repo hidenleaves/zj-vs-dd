@@ -82,6 +82,7 @@ func run():
 		ui.cycle_map()
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
+	ui.team_mode=false
 	ui.pick(net.seat,4 if host else 5)
 	await create_timer(0.32).timeout
 	await shot("room")

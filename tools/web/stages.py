@@ -58,6 +58,7 @@ def prepare_web(stage, godot):
             edit(file, f'preload("{path}")', f'"{path}"')
     edit(backdrop, "TEXTURES[clampi(stage_index, 0, TEXTURES.size() - 1)]",
          "load(TEXTURES[clampi(stage_index, 0, TEXTURES.size() - 1)])")
+    edit(select, "MAP_THUMBNAILS[0]", "load(MAP_THUMBNAILS[0])")
     edit(select, "MAP_THUMBNAILS[map_id]", "load(MAP_THUMBNAILS[map_id])")
     edit(scripts / "adventure.gd", "if AdventureRun.begin_battle():", """if not await WebPacks.prepare_adventure():
 		return

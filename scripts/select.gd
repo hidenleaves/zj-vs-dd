@@ -88,6 +88,89 @@ var _roster_theme: Theme
 var _starting_fight: bool = false
 
 
+const Relay=preload("res://scripts/combat/relay.gd")
+var squads:=[]
+var team_mode:=true
+var locks:=[false,false]
+var edit_slot:=[0,0]
+var draft_buttons:=[]
+var mode_button:Button
+func _draft_button(x:int,w:int,action:Callable)->Button:
+	var b:=Button.new()
+	b.position=Vector2(x,282)
+	b.size=Vector2(w,22)
+	b.add_theme_font_override("font",_display_font)
+	b.add_theme_font_size_override("font_size",10)
+	b.clip_text=true
+	b.pressed.connect(action)
+	add_child(b)
+	return b
+
+func _draft_init():
+	if GameInput.training and not has_method("sync_room"):return
+	for i in 2:
+		var a:=selected(i)
+		squads.append([a,(a+2)%7,(a+4)%7])
+		var buttons:=[]
+		for j in 3:
+			buttons.append(_draft_button(10+i*354+j*61,59,_focus_member.bind(i,j)))
+		buttons.append(_draft_button(193+i*354,39,_shuffle_team.bind(i)))
+		buttons.append(_draft_button(233+i*354,43,_lock_team.bind(i)))
+		draft_buttons.append(buttons)
+	mode_button=_draft_button(282,76,_toggle_format)
+	if GameInput.solo and not has_method("sync_room"):_shuffle_team(1)
+	_draw_draft()
+
+func _draw_draft():
+	if not mode_button:return
+	mode_button.text="三人接力 ⇄" if team_mode else "单挑 ⇄"
+	for i in 2:
+		for j in 5:
+			var b:Button=draft_buttons[i][j]
+			b.visible=team_mode
+			b.tooltip_text=("选择第%d位，再点下方头像换人。选择队友可互换顺序。"%(j+1)) if j<3 else ("随机三人" if j==3 else "锁定或解锁本队")
+			var active:bool=j==edit_slot[i] or (j==4 and locks[i])
+			var hue:Color=PLAYER_COLORS[i]
+			var style:=StyleBoxFlat.new()
+			style.bg_color=hue if active else Color("0b1127")
+			style.border_color=hue
+			style.border_width_bottom=2
+			b.add_theme_stylebox_override("normal",style)
+			b.add_theme_color_override("font_color",Color("081423") if active else Color.WHITE)
+			b.text=("%d %s"%[j+1,NAMES[squads[i][j]]]) if j<3 else "随机" if j==3 else "解锁" if locks[i] else "锁定"
+
+func _toggle_format():
+	if locks.has(true):return
+	team_mode=not team_mode
+	for i in 2:
+		edit_slot[i]=0
+		if team_mode:_assign(i,selected(i))
+	_draw_draft()
+
+func _focus_member(i:int,j:int):
+	if locks[i]:return
+	edit_slot[i]=j
+	pick(i,squads[i][j])
+
+func _shuffle_team(i:int):
+	if locks[i]:return
+	var pool:=range(7)
+	pool.shuffle()
+	squads[i]=pool.slice(0,3)
+	_focus_member(i,0)
+
+func _lock_team(i:int):
+	locks[i]=not locks[i]
+	_draw_draft()
+
+func _assign(i:int,id:int):
+	if squads.size()!=2:return
+	var j:int=edit_slot[i]
+	var old:int=squads[i].find(id)
+	if old>=0:squads[i][old]=squads[i][j]
+	squads[i][j]=id
+	_draw_draft()
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,6 +183,7 @@ func _ready() -> void:
 	_build_header()
 	_build_roster()
 	_build_actions()
+	_draft_init()
 	_build_transition()
 	_wire_focus()
 	for i in 2:
@@ -350,6 +434,8 @@ func selected(i: int) -> int:
 func pick(i: int, id: int) -> void:
 	if _starting_fight:
 		return
+	if locks[i]:return
+	_assign(i,id)
 	MenuSounds.selection(self, Roster.IDS[id], i)
 	GameInput.roster[i] = Roster.KINDS[id]
 	GameInput.xuanling[i] = id == Roster.SPIRIT_SLOT
@@ -531,6 +617,12 @@ func _wire_focus() -> void:
 func fight() -> void:
 	if _starting_fight:
 		return
+	GameInput.relay_teams=[]
+	if team_mode and not GameInput.training and squads.size()==2:
+		GameInput.relay_teams=squads.duplicate(true)
+		for i in 2:
+			GameInput.roster[i]=Roster.KINDS[squads[i][0]]
+			GameInput.xuanling[i]=squads[i][0]==2
 	MenuSounds.selection(self, "lock")
 	_starting_fight = true
 	for i in 2:

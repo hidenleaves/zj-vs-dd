@@ -27,6 +27,7 @@ static func projectile(p, elapsed: int, blade: bool) -> Rect2i:
 		var travel:=BLADE_FRAMES-1 if blade else int(wave.active)-1-(int(wave.hits)-1)*int(wave.interval)
 		speed=maxi(speed,ceili(float(p.right_wall-32)/travel))
 		width=maxi(width,speed+8)
+	if blade:width=roundi(width*1.13)
 	var front := 52 + speed * elapsed
 	if not blade and p.hits > 0:
 		# After first contact slow to the push speed. Never track a dodging target.

@@ -103,9 +103,11 @@ func run() -> void:
 	net.choose_map(map_id)
 	await create_timer(0.25).timeout
 	check(net.map_id == map_id, "host map change published")
-	net.choose(4, false)
+	var team:bool="--team" in OS.get_cmdline_user_args()
+	var code:int=preload("res://scripts/combat/relay.gd").encode([4,5,6]) if team else 4
+	net.choose(code, false)
 	await create_timer(0.35).timeout
-	net.choose(4, true)
+	net.choose(code, true)
 
 	if not await until(net.PLAY, 20000):
 		fail("match never started: " + net.note)
@@ -125,7 +127,7 @@ func run() -> void:
 	var saw_damage := false
 	var on_roof := false
 	var plans := 0
-	while net.phase == net.PLAY and ticks < 3600:
+	while net.phase == net.PLAY and ticks < (7500 if team else 3600):
 		await physics_frame
 		if net.phase != net.PLAY or not is_instance_valid(arena):
 			break
@@ -183,6 +185,7 @@ func run() -> void:
 	if net.phase != net.OVER:
 		fail("match did not finish phase=%d note=%s" % [net.phase, net.note])
 		return
+	if team:check(arena.duel.relay!=null and arena.duel.relay.cursor.max()==3,"team knockout")
 	var result := String(arena.duel.result)
 	check(result == "P1 WINS" or result == "P2 WINS", "match produced a winner")
 	check(net.code == stale_code, "still in the cpu room (no desync disconnect)")

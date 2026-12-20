@@ -150,10 +150,43 @@ static func profile_for(level: int) -> Dictionary:
 	return PROFILE[clampi(level, 0, PROFILE.size() - 1)]
 
 
+var relay_serial:=0
 func fight_input(duel) -> Dictionary:
+	if duel!=null and duel.relay:
+		if relay_serial!=duel.relay.serial:
+			relay_serial=duel.relay.serial
+			_queue.clear()
+			ledge_pursuit=Pursuit.new()
+			spacing=Spacing.new()
+			_last_action=&"wait"
+			_last_axis=0
+			_next_decision_tick=0
+			_intent_until=0
+			_chain_key=""
+			_chain_allowed=false
+		if duel.relay.ready>0:return {}
 	var raw := think(duel)
 	if duel == null or _queue.is_empty():
 		return raw
+	var actor:Fighter=duel.players[seat]
+	if _queue.size()<_reaction_frames()+1:return raw
+	var seen:Dictionary=_queue[0]
+	var distance:=absi(int(seen.opponent.x)-actor.x)
+	if actor.state==Fighter.State.ATTACK and actor.move==6 and actor.confirmed and actor.grounded and actor.age>=actor.moves[6].end-2 and distance<=actor.moves[1].reach+10:
+		return {"attack":true}
+	if actor.state==Fighter.State.FREE and actor.grounded:
+		var enemy:Dictionary=seen.opponent
+		if enemy.state==Fighter.State.ATTACK and enemy.move==6 and distance<=66:
+			if enemy.contact==false and enemy.grounded and int(enemy.age)>=14 and distance<=actor.moves[1].reach:
+				return {"attack":true}
+			if not enemy.grounded and enemy.vy>=0 and enemy.age<10 and raw.get("axis",0)==0:
+				return {"guard":true}
+		if actor.kind==3 and not actor.ink.is_empty() and not actor.ink.swapped and actor.ink.age>actor.ink.strike and (int(seen.opponent.x)-actor.x)*(int(seen.opponent.x)-int(actor.ink.x))<0:
+			return {"ranged":true}
+		if actor.kind==5 and raw.get("ranged",false) and distance>260 and absi(actor.y-int(seen.opponent.y))<25:
+			return {"guard":true,"ranged":true}
+		if duel.relay and actor.health<28+5*int(duel.relay.cursor[seat]>duel.relay.cursor[1-seat]) and actor.energy==100 and distance<110 and raw.get("skill",false):
+			return {"skill":true,"ultimate":true}
 	var adjusted := ledge_pursuit.steer(duel, seat, difficulty, raw)
 	var navigating := ledge_pursuit.active or adjusted != raw
 	if not navigating:

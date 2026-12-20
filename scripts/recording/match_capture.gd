@@ -362,6 +362,8 @@ func finish() -> void:
 			_participant_record(1, mode, winner_side),
 		],
 	}
+	if duel.relay:
+		payload["relay"]={"teams":duel.relay.teams,"stats":duel.relay.rows,"elapsed":duel.relay.elapsed}
 	if MatchLog.record_match(payload, frame_temp_path, frame_count).is_empty():
 		push_warning("MATCH_LOG 对局已结束，但未能保存：" + MatchLog.last_error)
 

@@ -2,7 +2,7 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 28 # Six rebuilt versus layouts; older clients predict different landings.
+const VERSION := 29 # Six rebuilt versus layouts; older clients predict different landings.
 const MAP_COUNT := 6
 const PORT := 24760
 const PANEL_PORT := 8080
@@ -68,6 +68,7 @@ static func digest(d) -> int:
 			row.append(p.fan)
 		data.append(row)
 	data.append(d.wolves)
+	if d.relay:data.append([d.relay.teams,d.relay.cursor,d.relay.ready,d.relay.remaining,d.relay.rows])
 	return hash(data)
 
 static func code_text(code: int) -> String:

@@ -1,9 +1,11 @@
 extends Node
+
+const Relay=preload("res://scripts/combat/relay.gd")
 ## Two-player ENet room. Only the host commits an ordered pair of inputs.
 const Protocol=preload("res://scripts/net/protocol.gd")
 const LOBBY="res://scenes/online.tscn"
 const ARENA="res://scenes/arena.tscn"
-const VERSION=30
+const VERSION=31
 const PORT=24760
 const NAMES=["玄铃","ZJ","拳术师","鸣人","砚秋","玄一","青崖剑使"]
 const BUTTONS=["jump","burst","attack","guard","skill","ranged","ultimate"]
@@ -131,7 +133,7 @@ func _hello(version:int):
 	_publish()
 
 func choose(id:int,locked:bool):
-	if phase!=ROOM or id<0 or id>=NAMES.size(): return
+	if phase!=ROOM or not Relay.legal(id): return
 	if seat==1:
 		_pick.rpc_id(1,id,locked)
 	else:
@@ -146,7 +148,7 @@ func choose_map(id:int):
 
 @rpc("any_peer","call_remote","reliable")
 func _pick(id:int,locked:bool):
-	if not _guest() or phase!=ROOM or id<0 or id>=NAMES.size(): return
+	if not _guest() or phase!=ROOM or not Relay.legal(id): return
 	choices[1]=id
 	votes[1]=locked
 	_publish()
@@ -159,7 +161,7 @@ func _publish():
 
 @rpc("authority","call_remote","reliable")
 func _room(a:int,b:int,x:bool,y:bool,map:int):
-	if phase not in [CONNECTING,ROOM,PLAY,OVER] or a not in range(NAMES.size()) or b not in range(NAMES.size()): return
+	if phase not in [CONNECTING,ROOM,PLAY,OVER] or not Relay.legal(a) or not Relay.legal(b): return
 	if map<0 or map>=GameInput.MAP_NAMES.size(): return
 	if phase==CONNECTING:
 		phase=ROOM
@@ -191,8 +193,8 @@ func _begin(id:int):
 	GameInput.solo=false
 	GameInput.map_id=map_id
 	for i in 2:
-		GameInput.roster[i]=maxi(0,choices[i]-1)
-		GameInput.xuanling[i]=choices[i]==0
+		GameInput.roster[i]=maxi(0,Relay.lead(choices[i])-1)
+		GameInput.xuanling[i]=Relay.lead(choices[i])==0
 	get_tree().call_deferred("change_scene_to_file",ARENA)
 
 func arena_loaded():

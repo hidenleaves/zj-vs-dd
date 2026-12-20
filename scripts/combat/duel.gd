@@ -47,7 +47,37 @@ const KO_SLOW_STEP := 3
 func _init() -> void:
 	players[1].face = -1
 
-func advance(inputs: Array) -> void:
+const Relay=preload("res://scripts/combat/relay.gd")
+var relay:Relay
+
+func start_team(pair:Array):
+	if pair.size()!=2 or not Relay.valid(pair[0]) or not Relay.valid(pair[1]):return
+	relay=Relay.new(pair)
+	for i in 2:
+		var id:int=pair[i][0]
+		players[i].select(Roster.KINDS[id],id==2)
+		players[i].energy=0
+		poses[i]=motion_for(players[i])
+
+func advance(inputs:Array)->void:
+	if not relay:
+		_step(inputs)
+		return
+	if result!="":return
+	relay.elapsed+=1
+	if relay.ready>0:
+		relay.ready-=1
+		if relay.ready==0:
+			relay.timed=false
+			relay.finish_move=0
+		return
+	var before:=tick
+	var fighting:=pending_result==""
+	_step(inputs)
+	if fighting and tick!=before:relay.observe(self)
+	if result!="":relay.settle(self)
+
+func _step(inputs: Array) -> void:
 	if result != "":
 		return
 	if pending_result != "":

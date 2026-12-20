@@ -77,7 +77,13 @@ func prepare_adventure() -> bool:
 		Roster.slot_for(stage.enemy_kind, stage.enemy_spirit), true)
 
 func fight(a: int,b: int, adventure := false) -> bool:
-	return await prepare(match_packs(a,b,0 if adventure else GameInput.map_id))
+	var ids:=match_packs(a,b,0 if adventure else GameInput.map_id)
+	if not adventure and not GameInput.training:
+		for team in GameInput.relay_teams:
+			for slot in team:
+				for pack in match_packs(slot,slot,GameInput.map_id):
+					if not ids.has(pack):ids.append(pack)
+	return await prepare(ids)
 
 func match_packs(a:int,b:int,map_id:int) -> Array:
 	var ids := ["battle"]

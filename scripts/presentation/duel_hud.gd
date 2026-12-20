@@ -468,6 +468,7 @@ func _action_label(p,j:int)->String:
 	return action
 
 func _draw() -> void:
+	if intro_shutters:return
 	var versus:=not adventure_mode and not inn_encounter
 	for slot in 2: _portrait(slot)
 	for i in 2:
@@ -622,19 +623,21 @@ func _draw() -> void:
 		if dummy.idle_ticks > 0:
 			bar(238,348,391.0*dummy.idle_ticks/dummy.REFILL_TICKS,2,0,COLORS[1])
 	elif versus:
-		_stage_title(hint!="")
-		if hint!="":
+		if not (duel.relay and duel.result!=""):_stage_title(hint!="")
+		if hint!="" and not (duel.relay and duel.result!=""):
 			bar(231,330,178,16,-3,WASH)
 			label(hint,233,342,10,PAPER,174)
 	else:
 		if not inn_encounter:
 			label(GameInput.map_name() if round_status=="" else "六境连战",233,323,11,Print.GOLD,174)
 		label(hint,233,341,10,PAPER,174)
+	if duel.relay and not duel.result:_team_status()
 	if duel.pending_result!="" and not inn_encounter and not adventure_mode and not training:
 		Finish.mark(self)
 	if duel.result and outcome_owner:return
 	if duel.result and not inn_encounter and not adventure_result:
-		_result_panel()
+		if duel.relay:_team_result()
+		else:_result_panel()
 		return
 	if duel.result:
 		draw_rect(Rect2(0,0,640,360),Color("0a0a204d"))
@@ -660,6 +663,74 @@ func _draw() -> void:
 			elif NetDuel.votes[1-NetDuel.seat]: line="对手邀请再战    /    R 同意    /    Esc 离开"
 		if inn_encounter:line="归 入 画 卷"
 		label(line,0,202,11,hue,640)
+
+const TeamRoster=preload("res://scripts/characters/roster.gd")
+var team_heads:Dictionary={}
+func _head(slot:int)->Texture2D:
+	if not team_heads.has(slot):
+		team_heads[slot]=load("res://assets/ui/headshots/%s.png"%TeamRoster.IDS[slot])
+	return team_heads[slot]
+
+func _team_status():
+	var match_state=duel.relay
+	var names:=TeamRoster.display_names()
+	for i in 2:
+		var active:int=match_state.cursor[i]
+		bar(9 if i==0 else 424,61,207,20,-4,Color("070e26ce"))
+		for j in 3:
+			var x:=12+29*j if i==0 else 602-29*j
+			var tint:Color=Color("595668") if j<active else COLORS[i] if j==active else PAPER
+			bar(x,62,26,18,-3,tint)
+			draw_texture_rect(_head(match_state.teams[i][j]),Rect2(x+1,63,24,16),false,Color("555568") if j<active else Color.WHITE)
+			if j<active:draw_line(Vector2(x,78),Vector2(x+24,63),Color("ff5944"),2)
+			if j==active:bar(x,80,24,2,-2,COLORS[i])
+		var text:String="%d人  "%(3-active)+("下一位 "+names[match_state.teams[i][active+1]] if active<2 else "背水一战")
+		label(text,102 if i==0 else 423,75,10,PAPER,115)
+	bar(303,59,34,17,-4,Color("090e21da"))
+	label(str(ceili(match_state.remaining/60.)),298,72,12,BRASS,44)
+	if match_state.ready>0:
+		var t:int=match_state.ready
+		var msg:="再战" if t<19 else "时间到" if match_state.timed else "双双倒下" if match_state.ended=="DRAW" else "绝技终结" if match_state.finish_move==5 else "击破"
+		var lift:=roundi(110*smoothstep(56,66,t))
+		bar(176-lift,117,288,66,-18,Color("0b0f22ee"))
+		bar(178-lift,118,287,2,-5,BRASS)
+		_brushed(msg,206-lift,146,228,27,Print.GOLD)
+		label(names[match_state.current(0).slot]+"    对    "+names[match_state.current(1).slot],175-lift,171,14,PAPER,290)
+
+func _team_result():
+	var m=duel.relay
+	var names:=TeamRoster.display_names()
+	var best:=-1
+	var star:=""
+	var sweep:=false
+	bar(48,57,544,249,-14,Color("090e21f7"))
+	bar(48,57,544,3,-5,BRASS)
+	_brushed("平局" if duel.result=="DRAW" else ("青队胜出" if duel.result=="P1 WINS" else "赤队胜出"),170,87,300,25,Print.GOLD)
+	label("出战角色",71,109,11,BRASS,102)
+	for k in 5:label(["击败","伤害","余血","完防","最长连击"][k],182+55*k,109,10,BRASS,48)
+	label("主力招式",468,109,11,BRASS,94)
+	for i in 2:
+		for j in 3:
+			var r:Dictionary=m.rows[i][j]
+			var y:=115+i*78+j*24
+			var score:int=r.damage+r.kills*30+r.perfect*3
+			if r.kills==3:sweep=true
+			if score>best:
+				best=score
+				star=("青队 " if i==0 else "赤队 ")+names[r.slot]
+			bar(66,y,504,22,-4,Color(COLORS[i],.12))
+			draw_texture_rect(_head(r.slot),Rect2(70,y+1,32,20),false)
+			label(names[r.slot],108,y+15,11,COLORS[i],80)
+			var top:=0
+			for k in r.skills:
+				if r.skills[k]>r.skills.get(top,0):top=k
+			var attack={4:"技能",5:"大招",6:"空袭",8:"远攻"}.get(top,"普攻")
+			var vals=[r.kills,r.damage,r.hp,r.perfect,r.best]
+			for k in 5:label(str(vals[k]),182+55*k,y+15,11,PAPER,48)
+			label(str(attack)+" "+str(r.skills[top]) if top else "—",468,y+15,10,PAPER,94)
+	label("最佳  "+star+("   一穿三" if sweep else "")+"      用时 %d 秒"%(m.elapsed/60),78,288,13,Print.GOLD,480)
+	var online:=NetRoom.phase>=NetRoom.LOADING or NetDuel.phase>=NetDuel.LOADING
+	label("R  再战     Esc  离开房间" if online else "R  再战     C  更换阵容     Esc  主菜单",100,327,12,PAPER,440)
 
 func _result_panel():
 	var winner=-1 if duel.result=="DRAW" else 0 if duel.result=="P1 WINS" else 1

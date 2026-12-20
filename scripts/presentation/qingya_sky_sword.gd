@@ -251,7 +251,7 @@ static func flying(c: CanvasItem, p, reduced: bool) -> void:
 		tip = Vector2(box.end.x if face>0 else box.position.x,box.get_center().y+280)
 		var hilt := tip-Vector2(face*58,0)
 		c.draw_line(hilt,hilt-Vector2(face*14,0),Color("87d6ff",alpha*.32),1)
-	c.draw_set_transform(tip,0,Vector2(face,1))
+	c.draw_set_transform(tip,0,Vector2(face*(1.56 if p.right_wall>608 else 1.13),1))
 	if p.right_wall>608:
 		# A cool ink edge keeps the narrow sword readable against sunlit clouds.
 		_poly(c,[Vector2(-59,-3),Vector2(-8,-5),Vector2(3,0),Vector2(-8,5),Vector2(-59,3)],Color("092474"),alpha*.84)

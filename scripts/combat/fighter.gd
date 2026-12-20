@@ -118,6 +118,9 @@ func buffer(input: Dictionary) -> void:
 		command = GUARD_RANGED if kind == 5 and input.get("guard",false) else 8
 		ttl = 7
 
+	if state==State.ATTACK and move==6 and command!=0:
+		ttl=mini(ttl,4)
+
 func clear_parry() -> void:
 	parry_until = -1
 	re_guard_until = -1
@@ -321,6 +324,8 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 	dash = 0
 	moving = false
 	guard_window = 0
+	command=0
+	ttl=0
 	state = State.BLOCK if blocked else State.STUN
 	lock = (6 if perfect_block else 9) if blocked else spec.stun
 	if kind == 2 and not blocked and not spec.get("fixed_stun", false) and not spec.get("wave",false):

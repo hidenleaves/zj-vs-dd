@@ -43,7 +43,17 @@ static func _collect_ink(duel) -> void:
 		var target: Fighter = duel.players[1-i]
 		if target.state == Fighter.State.DASH:
 			continue
-		var area := owner.ink_box().intersection(target.hurt())
+		var endpoint:=owner.ink_box()
+		var original:=endpoint
+		if not endpoint.has_area():continue
+		var hurt:=target.hurt()
+		var area:=endpoint.intersection(hurt)
+		var line:=PackedVector2Array()
+		if owner.ink.swapped and owner.ink.age>=owner.ink.again:
+			line=Fighter.Moves.RULES.yanqiu.stroke(owner.ink)
+			for v in line:
+				endpoint=endpoint.expand(Vector2i(v))
+			area=endpoint.grow(7).intersection(hurt)
 		if not area.has_area(): continue
 		var direct := false
 		for e in duel.impacts:
@@ -52,9 +62,17 @@ static func _collect_ink(duel) -> void:
 		var point := Pixels.MISS
 		for y in range(area.position.y,area.end.y):
 			for x in range(area.position.x,area.end.x):
-				if mask.call(Vector2i(x,y)):
-					point = Vector2i(x,y)
-					break
+				var px:=Vector2i(x,y)
+				if not mask.call(px):continue
+				if not line.is_empty() and not original.has_point(px):
+					var close:=false
+					for j in range(1,line.size()):
+						if Geometry2D.get_closest_point_to_segment(Vector2(px),line[j-1],line[j]).distance_squared_to(Vector2(px))<=36.:
+							close=true
+							break
+					if not close:continue
+				point = px
+				break
 			if point != Pixels.MISS: break
 		if point == Pixels.MISS: continue
 		owner.ink.hit = true
@@ -101,6 +119,21 @@ static func _resolve_contacts(duel) -> void:
 		var before:=defender.health
 		var repeat_parry: bool = defender.parry_until >= duel.tick
 		defender.receive(spec,event.side,event.blocked,event.get("perfect",false))
+		event.actual_damage=before-defender.health
+		# Only a fresh grounded hit can earn a landing link. Hit stop freezes both clocks.
+		if event.move==6 and a.move==6 and not event.blocked and not event.continued and defender.grounded and defender.state==Fighter.State.STUN and not defender.fallen and a.y>=defender.y-80:
+			var recovery:=int(spec.end)+1-a.age
+			var fall:=0
+			var y:=a.y
+			var speed:=a.vy
+			while y<defender.y and fall<24:
+				y+=speed
+				speed+=1
+				fall+=1
+			var first:=int(a.moves[1].start)
+			defender.lock=maxi(defender.lock,mini(29,maxi(recovery,fall+1)+first+2))
+			if absi(a.x-defender.x)<=int(a.moves[1].reach)+6:
+				defender.recoil=signi(defender.recoil)*mini(absi(defender.recoil),maxi(0, int(a.moves[1].reach)-absi(a.x-defender.x)-5))
 		if event.get("close_parry",false):
 			if repeat_parry:
 				event["guard_breakback"] = true

@@ -95,38 +95,59 @@ static func caption_for_frame(value: int) -> String:
 	return ""
 
 
-func _draw() -> void:
-	if not active:
-		return
-	var fade := smoothstep(0.0, 18.0, TOTAL_FRAMES - frame)
-	var closed := smoothstep(0.0, 17.0, frame) * (1.0 - smoothstep(UNLOCK, 238.0, frame))
-	draw_rect(Rect2(0, 0, 640, 360), Color(INK, 0.58 * fade))
-	_draw_shutters(roundi(60.0 * closed))
+const MARKS=preload("res://assets/arena/duel/brush_count.png")
+const HUES=[Color("40edff"),Color("ff983d"),Color("e5a2ff"),Color("ffcaae"),Color("61ffd6"),Color("80d8ff")]
+func _draw():
+	if not active:return
+	var map:=clampi(get_node("/root/GameInput").map_id,0,5)
+	var hue:Color=HUES[map]
+	var fade:=smoothstep(0.,12.,frame)*(1.-smoothstep(228.,245.,frame))
+	draw_rect(Rect2(0,0,640,360),Color(INK,.30*fade))
+	var go:=frame>=UNLOCK
+	var beat:=(frame-UNLOCK if go else (frame-25)%60)
+	var idx:=3 if go else clampi((frame-25)/60,0,2)
+	var progress:=smoothstep(0.,14.,beat)
+	var center:=SCREEN+Vector2(0,7)
+	var time:=frame/60.
+	for side in [-1,1]:
+		for j in 14:
+			var u:=fposmod(j*.618+time*.32,1.)
+			var off:=Vector2(side*(38+u*184),sin(j*13.+time)*56-12*u)
+			var at:=center+off
+			var strength:=sin(u*PI)*fade
+			match map:
+				0:
+					var bend:=Vector2(side*7,-5)
+					draw_polyline(PackedVector2Array([at,at+bend,at+bend+Vector2(side*17,0)]),Color(hue,strength*.68),1)
+				1,3:
+					var v:=Vector2(5,1).rotated(time*2+j)
+					draw_colored_polygon(PackedVector2Array([at-v,at-v.orthogonal()*.45,at+v,at+v.orthogonal()*.6]),Color(hue,strength))
+				2,5:
+					draw_arc(center,64+j*2,side*PI*.5+time+j*.38,side*PI*.5+time+j*.38+.48,14,Color(hue,strength*.65),1)
+					_glint(at,3,hue)
+				4:
+					var pts:=PackedVector2Array()
+					for k in 10:pts.append(at+Vector2(side*k*4,4*sin(u*5+time+k*.4)))
+					draw_polyline(pts,Color(hue,strength*.55),1)
+	if frame<25:return
+	var size:=132. if go else 106.
+	var alpha:=fade*(1. if go else 1.-smoothstep(50.,60.,beat))
+	var tile:=Vector2(MARKS.get_size())*.5
+	var src:=Vector2(idx%2,idx/2)*tile
+	var impact:=1.-smoothstep(0.,22.,beat)
+	for j in 12:
+		var end:=Vector2(152+j*9,-28+j%3*6)
+		var v:=center-end+Vector2(0,j*3-16)
+		draw_line(v,v+end*2*progress,Color(hue,impact*alpha*.54),1+j%3)
+	for j in 18:
+		var cut:=smoothstep(j*.28,j*.28+5.,beat+2)
+		var top:=j/18.
+		var dest:=center+Vector2(-size*.5+(1.-cut)*(32-j*4),size*(top-.5))
+		var rect:=Rect2(dest,Vector2(size,size/18.+.4))
+		var area:=Rect2(src+Vector2(0,top*tile.y),Vector2(tile.x,tile.y/18.))
+		draw_texture_rect_region(MARKS,Rect2(rect.position+Vector2(-4,3),rect.size),area,Color(hue,alpha*cut*.88))
+		draw_texture_rect_region(MARKS,rect,area,Color(1,1,1,alpha*cut))
 
-	var digit := digit_for_frame(frame)
-	var beat := (frame - 25) % 60 if digit != "" else -1
-	var lift := 1.0 - smoothstep(0.0, 12.0, frame)
-	var drop := clampf((frame - 227) / 17.0, 0.0, 1.0)
-	var center := SCREEN + Vector2(0, roundf(-240.0 * lift + 300.0 * drop * drop))
-	if shake_enabled and beat >= 0 and beat < 7:
-		center.y += [2, 2, 0, -2, -1, 0, 1][beat]
-
-	var gap := roundf(12.0 * (1.0 - smoothstep(12.0, 19.0, frame) + smoothstep(UNLOCK, 214.0, frame)))
-	var plate := center - Vector2(100, 74)
-	var bail := center - Vector2(48, 106 + gap)
-	var light := Color(1, 1, 1, fade)
-	draw_texture(LOCK, plate + Vector2(0, 5), Color(INK, 0.65 * fade))
-	draw_texture(SHACKLE, bail, light)
-	# Leave the long leg in its socket while the short one pops free.
-	if gap > 0:
-		var leg := Rect2(bail + Vector2(3, 51), Vector2(25, gap + 3))
-		draw_texture_rect_region(SHACKLE, leg, Rect2(3, 46, 25, 5), light)
-	draw_texture(LOCK, plate, light)
-	_draw_chains(SCREEN if frame < 12 else center, beat)
-	_draw_display(center, digit, beat, fade)
-
-
-# Each row is a full metal chain. The small terminal links overlap the lock's sockets.
 static func chain_rect(side: int, at_frame: int, center: Vector2) -> Rect2:
 	var travel := 1.0 - smoothstep(2.0, 17.0, at_frame) + smoothstep(UNLOCK + 2, 224.0, at_frame)
 	var offset := 86.0 + roundf(244.0 * travel)

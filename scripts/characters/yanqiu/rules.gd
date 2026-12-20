@@ -34,6 +34,17 @@ static func ink_box(ink: Dictionary, moves: Dictionary) -> Rect2i:
 	return Rect2i(ink.x if ink.face > 0 else ink.x-width,int(ink.get("y",0))-36,width,10)
 
 
+static func stroke(ink:Dictionary)->PackedVector2Array:
+	var line:=PackedVector2Array()
+	if not ink.has("destination"):return line
+	var start:=Vector2(ink.x,int(ink.get("y",0))-31)
+	var finish:=Vector2(ink.destination)
+	var bend:=minf(14.,start.distance_to(finish)*.11)
+	for j in 17:
+		var u:=j/16.
+		line.append(start.lerp(finish,u)-Vector2(0,sin(u*PI)*bend))
+	return line
+
 static func on_begin(p, id: int, _connected: bool) -> void:
 	# A live seal may fund one long stroke instead of a return. Cooldown persists.
 	if id == 4 and not p.ink.is_empty() and not p.ink.swapped:
@@ -61,6 +72,7 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 				p.grounded=true
 			p.face = 1 if p.aim_x >= p.x else -1
 			p.ink.swapped = true
+			p.ink.destination = Vector2i(p.x,p.y-31)
 			# Early exchange accelerates the first sweep. Never stack both hits.
 			if p.ink.age <= p.ink.strike:
 				p.ink.strike = p.ink.age
@@ -71,7 +83,7 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 				p.ink.again = p.ink.strike
 				p.ink.hit = false
 			# A last-frame exchange may finish its one echo after the base window.
-			p.ink.expiry = maxi(int(p.ink.expiry),int(p.ink.again) + 1)
+			p.ink.expiry = maxi(int(p.ink.expiry),int(p.ink.again) + int(p.moves[8].active) + 4)
 
 
 static func on_attack(p, spec: Dictionary) -> void:

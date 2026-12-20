@@ -36,7 +36,8 @@ func _ready() -> void:
 func selected(i:int) -> int:
 	if i == net.seat and pending >= 0:
 		return SLOT[pending]
-	return SLOT[net.choices[i]]
+	if squads.size()==2 and team_mode:return squads[i][edit_slot[i]]
+	return SLOT[Relay.lead(net.choices[i])]
 
 func selection_map() -> int:
 	return net.map_id
@@ -46,9 +47,10 @@ func editable(i:int) -> bool:
 
 func pick(i:int,id:int) -> void:
 	if editable(i) and id in SLOT:
+		_assign(i,id)
 		pending = SLOT.find(id)
 		expires = Time.get_ticks_msec()+1500
-		lobby._pick(pending)
+		lobby._pick(Relay.encode(squads[i]) if team_mode else pending)
 		sync_room()
 
 func cycle_map() -> void:
@@ -73,7 +75,7 @@ func fight() -> void:
 			preparing = false
 			if net.phase != net.ROOM or net.code != room or net.seat < 0: return
 			id = SLOT.find(selected(net.seat))
-		lobby._toggle(id)
+		lobby._toggle(Relay.encode(squads[net.seat]) if team_mode else id)
 
 func back() -> void:
 	lobby._back()
@@ -95,8 +97,34 @@ func _input(event:InputEvent) -> void:
 				var pos := CYCLE_ORDER.find(selected(net.seat))
 				pick(net.seat,CYCLE_ORDER[posmod(pos+direction,CYCLE_ORDER.size())])
 
+func _toggle_format():
+	if not editable(0) or (net.votes[1] and not (net==NetRoom and NetRoom.cpu[1])):return
+	team_mode=not team_mode
+	lobby._pick(Relay.encode(squads[0]) if team_mode else SLOT.find(squads[0][0]))
+	_draw_draft()
+
+func _lock_team(i:int):
+	if i==net.seat:fight()
+
+func _shuffle_team(i:int):
+	if editable(i):super(i)
+
+func _focus_member(i:int,j:int):
+	if editable(i):super(i,j)
+
 func sync_room():
-	if pending >= 0 and (not editable(net.seat) or pending == net.choices[net.seat] or Time.get_ticks_msec() >= expires):
+	if mode_button:
+		mode_button.disabled=not editable(0)
+		if net.seat!=0 and (net.choices[0]>=1000 or net.votes[0]):team_mode=net.choices[0]>=1000
+		for i in 2:
+			locks[i]=net.votes[i]
+			if i!=net.seat or (team_mode and pending<0 and net.choices[i]>=1000):
+				var ids:=Relay.decode(net.choices[i])
+				var a:int=SLOT[Relay.lead(net.choices[i])]
+				squads[i]=ids if not ids.is_empty() else [a,(a+2)%7,(a+4)%7]
+			for j in 5:draft_buttons[i][j].disabled=i!=net.seat or (j<4 and locks[i])
+		_draw_draft()
+	if pending >= 0 and (not editable(net.seat) or pending == Relay.lead(net.choices[net.seat]) or Time.get_ticks_msec() >= expires):
 		pending = -1
 	var code := "直连" if net == NetDuel else "房间 "+Protocol.code_text(net.code)
 	var info := "%s   ·   %s   ·   左右选人" % [code,net.connection_text()]

@@ -75,6 +75,19 @@ static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
 			if m.clip==&"ko": stamp(c,2,feet-Vector2(0,t),Vector2(65,49),f,1-t*.045)
 	if not p.ink.is_empty():
 		Seal.draw(c,p,feet,reduced)
+		if p.ink.swapped:
+			var elapsed:int=p.ink.age-p.ink.again
+			if elapsed>=-3 and elapsed<=6:
+				var line:=preload("res://scripts/characters/yanqiu/rules.gd").stroke(p.ink)
+				var alpha:=smoothstep(-4.,0.,elapsed)*(1.-smoothstep(2.,6.,elapsed))
+				for j in line.size():line[j].y+=280
+				if line.size()>1:
+					c.draw_polyline(line,Color("061c31",alpha*.87),12*alpha)
+					c.draw_polyline(line,Color("27bdaa",alpha*.86),5*alpha)
+					for j in range(1,line.size(),2):
+						var at:=line[j]+Vector2(0,sin(j*3.7)*(4+elapsed))
+						stamp(c,1,at,Vector2(23,14),p.ink.face,alpha*.82)
+					stamp(c,13,line[-1]+Vector2(0,28),Vector2(62,17),p.ink.face,alpha)
 	if p.state != p.State.ATTACK: return
 	var age: int = p.age
 	if p.move == 10:
@@ -112,7 +125,19 @@ static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
 		stamp(c,id,feet+Vector2(f*width*.55,-30),Vector2(width*1.25,52 if id else 34),f,phase)
 
 static func ink(c: CanvasItem,p,debug: bool) -> void:
-	if debug and p.ink_box().has_area():
-		var r := Rect2(p.ink_box())
-		r.position.y+=280
-		c.draw_rect(r,Color.RED,false)
+	if not debug or p.ink.is_empty():return
+	var snapshot:Dictionary=p.ink.duplicate()
+	# Show the consumed shape during hit stop as well as the active frames.
+	snapshot.hit=false
+	var rules=preload("res://scripts/characters/yanqiu/rules.gd")
+	var area:Rect2i=rules.ink_box(snapshot,p.moves)
+	if not area.has_area():return
+	area.position.y+=280
+	c.draw_rect(Rect2(area),Color("ff7560"),false,1.5)
+	if not snapshot.swapped or snapshot.age<snapshot.again:return
+	var path:PackedVector2Array=rules.stroke(snapshot)
+	if path.size()<2:return
+	for j in path.size():path[j].y+=280
+	c.draw_polyline(path,Color("ff516e99"),12)
+	c.draw_polyline(path,Color("fff2aa"),1)
+	for k in [0,path.size()-1]:c.draw_circle(path[k],6,Color("fff2aa"),false,1)

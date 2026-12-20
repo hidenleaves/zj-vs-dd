@@ -1,4 +1,6 @@
 extends Node
+
+const Relay=preload("res://scripts/combat/relay.gd")
 ## Client side of the dedicated room server. Uses NetServer's RPC surface and
 ## keeps the same fixed 60 Hz delay-lockstep design as the direct-connect mode:
 ## the server commits one ordered input pair per frame and every client advances
@@ -315,7 +317,7 @@ func refresh_lobby() -> void:
 func choose(id: int, locked: bool) -> void:
 	if phase not in [WAITING, ROOM] or seat < 0 or not _has_peer():
 		return
-	if id < 0 or id > 6:
+	if not Relay.legal(id):
 		return
 	NetServer.request_choose(code, id, locked)
 
@@ -556,8 +558,8 @@ func _on_begin(round: int, picked: Array, picked_map: int) -> void:
 	GameInput.solo = false
 	GameInput.map_id = map_id
 	for i in 2:
-		GameInput.roster[i] = maxi(0,choices[i]-1)
-		GameInput.xuanling[i] = choices[i] == 0
+		GameInput.roster[i] = maxi(0,Relay.lead(choices[i])-1)
+		GameInput.xuanling[i] = Relay.lead(choices[i]) == 0
 	phase = LOADING
 	deadline = Time.get_ticks_msec() + 15000
 	note = "正在载入对局…"
@@ -565,7 +567,10 @@ func _on_begin(round: int, picked: Array, picked_map: int) -> void:
 	if packs != null:
 		var room_code := code
 		var slots := [2,0,1,3,4,5,6]
-		var ok:bool = await packs.ready_match(slots[choices[0]], slots[choices[1]], map_id)
+		var ok:bool = await packs.ready_match(slots[Relay.lead(choices[0])], slots[Relay.lead(choices[1])], map_id)
+		for pair in Relay.lineup(choices):
+			for slot in pair:
+				if ok:ok=await packs.ready_match(slot,slot,map_id)
 		if phase != LOADING or round_id != round or code != room_code: return
 		if not ok:
 			leave_room("对局资源加载失败，请重新加入")

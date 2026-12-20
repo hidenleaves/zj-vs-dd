@@ -251,6 +251,7 @@ func _physics_process(_dt: float) -> void:
 	_advance_match([Controls.read(0),opponent])
 
 func _advance_match(inputs: Array) -> void:
+	var relay_before:int=duel.relay.serial if duel.relay else 0
 	var before := duel.tick
 	var health_before := [int(players[0].health), int(players[1].health)]
 	var cpu_hp_before := int(players[1].health)
@@ -258,6 +259,28 @@ func _advance_match(inputs: Array) -> void:
 	var previous_x := [players[0].x, players[1].x]
 	var grounded_before := [players[0].grounded, players[1].grounded]
 	duel.advance([inputs[0],players[1].practice_input(before,players[0])] if training else inputs)
+	if duel.relay and relay_before!=duel.relay.serial:
+		_finish_ultimate_audio()
+		cinematic={}
+		sparks.clear()
+		hud.clear_hits()
+		hud.portrait_ticks=[0,0]
+		if venue:venue.reset()
+		for i in 2:
+			action_voices[i].stop()
+			step_voices[i].stop()
+			costumes[i]=duel.poses[i]
+			hud.xuanling[i]=players[i].spirit
+			hud.trail[i]=players[i].health
+		ultimate_voice.prepare(players)
+		if combat_ai:_solo_controller(731+duel.relay.serial)
+		_play_system_sound(KO_SOUND,-7.)
+		_update_camera()
+		queue_redraw()
+		return
+	if duel.relay and duel.relay.ready==42:
+		_accent(ENTRANCE,1.1 if duel.relay.cursor.max()==2 else .96,-11.)
+	if duel.relay and duel.relay.ready==18:_play_system_sound(ROUND_START,-8.)
 	if training and players[0].state == State.FREE:
 		players[0].energy = 100
 	if match_capture_active and before != duel.tick:
@@ -314,6 +337,7 @@ func _advance_match(inputs: Array) -> void:
 		result_sound_played = true
 		_finish_ultimate_audio()
 		_play_system_sound(KO_SOUND,-6.0)
+		if duel.relay:_accent(FINISH,1.08 if duel.relay.cursor.min()==0 else 1.,-10.)
 		if adventure_battle and not adventure_resolved:
 			adventure_resolved = true
 			adventure_won = duel.result == "P1 WINS"
@@ -339,6 +363,7 @@ func _advance_match(inputs: Array) -> void:
 					RiverSound.advance(self,players[i],costumes[i],step_voices[i])
 		for contact in duel.impacts:
 			hud.register_hit(contact)
+			if contact.move==6 and not contact.blocked:_accent(SEAL,1.21,-15.)
 			if training:
 				var target=players[1]
 				if target.drill==TrainingDummy.Drill.PULSE and contact.source==1:
@@ -387,6 +412,10 @@ func _update_debug_hit_boxes() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if duel.relay and duel.result!="" and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF and event is InputEventKey and event.pressed and event.keycode in [KEY_C,KEY_ESCAPE]:
+		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://scenes/select.tscn" if event.keycode==KEY_C else "res://scenes/main_menu.tscn")
+		return
 	if match_capture_active and not capture.match_recorded:
 		capture.raw_input(event)
 	if NetRoom.phase>=NetRoom.LOADING:
@@ -502,7 +531,7 @@ func stop_audio(keep_bed:=false) -> void:
 	if music_fade != null: music_fade.kill()
 	battle_music.volume_db = 0.0
 	for player in hit_voices + action_voices + step_voices + [
-		system_sound,
+		system_sound,accent,
 		count_3_sound,
 		count_2_sound,
 		count_1_sound,
@@ -554,6 +583,16 @@ var hit_sound: AudioStreamPlayer
 var next_voice := 0
 var ultimate_voice := preload("res://scripts/presentation/ultimate_voice.gd").new()
 var system_sound := AudioStreamPlayer.new()
+var accent:=AudioStreamPlayer.new()
+const ENTRANCE=preload("res://assets/audio/duel/stance.wav")
+const FINISH=preload("res://assets/audio/duel/summit.wav")
+const SEAL=preload("res://assets/audio/duel/seal.wav")
+func _accent(stream:AudioStream,pitch:float,db:float):
+	accent.stream=stream
+	accent.pitch_scale=pitch
+	accent.volume_db=db
+	accent.play()
+
 var count_3_sound := AudioStreamPlayer.new()
 var count_2_sound := AudioStreamPlayer.new()
 var count_1_sound := AudioStreamPlayer.new()
@@ -605,6 +644,11 @@ func configure():
 		selected_bgm = ADVENTURE_BGM[clampi(GameInput.map_id - 1, 0, ADVENTURE_BGM.size() - 1)]
 	else:
 		selected_bgm = BATTLE_BGM
+	if not chapter_duel and not adventure_battle and not training and record_mode_override=="":
+		if online_match:
+			var peer=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel
+			duel.start_team(Duel.Relay.lineup(peer.choices))
+		else:duel.start_team(GameInput.relay_teams)
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
 		if adventure_battle:
@@ -614,10 +658,10 @@ func configure():
 			else:
 				players[i].select(int(adventure_stage.enemy_kind), bool(adventure_stage.enemy_spirit))
 		else:
-			players[i].select(GameInput.roster[i],GameInput.xuanling[i])
+			if not duel.relay:players[i].select(GameInput.roster[i],GameInput.xuanling[i])
 		if not chapter_duel and not adventure_battle and record_mode_override not in ["tutorial","challenge"] and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
-		var chosen: bool = bool(GameInput.xuanling[i]) and players[i].kind == 0
+		var chosen: bool = players[i].spirit
 		if adventure_battle:
 			chosen = players[i].spirit
 		hud.xuanling[i] = chosen
@@ -657,34 +701,7 @@ func configure():
 			players[0].energy=clampi(challenge_energy,0,100)
 			hud.trail[0]=float(players[0].health)
 		var cpu_seed := int(Time.get_ticks_usec() % 2147483647)
-		var hell_boxer: bool = int(GameInput.ai_level) == 5 and players[1].kind == 1 and not players[1].spirit
-		if hell_boxer:
-			var boxer = BoxerGoal6AI.new(1, GameInput.ai_level, cpu_seed)
-			boxer.six_frame_guard_enabled = true
-			boxer.pressure_enabled = true
-			boxer.pressure_reaction_frames = 1
-			boxer.block_reply = true
-			boxer.ultimate_policy = &"reward"
-			boxer.jump_projectile = false
-			boxer.collect_attempts = false
-			duel.matrix_audit = true
-			combat_ai = boxer
-		else:
-			combat_ai = AIController.new(1, GameInput.ai_level, cpu_seed)
-		var params_path := _user_arg_value("--ai-params=")
-		var automatic_pso: bool = params_path.is_empty() and int(GameInput.ai_level) == 5 \
-			and players[1].kind == 0 and players[1].spirit
-		if automatic_pso:
-			params_path = PSO_XUANLING_CHAMPION
-		if not params_path.is_empty():
-			var overrides: Dictionary = AIParams.load_file(params_path)
-			if overrides.is_empty():
-				push_warning("PSO AI params missing or invalid: %s" % params_path)
-			else:
-				combat_ai.configure_params(overrides)
-				print("PSO_AI_PARAMS_LOADED path=%s keys=%d source=%s" % [
-					params_path, overrides.size(), "hell_auto" if automatic_pso else "command_line",
-				])
+		_solo_controller(cpu_seed)
 	else:
 		combat_ai = null
 	capture.begin(duel, combat_ai, _recording_mode())
@@ -696,6 +713,37 @@ func _user_arg_value(prefix: String) -> String:
 			return argument.substr(prefix.length())
 	return ""
 
+
+func _solo_controller(cpu_seed:int):
+	duel.matrix_audit=false
+	var hell_boxer: bool = int(GameInput.ai_level) == 5 and players[1].kind == 1 and not players[1].spirit
+	if hell_boxer:
+		var boxer = BoxerGoal6AI.new(1, GameInput.ai_level, cpu_seed)
+		boxer.six_frame_guard_enabled = true
+		boxer.pressure_enabled = true
+		boxer.pressure_reaction_frames = 1
+		boxer.block_reply = true
+		boxer.ultimate_policy = &"reward"
+		boxer.jump_projectile = false
+		boxer.collect_attempts = false
+		duel.matrix_audit = true
+		combat_ai = boxer
+	else:
+		combat_ai = AIController.new(1, GameInput.ai_level, cpu_seed)
+	var params_path := _user_arg_value("--ai-params=")
+	var automatic_pso: bool = params_path.is_empty() and int(GameInput.ai_level) == 5 \
+		and players[1].kind == 0 and players[1].spirit
+	if automatic_pso:
+		params_path = PSO_XUANLING_CHAMPION
+	if not params_path.is_empty():
+		var overrides: Dictionary = AIParams.load_file(params_path)
+		if overrides.is_empty():
+			push_warning("PSO AI params missing or invalid: %s" % params_path)
+		else:
+			combat_ai.configure_params(overrides)
+			print("PSO_AI_PARAMS_LOADED path=%s keys=%d source=%s" % [
+				params_path, overrides.size(), "hell_auto" if automatic_pso else "command_line",
+			])
 
 func _recording_mode() -> String:
 	if not record_mode_override.is_empty():
@@ -725,7 +773,7 @@ func _setup_audio() -> void:
 		hit_voices.append(AudioStreamPlayer.new())
 	hit_sound = hit_voices[0]
 	for player in hit_voices + action_voices + step_voices + [
-		system_sound,
+		system_sound,accent,
 		count_3_sound,
 		count_2_sound,
 		count_1_sound,
@@ -819,6 +867,8 @@ func _on_battle_intro_finished() -> void:
 	_play_round_start()
 
 func _on_intro_countdown_changed(value: String) -> void:
+	if not adventure_battle and not chapter_duel:
+		_accent(SEAL,[1.24,.87,1.11,.93,1.04,1.16][GameInput.map_id]+.035*(3-int(value)),-16.)
 	match value:
 		"3":
 			count_3_sound.play()

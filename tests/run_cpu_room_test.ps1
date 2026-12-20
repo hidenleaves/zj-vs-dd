@@ -3,6 +3,7 @@ param(
     [ValidateSet('enet', 'ws')]
     [string]$Transport = 'enet',
     [int]$Level = 0,
+    [switch]$Team,
     [switch]$Perch
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +41,7 @@ try {
     if (-not $ready) { throw 'server did not print SERVER_READY within 20s' }
 
     $cArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_cpu_room_client.gd -- --host {3} --port {2} --level {4}' -f $project, $clientLog, $serverPort, $clientHost, $Level
+    if ($Team) { $cArgs += " --team" }
     if ($Perch) { $cArgs += " --perch" }
     $client = Start-Process -FilePath $GodotBin -ArgumentList $cArgs -PassThru -WindowStyle Hidden
     $cDone = $client.WaitForExit(150000)

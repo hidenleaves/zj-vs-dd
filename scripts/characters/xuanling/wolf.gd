@@ -60,8 +60,10 @@ static func advance(duel, i: int) -> void:
 					var blocked:bool=enemy.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and enemy.face==-w.face
 					var perfect_block:bool=blocked and enemy.guard_window>0
 					duel.impacts.append({source=i,pos=Vector2i(x,y),blocked=blocked,perfect=perfect_block,continued=enemy.state==Fighter.State.STUN,spec=w.spec,side=w.face,move=4,spirit=true})
+					var hp_before:int=enemy.health
 					enemy.receive(w.spec,w.face,blocked,perfect_block)
+					duel.impacts.back().actual_damage=hp_before-enemy.health
 					duel.freeze=maxi(duel.freeze,w.spec.pause)
 					return
-		if w.attack>=15 and w.attack<=24: w.x=clampi(w.x-w.face*4,20,620)
+		if w.attack>=15 and w.attack<=24: w.x=clampi(w.x-w.face*4,20,enemy.right_wall+12)
 		if w.attack>=36: w.attack=0
