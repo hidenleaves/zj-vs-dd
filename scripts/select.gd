@@ -635,7 +635,7 @@ func fight() -> void:
 	_transition.mouse_filter = Control.MOUSE_FILTER_STOP
 	_transition.set("progress", 0.0)
 	var sweep := create_tween()
-	sweep.tween_property(_transition, "progress", 1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	sweep.tween_property(_transition, "progress", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await sweep.finished
 	if is_inside_tree():
 		get_tree().change_scene_to_file("res://scenes/arena.tscn")

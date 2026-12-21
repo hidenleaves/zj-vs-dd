@@ -118,7 +118,7 @@ def group(path):
     if path.startswith("assets/arena/adventure/backgrounds/"):
         names = ["liuhunjie", "zoulang", "louding", "pubu", "shuangji"]
         return "map" + str(1 + names.index(Path(path).stem.split("_")[0]))
-    if path.startswith(("assets/audio/select/", "assets/ui/headshots/", "assets/ui/map_thumbs/")):
+    if path.startswith(("assets/audio/select/", "assets/ui/headshots/", "assets/ui/map_thumbs/", "assets/ui/select_fx/")):
         return "select"
     if "/xuanling/" in path and "/hd/" in path and not path.endswith("/idle.png"):
         return "legacy"

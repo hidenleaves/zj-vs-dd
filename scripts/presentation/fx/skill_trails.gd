@@ -1,4 +1,8 @@
 extends RefCounted
+
+const Paint = preload("res://scripts/presentation/fx/painted.gd")
+const Water = preload("res://scripts/presentation/fx/yanqiu_seal.gd")
+const ARC := preload("res://assets/vfx/painted/sword_arc.png")
 ## Local space faces right, with (0,0) at the feet. Only simulation age drives motion.
 
 # A curved brush with a thin leading edge and a tapered tail.
@@ -126,20 +130,9 @@ static func claw(c: CanvasItem,age:int):
 
 
 static func _ink(c,t:int,u:float,a:float,width:int):
-	var tip := float(width) if t>=0 else 12.+20*u
-	var start := Vector2(9,-36)
-	var end := Vector2(tip,-32)
-	brush(c,start,end,-4,14,Color("ece7cb",a*.7))
-	brush(c,start,end,-3,11,Color("0c2229",a))
-	brush(c,start,end,1,6,Color("22887f",a))
-	for j in 13:
-		var q := fposmod(j*.381+t*.037,1.)
-		var pos := start.lerp(end,q)+Vector2(0,sin(j*7.7)*5)
-		brush(c,pos,Vector2(minf(tip,pos.x+tip*.29),pos.y-2),-1,1.3,Color("bcf3db",a*.8))
-		var h := sin(j*4.)*(10+maxi(t,0)*1.5)
-		fleck(c,Vector2(tip*(.34+.65*q),-31+h),Vector2(2+j%5,h*.17),Color("de4530" if j%5==0 else "102c31",a*u))
-	if width>80:
-		brush(c,start,end,-7,2,Color("fed38b",a))
+	Water.warm()
+	var w:=float(width) if t>=0 else 12.0+20*u
+	Paint.stamp(c,Water.river,Vector2i(1,5),Water.ink_frame(t),Rect2(3,-50,w,32),a)
 
 
 static func _binding(c: CanvasItem,p,t:int,a:float,low:bool) -> void:
@@ -241,36 +234,13 @@ static func _fan(c,t:int,u:float,a:float,width:int):
 
 static func _wave(c: CanvasItem,p,t:int,u:float,a:float) -> void:
 	if t<0:
-		for i in 4:
-			brush(c,Vector2(-28+i*9,-4-i*11),Vector2(12+20*u,-34),-8,3,Color("92fff8",a*u))
+		Paint.stamp(c,ARC,Vector2i(2,2),0,Rect2(-18,-70,55,71),a*u)
 		return
-	var box: Rect2i = p.strike()
-	if not box.has_area() or (p.hits>=p.moves[4].hits and p.age>p.last_hit): return
-	var tip := float(box.end.x-p.x if p.face>0 else p.x-box.position.x)
-	# Curved, layered crescent. Trailing filaments dissolve behind the leading edge.
-	if p.hits>0 and not p.wave_parried:
-		var pulse := 1.-clampf((p.age-p.last_hit)/float(p.moves[4].interval),0.,1.)
-		brush(c,Vector2(tip-54,-3),Vector2(tip-4,-35),10,-7,Color("b7ffff",pulse*a))
-	for lane in 6:
-		var outer := PackedVector2Array()
-		var inner := PackedVector2Array()
-		for j in 33:
-			var q := j/32.
-			var bulge := sin(PI*q)
-			var pos := Vector2(tip-42+42*bulge-lane*lane*1.35*bulge,-92+90*q)
-			outer.append(pos)
-			if j>0 and j<32:
-				inner.append(pos-Vector2((3+lane*2)*bulge,0))
-		inner.reverse()
-		outer.append_array(inner)
-		var hue := Color("f6ffff") if lane==0 else Color("50f6ff") if lane<3 else Color("2478e9")
-		c.draw_colored_polygon(outer,Color(hue,a*(1.-lane*.14)))
-	for i in 15:
-		var q := fposmod(i*.347+t*.034,1.)
-		var h := sin(PI*q)
-		var pos := Vector2(tip-42+35*h,-92+90*q)
-		var tail := pos-Vector2(24+h*(21+i%5*11),sin(i*4.3)*13)
-		brush(c,tail,pos,6*cos(i),1+i%3,Color("89f7ff",a*.65))
-		fleck(c,tail.lerp(pos,.25),Vector2(5,-3),Color("fff3b1" if i%3==0 else "ceffff",a))
-	for i in int(p.cast_intent):
-		brush(c,Vector2(tip-90,-70+i*48),Vector2(tip-9,-52+i*12),-6+i*12,2,Color("ffe190",a))
+	var box:Rect2i=p.strike()
+	if not box.has_area() or (p.hits>=p.moves[4].hits and p.age>p.last_hit):return
+	var tip:=float(box.end.x-p.x if p.face>0 else p.x-box.position.x)
+	var frame:=1+(t/2)%3
+	if p.hits>0 and p.age==p.last_hit:frame=2
+	var width:=box.size.x*1.76
+	var inset:float=[.9,.89,.92,.95][frame]
+	Paint.stamp(c,ARC,Vector2i(2,2),frame,Rect2(tip-width*inset,-98,width,102),a)

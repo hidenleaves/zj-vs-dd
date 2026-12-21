@@ -3,7 +3,6 @@ extends RefCounted
 
 const Atlas = preload("res://scripts/presentation/fx/atlas_effects.gd")
 const Blade = preload("res://scripts/presentation/fx/duelist_actions.gd")
-const Detail = preload("res://scripts/presentation/fx/duelist_details.gd")
 const Draw = preload("res://scripts/presentation/fx/primitives.gd")
 const Fan = preload("res://scripts/presentation/fx/fan_flight.gd")
 const Fox = preload("res://scripts/presentation/fx/xuanling_actions.gd")
@@ -18,7 +17,6 @@ const UPPER = preload("res://assets/vfx/pixelfx/upper.png")
 const MAGIC = preload("res://assets/vfx/pixelfx/magic.png")
 const SPARK = preload("res://assets/vfx/pixelfx/spark.png")
 const Motion = preload("res://scripts/characters/xuanling/motion.gd")
-const CharacterMotion = preload("res://scripts/characters/shared/character_atlas_motion.gd")
 const ICE := Color("71f5ff")
 const HOT := Color("ffb443")
 const WHITE := Color("fffbe7")
@@ -140,115 +138,43 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
 			Draw.stamp(c,SLASH,clampi((t+3)*2,0,32),tip,Vector2(76,66),strength*0.8,0.0 if face>0 else PI)
 
 
-static func impact(c: CanvasItem, event: Dictionary,age:int,reduced:bool) -> void:
-	if event.get("weapon_guard", false) and not event.get("perfect", false):
-		# The weapon-local response is rendered by duelist_guard throughout block stun.
-		return
-	var q:=Vector2(event.pos)+Vector2(0,280)
-	var u:=age/14.0
+const Paint = preload("res://scripts/presentation/fx/painted.gd")
+const CONTACT := preload("res://assets/vfx/painted/contact.png")
+const GOLD_IMPACT := preload("res://assets/vfx/painted/burst.png")
+
+static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> void:
+	var perfect:bool=event.get("perfect",false)
+	if event.get("weapon_guard",false) and not perfect:return
+	var at:=Vector2(event.pos)+Vector2(0,280)
 	var side:=float(event.side)
-	var tint:=ICE if event.blocked else HOT
-	var source_kind := int(event.get("source_kind", -1))
-	var hit_spec: Dictionary = event.get("spec", {}) as Dictionary
-	var damage := int(hit_spec.get("damage", 6))
-	var heavy_hit := damage >= 12 or bool(hit_spec.get("knockdown", false))
-	var multi_light := int(hit_spec.get("hits", 1)) > 1 and int(event.get("move", 0)) != 5
-	if source_kind in [4, 5] and not event.blocked:
-		var basic := int(event.get("move", 0))
-		if basic == 5 and not reduced and age < 9:
-			var strike := int(event.get("strike_index",1))
-			var last := strike == int(hit_spec.get("hits",5))
-			var strength := 1.0-smoothstep(0,9,age)
-			var hue := Color("ff6135") if source_kind == 4 else Color("46faff")
-			var axis := Vector2(side, -0.62 if strike%2 else 0.62).normalized()
-			var width := axis.orthogonal()*strength*(2.4 if last else 1.2)
-			var ray := axis*(1.0+age*0.11)*(66 if last else 36)
-			Draw.halo(c,q,Vector2(44,36),hue,strength*0.56)
-			Draw.facet(c,[q-ray,q+width,q+ray,q-width],WHITE,strength)
-			Draw.sparkle(c,q,18 if last else 9,hue,strength)
-			for i in 7:
-				var dir := axis.rotated((i-3)*0.31)
-				var point := q+dir*(8+age*(4+i%3))
-				if source_kind == 4:
-					Detail.blood_petal(c,point,dir*3.2,strength,i+age*0.45)
-				else:
-					Detail.jade_shard(c,point-dir*8,point,1.3,strength)
-		if basic in [1, 2, 3]:
-			Blade.duelist_contact(c, q, side, basic, source_kind == 4, age, reduced)
-			return
-		if basic in [4, 5, 6, 8]:
-			Blade.duelist_contact(c, q, side, 3 if heavy_hit else 1, source_kind == 4, age, reduced or multi_light)
-			return
-		var impact_clip := &"fan_impact" if source_kind == 4 else &"step_impact"
-		var impact_life := 14.0 if heavy_hit else 10.0
-		var impact_progress := clampf(float(age + 1) / impact_life, 0.0, 0.9999)
-		var impact_opacity := (
-			(0.64 if reduced else 0.92)
-			* (1.0 - smoothstep(impact_life - 3.0, impact_life, float(age)))
-		)
-		var impact_scale := 0.68 if multi_light else (1.0 if heavy_hit else 0.80)
-		var impact_motion = CharacterMotion.new("xuanyi" if source_kind == 4 else "qingya")
-		if Atlas.supplied_effect(
-			c,
-			impact_motion,
-			impact_clip,
-			impact_progress,
-			q,
-			side,
-			impact_opacity,
-			Vector2.ZERO,
-			Rect2(),
-			impact_scale
-		):
-			return
-	if event.get("boxer",false) and not event.blocked:
-		var size:=0.49 if event.move==7 else 0.64
-		Draw.cell(c,SPARK,age,Vector2(136,80),Vector2(44,64),q,Vector2(side,1)*size,(0.6 if reduced else 0.93)*(1-u),-0.65*side if event.move in [2,3] else 0.0)
-		return
-	if event.get("shuriken",false) and not event.blocked:
-		var tex: Texture2D = Pixels.SHURIKEN[age%Pixels.SHURIKEN.size()]
-		var size := Vector2(35,20)*(0.8+age*0.07)
-		c.draw_set_transform(q, age*0.58*side, Vector2.ONE)
-		c.draw_texture_rect(tex,Rect2(-size/2,size),false,Color(1,1,1,1-u))
-		c.draw_set_transform(Vector2.ZERO)
-		if age<5 and not reduced:
-			c.draw_circle(q,7-age*1.2,Color(WHITE,0.85*(1-u)))
-		return
-	if event.spirit and not event.blocked and not reduced:
-		if event.move in [1,2,3,7,8]:
-			Fox.fox_hit(c,q,event.move,side,age)
-			return
-		var factor:=0.52 if event.move==5 else (0.76 if event.move==1 else 1.0)
-		var angle:float=-0.88*side if event.move in [2,3] else 0.08*side
-		Draw.cell(c,MAGIC if event.move in [3,8] else SPARK,age,Vector2(136,80),Vector2(44,64),q,Vector2(side,1)*factor,1-u*0.6,angle)
-		return
+	var kind:=int(event.get("source_kind",-1))
+	var spec:Dictionary=event.get("spec",{})
+	var heavy:=int(spec.get("damage",6))>=12 or bool(spec.get("knockdown",false))
+	var multi:=int(spec.get("hits",1))>1 and int(event.move)!=5
+	var opacity:float=(.72 if reduced else 1.0)*(1.0-smoothstep(8,14,age))
+	var frame:=clampi(age/3,0,3)
+	var span:=46.0 if multi else 76.0 if heavy else 56.0
 	if event.blocked:
-		if event.get("perfect",false):
-			if event.get("guard_breakback",false):
-				for j in (3 if reduced else 7):
-					var ray := Vector2(-side,0).rotated((j-(1 if reduced else 3))*.34)
-					var tip := q+ray*(24+u*31)
-					c.draw_line(q.lerp(tip,u),tip,Color("ffdf80",1-u),2)
-			for ring in (1 if reduced else 3):
-				c.draw_arc(q,10+ring*5+u*14,0,TAU,24,Color(WHITE if ring==0 else ICE,1-u),2)
-			if not reduced:
-				c.draw_circle(q,5+u*8,Color(WHITE,0.92*(1-u)))
-			c.draw_string(ThemeDB.fallback_font,q+Vector2(-29,-17-age*0.3),"PERFECT",0,-1,10,Color(WHITE,1-u))
-			return
-		var angle:=PI if side>0 else 0.0
-		c.draw_arc(q+Vector2(side*8,0),10+u*13,angle-1.0,angle+1.0,14,Color(ICE,1-u),2)
+		if perfect:
+			var breakback:bool=event.get("guard_breakback",false)
+			Paint.pose(c,CONTACT,Vector2i(4,4),8+frame,at,Vector2.ONE*(76 if breakback else 58),opacity,side)
+			if breakback and not reduced:
+				Paint.pose(c,GOLD_IMPACT,Vector2i(3,2),mini(5,1+age/2),at,Vector2(108,95),opacity,-side)
+			c.draw_string(ThemeDB.fallback_font,at+Vector2(-20,-23-age*.3),"完美防御",0,-1,10,Color(WHITE,opacity))
+		else:
+			Paint.pose(c,CONTACT,Vector2i(4,4),4+frame,at,Vector2(46,52),opacity,side)
+		return
+	if kind==5:
+		Paint.pose(c,CONTACT,Vector2i(4,4),12+frame,at,Vector2.ONE*span,opacity,side)
+	elif kind in [3,4]:
+		Paint.pose(c,GOLD_IMPACT,Vector2i(3,2),mini(5,age/2),at,Vector2.ONE*span,opacity,side)
+	elif event.get("shuriken",false):
+		var tex:Texture2D=Pixels.SHURIKEN[age%Pixels.SHURIKEN.size()]
+		Paint.pose(c,tex,Vector2i.ONE,0,at,Vector2(36,22),opacity,side,age*.58*side)
+	elif event.spirit:
+		Draw.cell(c,MAGIC if event.move in [3,8] else SPARK,age,Vector2(136,80),Vector2(44,64),at,Vector2(side,1)*.7,opacity,0.0)
 	else:
-		var spin:float= -0.8*side if event.move==2 else 0.14*side
-		if not reduced:
-			Draw.stamp(c,SLASH,clampi(11+age*2,0,34),q,Vector2(57,48),0.68*(1-u),spin)
-		if age<4 and not reduced:
-			c.draw_circle(q,5-age,WHITE)
-	for k in (5 if reduced else 10):
-		var dir:=Vector2(side,0).rotated(k*2.399+0.21)
-		var distance:float=(14+(k*13)%17)*(1.0-pow(1.0-u,3))
-		var tail:=q+dir*(1+distance)
-		var tip:=tail+dir*(1-u)*(6+k%4*3)
-		Draw.streak(c,tail,tip,(1-u)*1.9,Color(WHITE if k%3==0 else tint,1-u))
+		Paint.pose(c,CONTACT,Vector2i(4,4),frame,at,Vector2.ONE*span,opacity,side)
 
 
 static func attack_bounds(p) -> Rect2:

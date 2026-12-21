@@ -61,6 +61,8 @@ def manifest(art=None, stored=None):
         for name in members.split():
             f = ROOT / "assets" / folder / "duel" / (name + (".webp" if folder == "ui" else ".png"))
             results.append({**image(f, stem not in ("duel_sky", "summit")), "role":role, "source":stem})
+    results.append({**image(ROOT / "assets/arena/duel/brush_count.png", True),
+                    "role":"战斗 V3 倒计时字形", "source":"exec-e274e20e-4bee-4077-9922-6b3dd8933e73.png"})
     for i, name in enumerate(PREVIEWS):
         f = ROOT / "assets/ui/map_thumbs/duel" / (name + ".png")
         thumb = image(f, False)

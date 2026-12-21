@@ -1,5 +1,7 @@
 extends Control
-## Captions travel with the two existing shutters, on the same frame clock.
+## Portraits and captions follow the intro clock.
+const Paint = preload("res://scripts/presentation/fx/painted.gd")
+const BANNERS = preload("res://assets/vfx/painted/banners.png")
 const Panels=preload("res://scripts/presentation/duel_panels.gd")
 const Print=preload("res://scripts/presentation/manga.gd")
 const HINTS=[
@@ -20,8 +22,6 @@ func _ready():
 
 func sync(f:int):
 	frame=f
-	# Only one stage number during the countdown. The lock overlaps the
-	# small in-fight chip, so return it once the shutters have cleared.
 	if hud!=null:hud.intro_shutters=frame<238
 	queue_redraw()
 
@@ -36,6 +36,8 @@ func _draw():
 	var mode:="联机对战" if room or direct else ("人机对战" if GameInput.solo else "同屏对战")
 	if NetRoom.cpu_battle():mode="联机人机  ·  "+GameInput.ai_level_name(NetRoom.ai_level)
 	if hud.round_mark!="":mode=hud.round_mark
+	draw_set_transform(Vector2(0,-shift))
+	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(88,-13,464,77))
 	for i in 2:
 		var fighter=hud.duel.players[i]
 		var id:=Panels.slot(fighter)
@@ -46,27 +48,18 @@ func _draw():
 		elif direct or room:sign="我方" if seat==i else "对手"
 		elif i==1 and GameInput.solo:sign="CPU"
 		draw_set_transform(Vector2(i*640,-shift),0,Vector2(facing,1))
-		Print.skew(self,0,6,132,42,Print.INK,-14)
 		if id>=0 and Panels.TEX[id]!=null:
 			var q:=PackedVector2Array([Vector2(0,7),Vector2(127,7),Vector2(113,48),Vector2(0,48)])
 			Panels._paint(self,id,q,Vector2(58,28),111.,1.)
-		else:
-			Print.skew(self,24,10,68,34,Color(hue,.21),-11)
-		draw_line(Vector2(126,6),Vector2(112,48),hue,2.)
-		Print.skew(self,143,13,41,28,hue,-8)
 		draw_set_transform(Vector2(0,-shift))
-		Print.text(self,sign,136 if i==0 else 458,32,13,Print.INK,46,1,860)
+		Print.text(self,sign,136 if i==0 else 458,32,13,hue,46,1,860)
 		var title:String=hud._fighter_title(i,fighter)
 		Print.text(self,title,184 if i==0 else 382,33,17,Print.PAPER,74,1,830)
 	draw_set_transform(Vector2(0,-shift))
 	Print.text(self,mode,255,20,10,Print.GOLD,130,1,750)
 	Print.text(self,GameInput.map_name(),251,39,15,Print.PAPER,138,1,850)
 	draw_set_transform(Vector2(0,shift))
-	Print.skew(self,25,319,80,25,Print.PAPER,-6)
-	Print.text(self,"场地提示",22,336,13,Print.INK,80,1,850)
-	Print.text(self,HINTS[clampi(GameInput.map_id,0,HINTS.size()-1)],118,336,13,Print.PAPER,419,0,650)
-	for i in 3:
-		var at:=Vector2(554+i*20,325)
-		var on:=frame>=25+i*60
-		Print.skew(self,at.x,at.y,13,14,Color("ffcf79") if on else Color("535270"),-5)
+	Paint.stamp(self,BANNERS,Vector2i(1,3),1,Rect2(27,303,586,55))
+	Print.text(self,"场地提示",51,336,13,Print.GOLD,80,1,850)
+	Print.text(self,HINTS[clampi(GameInput.map_id,0,HINTS.size()-1)],146,336,13,Print.PAPER,430,0,650)
 	draw_set_transform(Vector2.ZERO)

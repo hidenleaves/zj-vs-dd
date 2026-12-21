@@ -664,6 +664,16 @@ func _draw() -> void:
 		if inn_encounter:line="归 入 画 卷"
 		label(line,0,202,11,hue,640)
 
+const Paint = preload("res://scripts/presentation/fx/painted.gd")
+const BANNERS = preload("res://assets/vfx/painted/banners.png")
+const HEADLINES = preload("res://assets/vfx/painted/titles.png")
+enum Banner { BREAK, FIGHT, TIME, DOUBLE, FINISH, DRAW, CYAN, RED }
+
+func _headline(id:int, center:Vector2) -> void:
+	var size:Vector2 = [Vector2(92,41),Vector2(88,41),Vector2(109,42),Vector2(134,44),
+		Vector2(134,43),Vector2(85,37),Vector2(124,38),Vector2(124,38)][id]
+	Paint.pose(self,HEADLINES,Vector2i(2,4),id,center,size)
+
 const TeamRoster=preload("res://scripts/characters/roster.gd")
 var team_heads:Dictionary={}
 func _head(slot:int)->Texture2D:
@@ -676,7 +686,7 @@ func _team_status():
 	var names:=TeamRoster.display_names()
 	for i in 2:
 		var active:int=match_state.cursor[i]
-		bar(9 if i==0 else 424,61,207,20,-4,Color("070e26ce"))
+		Paint.stamp(self,BANNERS,Vector2i(1,3),1,Rect2(-1 if i==0 else 414,54,227,34))
 		for j in 3:
 			var x:=12+29*j if i==0 else 602-29*j
 			var tint:Color=Color("595668") if j<active else COLORS[i] if j==active else PAPER
@@ -686,16 +696,20 @@ func _team_status():
 			if j==active:bar(x,80,24,2,-2,COLORS[i])
 		var text:String="%d人  "%(3-active)+("下一位 "+names[match_state.teams[i][active+1]] if active<2 else "背水一战")
 		label(text,102 if i==0 else 423,75,10,PAPER,115)
-	bar(303,59,34,17,-4,Color("090e21da"))
+	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(286,54,68,28))
 	label(str(ceili(match_state.remaining/60.)),298,72,12,BRASS,44)
 	if match_state.ready>0:
 		var t:int=match_state.ready
-		var msg:="再战" if t<19 else "时间到" if match_state.timed else "双双倒下" if match_state.ended=="DRAW" else "绝技终结" if match_state.finish_move==5 else "击破"
+		var id:=Banner.BREAK
+		if t<19:id=Banner.FIGHT
+		elif match_state.timed:id=Banner.TIME
+		elif match_state.ended=="DRAW":id=Banner.DOUBLE
+		elif match_state.finish_move==5:id=Banner.FINISH
 		var lift:=roundi(110*smoothstep(56,66,t))
-		bar(176-lift,117,288,66,-18,Color("0b0f22ee"))
-		bar(178-lift,118,287,2,-5,BRASS)
-		_brushed(msg,206-lift,146,228,27,Print.GOLD)
+		Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(121-lift,94,398,109))
+		_headline(id,Vector2(320-lift,137))
 		label(names[match_state.current(0).slot]+"    对    "+names[match_state.current(1).slot],175-lift,171,14,PAPER,290)
+
 
 func _team_result():
 	var m=duel.relay
@@ -703,9 +717,9 @@ func _team_result():
 	var best:=-1
 	var star:=""
 	var sweep:=false
-	bar(48,57,544,249,-14,Color("090e21f7"))
-	bar(48,57,544,3,-5,BRASS)
-	_brushed("平局" if duel.result=="DRAW" else ("青队胜出" if duel.result=="P1 WINS" else "赤队胜出"),170,87,300,25,Print.GOLD)
+	Paint.stamp(self,BANNERS,Vector2i(1,3),2,Rect2(18,38,604,288))
+	var id:=Banner.DRAW if duel.result=="DRAW" else Banner.CYAN if duel.result=="P1 WINS" else Banner.RED
+	_headline(id,Vector2(320,79))
 	label("出战角色",71,109,11,BRASS,102)
 	for k in 5:label(["击败","伤害","余血","完防","最长连击"][k],182+55*k,109,10,BRASS,48)
 	label("主力招式",468,109,11,BRASS,94)

@@ -459,6 +459,18 @@
       "source": "overdrive"
     },
     {
+      "path": "assets/arena/duel/brush_count.png",
+      "bytes": 1789623,
+      "sha256": "925521bc6c7764ecfc09ea0b31ccede2df3a997a49b3a6ef13463cb6a3459d07",
+      "size": [
+        1254,
+        1254
+      ],
+      "transparent": true,
+      "role": "战斗 V3 倒计时字形",
+      "source": "exec-e274e20e-4bee-4077-9922-6b3dd8933e73.png"
+    },
+    {
       "path": "assets/ui/map_thumbs/duel/rooftop.png",
       "bytes": 336194,
       "sha256": "305405e3eb6dd05db61736fd00ce439bb39a97e929cbbec1f055f4f8d4cf62fb",

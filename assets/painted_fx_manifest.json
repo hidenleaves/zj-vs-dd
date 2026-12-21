@@ -1,0 +1,389 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "painted_koi",
+      "path": "assets/characters/yanqiu/painted/koi.png",
+      "role": "双色锦鲤",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-5ff7cdf3-86a7-4573-a62a-a0c3d7ab00b8.png",
+        "master_sha256": "a907ced7f90d22b0544adff72f70748e0ce0cab200c871cf533591474e9b239a",
+        "prompt_sha256": "5c1f448fdce95fd96c4bc5cf4a27fb2bc9c5693c2f9f3654af9f39372530a14f"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        120,
+        48
+      ],
+      "grid": [
+        2,
+        4
+      ],
+      "sha256": "139fff5a67e8f06759422b251f20e49bdb2ab7770ea3ffd4600195e4a042a9de",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_river",
+      "path": "assets/characters/yanqiu/painted/river.png",
+      "role": "泼墨水纹",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-dd706169-fa33-4446-ad78-b8c221c755c6.png",
+        "master_sha256": "a2426635a0d5a1d9c9c7dbd97ed78fda2de42d8ed76617026fef26ffb9bc12be",
+        "prompt_sha256": "5b1b04f37dba515a40c63b61d7ab8edadc18c4a871ce74ab2697fba55525098e"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        544,
+        80
+      ],
+      "grid": [
+        1,
+        5
+      ],
+      "sha256": "99a39296f646b6846b3104d7ae4f66e697905fa7d8938b0f6efa8d3a09c2ee72",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_tide",
+      "path": "assets/characters/yanqiu/painted/tide.png",
+      "role": "水墨浪涌",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-43688649-2654-46e7-99a2-e55b0a7f8abf.png",
+        "master_sha256": "1630b50d83e057d9354ca37a0ccd5ac2af3b5d7bb38ef6a6f0c04bb9f1ff925f",
+        "prompt_sha256": "dbb54e443510ee11df019775363bc4dba52bed7bfe29cae4510067c65b961a66"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        172,
+        160
+      ],
+      "grid": [
+        2,
+        2
+      ],
+      "sha256": "a91f2252dc33ed1dc758ccb831b0ddf3478a4a5e0733051ae130707a1e34882d",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_lock",
+      "path": "assets/ui/select_fx/lock.png",
+      "role": "双方确认笔触",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-73ebe292-6b09-4eb8-89bc-c1ca9ec27c78.png",
+        "master_sha256": "48f356c70c136ed56f01c5e8e0b3249e3880198aa86995fe4f8f3439fb9f1410",
+        "prompt_sha256": "e008dfb38daa2e91e16da0d7209abb7595d82bb4eca5fbac0fca86d0b99f5ffe"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        256,
+        88
+      ],
+      "grid": [
+        2,
+        4
+      ],
+      "sha256": "98638d3292bcfedc5d1ff50799ad837e4e045e338ccda9fe744ccc6c473ff60c",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_versus",
+      "path": "assets/ui/select_fx/versus.png",
+      "role": "对峙题字",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-9f275467-8a59-410b-aa43-e08bfb9f74fb.png",
+        "master_sha256": "e7e6e474c9f54fbb326d006f29a5d5ff5f755e56f83c11747b3840105714496c",
+        "prompt_sha256": "41aa12de7ef7fc3fabc5c41422ddefd8bf246612ba2c2d19a7d7bb0523bd4bfe"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        220,
+        144
+      ],
+      "grid": [
+        1,
+        1
+      ],
+      "sha256": "49bd4d0f6a6aea41c1a995685372897806d218987058576bc153b60203dee565",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_wipe",
+      "path": "assets/ui/select_fx/wipe.png",
+      "role": "对决过场",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-7d68ae5e-8ab2-4ad7-a14b-88a21df0f74e.png",
+        "master_sha256": "9ec5fbc6c46b63fc467a1ec83f4f10aa24670457973b264a9e3420d930c02ba3",
+        "prompt_sha256": "14f1dbf540822cb4421dc3f8f6051f4bf013a44206aae3b747bec52ab7036b46"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        1088,
+        448
+      ],
+      "grid": [
+        1,
+        1
+      ],
+      "sha256": "44a6176d53855652620f78229c6c39a9e20e6d30f8f90816784251773044af2a",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_banners",
+      "path": "assets/vfx/painted/banners.png",
+      "role": "公告卷轴",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-b6b3a864-ecb3-4365-b956-59d7b245595c.png",
+        "master_sha256": "2e7238e4037c4faec51f81b4fcb6fcc12979db3abd9b943d6e03ce687428b13e",
+        "prompt_sha256": "e091d3eea546e1ee8dc279863807aa447474826b711f6156e2a5dccf2c438532"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        864,
+        192
+      ],
+      "grid": [
+        1,
+        3
+      ],
+      "sha256": "2d2cbf778087bdb7306691ee1c928079d2c3bdd6cba86aea36c69b0b4d28732e",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_burst",
+      "path": "assets/vfx/painted/burst.png",
+      "role": "爆发飞墨",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-1a82a3c1-ee48-45ab-832b-e2042f8d736b.png",
+        "master_sha256": "e569fa196179eb527b46772ccf5f1a0ecff7c6504d8f028a44a4fe1f9dc5db74",
+        "prompt_sha256": "99bbaeb9145ceeb75f7cc4f912b924df3c1b0b49ebefef17354eff0266f4258f"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        208,
+        208
+      ],
+      "grid": [
+        3,
+        2
+      ],
+      "sha256": "7a944f0bf106d595484d74ac962d9ee744d07ff17acf5f342af936838a750dd5",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_contact",
+      "path": "assets/vfx/painted/contact.png",
+      "role": "碰撞四组",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-d6b67362-2b96-4575-bd91-cbfb578ee377.png",
+        "master_sha256": "976d7adacbfaaf14067d17b5ae107e9c6c169c09b0c3062711777d5b7634584a",
+        "prompt_sha256": "380b03e9d6e780555f9d0f19f05277e90c9800f083ac31cf3dbacd1acea245b2"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        128,
+        128
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "sha256": "0eedbf1d79102e9015a4fb8b30037a7ae0c5a7564e0f1f3913e49c21043b73fc",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_crest",
+      "path": "assets/vfx/painted/crest.png",
+      "role": "水面与剑阵",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-df8c054d-3b83-4a21-a3d2-c0ad1aab086b.png",
+        "master_sha256": "e08573968405908f55bac0470dcf8929093ea2594c3437443235a22b4ca8070e",
+        "prompt_sha256": "03b8e1a983c2249f7e3f3c3c4826da438219f4d3197249c16138faafa53f63d6"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        288,
+        96
+      ],
+      "grid": [
+        2,
+        4
+      ],
+      "sha256": "1dd8ca9ffb66228ad217e9e4df811e5f568073b41a5dffa460c6f659ea14ceed",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_fingers",
+      "path": "assets/vfx/painted/fingers.png",
+      "role": "剑诀",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-6e4e7074-b5db-4cba-be3e-399cfcd87d40.png",
+        "master_sha256": "5c72acf9e43d4e2d406771441ad9406610a254aaa63817ee61d19055f02b9075",
+        "prompt_sha256": "0623107fbf63699e87828a407be1735898e4f2bc0af37bcd3b13ad6aaff831dc"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        32,
+        72
+      ],
+      "grid": [
+        1,
+        1
+      ],
+      "sha256": "f8061e15993e2168c8a125b3ec3b7559094f4bf39761c38de928a96bc63a4596",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_needle",
+      "path": "assets/vfx/painted/needle.png",
+      "role": "凝剑与飞剑",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-e465db64-3898-4b39-8e77-50972435951c.png",
+        "master_sha256": "98f82ac88718f82052876269b24902ab89fe8643d6f259f4f55eabed2417d46e",
+        "prompt_sha256": "8981bafcc3133210ddf602fc024037ad0855f8df2d58e26a8032b6e472701787"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        232,
+        48
+      ],
+      "grid": [
+        1,
+        6
+      ],
+      "sha256": "68bc59512ade44502eab922d5af565d1b75b5b6c4668c9162d4adfd5baf57173",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_sky",
+      "path": "assets/vfx/painted/sky.png",
+      "role": "天降巨剑",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-7184d1cb-d9eb-4102-9314-f3e61c74b3c0.png",
+        "master_sha256": "65f30bbeb329301de43fefdb4d8c8bc80ca357d5de6c47b5c7666d53d86f9e61",
+        "prompt_sha256": "da795ce8494e2fc7a249240974572573e701a18b065aab4d96c49adf2d0fa63b"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        232,
+        400
+      ],
+      "grid": [
+        1,
+        1
+      ],
+      "sha256": "bfc05601ca234031df54ee60e05b7d9c6fd48c60cd5451b84915ac2b830c522c",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_stages",
+      "path": "assets/vfx/painted/stages.png",
+      "role": "六场地图倒数底画",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-ae9997da-e167-46cc-b873-9da6ee6d812b.png",
+        "master_sha256": "13218b5e78f2818eb51a840df2147a48f5962663db6428e3d5ea59e9eae8c35c",
+        "prompt_sha256": "cf77183e8c69dae7f0b72f14ec1f02816e16be52c40016c7af0e28dafe6b2256"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        576,
+        212
+      ],
+      "grid": [
+        2,
+        3
+      ],
+      "sha256": "e82ffe5f4356ef9a71ac63f25f3512bf586f5dca37dd96350986114704ec8128",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_sword_arc",
+      "path": "assets/vfx/painted/sword_arc.png",
+      "role": "剑浪",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-b6e7e366-14f8-48d6-9b49-6cd66f084475.png",
+        "master_sha256": "0146c78ae26f4b03194f01fc12cb621c0f6f8afb49c2cc4bc4ad1c9b45d3e609",
+        "prompt_sha256": "37fd4cb55080fb7988247dec6c58b2f4bef48c4e39553d59485040003252787b"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        192,
+        208
+      ],
+      "grid": [
+        2,
+        2
+      ],
+      "sha256": "68749265380fd12db5c9de12834936679c504b0efcfae87ccccd2de91c180cab",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "painted_titles",
+      "path": "assets/vfx/painted/titles.png",
+      "role": "接力题字",
+      "source": {
+        "kind": "AI-generated",
+        "tool": "OpenAI ImageGen",
+        "id": "exec-7bad15c6-ea0d-4725-884e-b7b70e42445c.png",
+        "master_sha256": "83444acb3e51e929ca752a9a64d0fb08ac272bcc129986c933c834b47c8633cc",
+        "prompt_sha256": "20764b13d6694c59016e0e43f25ddd5a2b17ca9efaa1012de10202345bf8b6ee"
+      },
+      "license": "本项目生成图像。使用遵循生成服务条款，未引入第三方素材。",
+      "modifications": "Godot 透明裁切、边缘补色与 Lanczos 缩放。切片坐标见 tools/review/import_painted_fx.gd。",
+      "frame_size": [
+        308,
+        136
+      ],
+      "grid": [
+        2,
+        4
+      ],
+      "sha256": "06c2ef3275a3e8779db21b493678d65e7e926609ba179e3a3d74b8d3fde3e643",
+      "technical_checks_passed": true
+    }
+  ]
+}

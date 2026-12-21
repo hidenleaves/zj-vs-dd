@@ -33,4 +33,19 @@ for entry in manifest['assets']:
 from review.duel_manifest import verify
 assert manifest['collections']['duel'] == 'assets/duel_manifest.json'
 verify()
+
+painted = json.loads((project / manifest['collections']['painted_fx']).read_text(encoding='utf-8'))
+for item in painted['assets']:
+    path = project / item['path']
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == item['sha256'], path
+    assert item['source']['id'] and item['license'] and len(item['source']['master_sha256']) == 64
+    w, h = item['frame_size']
+    columns, rows = item['grid']
+    with Image.open(path) as sheet:
+        assert sheet.mode == 'RGBA' and sheet.size == (w * columns, h * rows), path
+        for i in range(columns * rows):
+            x, y = i % columns * w, i // columns * h
+            low, high = sheet.crop((x, y, x + w, y + h)).getchannel('A').getextrema()
+            assert low < 5 and high > 40, (path, i, low, high)
+    print('PAINTED_OK', item['id'], columns * rows)
 print('All assets in the reviewed collections passed technical and provenance checks.')

@@ -1,5 +1,7 @@
 extends Control
 
+const LockPaint = preload("res://scripts/select/select_lock_paint.gd")
+
 const CARD_SIZE := Vector2(250, 142)
 
 var side: int = 0
@@ -137,7 +139,7 @@ func play_lock_flash() -> void:
 		_flash_tween.kill()
 	flash_amount = 1.0
 	_flash_tween = create_tween()
-	_flash_tween.tween_property(self, "flash_amount", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_flash_tween.tween_property(self, "flash_amount", 0.0, 0.24).set_trans(Tween.TRANS_LINEAR)
 
 
 func _play_enter(animate: bool) -> void:
@@ -162,9 +164,7 @@ func _draw_portrait_mask(item: Control) -> void:
 func _draw_frame_overlay(item: Control) -> void:
 	var outer := _outer_points()
 	item.draw_polyline(_closed(outer), accent.lerp(Color.WHITE, 0.2), 1.35, true)
-	if _flash_amount > 0.0:
-		item.draw_polyline(_closed(outer), Color(1, 1, 1, _flash_amount), 3.0, true)
-		item.draw_polyline(_closed(outer), Color(accent, _flash_amount * 0.68), 5.4, true)
+	LockPaint.play(item, side, _flash_amount)
 
 
 func _outer_points() -> PackedVector2Array:

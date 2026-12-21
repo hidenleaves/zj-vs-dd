@@ -1,5 +1,7 @@
 extends Button
 
+const LockPaint = preload("res://scripts/select/select_lock_paint.gd")
+
 const BASE_SIZE := Vector2(65, 42)
 const SLANT := 4.0
 
@@ -20,7 +22,8 @@ var flash_amount: float:
 		return _flash_amount
 	set(value):
 		_flash_amount = clampf(value, 0.0, 1.0)
-		queue_redraw()
+		if avatar:
+			avatar.queue_redraw()
 
 
 func configure(
@@ -59,6 +62,7 @@ func configure(
 	avatar.position = Vector2(5, 2)
 	avatar.size = Vector2(BASE_SIZE.x - 10.0, 27)
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	avatar.draw.connect(_draw_lock)
 	add_child(avatar)
 
 	name_label = Label.new()
@@ -141,7 +145,7 @@ func play_flash() -> void:
 		_flash_tween.kill()
 	flash_amount = 1.0
 	_flash_tween = create_tween()
-	_flash_tween.tween_property(self, "flash_amount", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_flash_tween.tween_property(self, "flash_amount", 0.0, 0.22).set_trans(Tween.TRANS_LINEAR)
 
 
 func _apply_text_colors() -> void:
@@ -172,9 +176,10 @@ func _draw() -> void:
 		draw_polyline(_closed(_inset(points, 1.3)), Color(accent, 0.74), 0.8, true)
 	if is_hovered() or has_focus():
 		draw_polyline(_closed(points), Color(1, 1, 1, 0.92), 1.15, true)
-	if _flash_amount > 0.0:
-		draw_polyline(_closed(points), Color(1, 1, 1, _flash_amount), 2.2, true)
-		draw_polyline(_closed(points), Color(accent, _flash_amount * 0.72), 4.4, true)
+
+
+func _draw_lock() -> void:
+	LockPaint.play(avatar, player_index, _flash_amount, true)
 
 
 func _closed(points: PackedVector2Array) -> PackedVector2Array:
