@@ -1,9 +1,10 @@
 extends Control
+const ComicPalette = preload("res://scripts/presentation/manga.gd")
 
-const PAPER := Color("f3eddd")
-const INK := Color("171824")
-const CYAN := Color("26d8d2")
-const CORAL := Color("ff765f")
+const PAPER := ComicPalette.PAPER
+const INK := ComicPalette.INK
+const CYAN := ComicPalette.CYAN
+const CORAL := ComicPalette.CORAL
 const BEIGE := Color("ffdca8")
 const XUANLING_IDLE := preload("res://assets/characters/xuanling/hd/idle.png")
 

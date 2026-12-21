@@ -1,13 +1,14 @@
 extends Control
+const ComicPalette = preload("res://scripts/presentation/manga.gd")
 signal selection_changed(index: int)
 signal mode_activated(index: int)
 
-const INK := Color("081930")
-const PAPER := Color("fff7e9")
+const INK := ComicPalette.INK
+const PAPER := ComicPalette.PAPER
 var modes: Array[Dictionary] = []
 var selected_index := 0
 var font: Font
-var accent := Color("41ebda")
+var accent := ComicPalette.CYAN
 var elapsed := 0.0
 var hover := 0.0
 var shift := Vector2.ZERO

@@ -21,11 +21,11 @@ const ACTION_BUTTON = preload("res://scripts/select/select_action_button.gd")
 const PLAYER_TAG = preload("res://scripts/select/select_player_tag.gd")
 const TRANSITION = preload("res://scripts/select/select_transition.gd")
 
-const PAPER := Color("fff7e9")
-const CYAN := Color("25d9d4")
+const PAPER := Print.PAPER
+const CYAN := Print.CYAN
 const CYAN_BRIGHT := Color("8ffff8")
-const CORAL := Color("ff765f")
-const INK := Color("071426")
+const CORAL := Print.CORAL
+const INK := Print.INK
 const Roster = preload("res://scripts/characters/roster.gd")
 static var NAMES := Roster.display_names()
 const Editor = preload("res://scripts/select/selection_state.gd")

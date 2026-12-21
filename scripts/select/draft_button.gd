@@ -1,8 +1,9 @@
 extends Button
+const ComicPalette = preload("res://scripts/presentation/manga.gd")
 ## A stable, reusable roster control. Commands have no portrait. Drawing only
 ## updates on a configuration or pointer change, never by polling the room.
-const INK:=Color("081427")
-const PAPER:=Color("fff4df")
+const INK:=ComicPalette.INK
+const PAPER:=ComicPalette.PAPER
 var caption: String
 var detail: String
 var tint:Color
@@ -57,11 +58,15 @@ func _draw() -> void:
 	var w:=size.x
 	var h:=size.y
 	var hover:=not disabled and (is_hovered() or has_focus())
-	var edge:=Color.WHITE if hover else tint if active or confirmed else tint.darkened(.32)
-	var base:=tint if active else Color("0e2137") if not hover else Color("1e3c51")
+	var edge:=PAPER if hover else ComicPalette.GOLD if confirmed else tint if active else tint.darkened(.32)
+	var base:=tint if active else ComicPalette.NAVY if not hover else Color("1e3c51")
 	var border:=PackedVector2Array([Vector2(3,0),Vector2(w,0),Vector2(w-3,h),Vector2(0,h),Vector2(3,0)])
 	draw_colored_polygon(border.slice(0,4),base)
 	draw_polyline(border,edge,1.5 if active or hover else 1.0,true)
+	if confirmed or active:
+		draw_line(Vector2(1,h-1),Vector2(w-3,h-1),ComicPalette.GOLD if confirmed else PAPER,2.)
+	elif picture==null and character_id<0 and detail=="空位":
+		draw_line(Vector2(6,4),Vector2(13,4),edge,1.)
 	var fg:=INK if active else PAPER
 	if picture:
 		draw_texture_rect_region(picture,Rect2(4,3,25,h-6),crop)

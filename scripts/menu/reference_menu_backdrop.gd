@@ -1,11 +1,12 @@
 extends Control
+const ComicPalette = preload("res://scripts/presentation/manga.gd")
 const Hero=preload("res://scripts/menu/lobby_fighter.gd")
 const LETTER=preload("res://assets/inn/scroll/courier.webp")
-const INK:=Color("08182d")
-const PAPER:=Color("fff6de")
-const RED:=Color("ff6254")
+const INK:=ComicPalette.INK
+const PAPER:=ComicPalette.PAPER
+const RED:=ComicPalette.CORAL
 var font:Font
-var accent:=Color("41ebda")
+var accent:=ComicPalette.CYAN
 var target:=accent
 var clock:=0.0
 var mode:=-1

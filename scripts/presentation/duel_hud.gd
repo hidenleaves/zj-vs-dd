@@ -33,9 +33,9 @@ const HERO_PORTRAITS := [
 	preload("res://assets/characters/xuanling/left/hd/idle.png")
 ]
 var xuanling := [false,false]
-const COLORS := [Color("54f5de"), Color("ff955e")]
+const COLORS := [Print.CYAN, Print.CORAL]
 const INK := Color("111328")
-const PAPER := Color("fff5df")
+const PAPER := Print.PAPER
 var keys := [[],[]]
 var drill_key_available:=true
 
@@ -355,8 +355,8 @@ func _portrait(i:int):
 	bar(0,-4,183,5,-5,Color(COLORS[i],opacity))
 	draw_set_transform(Vector2.ZERO)
 
-const TEAM_TINT := [Color("65e6bc"),Color("ff8967")]
-const BRASS := Color("ebc480")
+const TEAM_TINT := [Print.CYAN,Print.CORAL]
+const BRASS := Print.GOLD
 const WASH := Color("0b1b21f5")
 
 func _diamond(x:float,y:float,r:float,tint:Color):
@@ -691,7 +691,11 @@ func _team_status():
 			var x:=12+29*j if i==0 else 602-29*j
 			var tint:Color=Color("595668") if j<active else COLORS[i] if j==active else PAPER
 			bar(x,62,26,18,-3,tint)
-			draw_texture_rect(_head(match_state.teams[i][j]),Rect2(x+1,63,24,16),false,Color("555568") if j<active else Color.WHITE)
+			var slot:int=match_state.teams[i][j]
+			var tex:=_head(slot)
+			var span:=Vector2(minf(tex.get_width(),tex.get_height()*1.5),minf(tex.get_height(),tex.get_width()/1.5))
+			var src:=Rect2((tex.get_size()-span)*TeamRoster.HEADSHOT_ANCHORS[slot],span)
+			draw_texture_rect_region(tex,Rect2(x+1,63,24,16),src,Color("555568") if j<active else Color.WHITE)
 			if j<active:draw_line(Vector2(x,78),Vector2(x+24,63),Color("ff5944"),2)
 			if j==active:bar(x,80,24,2,-2,COLORS[i])
 		var text:String="%d人  "%(3-active)+("下一位 "+names[match_state.teams[i][active+1]] if active<2 else "背水一战")

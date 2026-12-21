@@ -1,10 +1,11 @@
 extends Button
+const ComicPalette = preload("res://scripts/presentation/manga.gd")
 var symbol:int
 var caption:String
 var active:=0.0
-const PAPER:=Color("fff6df")
-const INK:=Color("08182d")
-const JADE:=Color("64f9df")
+const PAPER:=ComicPalette.PAPER
+const INK:=ComicPalette.INK
+const JADE:=ComicPalette.CYAN
 
 func _ready() -> void:
 	flat=true
@@ -24,9 +25,14 @@ func _draw() -> void:
 	var w:float=size.x
 	var h:=size.y
 	var color:=PAPER.lerp(JADE,active)
-	draw_set_transform(Vector2(0,1 if button_pressed else 0))
 	var pts:=PackedVector2Array([Vector2(4,0),Vector2(w,0),Vector2(w-4,h),Vector2(0,h)])
-	draw_colored_polygon(pts,Color(INK,0.84+0.15*active))
+	draw_set_transform(Vector2(1,2))
+	draw_colored_polygon(pts,Color(INK,.55))
+	draw_set_transform(Vector2(0,1 if button_pressed else 0))
+	draw_colored_polygon(pts,Color(INK.lerp(ComicPalette.NAVY,active),.90+.10*active))
+	draw_line(pts[0],pts[1],Color(ComicPalette.GOLD,.24+.66*active),.85,true)
+	if active>0:
+		draw_line(pts[1],pts[2],Color(ComicPalette.GOLD,active),1.5,true)
 	draw_line(pts[0],pts[3],JADE if side else color,1.4,true)
 	draw_line(pts[2],pts[3],Color(color,0.32+0.6*active),0.8,true)
 	if side:

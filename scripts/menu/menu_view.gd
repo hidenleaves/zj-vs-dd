@@ -1,15 +1,16 @@
 extends Control
+const ComicPalette = preload("res://scripts/presentation/manga.gd")
 ## Shared lobby widget styles; no navigation or input state.
-const INK := Color("f4eee2")
-const MUTED := Color("92a2b4")
+const INK := ComicPalette.PAPER
+const MUTED := ComicPalette.DIM
 const DIM := Color("526278")
-const GOLD := Color("25d9d4")
+const GOLD := ComicPalette.CYAN
 const GOLD_BRIGHT := Color("8ffff8")
-const PAPER := Color("f3eddd")
-const COMIC_INK := Color("171824")
-const CYAN := Color("25d9d4")
+const PAPER := ComicPalette.PAPER
+const COMIC_INK := ComicPalette.INK
+const CYAN := ComicPalette.CYAN
 const CYAN_BRIGHT := Color("8ffff8")
-const CORAL := Color("ff765f")
+const CORAL := ComicPalette.CORAL
 const PANEL := Color(0.035, 0.055, 0.090, 0.96)
 const BORDER := Color(0.30, 0.39, 0.47, 0.78)
 

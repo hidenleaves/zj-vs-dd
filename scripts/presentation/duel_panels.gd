@@ -7,9 +7,9 @@ const TEX=[
 	preload("res://assets/ui/headshots/zj.png"),preload("res://assets/ui/headshots/boxer.png"),
 	preload("res://assets/ui/headshots/xuanling.png"),null,preload("res://assets/ui/headshots/yanqiu.png"),
 	preload("res://assets/ui/headshots/xuanyi.png"),preload("res://assets/ui/headshots/qingya.png")]
-const CROP=[Vector2(.47,.39),Vector2(.642,.438),Vector2(.606,.418),Vector2.ZERO,
-		Vector2(.567,.368),Vector2(.554,.384),Vector2(.632,.303)]
-const SCALE=[.76,.59,.66,0.,.595,.594,.587]
+const CROP=[Vector2(.43,.5),Vector2(.60,.5),Vector2(.645,.5),Vector2.ZERO,
+		Vector2(.61,.48),Vector2(.58,.47),Vector2(.63,.48)]
+const SCALE=[.91,.91,.90,0.,.88,.89,.89]
 const TITLES=preload("res://scripts/presentation/move_labels.gd").ULTIMATES
 
 static func slot(p)->int:return Roster.slot_for(p.kind,p.spirit)

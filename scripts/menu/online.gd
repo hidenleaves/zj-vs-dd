@@ -7,12 +7,12 @@ const Stage=preload("res://scripts/presentation/skyline.gd")
 var loading_selector := false
 @onready var packs = get_node_or_null("/root/WebPacks")
 const Protocol=preload("res://scripts/net/protocol.gd")
-const GOLD=Color("25d9d4")
-const LIGHT=Color("fff7e9")
-const MUTED=Color("aab3c4")
-const CORAL=Color("ff765f")
-const PAPER=Color("fff7e9")
-const INK=Color("171824")
+const GOLD=Print.CYAN
+const LIGHT=Print.PAPER
+const MUTED=Print.DIM
+const CORAL=Print.CORAL
+const PAPER=Print.PAPER
+const INK=Print.INK
 var tab:="lobby"
 var ip:=LineEdit.new()
 var port:=LineEdit.new()
@@ -68,12 +68,12 @@ func place(c:Control,x:int,y:int,w:int,h:int):
 	c.add_theme_font_override("font",Print.face(650))
 	c.add_theme_font_size_override("font_size",13)
 	c.add_theme_color_override("font_color",LIGHT)
-	c.add_theme_color_override("font_hover_color",Color("171824"))
+	c.add_theme_color_override("font_hover_color",Print.INK)
 	c.add_theme_color_override("font_focus_color",LIGHT)
-	c.add_theme_color_override("font_pressed_color",Color("171824"))
+	c.add_theme_color_override("font_pressed_color",Print.INK)
 	c.add_theme_stylebox_override("normal",style(Color("202431"),Color(LIGHT,0.72)))
-	c.add_theme_stylebox_override("hover",style(GOLD,Color("171824")))
-	c.add_theme_stylebox_override("pressed",style(CORAL,Color("171824")))
+	c.add_theme_stylebox_override("hover",style(GOLD,Print.INK))
+	c.add_theme_stylebox_override("pressed",style(CORAL,Print.INK))
 	c.add_theme_stylebox_override("focus",focus_style(Color("8ffff8")))
 	if c is LineEdit:
 		for key in ["normal","hover"]:

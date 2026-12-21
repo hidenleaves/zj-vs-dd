@@ -184,7 +184,7 @@ func _portrait(slot:int,x:float,y:float,w:float,h:float,dx:float,border:Color,fa
 	draw_colored_polygon(points,Color("102339"))
 	var size_px:=tex.get_size()
 	var span:=Vector2(w,h)/maxf(w/size_px.x,h/size_px.y)
-	var anchors:Dictionary={0:Vector2(.5,.35),1:Vector2(.55,.22),2:Vector2(.65,.35),4:Vector2(.52,.3),5:Vector2(.48,.01),6:Vector2(.51,.03)}
+	var anchors=preload("res://scripts/characters/roster.gd").HEADSHOT_ANCHORS
 	var src:Vector2=(size_px-span)*anchors[slot]
 	var uvs:=PackedVector2Array()
 	for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:

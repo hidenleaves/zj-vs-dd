@@ -1,4 +1,5 @@
 extends Button
+const Palette = preload("res://scripts/presentation/manga.gd")
 
 const LockPaint = preload("res://scripts/select/select_lock_paint.gd")
 
@@ -162,7 +163,7 @@ func play_flash() -> void:
 
 
 func _apply_text_colors() -> void:
-	name_label.add_theme_color_override(&"font_color", Color("071426") if active else Color("eef5fb"))
+	name_label.add_theme_color_override(&"font_color", Palette.INK if active else Palette.PAPER)
 	name_label.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.04, 0.08, 0.0 if active else 0.88))
 	name_label.add_theme_constant_override(&"shadow_offset_x", 1)
 	name_label.add_theme_constant_override(&"shadow_offset_y", 1)
@@ -178,12 +179,12 @@ func _draw() -> void:
 		Vector2(SLANT + 2, 2), Vector2(w + 2, 2), Vector2(w - SLANT + 2, h + 2), Vector2(2, h + 2),
 	])
 	draw_colored_polygon(shadow, Color(0.01, 0.025, 0.06, 0.72))
-	draw_colored_polygon(points, accent.darkened(0.66) if active else Color("0a1a2d"))
+	draw_colored_polygon(points, accent.darkened(0.66) if active else Palette.NAVY)
 	var strip := PackedVector2Array([
 		Vector2(2, h - 13), Vector2(w - 2, h - 13), Vector2(w - SLANT, h), Vector2(0, h),
 	])
 	draw_colored_polygon(strip, accent if active else Color(0.025, 0.055, 0.095, 0.96))
-	var border := accent.lerp(Color.WHITE, 0.22) if active else Color(accent, 0.50 if is_hovered() or has_focus() else 0.30)
+	var border := Palette.PAPER if active else Color(accent, 0.50 if is_hovered() or has_focus() else 0.30)
 	draw_polyline(_closed(points), border, 2.0 if active else 1.1, true)
 	if active:
 		draw_polyline(_closed(_inset(points, 1.3)), Color(accent, 0.74), 0.8, true)

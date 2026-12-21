@@ -1,4 +1,5 @@
 extends Control
+const Palette = preload("res://scripts/presentation/manga.gd")
 
 const LockPaint = preload("res://scripts/select/select_lock_paint.gd")
 
@@ -165,6 +166,12 @@ func _draw_portrait_mask(item: Control) -> void:
 func _draw_frame_overlay(item: Control) -> void:
 	var outer := _outer_points()
 	item.draw_polyline(_closed(outer), accent.lerp(Color.WHITE, 0.2), 1.35, true)
+	var inset := _inner_points()
+	item.draw_polyline(_closed(inset), Color(Palette.GOLD, .60), .85, true)
+	for k in [0, 2]:
+		var origin := inset[k]
+		item.draw_line(origin, origin.lerp(inset[k+1], .14), Palette.GOLD, 1.6, true)
+		item.draw_line(origin, origin.lerp(inset[(k+3)%4], .10), Palette.GOLD, 1.6, true)
 	LockPaint.play(item, side, _flash_amount)
 
 
@@ -196,4 +203,4 @@ func _draw() -> void:
 	for point in outer:
 		rim.append(point + (Vector2(-3, 0) if side == 0 else Vector2(3, 0)))
 	draw_colored_polygon(rim, Color(accent, 0.88))
-	draw_colored_polygon(outer, Color("061221"))
+	draw_colored_polygon(outer, Palette.INK)

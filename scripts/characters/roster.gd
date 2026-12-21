@@ -7,8 +7,8 @@ const COUNT := len(IDS)
 const ORDER := [0, 1, 3, 4, 5, 6, SPIRIT_SLOT]
 const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6]
 const HEADSHOT_ANCHORS := [
-	Vector2(.5,.4),Vector2(.57,.28),Vector2(.58,.38),Vector2(.62,.32),
-	Vector2(.58,.34),Vector2(.5,0),Vector2(.58,0),
+	Vector2(.40,.45),Vector2(.65,.44),Vector2(.72,.46),Vector2(.62,.32),
+	Vector2(.66,.41),Vector2(.62,.37),Vector2(.69,.43),
 ]
 const FINALE_PACK := "solitude"
 const FINALE_ROOT := "res://assets/characters/qingya/finish/"

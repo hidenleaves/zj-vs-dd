@@ -2,13 +2,13 @@ extends RefCounted
 ## Typography, paper print and ink geometry shared by duel screens.
 ## The Noto variable font's lowest weight is not legible at game scale.
 const BASE=preload("res://assets/fonts/NotoSansSC-VF.ttf")
-const INK=Color("0e1428")
-const NAVY=Color("16243a")
-const PAPER=Color("fff6e2")
-const DIM=Color("bbcad9")
-const CYAN=Color("5ef6dd")
+const INK=Color("0b1426")
+const NAVY=Color("182940")
+const PAPER=Color("fff3db")
+const DIM=Color("b6c9d6")
+const CYAN=Color("52e4ce")
 const CORAL=Color("ff795f")
-const GOLD=Color("ffd185")
+const GOLD=Color("efbf75")
 static var fonts:Dictionary={}
 
 static func face(weight:=620)->FontVariation:
@@ -59,12 +59,14 @@ static func key(c:CanvasItem,t:String,r:Rect2,accent:Color,held:=false):
 
 static func popup(menu:PopupMenu):
 	var panel:=StyleBoxFlat.new()
-	panel.bg_color=Color("121f37")
-	panel.border_color=Color("49627b")
+	panel.bg_color=Color("101e32")
+	panel.border_color=GOLD
+	panel.shadow_color=Color("050d1ccc")
+	panel.shadow_size=4
 	panel.set_border_width_all(1)
 	panel.set_content_margin_all(4.)
 	var hover:=StyleBoxFlat.new()
-	hover.bg_color=Color("254557")
+	hover.bg_color=Color("233e4b")
 	hover.border_color=CYAN
 	hover.border_width_left=3
 	menu.add_theme_stylebox_override("panel",panel)
@@ -84,10 +86,12 @@ static func button(btn:Button,normal:Color=NAVY,focus:Color=CYAN,px:=13):
 		var on=key not in ["normal","disabled"]
 		s.bg_color=GOLD if key in ["pressed","hover_pressed"] else focus if on else normal
 		s.skew=Vector2(-.083,0)
-		s.border_color=PAPER if on else Color("52627d")
+		s.border_color=PAPER if on else Color("61758a")
 		s.set_border_width_all(1)
 		s.set_content_margin_all(1.)
-		s.shadow_size=2
+		s.border_width_bottom=2 if on else 1
+		s.border_width_left=3 if on else 1
+		s.shadow_size=1 if key=="pressed" else 2
 		s.shadow_offset=Vector2(2.,2.)
 		s.shadow_color=Color("041023a8")
 		btn.add_theme_stylebox_override(key,s)
