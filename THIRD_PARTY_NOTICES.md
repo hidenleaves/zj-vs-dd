@@ -78,4 +78,4 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 
 ## 青崖终结奥义《孤剑·无归》
 
-握剑、抬眸、对白和部分音效取自用户提供的同名角色短片，原片标有豆包 AI 生成。镜面倒影、墨痕与远行段结合项目角色设定、OpenAI ImageGen 分层画稿和离线动画制作。原始视频未收入仓库。项目代码许可不涵盖外部素材。来源、使用范围与校验值见[终结片清单](assets/characters/qingya/finish/manifest.json)。
+握剑、抬眸、远行画面、对白和部分音效取自用户提供的《青崖剑使终结奥义动画制作.mp4》，原片标有豆包 AI 生成。项目使用 OpenAI ImageGen 分层画稿合成剑刃倒影、墨痕及血滴。远行段按原片步态和投影重新定时，局部修整发束与鞘口。原始视频未收入仓库。项目代码许可不涵盖外部素材。来源、使用范围与校验值见[终结片清单](assets/characters/qingya/finish/manifest.json)。

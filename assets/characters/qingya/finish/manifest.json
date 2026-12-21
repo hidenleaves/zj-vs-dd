@@ -24,37 +24,13 @@
       "assets/characters/combat_green_atlas.png",
       "assets/characters/equipped_weapons.png"
     ],
-    "tool": "User-provided AI-animated performance, OpenAI ImageGen drawings, Godot offline skeletal animation and ink compositing, FFmpeg",
+    "tool": "User-provided AI animation, project OpenAI ImageGen ink plates, offline Godot video compositing, OpenCV motion analysis, FFmpeg",
     "plates": [
       {
         "name": "resolve",
         "id": "exec-8e5c24e7-22a1-4a5b-a32e-1c3d3d9dff28.png",
         "master_sha256": "f02463c8752b346bcd4e8d093b36464f2c9ac8b9b2043762de262fd8c40ab386",
         "prompt_sha256": "d849d39909bcc1aae445901f8be923723f9b075587bd57c22e002cbee8e34856"
-      },
-      {
-        "name": "return",
-        "id": "exec-cf1f4f39-1e96-4ee2-90d1-2f4cea4af05a.png",
-        "master_sha256": "5be3f438c9087476d6070cae9b1bb3602716cbf7bf6e114349662ee7b662b13a",
-        "prompt_sha256": "cb166e23755f09202e7b07639d75432b82e9bf44e0adab45ebb2f10028cec93a"
-      },
-      {
-        "name": "mantle",
-        "id": "exec-fa4b1d2c-1db5-4140-9b0e-8fe0b40d1eb0.png",
-        "master_sha256": "918dae3ab541e54e4be7b8ea4e53e763a03094784170fe8cca7661d52b21fc7c",
-        "prompt_sha256": "d91600aa55acc6c779c8ea0ee4b0dfaa8e1f0c98ff03c85de876e1ab971bd096"
-      },
-      {
-        "name": "armature",
-        "id": "exec-805de9b3-3cc0-4eed-be13-3b8e321d3191.png",
-        "master_sha256": "8cca4314390e142ccdcf9a4ca468e04598a2f2362099d496128f60be4ed50d6e",
-        "prompt_sha256": "ccf64b9f61fa72fdc282a262c6b726d6d8bfe4d3d2bf988a344f5a4199eed4cf"
-      },
-      {
-        "name": "boots",
-        "id": "exec-5475daff-a14d-4d95-be3f-3c1db3dceb10.png",
-        "master_sha256": "f7239fec0b1ea40f5fb0590c1f0c30a559f5046904323da4ccb56d22f7f23815",
-        "prompt_sha256": "be662492a2c9357118038c06ec7f31f9f14751c49877aeae549234ba55b287e6"
       },
       {
         "name": "wash",
@@ -87,7 +63,7 @@
       "assets/characters/combat_green_atlas.png": "f570cd7a7f8184e2a344403415074731c89fa223b0fe2f0d0edfa3036ea2c2a5",
       "assets/characters/equipped_weapons.png": "ddc3d7ddf31d867eeeb249cedbeeeacc662c6f9cabe3e06e3b2d95479f1a2051"
     },
-    "character_continuity": "选角造型和战斗图集为参考。侧脸握剑与正面抬眼取自用户提供的同角色动画。眼神倒影由青崖正面稿 resolve 制成，沿剑身两道刃面裁切。后段保留高马尾、白发带、云肩、斜背空鞘及右手持直剑。",
+    "character_continuity": "青崖的扣剑、抬眼和远行取自同一段用户提供的表演。剑身倒影取自项目正面原画。保留原片发束、衣摆、背鞘与右手长剑的运动，局部修整肩后多余的剑柄轮廓。",
     "motion_source": {
       "performance": {
         "name": "青崖剑使终结奥义动画制作.mp4",
@@ -98,7 +74,7 @@
           720
         ],
         "fps": 24,
-        "use": "取原片前半段的握剑与抬眼表演，黑白调色后重构刃内反光。取原片第 84 至 144 帧的衣摆宽度曲线驱动背影布料。",
+        "use": "以原片握剑和抬眼表演合成刃内倒影。原片第 80 至 144 帧提供整个远景，包括人物、光影和环境。",
         "shot_shader_sha256": "3f9bb9e094a97bc8f59499adc3285c5e8efa7185239e4815f0458e63b2bbe9c7"
       }
     },
@@ -108,26 +84,38 @@
         179
       ],
       "fps": 30,
+      "source_frames_inclusive": [
+        80,
+        144
+      ],
+      "source_contact_frames": [
+        87,
+        100,
+        112,
+        130
+      ],
       "contact_frames": [
-        99,
-        121,
-        144,
-        165
+        90,
+        108,
+        124,
+        147
       ],
       "release_frames": [
-        97,
-        146
+        83,
+        134
       ],
-      "rig_sha256": "73a78319bb3c91509dd7f88276d3cc8f1a18f334bf73c96b95f545b0319c3076",
-      "technique": "固定机位。双腿分别用髋、膝、踝位置约束支撑脚。靴底按抬跟角度换画，肩胯反向转动，发尾、衣带与握剑的手分别延迟收势。",
-      "cloth_reference_frames": [
-        84,
-        144
-      ]
+      "landing_frames": [
+        89,
+        140
+      ],
+      "technique": "按四次脚掌着地保留原片关键帧，邻帧双向运动补间，最后半步减速。保留原片完整视野、逆光和位于脚下的倒影。",
+      "shot_shader_sha256": "88353201f47647ac2b780ec467b65e4334083b56047c69442ffa0df4787bc579",
+      "timing_sha256": "dbeed62261cc1e58895985b3c77349c91fb42f827ab2bd439000c2ea1835d925",
+      "track_sha256": "5c65d9c4b04356167955e31aa5ea79d89233e70997c05527fa76e25324166de7"
     }
   },
   "audio_source": {
-    "recipe": "保留用户原片的两句对白与剑鸣，句间留气口。原片鞋底声与项目拟音分别对齐四次着地。源工程附 foley.py 和七条分轨。",
+    "recipe": "沿用原片两句对白和剑鸣，按原片远行的四次落脚调整拟音。7 条分轨在独立制作包内。",
     "clips": [
       {
         "path": "assets/audio/combat/knife.wav",
@@ -165,7 +153,7 @@
   "assets": [
     {
       "path": "assets/characters/qingya/finish/solitude.ogv",
-      "sha256": "4e244ceaa610f5102d80f94d2123ed0ffc8adf4bd6f59be90a04ad9f4b47289e"
+      "sha256": "ceeef318a745f407b9b31e572a811ac98dd65c0bd79d7f98805334dbfe61f0db"
     },
     {
       "path": "assets/characters/qingya/finish/opening.webp",
@@ -173,7 +161,7 @@
     },
     {
       "path": "assets/characters/qingya/finish/foley.ogg",
-      "sha256": "6b1a44e6adfeef4d1c8f2f88b1991fc078e35a532cf0e15aacde44b17fe6fb94"
+      "sha256": "bbdcd8d68b67f0779719ca76beda29109ed54923d219d1810f4fb7921ad44f68"
     },
     {
       "path": "assets/characters/qingya/finish/solitude.ttf",
