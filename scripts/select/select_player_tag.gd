@@ -1,4 +1,5 @@
 extends Control
+const Palette=preload("res://scripts/presentation/manga.gd")
 
 var side: int = 0
 var accent: Color = Color("25d9d4")
@@ -8,7 +9,7 @@ var label: Label
 
 func configure(player_side: int, heading_font: Font) -> void:
 	side = player_side
-	accent = Color("25d9d4") if side == 0 else Color("ff765f")
+	accent = Palette.CYAN if side == 0 else Palette.CORAL
 	font = heading_font
 	name = "RosterTagP%d" % [side + 1]
 	position = Vector2(18, 175) if side == 0 else Vector2(564, 221)

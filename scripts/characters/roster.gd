@@ -11,6 +11,7 @@ const HEADSHOT_ANCHORS := [
 	Vector2(.66,.41),Vector2(.62,.37),Vector2(.69,.43),
 ]
 const FINALE_PACK := "solitude"
+const RIVER_ROOT := "res://assets/characters/yanqiu/finish/"
 const FINALE_ROOT := "res://assets/characters/qingya/finish/"
 const FINALE_FILES := ["opening.webp","solitude.ogv","foley.ogg","solitude.ttf"]
 const PACKS := {
@@ -105,6 +106,9 @@ static func resources(slot:int,versus:=true) -> Array:
 		for file in FINALE_FILES:
 			out.append(FINALE_ROOT+file)
 	if id=="yanqiu":
+		if versus:
+			for file in ["opening.webp","river.ogv","foley.ogg"]:
+				out.append(RIVER_ROOT+file)
 		for cue in INK_CUES:
 			out.append("res://assets/characters/yanqiu/audio/"+cue+".wav")
 	return out

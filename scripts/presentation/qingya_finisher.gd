@@ -1,5 +1,5 @@
 extends Control
-## A local rendering of the six-second window owned by Duel. Decoding and
+## A local rendering of the cinematic window owned by Duel. Decoding and
 ## local pausing never advance a match, and the video does not own the audio.
 const Assets=preload("res://scripts/characters/roster.gd")
 const TEXT:="乱世之中，唯有一剑。"
@@ -21,19 +21,24 @@ var _ended:=false
 var _reduced:=false
 
 
-func prepare(resources:Dictionary,reduced:bool) -> bool:
-	name="Solitude"
+var river:=false
+var duration_ticks:=TICKS
+
+func prepare(resources:Dictionary,reduced:bool,is_river:=false) -> bool:
+	river=is_river
+	if river:duration_ticks=preload("res://scripts/combat/duel.gd").RIVER_TICKS
+	name="River" if river else "Solitude"
 	hide()
 	_reduced=reduced
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var base:=Assets.FINALE_ROOT
+	var base:=Assets.RIVER_ROOT if river else Assets.FINALE_ROOT
 	poster.texture=resources.get(base+"opening.webp")
-	movie.stream=resources.get(base+"solitude.ogv")
+	movie.stream=resources.get(base+("river.ogv" if river else "solitude.ogv"))
 	sound.stream=resources.get(base+"foley.ogg")
 	var face:Font=resources.get(base+"solitude.ttf")
-	if not movie.stream or not sound.stream or not poster.texture or not face:return false
+	if not movie.stream or not sound.stream or not poster.texture or (not river and not face):return false
 	poster.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	movie.expand=true
 	movie.loop=false
@@ -52,7 +57,7 @@ func prepare(resources:Dictionary,reduced:bool) -> bool:
 	caption.anchor_bottom=.965
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	caption.add_theme_font_override("font",face)
+	if face:caption.add_theme_font_override("font",face)
 	caption.add_theme_font_size_override("font_size",21)
 	caption.add_theme_color_override("font_color",Color("f5f5f5"))
 	caption.add_theme_color_override("font_outline_color",Color("151515df"))
@@ -80,7 +85,7 @@ func begin() -> void:
 	sound.stream_paused=false
 	sound.play()
 	set_process(true)
-	if OS.has_feature("web"):print("FINISHER_BEGIN qingya")
+	if OS.has_feature("web"):print("FINISHER_BEGIN ", "yanqiu" if river else "qingya")
 
 
 func _movie_done() -> void:
@@ -92,12 +97,12 @@ func sync(left:int) -> void:
 	if left<=0:
 		finish()
 		return
-	clock=TICKS-left
+	clock=duration_ticks-left
 	_idle=0.
-	caption.visible=clock>=SUBTITLE_IN and clock<SUBTITLE_OUT
+	caption.visible=not river and clock>=SUBTITLE_IN and clock<SUBTITLE_OUT
 	if caption.visible:
 		caption.modulate.a=minf(smoothstep(SUBTITLE_IN,SUBTITLE_IN+6,clock),1.-smoothstep(SUBTITLE_OUT-5,SUBTITLE_OUT,clock))
-	if _reduced:
+	if _reduced and not river:
 		var amount:=1.-.38*smoothstep(140,153,clock)*(1.-smoothstep(168,215,clock))
 		movie.modulate=Color(amount,amount,amount)
 	_align_tracks()
@@ -122,7 +127,7 @@ func _align_tracks() -> void:
 	if audio_s>image_s+.055:
 		_audio_resume_at=audio_s-.016
 		sound.stream_paused=true
-	elif image_s-audio_s>.076 and clock>=_seek_after and image_s<5.86:
+	elif image_s-audio_s>.076 and clock>=_seek_after and image_s<duration_ticks/60.-.14:
 		sound.seek(image_s)
 		_seek_after=clock+6
 

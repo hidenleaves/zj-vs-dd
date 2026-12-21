@@ -8,6 +8,7 @@ var match_config:Dictionary={}
 var match_resources:Dictionary={}
 const Finisher=preload("res://scripts/presentation/qingya_finisher.gd")
 var finale:Finisher
+var films:Dictionary={}
 const Controls = preload("res://scripts/combat/controls.gd")
 const Venues = preload("res://scripts/presentation/venues.gd")
 const DuelCamera = preload("res://scripts/presentation/duel_camera.gd")
@@ -222,13 +223,17 @@ func _ready() -> void:
 	hud.duel = duel
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if duel.finisher_enabled:
-		finale=Finisher.new()
-		layer.add_child(finale)
-		if not finale.prepare(match_resources,hud.reduced or not GameInput.flash):
-			finale.queue_free()
-			finale=null
-			push_warning("青崖终结短片未能打开")
+	for id in ["qingya","yanqiu"]:
+		if not (duel.river_enabled if id=="yanqiu" else duel.finisher_enabled):continue
+		var clip:=Finisher.new()
+		layer.add_child(clip)
+		if not clip.prepare(match_resources,hud.reduced or not GameInput.flash,id=="yanqiu"):
+			clip.queue_free()
+			if id=="yanqiu":duel.river_enabled=false
+			push_warning("终结短片未能打开 "+id)
+			continue
+		films[id]=clip
+		if id=="qingya" or not finale:finale=clip
 	menu.hud = hud
 	layer.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -364,6 +369,9 @@ func _advance_match(inputs: Array) -> void:
 			and combat_ai != null and combat_ai.has_method("record"):
 		combat_ai.record(duel, cpu_hp_before)
 	cinematic=duel.cinematic
+	if duel.finisher_left>0:
+		var caster=players[duel.finisher_side]
+		finale=films.get(Match.Roster.character_id(caster.kind,caster.spirit))
 	if duel.finisher_left>0 and finale:
 		# The KO has been earned, but no victory placard, hit burst, HUD
 		# damage or relay can be drawn in front of the film.
@@ -761,6 +769,7 @@ func configure() -> bool:
 		if not Match.apply(duel,match_config):
 			_abort_start()
 			return false
+		duel.river_enabled=not online_match and Match.Roster.IDS.find("yanqiu") in match_config.slots
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
 		if adventure_battle:

@@ -6,14 +6,6 @@ const LockPaint = preload("res://scripts/select/select_lock_paint.gd")
 const CARD_SIZE := Vector2(250, 130)
 
 var side: int = 0
-var ink_pose: Sprite2D
-var ink_clock := 0.0
-
-func _process(delta: float) -> void:
-	if ink_pose != null and ink_pose.visible:
-		ink_clock += delta
-		ink_pose.frame = int(ink_clock*12)%18
-
 var character_id: int = 0
 var accent: Color = Color("25d9d4")
 var display_font: Font
@@ -93,13 +85,13 @@ func configure(player_side: int, heading_font: Font) -> void:
 
 
 func _layout_label() -> void:
-	name_label.add_theme_font_size_override(&"font_size", 22 if name_label.text.length() >= 4 else 24)
+	name_label.add_theme_font_size_override(&"font_size", 18 if name_label.text.length() >= 4 else 20)
 	if side == 0:
-		name_label.position = Vector2(25, 93)
+		name_label.position = Vector2(22, 91)
 		name_label.size = Vector2(190, 33)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:
-		name_label.position = Vector2(35, 93)
+		name_label.position = Vector2(38, 91)
 		name_label.size = Vector2(190, 33)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -112,19 +104,6 @@ func set_character(
 	animate: bool = true
 ) -> void:
 	character_id = id
-	var ink:bool=preload("res://scripts/characters/roster.gd").IDS[id]=="yanqiu"
-	if ink and ink_pose == null:
-		ink_pose = Sprite2D.new()
-		ink_pose.texture = load("res://assets/ui/headshots/yanqiu_play.png")
-		ink_pose.hframes = 6
-		ink_pose.vframes = 3
-		ink_pose.texture_filter = TEXTURE_FILTER_NEAREST
-		ink_pose.position = Vector2(208 if side==0 else 42,86)
-		ink_pose.flip_h = side == 0
-		portrait_clip.add_child(ink_pose)
-	if ink_pose != null:
-		ink_pose.visible = ink
-		ink_clock = 0.0
 	_atlas.atlas = texture
 	_atlas.region = region
 	_atlas.emit_changed()
@@ -172,6 +151,10 @@ func _draw_frame_overlay(item: Control) -> void:
 		var origin := inset[k]
 		item.draw_line(origin, origin.lerp(inset[k+1], .14), Palette.GOLD, 1.6, true)
 		item.draw_line(origin, origin.lerp(inset[(k+3)%4], .10), Palette.GOLD, 1.6, true)
+	var span:=float(26+21*name_label.text.length())
+	var x:=16. if side==0 else 240.-span
+	Palette.skew(item,x,96,span,23,Color(Palette.INK,.86),-5.)
+	Palette.skew(item,x-5,118,span,1.4,accent,0.)
 	LockPaint.play(item, side, _flash_amount)
 
 

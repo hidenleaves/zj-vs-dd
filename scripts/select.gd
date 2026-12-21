@@ -125,20 +125,37 @@ func _draft_button(x:int,w:int,tint:Color,action:Callable) -> Button:
 
 func _draft_init() -> void:
 	for i in 2:
-		var badge:=_label("",10,_display_font,INK)
+		var badge:=_label("",9,_display_font,PLAYER_COLORS[i])
 		badge.name="DraftLabel%d"%i
-		badge.position=Vector2(45 if i==0 else 510,45)
-		badge.size=Vector2(86,17)
+		badge.position=Vector2(42 if i==0 else 522,44)
+		badge.size=Vector2(76,16)
 		badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		badge.add_theme_constant_override("shadow_offset_y",0)
 		badge.add_theme_constant_override("shadow_offset_x",0)
 		var background:=StyleBoxFlat.new()
-		background.bg_color=PLAYER_COLORS[i]
+		background.bg_color=Color(INK,.92)
+		background.border_color=PLAYER_COLORS[i]
+		background.border_width_left=2 if i==0 else 0
+		background.border_width_right=2 if i==1 else 0
 		background.skew=Vector2(.10,0)
 		badge.add_theme_stylebox_override("normal",background)
 		add_child(badge)
 		badges.append(badge)
+		var progress:=_label("",12,_display_font,PLAYER_COLORS[i])
+		progress.name="DraftProgress%d"%i
+		progress.position=Vector2(565 if i==0 else 15,177+46*i)
+		progress.size=Vector2(58,32)
+		progress.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		progress.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var plate:=StyleBoxFlat.new()
+		plate.bg_color=Color(INK,.86)
+		plate.skew=Vector2(-.09,0)
+		plate.border_color=PLAYER_COLORS[i]
+		plate.border_width_bottom=2
+		progress.add_theme_stylebox_override("normal",plate)
+		add_child(progress)
 		var row:=[]
 		var x:=8+i*355
 		for j in Relay.TEAM:
@@ -180,6 +197,9 @@ func _draw_draft() -> void:
 		var slot_controls:Array=draft_buttons[i]
 		var badge:=badges[i]
 		badge.visible=team_mode
+		var progress:Label=get_node("DraftProgress%d"%i)
+		progress.visible=team_mode
+		progress.text="已确认" if locks[i] else "%d / 3"%squads[i].size()
 		if team_mode:
 			var label:String=Editor.RANK[edit_slot[i]]
 			if locks[i]:
@@ -239,6 +259,7 @@ func _format_hint() -> String:
 func _action_title(text:String,enabled:bool) -> void:
 	fight_button.disabled=not enabled
 	fight_button.focus_mode=Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+	fight_button.title_label.add_theme_font_size_override("font_size",16 if text.length()>8 else 20)
 	fight_button.title_label.text=text
 	fight_button.accessibility_name=text
 	fight_button.queue_redraw()
@@ -250,14 +271,21 @@ func _update_action() -> void:
 	if _starting_fight:
 		text="载入对局…"
 	elif team_mode and (not Relay.valid(squads[0]) or not Relay.valid(squads[1])):
-		text="已选 %d / 3"%squads[0].size() if state.cpu[1] else "请选满双方阵容"
+		var a:int=squads[0].size()
+		var b:int=squads[1].size()
+		if a==b or state.cpu[1]:
+			text="请选择"+Editor.RANK[clampi(a,0,2)]
+		elif a==3 or b==3:
+			text=("赤队选" if a==3 else "青队选")+Editor.RANK[mini(a,b)]
+		else:
+			text="青选%s　赤选%s"%[Editor.RANK[a],Editor.RANK[b]]
 	elif not enabled:
 		text="等待双方确认" if not locks.has(true) else "等待青队确认" if not locks[0] else "等待赤队确认"
 	_action_title(text,enabled)
 
 
 func _update_help() -> void:
-	var note:="点击头像逐位入队，右键撤下" if team_mode and (squads[0].size()<3 or squads[1].size()<3) else "选中队友可交换顺位" if team_mode else "自由选择双方角色"
+	var note:="点击入队　右键撤下" if team_mode and (squads[0].size()<3 or squads[1].size()<3) else "选中队友可交换顺位" if team_mode else "自由选择双方角色"
 	if team_mode and locks==[true,true]:note="阵容已定，准备开战"
 	if state.training: note="上排选角色，下排选陪练"
 	$SelectSubtitle.text=note if _message.is_empty() else _message
@@ -265,9 +293,9 @@ func _update_help() -> void:
 	if commands.pad:
 		lines="左右预览  上下顺位  A 入队\nX 随机   Y 换位   B 取消\n肩键换图   开始键 开战" if team_mode else "左右选人   上下换队\n肩键换图   开始键 开战"
 	elif team_mode:
-		lines="A D 预览   W S 顺位   J 入队\n← → 预览   ↑ ↓ 顺位  逗号入队\n满员再按确认   回车 开战"
+		lines="A D 预览   W S 顺位   J 入队\n← → 预览   ↑ ↓ 顺位  逗号入队\n满员确认　回车开战"
 		if state.cpu[1]:
-			lines="A D 预览   W S 顺位   J 入队\nL 随机   U 交换   K 取消\n满员再按确认   回车 开战"
+			lines="A D 预览   W S 顺位   J 入队\nL 随机   U 交换   K 取消\n满员确认　回车开战"
 	else:
 		lines="A D 选青队   ← → 选赤队\nM 换图   回车 开始"
 	$SelectionKeys.text=lines
@@ -409,8 +437,8 @@ func _build_background() -> void:
 	gradient.offsets = PackedFloat32Array([0.0, 0.50, 1.0])
 	gradient.colors = PackedColorArray([
 		Color(0.015, 0.03, 0.085, 0.08),
-		Color(0.015, 0.03, 0.08, 0.16),
-		Color(0.012, 0.024, 0.065, 0.72),
+		Color(0.015, 0.03, 0.08, 0.42),
+		Color(0.012, 0.024, 0.065, 0.94),
 	])
 	var gradient_texture := GradientTexture2D.new()
 	gradient_texture.gradient = gradient
@@ -452,7 +480,7 @@ func _build_header() -> void:
 	subtitle.clip_text=true
 	add_child(subtitle)
 	var mode_text := "训练模式    /    自选陪练" if GameInput.training else "单人模式    /    "+GameInput.ai_level_name()+" 电脑" if GameInput.solo else "双人模式    /    本地同屏"
-	var mode := _label(mode_text,13,_display_font,CYAN_BRIGHT)
+	var mode := _label(mode_text,11,_display_font,Print.PAPER)
 	mode.name="ModeInfo"
 	mode.position=Vector2(394,4)
 	mode.size=Vector2(222,25)

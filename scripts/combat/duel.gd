@@ -21,6 +21,9 @@ var ko_slow_clock := 0
 # Only sealed versus matches enable this. Never read video position, rendering
 # settings or local playback success from the deterministic simulation.
 const FINISHER_TICKS := 360
+const RIVER_TICKS := 240
+# Local presentation only while network versions share the six-second cut.
+var river_enabled := false
 var finisher_enabled := false
 var finisher_left := 0
 var finisher_side := -1
@@ -193,16 +196,17 @@ func _step(inputs: Array) -> void:
 	_update_ultimate_event()
 
 func _start_finisher() -> bool:
-	if not finisher_enabled or pending_result=="DRAW":return false
+	if not (finisher_enabled or river_enabled) or pending_result=="DRAW":return false
 	# This is the actual damaging hit, before the KO pose/score/relay can
 	# appear. A projected five-hit total is not a promise of five contacts.
 	for impact in impacts:
 		var side:int=impact.source
 		if impact.move!=5 or impact.blocked or impact.get("actual_damage",0)<=0:continue
-		if players[side].kind!=Roster.KINDS[Roster.IDS.find("qingya")]:continue
+		var caster:=Roster.character_id(players[side].kind,players[side].spirit)
+		if not ((caster=="qingya" and finisher_enabled) or (caster=="yanqiu" and river_enabled)):continue
 		if players[1-side].health>0 or players[side].health<=0:continue
 		finisher_side=side
-		finisher_left=FINISHER_TICKS
+		finisher_left=RIVER_TICKS if caster=="yanqiu" else FINISHER_TICKS
 		return true
 	return false
 

@@ -82,3 +82,6 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 
 ### 对战展示立绘
 assets/ui/headshots 下的 zj、boxer、xuanling、yanqiu、xuanyi、qingya 六张 PNG 由 OpenAI ImageGen 依据项目现有角色图重绘，按角色拆分导出。原设计权属沿用项目原有记录。鸣人素材未重绘。
+
+### 砚秋终结短片《眸中千里》
+原片由用户提供，文件名为《青崖剑使终结奥义动画制作.mp4》，实际内容为砚秋的瞳孔山水及瀑布，原片标有豆包 AI 生成。保留来源标识，调整影调、收尾和音量，另混入用户提供的《砚秋水墨锦鲤山水画卷.mp3》台词。资源位于 assets/characters/yanqiu/finish。原素材权利归相应权利人。
