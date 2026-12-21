@@ -17,6 +17,13 @@ func run():
 		change_scene_to_file("res://scenes/select.tscn")
 		await scene_changed
 		var s=current_scene
+		check(s.squads==[[],[]] and s.fight_button.disabled,"new human seats start empty")
+		for id in [0,3,5]:
+			s.portraits[0][id].pressed.emit()
+			if id==0:
+				check(s.squads[0]==[0] and not s.draft_buttons[0][1].picture and not s.draft_buttons[0][2].picture,"one means one")
+				s._lock_team(0)
+				check(not s.locks[0] and s.fight_button.disabled,"incomplete cannot lock")
 		s.draft_buttons[0][1].pressed.emit()
 		var first:int=s.squads[0][0]
 		var second:int=s.squads[0][1]
@@ -31,6 +38,15 @@ func run():
 		if not team:s.mode_button.pressed.emit()
 		var pair=s.squads.duplicate(true)
 		s.map_button.pressed.emit()
+		if team:
+			check(s.fight_button.disabled,"disabled before votes")
+			s.fight()
+			check(not s._starting_fight,"bypass blocked")
+			s._lock_team(0)
+			check(s.fight_button.disabled,"second side required")
+			s._lock_team(1)
+			check(not s.fight_button.disabled,"both teams ready")
+			check(s.selected(0)==pair[0][0] and s.selected(1)==pair[1][0],"actual starters shown")
 		s.fight_button.pressed.emit()
 		await scene_changed
 		var a=current_scene

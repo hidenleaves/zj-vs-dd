@@ -1,6 +1,6 @@
 extends Node
 
-const Relay=preload("res://scripts/combat/relay.gd")
+const Match=preload("res://scripts/combat/match_config.gd")
 ## Dedicated room server for zj vs dd.
 ##
 ## Inert on game clients. Started with `-- --server` (headless):
@@ -14,13 +14,12 @@ const Protocol = preload("res://scripts/net/protocol.gd")
 const Rooms = preload("res://scripts/net/rooms.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
 const AdminPanel = preload("res://scripts/net/admin_panel.gd")
-const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 const AIController = preload("res://scripts/combat/ai_controller.gd")
 
 signal joined(code: int, seat: int, state: Dictionary)
 signal room_state(state: Dictionary)
-signal begin_round(round_id: int, choices: Array, map_id: int)
-signal round_go(round_id: int)
+signal begin_round(round_id:int,ticket:Array)
+signal round_go(round_id:int,ticket:Array)
 signal committed(round_id: int, n: int, a: int, b: int)
 signal verified(round_id: int, n: int, digest: int)
 signal match_over(round_id: int, result: String, note: String)
@@ -107,35 +106,37 @@ func _ready() -> void:
 func request_hello() -> void:
 	_c_hello.rpc_id(1, Protocol.VERSION)
 
-func request_create(token: String) -> void:
-	_c_create.rpc_id(1, token)
+func request_create(token: String, nonce:int) -> void:
+	_c_create.rpc_id(1, token, nonce)
 
-func request_join(token: String, code: int) -> void:
-	_c_join.rpc_id(1, token, code)
+func request_join(token: String, code: int, nonce:int) -> void:
+	_c_join.rpc_id(1, token, code, nonce)
 
-func request_rejoin(token: String, code: int) -> void:
-	_c_rejoin.rpc_id(1, token, code)
+func request_rejoin(token: String, code: int, nonce:int) -> void:
+	_c_rejoin.rpc_id(1, token, code, nonce)
 
-func request_quick(token: String) -> void:
-	_c_quick.rpc_id(1, token)
+func request_quick(token: String, nonce:int) -> void:
+	_c_quick.rpc_id(1, token, nonce)
 
-func request_cpu(token: String, level: int) -> void:
-	_c_cpu.rpc_id(1, token, level)
+func request_cpu(token: String, level: int, nonce:int) -> void:
+	_c_cpu.rpc_id(1, token, level, nonce)
 
-func request_choose(code: int, choice: int, locked: bool) -> void:
-	_c_choose.rpc_id(1, code, choice, locked)
+func request_selection(code:int, cmd:Dictionary) -> void:
+	_c_draft.rpc_id(1,code,cmd)
 
-func request_map(code: int, map_id: int) -> void:
-	_c_map.rpc_id(1, code, map_id)
 
-func request_loaded(round_id: int) -> void:
-	_c_loaded.rpc_id(1, round_id)
+func request_sync(code:int, session:int, round_id:int) -> void:
+	_c_sync.rpc_id(1,code,session,round_id)
+
+
+func request_loaded(code:int,round_id:int,ticket:Array) -> void:
+	_c_loaded.rpc_id(1,code,round_id,ticket)
 
 func request_input(code: int, round_id: int, n: int, bits: int) -> void:
 	_c_intent.rpc_id(1, code, round_id, n, bits)
 
-func request_rematch(code: int, round_id: int) -> void:
-	_c_again.rpc_id(1, code, round_id)
+func request_rematch(code:int,round_id:int,ticket:Array) -> void:
+	_c_again.rpc_id(1,code,round_id,ticket)
 
 func request_leave(code: int) -> void:
 	_c_bye.rpc_id(1, code)
@@ -161,14 +162,12 @@ func _s_room(state: Dictionary) -> void:
 	room_state.emit(state)
 
 @rpc("authority", "call_remote", "reliable")
-func _s_begin(round_id: int, a: int, b: int, map_id: int) -> void:
-	if server_mode: return
-	begin_round.emit(round_id, [a, b], map_id)
+func _s_begin(round_id:int,ticket:Array) -> void:
+	if not server_mode: begin_round.emit(round_id,ticket)
 
 @rpc("authority", "call_remote", "reliable")
-func _s_go(round_id: int) -> void:
-	if server_mode: return
-	round_go.emit(round_id)
+func _s_go(round_id:int,ticket:Array) -> void:
+	if not server_mode: round_go.emit(round_id,ticket)
 
 @rpc("authority", "call_remote", "reliable")
 func _s_commit(round_id: int, n: int, a: int, b: int) -> void:
@@ -222,7 +221,7 @@ func _c_hello(version: int) -> void:
 	_s_welcome.rpc_id(id, Protocol.VERSION, _online())
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_create(token: String) -> void:
+func _c_create(token: String, nonce:int) -> void:
 	if not server_mode: return
 	var id := _sender()
 	if not _ready_peer(id) or not Protocol.valid_token(token): return
@@ -230,11 +229,11 @@ func _c_create(token: String) -> void:
 	if not res.ok:
 		_fail(id, String(res.message))
 		return
-	_send_joined(id, res)
+	_send_joined(id, res, nonce)
 	print("ROOM_CREATE code=%s peer=%d" % [Protocol.code_text(res.room.code), id])
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_join(token: String, code: int) -> void:
+func _c_join(token: String, code: int, nonce:int) -> void:
 	if not server_mode: return
 	var id := _sender()
 	if not _ready_peer(id) or not Protocol.valid_token(token): return
@@ -242,12 +241,12 @@ func _c_join(token: String, code: int) -> void:
 	if not res.ok:
 		_fail(id, String(res.message))
 		return
-	_send_joined(id, res)
+	_send_joined(id, res, nonce)
 	_broadcast(res.room)
 	print("ROOM_JOIN code=%s peer=%d seat=%d" % [Protocol.code_text(res.room.code), id, int(res.seat)])
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_rejoin(token: String, code: int) -> void:
+func _c_rejoin(token: String, code: int, nonce:int) -> void:
 	if not server_mode: return
 	var id := _sender()
 	if not _ready_peer(id) or not Protocol.valid_token(token): return
@@ -257,7 +256,7 @@ func _c_rejoin(token: String, code: int) -> void:
 	if not res.ok:
 		_fail(id, String(res.message))
 		return
-	_send_joined(id, res)
+	_send_joined(id, res, nonce)
 	if was_match:
 		for i in 2:
 			var p = res.room.seats[i]
@@ -267,7 +266,7 @@ func _c_rejoin(token: String, code: int) -> void:
 	print("ROOM_REJOIN code=%s peer=%d seat=%d" % [Protocol.code_text(res.room.code), id, int(res.seat)])
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_quick(token: String) -> void:
+func _c_quick(token: String, nonce:int) -> void:
 	if not server_mode: return
 	var id := _sender()
 	if not _ready_peer(id) or not Protocol.valid_token(token): return
@@ -275,12 +274,12 @@ func _c_quick(token: String) -> void:
 	if not res.ok:
 		_fail(id, String(res.message))
 		return
-	_send_joined(id, res)
+	_send_joined(id, res, nonce)
 	_broadcast(res.room)
 	print("ROOM_QUICK code=%s peer=%d seat=%d" % [Protocol.code_text(res.room.code), id, int(res.seat)])
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_cpu(token: String, level: int) -> void:
+func _c_cpu(token: String, level: int, nonce:int) -> void:
 	if not server_mode: return
 	var id := _sender()
 	if not _ready_peer(id) or not Protocol.valid_token(token): return
@@ -288,60 +287,64 @@ func _c_cpu(token: String, level: int) -> void:
 	if not res.ok:
 		_fail(id, String(res.message))
 		return
-	_send_joined(id, res)
+	_send_joined(id, res, nonce)
 	print("ROOM_CPU code=%s peer=%d level=%d" % [Protocol.code_text(res.room.code), id, int(res.room.ai_level)])
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_choose(code: int, choice: int, locked: bool) -> void:
+func _c_draft(code:int,cmd:Dictionary) -> void:
 	if not server_mode: return
-	var id := _sender()
+	var id:=_sender()
 	if not _ready_peer(id): return
-	var room = rooms.room_of(id)
-	if room == null or room.code != code: return
-	if room.phase not in ["waiting", "room"]: return
-	if not Relay.legal(choice): return
-	var seat = room.seat_of(id)
-	if seat < 0: return
-	room.choices[seat] = choice
-	room.votes[seat] = locked
-	if room.cpu[1]:
-		room.votes[1] = true
-	room.changed = Time.get_ticks_msec()
+	var room=rooms.room_of(id)
+	if room==null or room.code!=code or room.phase not in ["waiting","room"]: return
+	var side:int=room.seat_of(id)
+	if side<0: return
+	var before:int=room.draft.state.revision
+	var accepted:bool=room.draft.accept(side,cmd)
+	if not accepted:
+		_s_room.rpc_id(id,room.snapshot())
+		return
+	if room.draft.state.revision!=before:
+		room.loaded=[false,false]
+		room.sealed={}
+	room.changed=Time.get_ticks_msec()
 	_broadcast(room)
-	if room.phase == "room" and room.online_count() == 2 \
-			and room.seats[0] != null and room.seats[1] != null \
-			and room.votes[0] and room.votes[1]:
+	if room.phase=="room" and room.online_count()==2 and room.draft.state.can_start():
 		_start_round(room)
 
-@rpc("any_peer", "call_remote", "reliable")
-func _c_map(code: int, map_id: int) -> void:
-	if not server_mode: return
-	var id := _sender()
-	if not _ready_peer(id): return
-	var room = rooms.room_of(id)
-	if room == null or room.code != code: return
-	if room.phase not in ["waiting", "room"]: return
-	if map_id < 0 or map_id >= Protocol.MAP_COUNT: return
-	var seat = room.seat_of(id)
-	if seat != 0 or room.votes[0]: return
-	room.map_id = map_id
-	room.changed = Time.get_ticks_msec()
-	_broadcast(room)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_loaded(round_id: int) -> void:
+func _c_sync(code:int,session:int,round_id:int) -> void:
 	if not server_mode: return
-	var id := _sender()
+	var id:=_sender()
 	if not _ready_peer(id): return
-	var room = rooms.room_of(id)
-	if room == null or room.phase != "loading" or round_id != room.round_id: return
-	var seat = room.seat_of(id)
-	if seat < 0: return
-	room.loaded[seat] = true
-	if room.cpu[1]:
-		room.loaded[1] = true
-	if room.loaded[0] and room.loaded[1] and room.seats[0] != null and room.seats[1] != null:
+	var room=rooms.room_of(id)
+	if room==null or room.code!=code or room.draft.state.session!=session: return
+	if room.phase=="loading" and room.round_id==round_id:
+		_cancel_load(room,"阵容或加载版本不符，已取消本次准备")
+	elif room.phase in ["waiting","room","over"]:
+		var state:Dictionary=room.snapshot()
+		state.refresh=true
+		_s_room.rpc_id(id,state)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _c_loaded(code:int,round_id:int,ticket:Array) -> void:
+	if not server_mode: return
+	var id:=_sender()
+	if not _ready_peer(id): return
+	var room=rooms.room_of(id)
+	if room==null or room.code!=code or room.phase!="loading" or round_id!=room.round_id: return
+	var seat:int=room.seat_of(id)
+	if seat<0 or room.loaded[seat]: return
+	if not room.draft.matches(ticket) or ticket!=room.sealed.get("ticket"):
+		if ticket.size()==6 and ticket[0]==room.draft.state.session:
+			_cancel_load(room,"加载的阵容已过期，请重新确认")
+		return
+	room.loaded[seat]=true
+	if room.loaded==[true,true]:
 		_go_round(room)
+
 
 @rpc("any_peer", "call_remote", "reliable")
 func _c_intent(code: int, round_id: int, n: int, bits: int) -> void:
@@ -370,7 +373,7 @@ func _c_intent(code: int, round_id: int, n: int, bits: int) -> void:
 	_try_commit(room)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _c_again(code: int, round_id: int) -> void:
+func _c_again(code:int,round_id:int,ticket:Array) -> void:
 	if not server_mode: return
 	var id := _sender()
 	if not _ready_peer(id): return
@@ -380,15 +383,11 @@ func _c_again(code: int, round_id: int) -> void:
 	var seat = room.seat_of(id)
 	if seat < 0 or room.votes[seat]: return
 	if room.seats[0] == null or room.seats[1] == null: return
-	room.votes[seat] = true
-	if room.cpu[1]:
-		room.votes[1] = true
-	room.changed = Time.get_ticks_msec()
-	if room.online_count() == 2 and room.votes[0] and room.votes[1]:
+	if not room.draft.matches(ticket) or not room.draft.state.lock(seat,true): return
+	room.changed=Time.get_ticks_msec()
+	_broadcast(room)
+	if room.draft.state.can_start() and room.online_count()==2:
 		_start_round(room)
-	else:
-		# While only one peer has voted, show the invitation on both result screens.
-		_broadcast(room)
 
 @rpc("any_peer", "call_remote", "reliable")
 func _c_bye(code: int) -> void:
@@ -419,39 +418,53 @@ func _c_list() -> void:
 
 # ------------------------------------------------------------ server logic
 
+func _cancel_load(room,note:String) -> void:
+	room.phase="room" if room.occupied()==2 else "waiting"
+	rooms.reset_match(room)
+	room.changed=Time.get_ticks_msec()
+	for p in room.seats:
+		if p!=null and p.online and p.peer>0:
+			_s_to_lobby.rpc_id(p.peer,note)
+	_broadcast(room)
+
+
 func _start_round(room) -> void:
-	if room.seats[0] == null or room.seats[1] == null: return
-	if room.online_count() < 2: return
-	room.round_id += 1
-	room.phase = "loading"
-	room.votes = [false, true] if room.cpu[1] else [false, false]
-	room.loaded = [false, false]
-	room.pending = [[], []]
-	room.frame = 0
-	room.countdown = 0
-	room.result = ""
-	room.duel = null
-	room.ai = null
-	room.changed = Time.get_ticks_msec()
-	for i in 2:
-		var p = room.seats[i]
-		if p != null and p.online and p.peer > 0:
-			_s_begin.rpc_id(p.peer, room.round_id, int(room.choices[0]), int(room.choices[1]), int(room.map_id))
-	print("ROOM_BEGIN code=%s round=%d" % [Protocol.code_text(room.code), room.round_id])
+	if room.phase not in ["room","over"] or room.online_count()!=2: return
+	if not room.draft.state.can_start():
+		_cancel_load(room,"阵容无效，请双方重新确认")
+		return
+	room.sealed=room.draft.state.config()
+	room.round_id+=1
+	room.phase="loading"
+	room.loaded=room.cpu.duplicate()
+	room.pending=[[],[]]
+	room.frame=0
+	room.countdown=0
+	room.result=""
+	room.duel=null
+	room.ai=null
+	room.changed=Time.get_ticks_msec()
+	for p in room.seats:
+		if p!=null and p.online and p.peer>0:
+			_s_begin.rpc_id(p.peer,room.round_id,room.sealed.ticket)
+	print("ROOM_BEGIN code=%s round=%d ticket=%s" % [Protocol.code_text(room.code),room.round_id,room.sealed.ticket])
+
 
 func _go_round(room) -> void:
-	room.phase = "play"
-	room.frame = 0
-	room.countdown = Protocol.COUNT_IN
-	room.pending = [[], []]
-	room.result = ""
+	if room.phase!="loading" or room.loaded!=[true,true] or room.online_count()!=2:
+		return
+	if not room.draft.state.can_start() or not room.draft.matches(room.sealed.get("ticket")):
+		_cancel_load(room,"双方阵容已变更，请重新确认")
+		return
 	room.duel = Duel.new()
-	room.duel.map_id = int(room.map_id)
-	room.duel.platforms = StagePlatforms.for_map(int(room.map_id))
-	for i in 2:
-		var choice := Relay.lead(int(room.choices[i]))
-		room.duel.players[i].select(maxi(0,choice-1), choice == 0)
-	room.duel.start_team(Relay.lineup(room.choices))
+	if not Match.apply(room.duel,room.sealed):
+		_cancel_load(room,"阵容验证失败")
+		return
+	room.phase="play"
+	room.frame=0
+	room.countdown=Protocol.COUNT_IN
+	room.pending=[[],[]]
+	room.result=""
 	room.ai = null
 	if room.cpu[1]:
 		room.ai = AIController.new(1, int(room.ai_level), room.cpu_seed + room.round_id)
@@ -459,7 +472,7 @@ func _go_round(room) -> void:
 	for i in 2:
 		var p = room.seats[i]
 		if p != null and p.online and p.peer > 0:
-			_s_go.rpc_id(p.peer, room.round_id)
+			_s_go.rpc_id(p.peer,room.round_id,room.sealed.ticket)
 	print("ROUND_GO code=%s round=%d%s" % [Protocol.code_text(room.code), room.round_id, " cpu=%d" % int(room.ai_level) if room.cpu[1] else ""])
 
 func _try_commit(room) -> void:
@@ -496,20 +509,23 @@ func _try_commit(room) -> void:
 func _finish(room, result: String, note: String) -> void:
 	room.phase = "over"
 	room.result = result
-	room.votes = [false, true] if room.cpu[1] else [false, false]
+	room.draft.state.reset_locks()
+	room.draft.state.version+=1
 	room.loaded = [false, false]
 	room.changed = Time.get_ticks_msec()
 	for i in 2:
 		var p = room.seats[i]
 		if p != null and p.online and p.peer > 0:
 			_s_over.rpc_id(p.peer, room.round_id, result, note)
+	_broadcast(room)
 	print("ROUND_OVER code=%s round=%d result=%s" % [Protocol.code_text(room.code), room.round_id, result])
 
 func _abort(room, note: String) -> void:
 	if room.phase != "play": return
 	room.phase = "over"
 	room.result = "中断"
-	room.votes = [false, true] if room.cpu[1] else [false, false]
+	room.draft.state.reset_locks()
+	room.draft.state.version+=1
 	room.changed = Time.get_ticks_msec()
 	for i in 2:
 		var p = room.seats[i]
@@ -518,8 +534,10 @@ func _abort(room, note: String) -> void:
 	_broadcast(room)
 	print("ROUND_ABORT code=%s %s" % [Protocol.code_text(room.code), note])
 
-func _send_joined(id: int, res: Dictionary) -> void:
-	_s_joined.rpc_id(id, res.room.code, int(res.seat), res.room.snapshot())
+func _send_joined(id: int, res: Dictionary, nonce:int) -> void:
+	var packet:Dictionary=res.room.snapshot()
+	packet.join_nonce=nonce
+	_s_joined.rpc_id(id,res.room.code,int(res.seat),packet)
 
 func _fail(id: int, message: String) -> void:
 	_s_error.rpc_id(id, 0, message)
@@ -580,7 +598,6 @@ func _peer_disconnected(id: int) -> void:
 	if room.phase in ["loading", "play"]:
 		room.phase = "over"
 		room.result = "对手已离线"
-		room.votes = [false, true] if room.cpu[1] else [false, false]
 		room.loaded = [false, false]
 		room.changed = Time.get_ticks_msec()
 		for i in 2:
@@ -604,6 +621,8 @@ func _process(_dt: float) -> void:
 		_kick(id)
 	for code in rooms.rooms.keys():
 		var room = rooms.rooms[code]
+		if room.phase=="loading" and now-int(room.changed)>Protocol.LOAD_MS:
+			_cancel_load(room,"对局资源加载超时，请重新确认")
 		if room.phase == "play" and now - int(room.changed) > Protocol.STALL_MS:
 			_abort(room, "同步超时，等待双方重新准备")
 	for ev in rooms.expire(now):

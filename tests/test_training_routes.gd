@@ -86,7 +86,8 @@ func perform(index: int, slot: int, buttons: String, expected: Array) -> Diction
 	var observed := []
 	var name: String = Roster.IDS[slot]
 	var label := name + " " + buttons
-	check(me.x == 293 and dummy.x == 347 and dummy.drill == 2, label + " training spawn")
+	var center := 480 if arena.duel.map_id == 5 else 320
+	check(me.x == center - 27 and dummy.x == center + 27 and dummy.drill == 2, label + " training spawn")
 	check(Roster.slot_for(me.kind, me.spirit) == slot and not arena.match_capture_active,
 		label + " correct unrecorded fighter")
 	for step in 165:

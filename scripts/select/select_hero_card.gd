@@ -2,7 +2,7 @@ extends Control
 
 const LockPaint = preload("res://scripts/select/select_lock_paint.gd")
 
-const CARD_SIZE := Vector2(250, 142)
+const CARD_SIZE := Vector2(250, 130)
 
 var side: int = 0
 var ink_pose: Sprite2D
@@ -40,7 +40,7 @@ func configure(player_side: int, heading_font: Font) -> void:
 	accent = Color("25d9d4") if side == 0 else Color("ff765f")
 	display_font = heading_font
 	name = "HeroCardP%d" % [side + 1]
-	position = Vector2(24, 46) if side == 0 else Vector2(366, 46)
+	position = Vector2(24, 35) if side == 0 else Vector2(366, 35)
 	size = CARD_SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -94,11 +94,11 @@ func configure(player_side: int, heading_font: Font) -> void:
 func _layout_label() -> void:
 	name_label.add_theme_font_size_override(&"font_size", 22 if name_label.text.length() >= 4 else 24)
 	if side == 0:
-		name_label.position = Vector2(25, 105)
+		name_label.position = Vector2(25, 93)
 		name_label.size = Vector2(190, 33)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:
-		name_label.position = Vector2(35, 105)
+		name_label.position = Vector2(35, 93)
 		name_label.size = Vector2(190, 33)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -111,7 +111,8 @@ func set_character(
 	animate: bool = true
 ) -> void:
 	character_id = id
-	if id == 4 and ink_pose == null:
+	var ink:bool=preload("res://scripts/characters/roster.gd").IDS[id]=="yanqiu"
+	if ink and ink_pose == null:
 		ink_pose = Sprite2D.new()
 		ink_pose.texture = load("res://assets/ui/headshots/yanqiu_play.png")
 		ink_pose.hframes = 6
@@ -121,7 +122,7 @@ func set_character(
 		ink_pose.flip_h = side == 0
 		portrait_clip.add_child(ink_pose)
 	if ink_pose != null:
-		ink_pose.visible = id == 4
+		ink_pose.visible = ink
 		ink_clock = 0.0
 	_atlas.atlas = texture
 	_atlas.region = region
@@ -169,14 +170,14 @@ func _draw_frame_overlay(item: Control) -> void:
 
 func _outer_points() -> PackedVector2Array:
 	if side == 0:
-		return PackedVector2Array([Vector2(12, 0), Vector2(250, 2), Vector2(242, 142), Vector2(0, 134)])
-	return PackedVector2Array([Vector2(0, 2), Vector2(238, 0), Vector2(250, 134), Vector2(8, 142)])
+		return PackedVector2Array([Vector2(12, 0), Vector2(250, 2), Vector2(242, 130), Vector2(0, 122)])
+	return PackedVector2Array([Vector2(0, 2), Vector2(238, 0), Vector2(250, 122), Vector2(8, 130)])
 
 
 func _inner_points() -> PackedVector2Array:
 	if side == 0:
-		return PackedVector2Array([Vector2(17, 5), Vector2(244, 7), Vector2(237, 136), Vector2(7, 130)])
-	return PackedVector2Array([Vector2(6, 7), Vector2(233, 5), Vector2(243, 130), Vector2(13, 136)])
+		return PackedVector2Array([Vector2(17, 5), Vector2(244, 7), Vector2(237, 124), Vector2(7, 118)])
+	return PackedVector2Array([Vector2(6, 7), Vector2(233, 5), Vector2(243, 118), Vector2(13, 124)])
 
 
 func _closed(points: PackedVector2Array) -> PackedVector2Array:

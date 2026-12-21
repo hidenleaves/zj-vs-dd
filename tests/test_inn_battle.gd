@@ -25,6 +25,7 @@ func run():
 	current_scene._on_mode_activated(0)
 	await scene_changed
 	await create_timer(0.75).timeout
+	if current_scene.team_mode: current_scene._toggle_format()
 	current_scene.fight()
 	await scene_changed
 	var a=current_scene

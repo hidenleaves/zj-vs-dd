@@ -90,7 +90,13 @@ func run() -> void:
 	check(net.occupied == [true, true] and net.online == [true, true], "cpu seat occupied and online")
 	check(net.votes[1], "cpu ready immediately")
 	check(net.ai_level == level, "requested ai level kept")
-	check(net.choices[1] >= 0 and net.choices[1] <= 6, "cpu picked a character")
+	var team:bool="--team" in OS.get_cmdline_user_args()
+	check(net.mode==3 and net.Relay.valid(net.Relay.decode(net.choices[1])),"server displayed CPU team")
+	if not team:
+		check(net.choose_mode(1),"host switches to single")
+		var timeout:=Time.get_ticks_msec()+3000
+		while net.mode!=1 and Time.get_ticks_msec()<timeout: await process_frame
+		check(net.choices[1]>=0 and net.choices[1]<=6,"CPU single id")
 
 	# Joining the CPU room by code must be rejected as full.
 	var rooms = load("res://scripts/net/rooms.gd").new()
@@ -103,7 +109,6 @@ func run() -> void:
 	net.choose_map(map_id)
 	await create_timer(0.25).timeout
 	check(net.map_id == map_id, "host map change published")
-	var team:bool="--team" in OS.get_cmdline_user_args()
 	var code:int=preload("res://scripts/combat/relay.gd").encode([4,5,6]) if team else 4
 	net.choose(code, false)
 	await create_timer(0.35).timeout

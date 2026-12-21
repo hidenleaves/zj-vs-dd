@@ -55,7 +55,7 @@ def test(root):
         page.on("console", log)
         url = f"http://127.0.0.1:{server.server_port}/"
         for attempt, (left, right, expected) in enumerate([
-            (0, 0, {"boxer"}), (0, 0, {"boxer"}), (4, 4, {"duelists", "night"}),
+            (0, 0, {"boxer"}), (0, 0, {"boxer"}), (4, 4, {"duelists", "night", "solitude"}),
             (2, 2, {"naruto", "ink"}), (6, 5, {"fox"}), (0, 0, {"boxer"})
         ]):
             requests.clear()
@@ -72,6 +72,8 @@ def test(root):
                 page.keyboard.press("Enter")
             assert mounts == ["select"], mounts
             selection = len(requests) - start
+            if attempt < 5:
+                page.keyboard.press("Tab")  # Exercise the single-fighter route.
             for key, times in (("d", left), ("ArrowRight", right)):
                 for _ in range(times):
                     page.keyboard.press(key)

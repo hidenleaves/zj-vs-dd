@@ -27,12 +27,14 @@ func run() -> void:
 	var kinds := [0, 1, 0, 2, 3, 4, 5]
 	var controller := AI.new()
 	verify(Select.NAMES.size() == Roster.IDS.size(), "selection has every fighter")
-	verify(Select.HEADSHOTS.size() == Roster.IDS.size(), "every fighter has a headshot")
+	var portraits:=Roster.portraits()
+	verify(portraits.size()==Roster.COUNT,"every fighter has a headshot")
 	for i in ids.size():
 		var fighter := Duel.Fighter.new(160)
 		fighter.select(kinds[i], i == 2)
 		verify(Roster.slot_for(fighter.kind, fighter.spirit) == i, "slot %d" % i)
 		verify(Capture.character_id(fighter) == ids[i], "history id %d" % i)
+		verify(portraits[i]!=null and portraits[i].resource_path=="res://assets/ui/headshots/%s.png"%ids[i],"headshot id %d"%i)
 		verify(Select.NAMES[i] == Roster.CHARACTER_NAMES[ids[i]], "name %d" % i)
 		var snapshot := controller._fighter_snapshot(fighter)
 		verify(controller._role_strategy(snapshot).id == ids[i], "AI role %d" % i)

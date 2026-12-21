@@ -142,7 +142,7 @@ func _ready():
 	back=button("返回",523,25,76,_back)
 	_refresh()
 	VersionClient.check_latest()
-	if not auto_tried:
+	if not auto_tried and NetDuel.phase==NetDuel.OFF:
 		auto_tried=true
 		if not NetRoom.auto_connect():
 			_refresh()
@@ -202,38 +202,6 @@ func _set_tab(which:String):
 	if tab != which: MenuSounds.play(self, "tick")
 	tab=which
 	_refresh()
-
-func _pick(i:int):
-	if tab=="direct":
-		if not NetDuel.votes[NetDuel.seat]:
-			MenuSounds.pick_online(self, preload("res://scripts/combat/relay.gd").lead(i))
-			NetDuel.choose(i,false)
-	else:
-		if NetRoom.seat>=0 and not NetRoom.votes[NetRoom.seat]:
-			MenuSounds.pick_online(self, preload("res://scripts/combat/relay.gd").lead(i))
-			NetRoom.choose(i,false)
-
-func _toggle(id:int):
-	if tab=="direct":
-		if NetDuel.votes[NetDuel.seat]: MenuSounds.play(self, "back")
-		else: MenuSounds.selection(self, "lock")
-		NetDuel.choose(id,not NetDuel.votes[NetDuel.seat])
-	elif NetRoom.seat>=0:
-		if NetRoom.votes[NetRoom.seat]: MenuSounds.play(self, "back")
-		else: MenuSounds.selection(self, "lock")
-		NetRoom.choose(id,not NetRoom.votes[NetRoom.seat])
-
-func _change_map(direction:int):
-	if tab=="direct":
-		if NetDuel.phase!=NetDuel.ROOM or NetDuel.seat!=0 or NetDuel.votes[0]: return
-		var count:=GameInput.MAP_NAMES.size()
-		MenuSounds.play(self, "turn")
-		NetDuel.choose_map((NetDuel.map_id+direction+count)%count)
-	else:
-		if NetRoom.phase!=NetRoom.ROOM or NetRoom.seat!=0 or NetRoom.votes[0]: return
-		var count:=GameInput.MAP_NAMES.size()
-		MenuSounds.play(self, "turn")
-		NetRoom.choose_map((NetRoom.map_id+direction+count)%count)
 
 func _back():
 	MenuSounds.play(self, "back")
@@ -325,10 +293,10 @@ func _refresh():
 			selector.lobby=self
 			selector.net=NetDuel if direct else NetRoom
 			add_child(selector)
-			selector.fight_button.grab_focus()
 		selector.sync_room()
-		prev_key=key
-		queue_redraw()
+		if prev_key!=key:
+			prev_key=key
+			queue_redraw()
 		return
 	if selector!=null:
 		remove_child(selector)
@@ -347,7 +315,7 @@ func _refresh():
 	queue_redraw()
 
 func _room_active()->bool:
-	return (tab=="direct" and NetDuel.phase==NetDuel.ROOM) or (tab=="lobby" and NetRoom.phase in [NetRoom.ROOM,NetRoom.OVER])
+	return (tab=="direct" and NetDuel.phase in [NetDuel.ROOM,NetDuel.LOADING]) or (tab=="lobby" and NetRoom.phase in [NetRoom.ROOM,NetRoom.LOADING,NetRoom.OVER])
 
 func label(text:String,x:int,y:int,px:int,color:Color=LIGHT,w:int=-1,align:int=-1):
 	var alignment:=align if align>=0 else (HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT)

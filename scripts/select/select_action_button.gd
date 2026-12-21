@@ -137,11 +137,16 @@ func _draw() -> void:
 	var points := PackedVector2Array([
 		Vector2(slant, 0), Vector2(w, 0), Vector2(w - slant, h), Vector2(0, h),
 	])
-	var hot := is_hovered() or has_focus() or button_pressed
+	var hot := not disabled and (is_hovered() or has_focus() or button_pressed)
 	var shadow := _translated(points, Vector2(2.5, 3.0))
 	draw_colored_polygon(shadow, Color(0.01, 0.02, 0.055, 0.78))
 	match button_kind:
 		"fight":
+			if disabled:
+				draw_colored_polygon(points,Color("27374d"))
+				draw_polyline(_closed(points),Color("7494ac"),1.15,true)
+				draw_line(Vector2(16,4),Vector2(w-20,4),Color("466178"),1)
+				return
 			draw_colored_polygon(_translated(points, Vector2(-3, 1)), Color("25d9d4"))
 			draw_colored_polygon(points, Color("7b1e3a"))
 			var inner := PackedVector2Array([

@@ -2,6 +2,21 @@ extends RefCounted
 ## Separate adventure surfaces and versus layouts shared by local play
 ## and the dedicated room server. Coordinates are relative to the main floor.
 
+const MAP_NAMES := ["霓虹天台", "灵脉街口", "残像回廊", "月下楼台", "灵瀑祭坛", "天穹终端"]
+const MUSIC := ["neon","street","corridor","rooftop","altar","terminal"]
+const SCENERY := ["neon","street","mirror","moon","falls","terminal"]
+const POSTS := [3,0,-1,1,2,3]
+const MAP_THUMBS := ["rooftop","liuhunjie_640x360","zoulang_640x360","louding_640x360","pubu_640x360","shuangji_640x360"]
+
+
+static func valid(id:Variant) -> bool:
+	return typeof(id)==TYPE_INT and id>=0 and id<MAP_NAMES.size()
+
+
+static func picture(id:int) -> Texture2D:
+	return load("res://assets/ui/map_thumbs/duel/"+MAP_THUMBS[id]+".png") if valid(id) else null
+
+
 const STAGES := [
 	[
 		{"x_from": 8, "x_to": 190, "y": -72, "kind": "awning"},

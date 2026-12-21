@@ -1,96 +1,171 @@
 extends RefCounted
-const R=preload("res://scripts/characters/roster.gd")
-const F=preload("res://scripts/combat/fighter.gd")
-const NET=[2,0,1,3,4,5,6]
-const READY=66
-const LIMIT=60*99
-var teams:Array
-var cursor:=[0,0]
-var rows:=[[],[]]
-var remaining:=LIMIT
-var elapsed:=0
-var ready:=0
-var serial:=0
-var ended:=""
-var finish_move:=0
-var timed:=false
 
-static func valid(ids:Array)->bool:
-	if ids.size()!=3:return false
-	var seen:={}
+const R = preload("res://scripts/characters/roster.gd")
+const F = preload("res://scripts/combat/fighter.gd")
+const SINGLE := 1
+const TEAM := 3
+# Persistent V3 wire format. Changing roster order must never renumber existing teams.
+const BASE := 7
+const OFFSET := 1000
+const END := OFFSET + BASE * BASE * BASE
+const READY := 66
+const LIMIT := 60 * 99
+const RECOVERY := 0.15
+
+var teams:Array
+var cursor := [0,0]
+var rows := [[],[]]
+var remaining := LIMIT
+var elapsed := 0
+var ready := 0
+var serial := 0
+var ended := ""
+var finish_move := 0
+var timed := false
+var outcome := ""
+var bouts := []
+
+
+static func valid(ids:Variant) -> bool:
+	return ids is Array and ids.size()==TEAM and valid_draft(ids)
+
+
+# Only an editor accepts a partial row. The wire team codec and battle never do.
+static func valid_draft(ids:Variant) -> bool:
+	if not ids is Array or ids.size()>TEAM:
+		return false
+	var seen := {}
 	for id in ids:
-		if typeof(id)!=TYPE_INT or id<0 or id>6 or seen.has(id):return false
+		if not R.valid_slot(id) or id>=BASE or seen.has(id):
+			return false
 		seen[id]=true
 	return true
 
-static func encode(ids:Array)->int:
-	return 1000+ids[0]*49+ids[1]*7+ids[2] if valid(ids) else -1
 
-static func decode(code:int)->Array:
-	var v:=code-1000
-	if v<0 or v>=343:return []
-	var ids:=[v/49,(v/7)%7,v%7]
+static func encode(ids:Variant) -> int:
+	if not valid(ids):
+		return -1
+	return OFFSET + (ids[0] * BASE + ids[1]) * BASE + ids[2]
+
+
+static func decode(code:Variant) -> Array:
+	if typeof(code)!=TYPE_INT or code<OFFSET or code>=END:
+		return []
+	var v:int = code-OFFSET
+	var ids := [v/(BASE*BASE), (v/BASE)%BASE, v%BASE]
 	return ids if valid(ids) else []
 
-static func legal(code:int)->bool:
-	return (code>=0 and code<7) or not decode(code).is_empty()
 
-static func lead(code:int)->int:
-	var ids:=decode(code)
-	return code if ids.is_empty() else NET.find(ids[0])
+static func legal(code:Variant) -> bool:
+	return R.network_slot(code)>=0 or not decode(code).is_empty()
 
-static func lineup(codes:Array)->Array:
-	if codes[0]<1000:return []
-	var pair:=[]
+
+# Audio can receive either a single network ID or a complete team code.
+# Room format is always explicit, never inferred from this helper.
+static func lead(code:Variant) -> int:
+	var ids := decode(code)
+	if not ids.is_empty():
+		return R.network_id(ids.front())
+	return code if R.network_slot(code)>=0 else -1
+
+
+static func valid_pair(pair:Variant, mode:Variant) -> bool:
+	if not pair is Array or pair.size()!=2 or typeof(mode)!=TYPE_INT:
+		return false
+	if mode==TEAM:
+		return valid(pair[0]) and valid(pair[1])
+	if mode!=SINGLE:
+		return false
+	for side in pair:
+		if not side is Array or side.size()!=1 or not R.valid_slot(side[0]):
+			return false
+	return true
+
+
+static func lineup(codes:Variant, mode:Variant) -> Array:
+	if not codes is Array or codes.size()!=2 or typeof(mode)!=TYPE_INT:
+		return []
+	var pair := []
 	for code in codes:
-		var ids:=decode(code)
-		if ids.is_empty():
-			var a:int=NET[code]
-			ids=[a,(a+2)%7,(a+4)%7]
-		pair.append(ids)
-	return pair
+		pair.append(decode(code) if mode==TEAM else [R.network_slot(code)])
+	return pair if valid_pair(pair,mode) else []
+
+
+static func codes(pair:Variant,mode:Variant) -> Array:
+	if not valid_pair(pair,mode):
+		return []
+	if mode==TEAM:
+		return [encode(pair[0]),encode(pair[1])]
+	return [R.network_id(pair[0][0]),R.network_id(pair[1][0])]
 
 func _init(pair:Array):
 	teams=pair.duplicate(true)
 	for i in 2:
 		for id in teams[i]:
-			rows[i].append({slot=id,hp=100,kills=0,damage=0,skills={},perfect=0,chain=0,best=0})
+			rows[i].append({slot=id,hp=F.BASE_HEALTH,max_hp=F.BASE_HEALTH,kills=0,
+					time_wins=0,damage=0,skills={},perfect=0,chain=0,best=0})
 
-func current(i:int)->Dictionary:
-	return rows[i][mini(2,cursor[i])]
 
-func observe(d):
-	remaining-=1
-	for i in 2:current(i).hp=d.players[i].health
+func current(i:int) -> Dictionary:
+	return rows[i][mini(TEAM-1,cursor[i])]
+
+
+func observe(d) -> void:
+	remaining=maxi(0,remaining-1)
+	for i in 2:
+		current(i).hp=d.players[i].health
 	for e in d.impacts:
 		var r:=current(e.source)
-		if e.get("perfect",false):current(1-e.source).perfect+=1
+		if e.get("perfect",false):
+			current(1-e.source).perfect+=1
 		var dealt:int=e.get("actual_damage",0)
 		r.damage+=dealt
 		r.skills[e.move]=int(r.skills.get(e.move,0))+dealt
 		if not e.blocked and dealt>0:
 			r.chain=r.chain+1 if e.get("continued",false) else 1
 			r.best=maxi(r.best,r.chain)
-			if not d.players[1-e.source].health:finish_move=e.move
-	if remaining<=0 and d.pending_result=="":
+		if dealt>0 and not d.players[1-e.source].health:
+			finish_move=e.move
+	# A KO on the last playable tick wins over the clock.
+	if remaining==0 and d.pending_result=="" and d.result=="":
 		timed=true
 		var diff:int=d.players[0].health-d.players[1].health
 		d.result="DRAW" if diff==0 else "P1 WINS" if diff>0 else "P2 WINS"
 
-func settle(d):
-	ended=d.result
-	for i in 2:
-		current(i).hp=d.players[i].health
-		if ended=="DRAW" or ended=="P%d WINS"%[2-i]:
-			cursor[i]+=1
-		else:
-			current(i).kills+=1
-	if cursor.max()>=3:
-		d.result="DRAW" if cursor.min()==3 else "P1 WINS" if cursor[1]==3 else "P2 WINS"
+
+func settle(d) -> void:
+	if d.result=="" or cursor.max()>=TEAM or ready>0:
 		return
+	ended=d.result
+	var tied:=ended=="DRAW"
+	outcome=("time_draw" if tied else "time") if timed else ("double_ko" if tied else "ko")
+	bouts.append({result=ended,reason=outcome,move=finish_move,
+			order=cursor.duplicate(),hp=[d.players[0].health,d.players[1].health]})
+	var retired := [false,false]
+	for i in 2:
+		var row:=current(i)
+		row.hp=d.players[i].health
+		row.max_hp=d.players[i].max_health
+		retired[i]=tied or ended=="P%d WINS"%[2-i]
+		if retired[i]:
+			cursor[i]+=1
+		elif timed:
+			row.time_wins+=1
+		elif d.players[1-i].health<=0:
+			row.kills+=1
+	if cursor.max()>=TEAM:
+		d.result="DRAW" if cursor.min()==TEAM else "P1 WINS" if cursor[1]==TEAM else "P2 WINS"
+		return
+
+	# Keep the match clock monotonic for lockstep. Clear only the bout timeline.
 	d.result=""
 	d.pending_result=""
+	d.ko_slow_clock=0
+	d.finisher_side=-1
+	d.finisher_left=0
 	d.cinematic={}
+	d.ultimate_event=0
+	d.ultimate_event_player=-1
 	d.freeze=0
 	d.guard_held=[false,false]
 	d.wolves=[{},{}]
@@ -99,17 +174,23 @@ func settle(d):
 	serial+=1
 	ready=READY
 	remaining=LIMIT
+	finish_move=0
 	for i in 2:
 		var r:=current(i)
 		var width:int=d.players[i].right_wall+32
 		var p:=F.new(width/4*(1+2*i))
-		p.select(R.KINDS[r.slot],r.slot==2)
+		p.select(R.KINDS[r.slot],r.slot==R.SPIRIT_SLOT)
 		p.right_wall=width-32
 		p.face=1-2*i
 		p.energy=0
-		p.health=mini(100,r.hp+15)
+		# Recreate both instances, including the winner. Only HP carries over.
+		if not retired[i]:
+			p.max_health=r.max_hp
+			p.health=mini(p.max_health,r.hp+roundi(p.max_health*RECOVERY))
 		r.hp=p.health
+		r.max_hp=p.max_health
 		r.chain=0
 		d.players[i]=p
 		d.poses[i]=d.motion_for(p)
-		if d.poses[i]!=null:d.poses[i].advance(p)
+		if d.poses[i]!=null:
+			d.poses[i].advance(p)

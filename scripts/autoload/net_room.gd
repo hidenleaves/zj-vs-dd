@@ -1,6 +1,5 @@
-extends Node
+extends "res://scripts/net/selection_peer.gd"
 
-const Relay=preload("res://scripts/combat/relay.gd")
 ## Client side of the dedicated room server. Uses NetServer's RPC surface and
 ## keeps the same fixed 60 Hz delay-lockstep design as the direct-connect mode:
 ## the server commits one ordered input pair per frame and every client advances
@@ -18,14 +17,11 @@ enum { OFF, CONNECTING, LOBBY, WAITING, ROOM, LOADING, PLAY, OVER }
 
 var phase := OFF
 var code := 0
-var seat := -1
+var join_nonce:=0
 var token := ""
 var address := ""
 var port := Protocol.PORT
 var note := "输入服务器地址，或直接用房间号加入。"
-var choices := [0, 2]
-var votes := [false, false]
-var map_id := 0
 var online := [false, false]
 var occupied := [false, false]
 var cpu := [false, false]
@@ -58,7 +54,6 @@ var retries := 0
 var rejoin_pending := false
 var ending := false
 var block_auto := false
-var saved := []
 var world = null
 var peer_ref: MultiplayerPeer = null
 
@@ -233,6 +228,7 @@ func _on_lost() -> void:
 		return
 	var was_match := phase >= LOADING
 	if code > 0 and phase >= WAITING:
+		_restore_input()
 		rejoin_pending = true
 		retries = 0
 		_begin_retry("连接中断，正在重连…")
@@ -264,6 +260,7 @@ func _give_up(reason: String) -> void:
 		_go_lobby_scene()
 
 func _reset_state(reason: String) -> void:
+	clear_room()
 	phase = OFF
 	code = 0
 	seat = -1
@@ -280,7 +277,8 @@ func create_room() -> void:
 	if phase != LOBBY or not _has_peer():
 		return
 	_ensure_token()
-	NetServer.request_create(token)
+	join_nonce+=1
+	NetServer.request_create(token, join_nonce)
 	note = "正在创建房间…"
 
 func join_room(room_code: int) -> void:
@@ -290,14 +288,16 @@ func join_room(room_code: int) -> void:
 		note = "房间号应为 6 位数字"
 		return
 	_ensure_token()
-	NetServer.request_join(token, room_code)
+	join_nonce+=1
+	NetServer.request_join(token, room_code, join_nonce)
 	note = "正在加入房间 %s…" % Protocol.code_text(room_code)
 
 func quick_match() -> void:
 	if phase != LOBBY or not _has_peer():
 		return
 	_ensure_token()
-	NetServer.request_quick(token)
+	join_nonce+=1
+	NetServer.request_quick(token, join_nonce)
 	note = "正在匹配…"
 
 ## Create a room where seat 1 is a server-driven computer opponent.
@@ -307,40 +307,43 @@ func create_cpu_room(level: int = -1) -> void:
 	_ensure_token()
 	var chosen := GameInput.ai_level if level < 0 else level
 	chosen = clampi(chosen, 0, GameInput.AI_LEVEL_NAMES.size() - 1)
-	NetServer.request_cpu(token, chosen)
+	join_nonce+=1
+	NetServer.request_cpu(token, chosen, join_nonce)
 	note = "正在创建人机房间…"
 
 func refresh_lobby() -> void:
 	if phase == LOBBY and _has_peer():
 		NetServer.request_list()
 
-func choose(id: int, locked: bool) -> void:
-	if phase not in [WAITING, ROOM] or seat < 0 or not _has_peer():
-		return
-	if not Relay.legal(id):
-		return
-	NetServer.request_choose(code, id, locked)
+func _may_edit() -> bool:
+	return phase in [WAITING,ROOM] and seat in [0,1] and _has_peer()
 
-func choose_map(id: int) -> void:
-	if phase not in [WAITING, ROOM] or seat != 0 or not _has_peer():
-		return
-	if votes[0] or id < 0 or id >= GameInput.MAP_NAMES.size():
-		return
-	map_id = id
-	NetServer.request_map(code, id)
+
+func _send_edit(cmd:Dictionary) -> void:
+	NetServer.request_selection(code,cmd)
+
+
+func _request_sync(number:int) -> void:
+	if code>0 and _has_peer():
+		NetServer.request_sync(code,draft.state.session,number)
+
 
 func rematch() -> void:
 	if phase == OVER and code > 0 and _has_peer() and seat in [0,1] and not votes[seat]:
-		NetServer.request_rematch(code, round_id)
+		NetServer.request_rematch(code,round_id,draft.state.config().ticket)
 		note = "正在准备下一局" if cpu_battle() else "已申请再战，等待对手"
 
 func arena_loaded() -> void:
 	if phase != LOADING or loaded or not _has_peer():
 		return
-	loaded = true
-	NetServer.request_loaded(round_id)
+	if not draft.matches(sealed.get("ticket")):
+		resync(round_id)
+		return
+	loaded=true
+	NetServer.request_loaded(code,round_id,sealed.ticket)
 
 func leave_room(reason: String = "已离开房间") -> void:
+	join_nonce+=1
 	var was_match := phase >= LOADING
 	if code > 0 and _has_peer():
 		NetServer.request_leave(code)
@@ -348,7 +351,7 @@ func leave_room(reason: String = "已离开房间") -> void:
 	seat = -1
 	cpu = [false, false]
 	_reset_match()
-	_restore_input()
+	clear_room()
 	note = reason
 	phase = LOBBY if _has_peer() else OFF
 	if was_match:
@@ -367,7 +370,7 @@ func disconnect_server(reason: String = "已断开服务器") -> void:
 	seat = -1
 	cpu = [false, false]
 	_reset_match()
-	_restore_input()
+	clear_room()
 	phase = OFF
 	note = reason
 	rejoin_pending = false
@@ -466,6 +469,7 @@ func step(arena, input: Dictionary) -> void:
 		phase = OVER
 
 func _process(_dt: float) -> void:
+	_check_pending()
 	var now := Time.get_ticks_msec()
 	if close_at > 0 and now >= close_at:
 		close_at = 0
@@ -483,6 +487,8 @@ func _process(_dt: float) -> void:
 			else:
 				_close_peer()
 				_reset_state("连接超时，请检查服务器地址")
+		elif phase==LOADING:
+			leave_room("加载超时，请重新加入")
 		elif phase == PLAY:
 			leave_room("同步超时，已离开房间")
 		return
@@ -506,7 +512,8 @@ func _on_welcome(version: int, count: int) -> void:
 	online_players = count
 	_save_config()
 	if rejoin_pending:
-		NetServer.request_rejoin(token, code)
+		join_nonce+=1
+		NetServer.request_rejoin(token, code, join_nonce)
 		note = "正在恢复房间 %s…" % Protocol.code_text(code)
 		deadline = Time.get_ticks_msec() + 5000
 	else:
@@ -515,70 +522,99 @@ func _on_welcome(version: int, count: int) -> void:
 		retries = 0
 		note = "已连接服务器"
 
-func _on_joined(room_code: int, room_seat: int, state: Dictionary) -> void:
-	code = room_code
-	seat = room_seat
-	rejoin_pending = false
-	retries = 0
-	retry_at = 0
-	deadline = 0
-	loaded = false
-	_reset_match()
-	_apply(state)
-	var ph := String(state.get("phase", "waiting"))
-	phase = WAITING if ph == "waiting" else ROOM
-	if ph == "over":
-		phase = OVER
-	note = "房间号 %s" % Protocol.code_text(code)
-
-func _on_room(state: Dictionary) -> void:
-	_apply(state)
-	var ph := String(state.get("phase", ""))
-	if ph == "waiting":
-		phase = WAITING
-	elif ph == "room":
-		phase = ROOM
-	elif ph == "over":
-		if phase != PLAY:
-			phase = OVER
-
-func _on_begin(round: int, picked: Array, picked_map: int) -> void:
-	if picked.size() != 2:
+func _on_joined(room_code:int,room_seat:int,data:Dictionary) -> void:
+	if phase not in [LOBBY,CONNECTING] or data.get("join_nonce")!=join_nonce:
 		return
-	if picked_map < 0 or picked_map >= GameInput.MAP_NAMES.size():
+	if phase==CONNECTING and (not rejoin_pending or room_code!=code):
 		return
-	AdventureRun.cancel_battle()
+	if room_seat not in [0,1] or room_code!=data.get("code") or not _valid_room(data):
+		_give_up("房间信息无效，请重新加入")
+		return
+	_restore_input()
 	_reset_match()
-	round_id = round
-	choices = [int(picked[0]), int(picked[1])]
-	votes = [false, false]
-	map_id = picked_map
-	if saved.is_empty():
-		saved = [GameInput.solo, GameInput.roster.duplicate(), GameInput.xuanling.duplicate(), GameInput.map_id]
-	GameInput.solo = false
-	GameInput.map_id = map_id
-	for i in 2:
-		GameInput.roster[i] = maxi(0,Relay.lead(choices[i])-1)
-		GameInput.xuanling[i] = Relay.lead(choices[i]) == 0
-	phase = LOADING
-	deadline = Time.get_ticks_msec() + 15000
-	note = "正在载入对局…"
-	var packs = get_node_or_null("/root/WebPacks")
-	if packs != null:
-		var room_code := code
-		var slots := [2,0,1,3,4,5,6]
-		var ok:bool = await packs.ready_match(slots[Relay.lead(choices[0])], slots[Relay.lead(choices[1])], map_id)
-		for pair in Relay.lineup(choices):
-			for slot in pair:
-				if ok:ok=await packs.ready_match(slot,slot,map_id)
-		if phase != LOADING or round_id != round or code != room_code: return
-		if not ok:
-			leave_room("对局资源加载失败，请重新加入")
-			return
-	get_tree().call_deferred("change_scene_to_file", ARENA)
+	if receive(data,true)<0:
+		_give_up("房间阵容无效，请重新加入")
+		return
+	code=room_code
+	seat=room_seat
+	rejoin_pending=false
+	retries=0
+	retry_at=0
+	deadline=0
+	_apply_room(data)
+	note="房间号 %s" % Protocol.code_text(code)
 
-func _on_go(round: int) -> void:
-	if phase != LOADING or round != round_id:
+
+func _valid_room(data:Dictionary) -> bool:
+	return data.get("phase") in ["waiting","room","over"] and Draft.flags(data.get("online")) \
+		and Draft.flags(data.get("occupied")) and typeof(data.get("round"))==TYPE_INT and data.round>=0 \
+		and typeof(data.get("ai_level"))==TYPE_INT and typeof(data.get("cpu_seed"))==TYPE_INT
+
+
+func _on_room(data:Dictionary) -> void:
+	if phase not in [WAITING,ROOM,PLAY,OVER] or code<=0 or data.get("code")!=code:
+		return
+	if data.get("session")!=draft.state.session:
+		return
+	if not _valid_room(data):
+		resync()
+		return
+	if data.round<round_id or (phase==PLAY and data.phase!="over"):
+		return
+	var result:=receive(data)
+	if result!=Draft.Result.UPDATED:
+		return
+	_apply_room(data)
+
+
+func _apply_room(data:Dictionary) -> void:
+	online=data.online.duplicate()
+	occupied=data.occupied.duplicate()
+	cpu=data.cpu.duplicate()
+	ai_level=data.ai_level
+	cpu_seed=data.cpu_seed
+	round_id=data.round
+	if data.phase=="waiting":
+		phase=WAITING
+	elif data.phase=="room":
+		phase=ROOM
+	elif phase!=PLAY:
+		phase=OVER
+
+
+func _on_begin(round_number:int,ticket:Array) -> void:
+	if phase not in [ROOM,OVER] or round_number<=round_id:
+		return
+	if round_number!=round_id+1 or not draft.matches(ticket) or not draft.state.can_start() or online!=[true,true]:
+		resync(round_number)
+		return
+	_reset_match()
+	round_id=round_number
+	sealed=draft.state.config()
+	phase=LOADING
+	deadline=Time.get_ticks_msec()+Protocol.LOAD_MS
+	note="正在载入双方阵容…"
+	_load_round.call_deferred(round_number,sealed)
+
+
+func _load_round(round_number:int,config:Dictionary) -> void:
+	if phase!=LOADING or round_id!=round_number or sealed!=config:
+		return
+	await get_tree().create_timer(.22).timeout
+	if phase!=LOADING or round_id!=round_number or sealed!=config: return
+	var success:=await assets.prepare(get_tree(),config)
+	if phase!=LOADING or round_id!=round_number or sealed!=config:
+		return
+	if not success or not draft.matches(config.ticket) or enter_arena(config)!=OK:
+		note="加载未完成，正在重新同步阵容"
+		resync(round_number)
+
+
+func _on_go(round_number:int,ticket:Array) -> void:
+	if phase!=LOADING or round_number!=round_id or not loaded:
+		return
+	if not draft.matches(ticket) or sealed.get("ticket")!=ticket:
+		leave_room("开战阵容不符，已停止本局")
 		return
 	phase = PLAY
 	if seat == 0 and cpu[1] and cpu_seed > 0:
@@ -624,10 +660,9 @@ func _on_verify(round: int, n: int, digest: int) -> void:
 			checks.erase(n)
 
 func _on_over(round: int, result: String, reason: String) -> void:
-	if round != round_id:
+	if round!=round_id or phase not in [PLAY,LOADING]:
 		return
 	note = reason if not reason.is_empty() else result
-	votes = [false, true] if cpu[1] else [false, false]
 	ending = true
 	deadline = 0
 	stall = 0
@@ -635,6 +670,7 @@ func _on_over(round: int, result: String, reason: String) -> void:
 		phase = OVER
 
 func _on_to_lobby(reason: String) -> void:
+	if code<=0: return
 	var was_match := phase >= LOADING
 	_reset_match()
 	var count := 0
@@ -648,11 +684,12 @@ func _on_to_lobby(reason: String) -> void:
 		_go_lobby_scene()
 
 func _on_ended(reason: String) -> void:
+	join_nonce+=1
 	var was_match := phase >= LOADING
 	_reset_match()
 	code = 0
 	seat = -1
-	_restore_input()
+	clear_room()
 	phase = LOBBY if _has_peer() else OFF
 	note = reason
 	if was_match:
@@ -668,29 +705,6 @@ func _on_lobby_info(count: int, open: int) -> void:
 	open_rooms = open
 
 # --------------------------------------------------------------------- helpers
-
-func _apply(state: Dictionary) -> void:
-	var c = state.get("choices", null)
-	if c is Array and c.size() == 2:
-		choices = [int(c[0]), int(c[1])]
-	var v = state.get("votes", null)
-	if v is Array and v.size() == 2:
-		votes = [bool(v[0]), bool(v[1])]
-	var o = state.get("online", null)
-	if o is Array and o.size() == 2:
-		online = [bool(o[0]), bool(o[1])]
-	var oc = state.get("occupied", null)
-	if oc is Array and oc.size() == 2:
-		occupied = [bool(oc[0]), bool(oc[1])]
-	var cp = state.get("cpu", null)
-	if cp is Array and cp.size() == 2:
-		cpu = [bool(cp[0]), bool(cp[1])]
-	ai_level = int(state.get("ai_level", ai_level))
-	cpu_seed = int(state.get("cpu_seed", 0))
-	var picked_map := int(state.get("map_id", map_id))
-	if picked_map >= 0 and picked_map < GameInput.MAP_NAMES.size():
-		map_id = picked_map
-	round_id = int(state.get("round", round_id))
 
 func _reset_match() -> void:
 	local_cpu = null
@@ -709,19 +723,12 @@ func _reset_match() -> void:
 	loaded = false
 	stall = 0
 	deadline = 0
-	votes = [false, true] if cpu[1] else [false, false]
 	world = null
 	ending = false
 
 func _restore_input() -> void:
-	if saved.is_empty():
-		return
-	GameInput.solo = saved[0]
-	GameInput.roster = saved[1]
-	GameInput.xuanling = saved[2]
-	if saved.size() >= 4:
-		GameInput.map_id = saved[3]
-	saved = []
+	restore_local()
+
 
 func _ensure_token() -> void:
 	if not token.is_empty():
@@ -750,7 +757,8 @@ func _load_config() -> void:
 		port = value
 
 func _save_config() -> void:
-	if is_web_client():
+	# CI peers must not replace the last interactive server with a loopback port.
+	if is_web_client() or DisplayServer.get_name()=="headless" or "--loopback-test" in OS.get_cmdline_user_args():
 		return
 	if address.strip_edges().is_empty():
 		return

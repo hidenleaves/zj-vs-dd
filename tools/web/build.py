@@ -85,6 +85,7 @@ def package(raw, out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot", required=True)
+    parser.add_argument("--output", type=Path, default=ROOT / "build/web-fast.zip")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "game"
@@ -105,6 +106,5 @@ if __name__ == "__main__":
         split(raw, stage, set(verified.read_text(encoding="utf8").splitlines()))
         with tempfile.TemporaryDirectory() as dest:
             package(raw, Path(dest))
-            build = ROOT / "build"
-            build.mkdir(exist_ok=True)
-            shutil.make_archive(str(build / "web-fast"), "zip", dest)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.make_archive(str(args.output.with_suffix("")), "zip", dest)

@@ -172,28 +172,22 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var select_ui=current_scene
-	check(root.gui_get_focus_owner()==select_ui.fight_button,"fight focus")
+	check(root.gui_get_focus_owner()==select_ui.portraits[0][0],"editor focus")
 	var viewport := Rect2(0,0,640,360)
 	for control in select_ui.find_children("*","Control",true,false):
 		if control.is_visible_in_tree():
 			check(viewport.encloses(control.get_global_rect()),"bounds "+String(control.name))
 	check(not select_ui.cards[0].get_global_rect().intersects(select_ui.cards[1].get_global_rect()),"cards overlap")
-	check(not select_ui.skins[0].get_global_rect().intersects(select_ui.cards[0].get_global_rect()),"skin overlaps")
-	await _press(KEY_UP)
-	check(root.gui_get_focus_owner()==select_ui.skins[1],"keyboard UP")
-	await _press(KEY_ENTER)
-	check(prefs.roster==[0,0] and prefs.xuanling==[false,true],"select opponent")
-	check(select_ui.previews[1].animation==&"idle_left","opponent profile")
-	await _press(KEY_LEFT)
-	check(root.gui_get_focus_owner()==select_ui.skins[0],"keyboard LEFT")
-	await _press(KEY_ENTER)
-	check(prefs.xuanling==[true,true],"select both")
+	select_ui._toggle_format()
+	var spirit:int=select_ui.Roster.SPIRIT_SLOT
+	check(not select_ui.portraits[0][spirit].get_global_rect().intersects(select_ui.cards[0].get_global_rect()),"skin overlaps")
+	select_ui.pick(1,spirit)
+	select_ui.pick(0,spirit)
+	check(select_ui.selected(1)==spirit and select_ui.selected(0)==spirit,"both previews")
+	check(prefs.roster==[0,1] and prefs.xuanling==[false,false],"previews isolated")
 	select_ui.cycle(0)
-	check(prefs.roster[0]==1 and not prefs.xuanling[0] and not select_ui.previews[0].visible,"cycle clears costume")
-	select_ui.toggle_skin(0)
-	select_ui.toggle_skin(0)
-	check(prefs.roster[0]==0 and not prefs.xuanling[0],"original restores")
-	select_ui.toggle_skin(0)
+	check(select_ui.selected(0)==0,"wrap clears spirit slot")
+	select_ui.pick(0,spirit)
 	select_ui.fight()
 	await scene_changed
 	arena=current_scene

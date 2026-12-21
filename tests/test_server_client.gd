@@ -59,7 +59,7 @@ func run() -> void:
 	role = arg("--client", "a")
 	server = arg("--host", "127.0.0.1")
 	port = int(arg("--port", "32477"))
-	code_path = "user://" + arg("--codefile", "test_room_code.txt")
+	code_path = "res://artifacts/" + arg("--codefile", "test_room_code.txt").get_file()
 	net = root.get_node("NetRoom")
 	check(net != null, "NetRoom autoload")
 	if net == null:
@@ -101,20 +101,33 @@ func run() -> void:
 		return
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
-	if role == "a":
-		net.choose_map(3)
-		check(await until_map(3, 3000), "host map published by room server")
+	var film:bool="--finisher" in OS.get_cmdline_user_args()
+	var relay:bool="--team-flow" in OS.get_cmdline_user_args()
+	if relay:
+		var scenario=preload("res://tests/support/draft_scenario.gd").new()
+		if not await scenario.drive(self):return
 	else:
-		check(await until_map(3, 4000), "guest received host map from room server")
-		net.choose_map(4)
-		await create_timer(0.2).timeout
-		check(net.map_id == 3, "guest map change rejected")
-	await create_timer(0.25).timeout
+		if role == "a":
+			check(net.choose_mode(1),"explicit host 1v1 selection")
+			var timeout:=Time.get_ticks_msec()+3000
+			while net.mode!=1 and Time.get_ticks_msec()<timeout: await process_frame
+			net.choose_map(3)
+			check(await until_map(3, 3000), "host map published by room server")
+		else:
+			check(await until_map(3, 4000), "guest received host map from room server")
+			net.choose_map(4)
+			await create_timer(0.2).timeout
+			check(net.map_id == 3, "guest map change rejected")
+		await create_timer(0.25).timeout
 
-	var pick := 4 if role == "a" else 6
-	net.choose(pick, false)
-	await create_timer(0.35).timeout
-	net.choose(pick, true)
+		check(net.mode==1 and net.revision>1,"format published")
+		var selection:=[6,2] if film else [4,6]
+		var pick:int=selection[net.seat]
+		net.choose(pick, false)
+		var deadline:=Time.get_ticks_msec()+8000
+		while (net.draft.waiting() or net.choices!=selection) and Time.get_ticks_msec()<deadline:
+			await process_frame
+		check(net.choices==selection and net.choose(pick,true),"both rows synchronized before vote")
 
 	if not await until(net.PLAY, 20000):
 		fail("match never started: " + net.note)
@@ -139,13 +152,20 @@ func run() -> void:
 			check(child.stage_index == 2, "room map selects matching background")
 	check(map_backdrops == 3, "room map backdrop tiles across scroll positions")
 
+	if relay:
+		check(arena.duel.relay!=null and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"ordered full team config reached arena")
+	var film_at:=-1
+	var old_hp:=100
+	var settled:=0
+	var frozen_at:=-1
+	var released:=false
 	var ticks := 0
 	var playing := 0
 	var saw_ridge := false
 	var saw_intro_frames := false
 	var intro_sync_ok := true
 	var unlocked_cleanly := false
-	while net.phase == net.PLAY and ticks < 2400:
+	while net.phase == net.PLAY and ticks < (5300 if relay else 2400):
 		await physics_frame
 		ticks += 1
 		if net.countdown > 0:
@@ -158,6 +178,39 @@ func run() -> void:
 		playing += 1
 		if arena.players[0].grounded and arena.players[0].y == -94:
 			saw_ridge = true
+		if film:
+			var d=arena.duel
+			if d.finisher_left>0:
+				if film_at<0:
+					film_at=net.frame-(360-d.finisher_left)
+					frozen_at=d.tick
+					print("ROOM_FILM_BEGIN seat=",net.seat," frame=",film_at," tick=",frozen_at)
+				check(not released and d.result=="" and d.finisher_side==0 and d.tick==frozen_at and arena.finale.visible,"presentation before KO")
+				check(net.frame-film_at==360-d.finisher_left,"each committed frame advances the film once")
+			elif film_at>=0 and not released:
+				released=true
+				check(net.frame-film_at in [360,361,362,363] and not arena.finale.visible,"finish before resuming play")
+				print("ROOM_FILM_END seat=",net.seat," frame=",net.frame," shown=",arena.finale.shown_frames)
+			if role=="a":
+				var lead=d.players[0]
+				var target=d.players[1]
+				var close:bool=absi(target.x-lead.x)<=44
+				if target.health!=old_hp:
+					print("ROOM_FILM_HIT frame=",net.frame," hp=",target.health," move=",lead.move," energy=",lead.energy," gap=",target.x-lead.x)
+					old_hp=target.health
+				var strike:bool=target.health<=35 and lead.energy==100
+				settled=settled+1 if close and strike and (settled>=12 or lead.state==lead.State.FREE) and target.grounded else 0
+				if playing%240==0 and film_at<0:
+					print("ROOM_FILM_APPROACH frame=",net.frame," hp=",target.health," energy=",lead.energy," gap=",target.x-lead.x)
+				var commands:={"p1_jump":false,"p1_left":not close and lead.x>target.x,
+					"p1_right":not close and lead.x<target.x,"p1_guard":settled>=12 and settled<28,
+					"p1_attack":close and not strike and ticks%37==0,"p1_skill":settled==21}
+				for action in commands:
+					if commands[action] and film_at<0:Input.action_press(action)
+					else:Input.action_release(action)
+				if settled in [21,22]:
+					print("ROOM_FILM_KEYS guard=",Input.is_action_pressed("p1_guard")," activation=",Input.is_action_just_pressed("p1_skill"))
+			continue
 		if role == "a":
 			var p1 = arena.players[0]
 			var p2 = arena.players[1]
@@ -182,13 +235,15 @@ func run() -> void:
 				Input.action_press("p1_left")
 			else:
 				Input.action_release("p1_left")
-	for action in ["p1_right","p1_left","p1_attack","p1_jump"]:
+	if film:check(film_at>0 and released,"lethal cast triggered and completed")
+	for action in ["p1_right","p1_left","p1_attack","p1_jump","p1_guard","p1_skill"]:
 		Input.action_release(action)
 
 	check(saw_intro_frames and intro_sync_ok, "room intro follows committed countdown")
 	check(countdown_seen == ["3", "2", "1"], "room intro emits three, two, one once each")
 	check(unlocked_cleanly and not arena.intro_active, "room intro unlocks before gameplay")
-	check(saw_ridge, "room online jump lands on the moon ridge")
+	if film:check(not saw_ridge,"finisher scenario stays on the same floor as the target")
+	else:check(saw_ridge, "room online jump lands on the moon ridge")
 	if net.phase != net.OVER:
 		fail("match did not finish phase=%d note=%s" % [net.phase, net.note])
 		return
@@ -197,6 +252,9 @@ func run() -> void:
 	print("CLIENT_RESULT role=%s result=%s round=%d frame=%d digest=%d tick=%d" % [
 		role, result, net.round_id, net.frame, Protocol.digest(arena.duel), arena.duel.tick])
 
+	if relay:
+		check(arena.duel.relay.cursor==[0,3],"all three guest fighters defeated")
+		print("TEAM_BOUTS ",arena.duel.relay.bouts)
 	if role=="a":net.rematch()
 	var invitation_deadline:=Time.get_ticks_msec()+3500
 	while net.phase==net.OVER and not net.votes[0] and Time.get_ticks_msec()<invitation_deadline:
@@ -210,7 +268,10 @@ func run() -> void:
 		return
 	await process_frame
 	arena = current_scene
-	check(net.round_id == 2, "round two")
+	if film:check(arena.duel.finisher_left==0 and not arena.finale.visible,"fresh match has no film")
+	check(net.round_id == (3 if relay else 2), "next round increments")
+	if relay:
+		check(arena.duel.relay.cursor==[0,0] and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"fresh ordered relay in rematch")
 	check(arena != null and arena.duel.players[1].health == 100, "fresh health")
 	check(net.map_id == 3 and arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room rematch keeps selected map")
 	check(arena.duel.platforms == StagePlatforms.for_map(3), "room rematch keeps selectable ridge")
@@ -226,6 +287,8 @@ func run() -> void:
 		net.disconnect_server("测试结束")
 
 	await create_timer(0.4).timeout
+	if role=="a" and FileAccess.file_exists(code_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(code_path))
 	print("SERVER_CLIENT_OK role=%s checks=%d failures=%d" % [role, checks, failures])
 	quit(failures)
 

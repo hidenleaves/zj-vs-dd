@@ -2,8 +2,11 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 29 # Six rebuilt versus layouts; older clients predict different landings.
-const MAP_COUNT := 6
+const VERSION := 31 # Ordered drafts, distinct from complete match tickets.
+const DIRECT_VERSION := 33
+const Stages = preload("res://scripts/combat/stage_platforms.gd")
+const MAP_COUNT := len(Stages.MAP_NAMES)
+const LOAD_MS := 60000
 const PORT := 24760
 const PANEL_PORT := 8080
 ## Neutral warm-up frames shared by direct and room-server matches. This
@@ -33,6 +36,7 @@ const BUTTONS := ["jump","burst","attack","guard","skill","ranged","ultimate"]
 ## The local prediction and authoritative peer must run exactly the same
 ## decision, platform navigation and input quantisation on every physics step.
 static func room_cpu_input(controller, duel) -> int:
+	if duel.finisher_left>0:return pack_input({})
 	return pack_input(controller.fight_input(duel))
 
 static func pack_input(input: Dictionary) -> int:
@@ -52,6 +56,7 @@ static func valid(bits: int) -> bool:
 ## Same state hash as the direct-connect mode, used to compare client and server.
 static func digest(d) -> int:
 	var data := [d.tick,d.freeze,d.result,d.pending_result,d.ko_slow_clock,d.cinematic,d.ultimate_event,d.ultimate_event_player,d.guard_held]
+	if d.finisher_left>0:data.append([d.finisher_side,d.finisher_left])
 	for p in d.players:
 		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.cooldown,p.sword_intent,p.intent_ttl,p.cast_intent,p.confirmed,p.last_hit]
 		if p.kind in [2, 4, 5]:
@@ -68,7 +73,7 @@ static func digest(d) -> int:
 			row.append(p.fan)
 		data.append(row)
 	data.append(d.wolves)
-	if d.relay:data.append([d.relay.teams,d.relay.cursor,d.relay.ready,d.relay.remaining,d.relay.rows])
+	if d.relay:data.append([d.relay.teams,d.relay.cursor,d.relay.ready,d.relay.remaining,d.relay.rows,d.relay.bouts])
 	return hash(data)
 
 static func code_text(code: int) -> String:

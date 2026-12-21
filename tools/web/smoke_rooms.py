@@ -47,7 +47,10 @@ class Rooms:
         c.wait(1450)
         return c
 
-    def paired(self):
+    def relay(self):
+        self.paired(True)
+
+    def paired(self, relay=False):
         a = self.open_client()
         a.click(288, 315)
         code = self.until(r"ROOM_CREATE code=(\d{6})").group(1)
@@ -59,17 +62,48 @@ class Rooms:
             b.key("Enter")
         self.until("ROOM_JOIN")
         a.wait(850)
-        # Xuanling against the boxer on the empty corridor stage.
+        if not relay:
+            a.key("Tab")
+            a.wait(620)
+        else:
+            a.key("j")
+            b.key("j")
+            b.snap("30a_both_one", 640)
+            assert "ROOM_BEGIN" not in self.events()
+            for k in ["a", "a", "a", "j", "a", "a", "a", "j"]:
+                a.key(k)
+            for k in ["d", "d", "d", "j", "d", "j"]:
+                b.key(k)
+            b.wait(620)
+        # Xuanling against the boxer on the corridor stage.
         a.key("m")
         a.wait(540)
         a.key("m")
         a.snap("31_host", 900)
         b.snap("32_guest")
+        if relay:
+            with a.expect("MATCH_ASSETS_READY"):
+                a.key("Enter")
+            a.snap("32a_host_vote", 640)
+            b.key("w")
+            b.wait(320)
+            b.key("u")
+            b.snap("32b_new_bench", 950)
+            a.snap("32c_vote_cleared", 650)
+            assert "ROOM_BEGIN" not in self.events(), "unexpected start with stale bench"
         with a.expect("WEB_ARENA_READY"), b.expect("WEB_ARENA_READY"):
             b.key("Enter")
             b.wait(500)
             a.key("Enter")
         self.until("ROUND_GO")
+        if relay:
+            self.until(r"ROOM_BEGIN code=\d+ round=1 ticket=\[\d+, \d+, 3, 2, 1126, 1096\]")
+            for c in (a, b):
+                plans = [s for s in c.saw if s.startswith("MATCH_ASSETS_READY")]
+                assert plans and "slots=[2, 4, 0, 1, 6, 5]" in plans[-1], plans
+                assert len(c.mounted) == len(set(c.mounted)), c.mounted
+            assert "slots=[2, 4, 0, 1, 5, 6]" in next(s for s in a.saw if s.startswith("MATCH_ASSETS_READY"))
+            print("WEB_BENCH_INVALIDATED", flush=True)
         a.snap("33_host_intro", 1800)
         b.snap("34_guest_intro", 120)
         assert "map2" in a.mounted and "map2" in b.mounted, [a.mounted, b.mounted]
@@ -80,7 +114,7 @@ class Rooms:
         b.wait(980)
         b.page.keyboard.up("a")
         a.snap("35_approach")
-        for n in range(228):
+        for n in range(720 if relay else 228):
             a.key("j", delay=76)
             a.wait(95)
             if n == 17:
@@ -112,6 +146,8 @@ class Rooms:
         with a.expect("SELECT_READY"):
             a.click(732, 315)
         self.until("ROOM_CPU")
+        a.wait(425)
+        a.key("Tab")
         for k in range(3):
             a.wait(540)
             a.key("m")
@@ -147,7 +183,7 @@ def main():
     ap.add_argument("--screens", type=Path, required=True)
     ap.add_argument("--port", type=int, default=18761)
     ap.add_argument("--server-log", type=Path, required=True)
-    ap.add_argument("modes", choices=["elevated", "paired"], nargs="+")
+    ap.add_argument("modes", choices=["elevated", "paired", "relay"], nargs="+")
     args = ap.parse_args()
     args.screens.mkdir(exist_ok=True, parents=True)
     with ExitStack() as cleanup:

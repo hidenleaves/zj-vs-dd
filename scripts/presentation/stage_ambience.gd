@@ -1,6 +1,6 @@
 extends AudioStreamPlayer
 
-const STAGES := ["neon", "street", "corridor", "rooftop", "altar", "terminal"]
+const STAGES := preload("res://scripts/combat/stage_platforms.gd").MUSIC
 const LEVELS := [-16.0,-16.5,-17.0,-18.0,-17.5,-16.5]
 var level := -16.0
 var fade: Tween

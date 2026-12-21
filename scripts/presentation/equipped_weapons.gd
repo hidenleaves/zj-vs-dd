@@ -314,3 +314,10 @@ static func draw_flying_fan(c: CanvasItem, p, motion, effects: bool) -> void:
 
 	if effects:
 		CombatFX.fan_foreground(c, center, spin, flight)
+
+
+static func warm(id:String) -> bool:
+	if not FileAccess.file_exists(DATA_PATH):
+		return false
+	_ensure_loaded()
+	return _data.get("cells",{}).has(id) and not _cell_textures.is_empty()

@@ -76,34 +76,47 @@ func prepare_adventure() -> bool:
 	return await fight(Roster.slot_for(hero.kind, hero.spirit),
 		Roster.slot_for(stage.enemy_kind, stage.enemy_spirit), true)
 
-func fight(a: int,b: int, adventure := false) -> bool:
-	var ids:=match_packs(a,b,0 if adventure else GameInput.map_id)
-	if not adventure and not GameInput.training:
-		for team in GameInput.relay_teams:
-			for slot in team:
-				for pack in match_packs(slot,slot,GameInput.map_id):
-					if not ids.has(pack):ids.append(pack)
-	return await prepare(ids)
+const Loader=preload("res://scripts/select/match_loader.gd")
+
+
+# Non-versus routes supply two explicit fighters. No reading old global teams.
+func fight(a:int,b:int,adventure:=false) -> bool:
+	return await ready_match(a,b,0 if adventure else GameInput.map_id)
+
 
 func match_packs(a:int,b:int,map_id:int) -> Array:
-	var ids := ["battle"]
-	if map_id > 0:
-		ids.append("map" + str(map_id))
-	for slot in [a,b]:
-		for id in {1:["boxer"],3:["naruto"],2:["fox"],4:["ink"],5:["duelists","night"],6:["duelists"]}.get(slot,[]):
-			if not id in ids:
-				ids.append(id)
-	return ids
+	return Loader.pack_ids([a,b],map_id,false)
 
-func warm_match(a:int,b:int,map_id:int):
+
+func warm_lineup(config:Dictionary) -> void:
+	if not Loader.Match.valid(config): return
+	for id in Loader.pack_ids(config.slots,config.map_id):
+		if not mounted.has(id) and not pending.has(id):
+			require_pack(id)
+
+
+func ready_lineup(config:Dictionary,versus:=true) -> bool:
+	if not Loader.Match.valid(config): return false
+	return await _ready_ids(Loader.pack_ids(config.slots,config.map_id,versus))
+
+
+func _ready_ids(ids:Array) -> bool:
+	if ids.is_empty(): return false
+	while busy: await get_tree().process_frame
+	var needed:=ids.filter(func(id):return not mounted.has(id))
+	if needed.is_empty(): return true
+	return await prepare(needed)
+
+
+func warm_match(a:int,b:int,map_id:int) -> void:
 	for id in match_packs(a,b,map_id):
 		if not mounted.has(id) and not pending.has(id):
 			require_pack(id)
 
+
 func ready_match(a:int,b:int,map_id:int) -> bool:
-	var ids := match_packs(a,b,map_id).filter(func(id):return not mounted.has(id))
-	if ids.is_empty(): return true
-	return await prepare(ids)
+	return await _ready_ids(match_packs(a,b,map_id))
+
 
 func play_background(player: VideoStreamPlayer) -> void:
 	await get_tree().create_timer(12.0).timeout

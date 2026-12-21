@@ -1,9 +1,10 @@
-param([string]$GodotBin=$env:GODOT_BIN, [switch]$Render)
+param([string]$GodotBin=$env:GODOT_BIN, [switch]$Render,[switch]$Team)
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
 $dir=Join-Path $project 'artifacts'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $peers=@()
+$test=if($Team){'test_team_direct'}else{'test_online'}
 $reports=@()
 $replayTag=[Guid]::NewGuid().ToString('N')
 try {
@@ -11,21 +12,22 @@ try {
         $file=Join-Path $dir "net-$role.log"
         $reports+=$file
         $display=if ($Render) {'--position 3000,0 --resolution 1280x720 --audio-driver Dummy'} else {'--headless'}
-        $options='{0} --path "{1}" --log-file "{2}" --script res://tests/test_online.gd -- {3} --loopback-test --replays={4}' -f $display,$project,$file,$role,$replayTag
+        $options='{0} --path "{1}" --log-file "{2}" --script res://tests/{5}.gd -- {3} --loopback-test --replays={4}' -f $display,$project,$file,$role,$replayTag,$test
         $peers+=Start-Process -FilePath $GodotBin -WindowStyle Hidden -PassThru -ArgumentList $options
         if ($role -eq 'host'){Start-Sleep -Milliseconds 1150}
     }
     $last=''
     $failed=$false
     foreach ($peer in $peers){
-        if (-not $peer.WaitForExit(95000)){throw 'Direct duel timed out'}
+        if (-not $peer.WaitForExit($(if($Team){175000}else{95000}))){throw 'Direct duel timed out'}
         if ($peer.ExitCode -ne 0){$failed=$true}
     }
     foreach ($report in $reports){
         $t=Get-Content -LiteralPath $report
-        $t|Where-Object {$_ -match '^(SYNC|TWO_RECORDINGS|ONLINE_OK|FAIL|ERROR:|SCRIPT ERROR:)'}|Select-Object -First 12
+        $t|Where-Object {$_ -match '^(SYNC|TWO_RECORDINGS|ONLINE_OK|TEAM_DIRECT_OK|FAIL|ERROR:|SCRIPT ERROR:)'}|Select-Object -First 12
         $sync=($t|Where-Object {$_ -match '^SYNC '})|Select-Object -First 1
-        if (-not $sync -or ($last -and $last -ne $sync) -or -not ($t -match '^TWO_RECORDINGS') -or -not ($t -match '^ONLINE_OK') -or ($t -match '^\s*(FAIL |ERROR:|SCRIPT ERROR:)')){$failed=$true}
+        $complete=if ($Team){$t -match '^TEAM_DIRECT_OK'}else{($t -match '^TWO_RECORDINGS') -and ($t -match '^ONLINE_OK')}
+        if (-not $sync -or ($last -and $last -ne $sync) -or -not $complete -or ($t -match '^\s*(FAIL |ERROR:|SCRIPT ERROR:)')){$failed=$true}
         $last=$sync
     }
     if ($failed){throw 'Direct duel endpoints did not both pass with identical results'}

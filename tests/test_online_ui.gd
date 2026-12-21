@@ -121,35 +121,45 @@ func run() -> void:
 
 	net.phase = net.ROOM
 	net.seat = 0
-	net.choices = [0,2]
-	net.votes = [false,false]
-	net.map_id = 4
+	net.draft.open()
+	net.draft.state.set_map(4)
 	net.online = [true,true]
 	net.occupied = [true,true]
 	menu.call("_refresh")
+	await process_frame
 	var ui = menu.selector
 	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==7 and ui.portraits[1].size()==7,"shared two-player roster")
 	check("UDP" in ui.get_node("SelectSubtitle").text and "0 ms" not in ui.get_node("SelectSubtitle").text,"selector uses the transport in the absence of a measurement")
 	check(ui.selected(0)==2 and ui.selected(1)==1,"network spirit and boxer map to local slots")
 	check(not ui.map_button.disabled and inside(ui.map_button),"host can edit map")
-	check(inside(ui.fight_button) and ui.fight_button.has_focus(),"focus ready")
+	check(inside(ui.fight_button) and viewport.gui_get_focus_owner()!=null,"active editor has focus")
 	check(not ui.cards[0].disabled and ui.cards[1].disabled,"host owns first row")
 	check(not ui.map_button.get_global_rect().intersects(ui.fight_button.get_global_rect()),"map avoids ready button")
 	ui.pick(1,5)
 	check(ui.selected(1)==1,"remote pick ignored")
-	for slot in 7:
-		ui.pick(0,slot)
-		check(ui.selected(0)==slot and ui.SLOT.find(slot)==[1,2,0,3,4,5,6][slot],"network slot round trip")
+	check(ui.squads==[[],[]] and ui.fight_button.disabled,"online draft initially empty")
+	net.draft.state.choose(0,2)
+	menu._refresh()
+	check(ui.squads==[[2],[]] and ui.fight_button.disabled,"online single pick stays single")
+	net.draft.state.set_mode(1)
+	for slot in ui.Roster.COUNT:
+		net.draft.state.choose(0,slot)
+		menu._refresh()
+		check(ui.selected(0)==slot and ui.Roster.network_id(slot)==[1,2,0,3,4,5,6][slot],"network slot round trip")
+	net.draft.state.set_mode(3)
+	net.draft.state.choose(0,4)
+	net.draft.state.choose(0,0)
+	for id in [1,6,5]:net.draft.state.choose(1,id)
 	net.seat = 1
 	menu.call("_refresh")
 	check(ui.map_button.disabled and ui.cards[0].disabled and not ui.cards[1].disabled,"guest owns second row only")
 	net.seat = 0
-	net.votes = [true,false]
+	net.draft.state.lock(0,true)
 	menu.call("_refresh")
 	check(ui.map_button.disabled and ui.cards[0].disabled and ui.fight_button.title_label.text=="取消准备","ready locks host picks")
-	net.votes = [false,false]
+	net.draft.invalidate()
 	net.cpu = [false,true]
-	net.votes = [false,true]
+	net.draft.open(true)
 	net.ai_level = 1
 	menu.call("_refresh")
 	check(ui.get_node("RosterTagP2/TagText").text == "电脑 就绪","cpu seat labelled as computer")
@@ -157,7 +167,7 @@ func run() -> void:
 	check(not ui.cards[0].disabled and ui.cards[1].disabled,"cpu row is not editable")
 	check(ui.get_node("SelectSubtitle") != null and "人机 普通" in ui.get_node("SelectSubtitle").text,"cpu difficulty shown in subtitle")
 	net.cpu = [false,false]
-	net.votes = [false,false]
+	net.draft.invalidate()
 
 	net.phase = net.OFF
 	net.port = 24760
@@ -176,9 +186,9 @@ func run() -> void:
 	nd.phase = nd.ROOM
 	nd.seat = 0
 	nd.rival = 0
-	nd.votes = [false,false]
-	nd.map_id = 4
-	nd.choices = [0,1]
+	nd.draft.open()
+	nd.draft.state.set_map(4)
+	nd.draft.state.choose(1,0)
 	menu.set("tab", "direct")
 	menu.call("_refresh")
 	check(not menu.selector.map_button.disabled and menu.selector.selected(1)==0,"direct host map and robot")

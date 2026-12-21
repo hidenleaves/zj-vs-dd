@@ -109,6 +109,7 @@ func run():
 	title=await scene("main_menu")
 	title._on_mode_activated(1)
 	pick=await wait_for_screen("select")
+	if pick.team_mode:pick._toggle_format()
 	pick.pick(0,5)
 	pick.pick(1,6)
 	for j in 6:
@@ -181,6 +182,7 @@ func run():
 	title=await scene("main_menu")
 	title._on_mode_activated(0)
 	pick=await wait_for_screen("select")
+	if pick.team_mode:pick._toggle_format()
 	pick.pick(0,4)
 	pick.pick(1,2)
 	for i in 6:

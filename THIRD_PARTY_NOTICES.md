@@ -75,3 +75,7 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 ## 灵契对决 · 六境连战与对战表现
 
 六境连战的场景、立绘、徽章、街市物件、信使、场地立柱、机械外甲、蓄力特效和决胜字标由本轮使用 OpenAI ImageGen 制作。教程立绘与天台远景参照项目已有设定。五段新声音由 `tools/review/six_music.py` 合成。选图缩略图取自运行中的场地，保留原场地的来源与许可要求。详见源码中的[制作记录](docs/对战素材.md)与[文件清单](assets/duel_manifest.json)。本地试玩没有改变既有素材的授权范围。
+
+## 青崖终结奥义《孤剑·无归》
+
+握剑、抬眸、对白和部分音效取自用户提供的同名角色短片，原片标有豆包 AI 生成。镜面倒影、墨痕与远行段结合项目角色设定、OpenAI ImageGen 分层画稿和离线动画制作。原始视频未收入仓库。项目代码许可不涵盖外部素材。来源、使用范围与校验值见[终结片清单](assets/characters/qingya/finish/manifest.json)。

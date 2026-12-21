@@ -72,7 +72,7 @@ func run():
 	if host:
 		ui.map_button.grab_focus()
 		var left:=InputEventKey.new()
-		left.keycode=KEY_LEFT
+		left.keycode=KEY_N
 		left.pressed=true
 		ui._input(left)
 		check(await until_map(5),"host map selection published")
@@ -82,13 +82,45 @@ func run():
 		ui.cycle_map()
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
-	ui.pick(net.seat,4 if host else 5)
-	await create_timer(.32).timeout
+	var wanted:=[[4,2,0],[5,1,6]]
+	for j in 3:
+		ui.pick(net.seat,wanted[net.seat][j])
+		check(ui.squads[net.seat]==wanted[net.seat].slice(0,j+1),"direct incremental selection")
+
+	# Wait for both complete, acknowledged teams, not a timer. A peer may
+	# still be editing after the first participant has already loaded.
+	var end:=Time.get_ticks_msec()+8000
+	while (net.draft.waiting() or net.draft.state.pair()!=wanted or not ui._can_lock(net.seat)) and Time.get_ticks_msec()<end:
+		await process_frame
+	ui.sync_room()
+	if net.draft.state.pair()!=wanted or ui.state.pair()!=wanted or ui.fight_button.disabled:
+		printerr("FAIL draft convergence ",net.draft.packet())
+		quit(1)
+		return
+	var session:int=net.draft.state.session
+	var epoch:int=net.draft.epoch
+	if host:
+		check(net.choose(net.choices[0],true),"first host vote")
+	else:
+		while not net.votes[0] and Time.get_ticks_msec()<end:await process_frame
+		check(net.votes[0],"guest sees host vote")
+		net.peer.disconnect_peer(1)
+	if not await until_phase(net.WAITING if host else net.CONNECTING,5000):return
+	if not await until_phase(net.ROOM,9000):return
+	await process_frame
+	lobby._refresh()
+	ui=lobby.selector
+	check(ui!=null and net.draft.state.session==session and net.draft.epoch>epoch and net.votes==[false,false],"direct reconnect clears both locks")
+	check(net.draft.state.teams==wanted and net.map_id==5,"direct reconnect preserves full lineups")
+	print("DIRECT_REJOIN_OK epoch=",net.draft.epoch)
+	await shot("room")
+	print("DRAFT_READY seat=",net.seat," ticket=",ui.state.config().ticket," teams=",wanted)
 	ui.fight_button.pressed.emit()
 	if not await until_phase(net.PLAY):return
 	var a=current_scene
 	check(a.duel.relay!=null,"team enabled")
 	if a.duel.relay==null:quit(1);return
+	check(a.duel.relay.teams==wanted and a.match_config.teams==wanted,"both full rows reach arena")
 	print("TEAMS ",a.duel.relay.teams)
 	var n:=0
 	while net.phase==net.PLAY and n<8500:
@@ -109,4 +141,5 @@ func run():
 	if host:net.leave()
 	await until_phase(net.OFF)
 	await create_timer(.35).timeout
+	if not failed:print("TEAM_DIRECT_OK")
 	quit(int(failed))

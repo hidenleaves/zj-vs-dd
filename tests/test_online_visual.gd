@@ -48,12 +48,18 @@ func run() -> void:
 	net.phase = net.ROOM
 	net.code = 826391
 	net.seat = 0
-	net.choices = [0,2]
-	net.votes = [true,false]
+	net.draft.open()
+	net.draft.state.replace_team(0,[6,5,4])
+	net.draft.state.replace_team(1,[2,1,0])
+	net.draft.state.lock(0,true)
 	net.online = [true,true]
 	net.occupied = [true,true]
 	menu.call("_refresh")
 	await pause()
 	await shot("room")
 	net.phase = net.OFF
+	await preload("res://tests/support/arena_teardown.gd")._drain(self,170)
+	menu.queue_free()
+	await process_frame
+	await preload("res://tests/support/arena_teardown.gd")._drain(self,400)
 	quit(0)

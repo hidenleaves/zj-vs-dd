@@ -181,6 +181,7 @@ func run():
 	change_scene_to_file("res://scenes/select.tscn")
 	await scene_changed
 	var ui=current_scene
+	if ui.team_mode: ui._toggle_format()
 	for i in 2: ui.pick(i,4)
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw

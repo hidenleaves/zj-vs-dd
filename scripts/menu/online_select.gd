@@ -1,171 +1,243 @@
 extends "res://scripts/select.gd"
-
-# Protocol order starts with spirit, robot, boxer. Local portraits start with robot, boxer, spirit.
-const SLOT := [2,0,1,3,4,5,6]
+## Shared editor and controls. The preview may run ahead of the network, but
+## only an authoritative, exact match ticket can be used for a ready vote.
 const Protocol = preload("res://scripts/net/protocol.gd")
 var lobby
 var net
-var shown := [-1,-1]
-var shown_map := -1
-var pending := -1
-var expires := 0
-var state_key := ""
-var warm_key := ""
-var warm_at := 0
-var preparing := false
+var preparing:=false
+var _seen:=[]
+var _advertised:=[]
+var _warm_at:=0
+var _status_at:=0
 
-func _process(_delta):
-	if warm_at and Time.get_ticks_msec() >= warm_at:
-		warm_at = 0
-		if net.phase == net.ROOM:
-			lobby.packs.warm_match(selected(0),selected(1),net.map_id)
+
+func _setup_state() -> void:
+	net.draft.copy_view(state,net.seat)
+
+
+func _seat() -> int:
+	return net.seat
+
 
 func _ready() -> void:
 	super()
-	$SelectTitle.text = "联网选角"
+	$SelectTitle.text="联网选角"
 	for i in 2:
-		var side := "P%d" % (i+1)
-		cards[i].accessibility_name = side + " 切换角色"
-		for id in NAMES.size():
-			var slot = portraits[i][id]
-			slot.tag_label.text = side
-			slot.tooltip_text = side + " · " + NAMES[id]
-			slot.accessibility_name = slot.tooltip_text
+		var side:="P%d"%(i+1)
+		cards[i].accessibility_name=side+" 切换角色"
+		for id in Roster.COUNT:
+			var b=portraits[i][id]
+			b.accessibility_name=side+" · "+NAMES[id]
 	sync_room()
 
-func selected(i:int) -> int:
-	if i == net.seat and pending >= 0:
-		return SLOT[pending]
-	if squads.size()==2 and team_mode:return squads[i][edit_slot[i]]
-	return SLOT[Relay.lead(net.choices[i])]
 
-func selection_map() -> int:
-	return net.map_id
+func _process(_delta:float) -> void:
+	var now:=Time.get_ticks_msec()
+	if _warm_at and now>=_warm_at:
+		_warm_at=0
+		if net.phase==net.ROOM and not net.draft.waiting() and lobby.packs!=null:
+			var plan:=state.config()
+			if not plan.is_empty() and net.draft.matches(plan.ticket):
+				lobby.packs.warm_lineup(plan)
+	if now>=_status_at:
+		_status_at=now+500
+		_connection_info()
+
+
+func _connection_info() -> void:
+	var code_text:="直连" if net==NetDuel else "房间 "+Protocol.code_text(net.code)
+	var details:="%s  ·  %s"%[code_text,net.connection_text()]
+	if net==NetRoom and NetRoom.cpu[1]:
+		details+="  ·  人机 "+GameInput.ai_level_name(NetRoom.ai_level)
+	var text:=details if _message.is_empty() else _message
+	if $SelectSubtitle.text!=text:
+		$SelectSubtitle.text=text
+
+
+func _can_change_rules() -> bool:
+	return editable(0) and not net.draft.waiting()
+
+
+func _can_map() -> bool:
+	return editable(0)
+
+
+func _can_lock(i:int) -> bool:
+	return i==net.seat and i in [0,1] and net.phase==net.ROOM and not preparing and not net.draft.waiting() and _connected() and not state.config().is_empty()
+
+
+func _connected() -> bool:
+	return net==NetDuel or NetRoom.online==[true,true]
+
+
+func _format_hint() -> String:
+	return "房主设置" if net.seat!=0 else super()
+
 
 func editable(i:int) -> bool:
-	return net.phase == net.ROOM and i == net.seat and i in [0,1] and not net.votes[i]
+	if i not in [0,1] or i!=net.seat or preparing or net.phase!=net.ROOM or locks[i]:
+		return false
+	var ch=net.draft
+	return not ch.needs_sync and not ch.outgoing.has(ch.Action.VOTE) and not ch.outgoing.has(ch.Action.MODE)
 
-func pick(i:int,id:int) -> void:
-	if editable(i) and id in SLOT:
-		_assign(i,id)
-		pending = SLOT.find(id)
-		expires = Time.get_ticks_msec()+1500
-		lobby._pick(Relay.encode(squads[i]) if team_mode else pending)
+
+func _after_pick(i:int) -> void:
+	var sent:bool=net.choose_team(squads[i]) if team_mode else net.choose(Roster.network_id(selected(i)),false)
+	if sent:
+		_message=""
+		MenuSounds.selection(self,Roster.IDS[selected(i)],i)
+	_seen.clear()
+	sync_room()
+	_update_focus(i)
+
+
+func _change_stage(direction:int) -> void:
+	if not _can_map(): return
+	if net.choose_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
+		_message=""
+		MenuSounds.play(self,"turn")
 		sync_room()
 
-func cycle_map() -> void:
-	if editable(0):
-		lobby._change_map(1)
+
+func _toggle_format() -> void:
+	if _can_change_rules() and net.choose_mode(Relay.SINGLE if team_mode else Relay.TEAM):
+		_message=""
+		MenuSounds.play(self,"turn")
+		sync_room()
+
+
+func _lock_team(i:int) -> void:
+	if _can_lock(i):
+		fight()
+
 
 func fight() -> void:
-	if net == NetRoom and net.phase == NetRoom.OVER:
-		NetRoom.rematch()
-	elif net.phase == net.ROOM and net.seat in [0,1]:
-		if preparing: return
-		var id := SLOT.find(selected(net.seat))
-		if lobby.packs!=null and not net.votes[net.seat]:
-			preparing = true
-			var room:int = net.code
-			while net.phase == net.ROOM and net.code == room:
-				var pair := [selected(0),selected(1),net.map_id]
-				if not await lobby.packs.ready_match(pair[0],pair[1],pair[2]):
-					preparing = false
-					return
-				if pair == [selected(0),selected(1),net.map_id]: break
-			preparing = false
-			if net.phase != net.ROOM or net.code != room or net.seat < 0: return
-			id = SLOT.find(selected(net.seat))
-		lobby._toggle(Relay.encode(squads[net.seat]) if team_mode else id)
+	if net.phase==net.OVER:
+		net.rematch()
+		return
+	if not _can_lock(net.seat): return
+	var config:=state.config()
+	if config.is_empty() or not net.draft.matches(config.ticket):
+		_message="阵容不同步，正在重新确认"
+		net.resync()
+		sync_room()
+		return
+	var own:int=net.seat
+	if locks[own]:
+		if net.choose(config.codes[own],false):
+			MenuSounds.play(self,"back")
+		sync_room()
+		return
+	preparing=true
+	_message=""
+	state.phase=Editor.Phase.PREPARE
+	sync_room()
+	# PREPARE blocks editing while the complete lineup is loaded. Another
+	# seat is still allowed to edit, invalidating both the ticket and the load.
+	var ok:bool=await net.assets.prepare(get_tree(),config)
+	if not is_inside_tree(): return
+	preparing=false
+	state.phase=Editor.Phase.EDIT
+	if net.seat!=own or net.phase!=net.ROOM or not net.draft.matches(config.ticket):
+		_message="阵容已更新，请重新确认"
+	elif not ok or not net.assets.ready_for(config):
+		_message="资源加载失败，请重试"
+	elif net.choose(config.codes[own],true):
+		MenuSounds.selection(self,"lock")
+		hero_cards[own].play_lock_flash()
+	_seen.clear()
+	sync_room()
+
 
 func back() -> void:
+	if preparing:
+		net.assets.invalidate()
 	lobby._back()
 
-func _input(event:InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
-			get_viewport().set_input_as_handled()
-			back()
-		elif event.keycode==KEY_M:
-			get_viewport().set_input_as_handled()
-			cycle_map()
-		elif event.keycode in [KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT] and net.seat in [0,1]:
-			get_viewport().set_input_as_handled()
-			var direction := 1 if event.keycode in [KEY_D,KEY_RIGHT] else -1
-			if map_button.has_focus() and event.keycode in [KEY_LEFT,KEY_RIGHT]:
-				if editable(0): lobby._change_map(direction)
-			else:
-				var pos := CYCLE_ORDER.find(selected(net.seat))
-				pick(net.seat,CYCLE_ORDER[posmod(pos+direction,CYCLE_ORDER.size())])
 
-func _toggle_format():
-	if not editable(0) or (net.votes[1] and not (net==NetRoom and NetRoom.cpu[1])):return
-	team_mode=not team_mode
-	lobby._pick(Relay.encode(squads[0]) if team_mode else SLOT.find(squads[0][0]))
-	_draw_draft()
+func _draft_signature() -> Array:
+	return super()+[net.draft.state.session,net.draft.state.version,net.seat,net.draft.sequence,net.draft.waiting(),net.phase,preparing,_connected()]
 
-func _lock_team(i:int):
-	if i==net.seat:fight()
 
-func _shuffle_team(i:int):
-	if editable(i):super(i)
+func _update_action() -> void:
+	var can:=_can_lock(net.seat)
+	var text:="确认准备"
+	if net.phase==net.OVER:
+		text="申请再战"
+		can=net.seat in [0,1] and not votes_locked() and _connected()
+	elif net.phase==net.LOADING:
+		text="对阵确认"
+	elif not _connected():
+		text="等待重连"
+	elif preparing:
+		text="载入双方阵容…"
+	elif net.draft.waiting():
+		text="同步阵容…"
+	elif team_mode and net.seat in [0,1] and squads[net.seat].size()<Relay.TEAM:
+		text="我方已选 %d / 3"%squads[net.seat].size()
+	elif team_mode and state.config().is_empty():
+		text="等待对方选人"
+	elif votes_locked():
+		text="取消准备"
+	_action_title(text,can)
+	map_button.title_label.text="地图选择  ▶" if net.seat==0 else "房主选图"
 
-func _focus_member(i:int,j:int):
-	if editable(i):super(i,j)
 
-func sync_room():
-	if mode_button:
-		mode_button.disabled=not editable(0)
-		if net.seat!=0 and (net.choices[0]>=1000 or net.votes[0]):team_mode=net.choices[0]>=1000
-		for i in 2:
-			locks[i]=net.votes[i]
-			if i!=net.seat or (team_mode and pending<0 and net.choices[i]>=1000):
-				var ids:=Relay.decode(net.choices[i])
-				var a:int=SLOT[Relay.lead(net.choices[i])]
-				squads[i]=ids if not ids.is_empty() else [a,(a+2)%7,(a+4)%7]
-			for j in 5:draft_buttons[i][j].disabled=i!=net.seat or (j<4 and locks[i])
-		_draw_draft()
-	if pending >= 0 and (not editable(net.seat) or pending == Relay.lead(net.choices[net.seat]) or Time.get_ticks_msec() >= expires):
-		pending = -1
-	var code := "直连" if net == NetDuel else "房间 "+Protocol.code_text(net.code)
-	var info := "%s   ·   %s   ·   左右选人" % [code,net.connection_text()]
-	if net == NetRoom and NetRoom.cpu[1]:
-		info = "%s   ·   %s   ·   人机 %s   ·   左右选人" % [code,net.connection_text(),GameInput.ai_level_name(int(NetRoom.ai_level))]
-	if $SelectSubtitle.text != info: $SelectSubtitle.text = info
-	var key := str([net.phase,net.seat,net.votes,NetRoom.online,NetRoom.cpu,net.choices,net.map_id,pending])
-	if key == state_key: return
-	state_key = key
-	var seated:bool=net.seat in [0,1]
-	var locked:bool=seated and net.votes[net.seat]
-	$ModeInfo.text=("我方 P%d    /    "%[net.seat+1]+("等待开战" if locked else "选择角色")) if seated else "进入房间"
-	$SelectionKeys.text=("已就绪    /    回车取消" if locked else "A / D  选人    回车准备")+"\n"+("M  换场地" if editable(0) else "房主设置场地")+"    Esc  返回"
-	if lobby.packs!=null:
-		var plan := str([selected(0),selected(1),net.map_id])
-		if warm_key != plan:
-			warm_key = plan
-			warm_at = Time.get_ticks_msec()+450
-			if shown_map < 0: lobby.packs.require_pack("battle")
+func votes_locked() -> bool:
+	return net.seat in [0,1] and net.votes[net.seat]
+
+
+func _update_help() -> void:
+	_connection_info()
+	var keys:="A D 预览  J 入队  K 撤下\nW S 顺位   U 交换   回车准备" if team_mode else "A D 选人   回车准备"
+	if commands.pad:
+		keys="左右预览  上下顺位  A 入队\nX 随机  Y 换位  满员准备" if team_mode else "左右选人   A 准备"
+	if votes_locked():
+		keys="双方确认后自动开始\nB 取消准备" if commands.pad else "双方确认后自动开始\n回车 取消准备"
+	elif net.seat==0:
+		keys+="\n肩键换图   返回键切换赛制" if commands.pad else "\nM 换图   Tab 切换赛制"
+	$SelectionKeys.text=keys
+
+
+func sync_room() -> void:
+	if not is_inside_tree(): return
+	var key:=[net.draft.state.version,net.draft.state.session,net.draft.sequence,net.draft.waiting(),
+			net.phase,net.seat,preparing,_message,_connected()]
+	if key==_seen: return
+	_seen=key
+	var old_session:=state.session
+	var old_revision:=state.revision
+	var old_stage:=state.map_id
+	var old_mode:=state.mode
+	var old_locks:=locks.duplicate()
+	net.draft.copy_view(state,net.seat)
+	if state.session!=old_session:
+		_message=""
+		_advertised.clear()
+	elif old_revision!=state.revision and net.phase==net.ROOM and net.seat in [0,1] and old_locks[net.seat] and not locks[net.seat]:
+		_message="对阵已更新，请重新确认"
+	if old_mode!=state.mode:
+		_pad_side=[0,1]
+	if old_stage!=state.map_id:
+		_refresh_map_preview(true)
+	if net.phase==net.ROOM and not preparing and not net.draft.waiting() and lobby.packs!=null:
+		var config:=state.config()
+		if not config.is_empty() and config.ticket!=_advertised:
+			_advertised=config.ticket
+			_warm_at=Time.get_ticks_msec()+380
+			lobby.packs.require_pack("battle")
+	$ModeInfo.text="我方 P%d    /    "%(net.seat+1)+("已就绪" if votes_locked() else "选择角色")
 	for i in 2:
-		var mine:bool = net.seat == i
-		var offline:bool = net == NetRoom and not NetRoom.online[i]
-		var is_cpu:bool = net == NetRoom and NetRoom.cpu[i]
-		var side_title := "我方" if mine else ("电脑" if is_cpu else "对手")
-		var status := "掉线" if offline else ("就绪" if net.votes[i] else "选角")
-		var tag = get_node("RosterTagP%d/TagText" % (i+1))
-		tag.text = side_title + " " + status
-		tag.position.x = 5 if i==0 else -5
+		var mine:bool=i==net.seat
+		var offline:bool=net==NetRoom and not NetRoom.online[i]
+		var who:="我方" if mine else "电脑" if net==NetRoom and NetRoom.cpu[i] else "对手"
+		var status:="掉线" if offline else "就绪" if locks[i] else "选角"
+		var tag:Label=get_node("RosterTagP%d/TagText"%(i+1))
+		tag.text=who+" "+status
+		tag.position.x=4 if i==0 else -4
 		tag.add_theme_font_size_override("font_size",9)
-		for button in [cards[i]] + portraits[i]:
-			button.disabled = not editable(i)
-			button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
-		if shown[i] != selected(i):
-			if shown[i] >= 0: refresh(i,true,true)
-			shown[i] = selected(i)
-	if shown_map != net.map_id:
-		if shown_map >= 0: _refresh_map_preview(true)
-		shown_map = net.map_id
-	map_button.disabled = not editable(0)
-	map_button.title_label.text = "地图选择  ▶" if editable(0) else "房主选图"
-	fight_button.disabled = net.seat not in [0,1]
-	var title := "申请再战" if net == NetRoom and net.phase == NetRoom.OVER else ("取消准备" if not fight_button.disabled and net.votes[net.seat] else "确认准备")
-	fight_button.title_label.text = title
-	fight_button.accessibility_name = title
+		if selected(i)!=_wheel_active[i]:
+			refresh(i,true,true)
+	_draw_draft()
+	if old_mode!=state.mode or old_locks!=locks or get_viewport().gui_get_focus_owner()==null:
+		_update_focus(net.seat)

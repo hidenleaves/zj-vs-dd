@@ -70,9 +70,10 @@ func run():
 	var ui=lobby.selector
 	check(ui!=null,"direct room presents shared selector")
 	if host:
+		ui._toggle_format()
 		ui.map_button.grab_focus()
 		var left:=InputEventKey.new()
-		left.keycode=KEY_LEFT
+		left.keycode=KEY_N
 		left.pressed=true
 		ui._input(left)
 		check(await until_map(5),"host map selection published")
@@ -82,10 +83,22 @@ func run():
 		ui.cycle_map()
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
-	ui.team_mode=false
+	check(net.mode==1 and not ui.team_mode,"explicit 1v1 received")
 	ui.pick(net.seat,4 if host else 5)
-	await create_timer(0.32).timeout
+
+	# Wait for both complete, acknowledged teams, not a timer. A peer may
+	# still be editing after the first participant has already loaded.
+	var wanted:=[[4],[5]]
+	var end:=Time.get_ticks_msec()+8000
+	while (net.draft.waiting() or net.draft.state.pair()!=wanted or not ui._can_lock(net.seat)) and Time.get_ticks_msec()<end:
+		await process_frame
+	ui.sync_room()
+	if net.draft.state.pair()!=wanted or ui.state.pair()!=wanted or ui.fight_button.disabled:
+		printerr("FAIL draft convergence ",net.draft.packet())
+		quit(1)
+		return
 	await shot("room")
+	print("DRAFT_READY seat=",net.seat," ticket=",ui.state.config().ticket," teams=",wanted)
 	ui.fight_button.pressed.emit()
 	if not await until_phase(net.PLAY): return
 	check(net.choices==[4,5],"selection includes new character")

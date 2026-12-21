@@ -466,7 +466,68 @@ func _key_label(keycode: Key) -> String:
 
 var solo := false
 var training := false
-var relay_teams:Array=[]
+const Match = preload("res://scripts/combat/match_config.gd")
+# One session book per local route. Training, CPU, couch play and network
+# do not overwrite each other's choices. Only the active format is committed.
+var _books:Dictionary={"solo":{},"local":{},"training":{}}
+var selection_book:Dictionary:
+	get:
+		return _books["training" if training else "solo" if solo else "local"]
+	set(value):
+		_books["training" if training else "solo" if solo else "local"]=value
+var _queued_match:Dictionary={}
+
+
+func has_queued_match() -> bool:
+	return not _queued_match.is_empty()
+
+
+func submit_match(config:Dictionary,resources:Dictionary,online:bool) -> bool:
+	if has_queued_match() or not Match.valid(config) or online!=(config.session>0):
+		return false
+	if not online and training and config.mode!=Match.Relay.SINGLE:
+		return false
+	config=Match.from_ticket(config.ticket)
+	var pair:Array=config.teams
+	if online:
+		solo=false
+		training=false
+	else:
+		selection_book.mode=config.mode
+		if config.mode==Match.Relay.TEAM:
+			selection_book.teams=pair.duplicate(true)
+		else:
+			selection_book.singles=[pair[0][0],pair[1][0]]
+	map_id=config.map_id
+	for i in 2:
+		var id:int=pair[i][0]
+		roster[i]=Match.Roster.KINDS[id]
+		xuanling[i]=id==Match.Roster.SPIRIT_SLOT
+	_queued_match={config=config,resources=resources}
+	return true
+
+
+func take_match() -> Dictionary:
+	var payload:=_queued_match
+	_queued_match={}
+	return payload
+
+
+func save_local_match() -> Array:
+	return [solo,roster.duplicate(),xuanling.duplicate(),map_id,training]
+
+
+func restore_local_match(saved:Array) -> void:
+	if saved.size()!=5:
+		return
+	_queued_match={}
+	solo=saved[0]
+	roster=saved[1]
+	xuanling=saved[2]
+	map_id=saved[3]
+	training=saved[4]
+
+
 var roster := [0,1]
 # Session-only appearance. The fighter profile and damage table are unchanged.
 var xuanling := [false,false]
@@ -475,7 +536,7 @@ var flash := true
 var ai_level := 1
 var map_id := 0
 
-const MAP_NAMES := ["霓虹天台", "灵脉街口", "残像回廊", "月下楼台", "灵瀑祭坛", "天穹终端"]
+const MAP_NAMES := preload("res://scripts/combat/stage_platforms.gd").MAP_NAMES
 
 const AI_LEVEL_NAMES := ["简单", "普通", "困难", "专家", "大师", "地狱"]
 const AI_LEVEL_CODES := ["SIMPLE", "NORMAL", "HARD", "EXPERT", "MASTER", "HELL"]

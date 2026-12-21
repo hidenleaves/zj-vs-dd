@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "id": "qingya_solitude",
+  "title": "孤剑·无归",
+  "subtitle": "乱世之中，唯有一剑。",
+  "subtitle_ticks": [
+    20,
+    146
+  ],
+  "duration_ticks": 360,
+  "fps": 30,
+  "frames": 180,
+  "size": [
+    1280,
+    720
+  ],
+  "master_size": [
+    1920,
+    1080
+  ],
+  "visual_source": {
+    "character_reference": [
+      "assets/ui/headshots/qingya.png",
+      "assets/characters/combat_green_atlas.png",
+      "assets/characters/equipped_weapons.png"
+    ],
+    "tool": "User-provided AI-animated performance, OpenAI ImageGen drawings, Godot offline skeletal animation and ink compositing, FFmpeg",
+    "plates": [
+      {
+        "name": "resolve",
+        "id": "exec-8e5c24e7-22a1-4a5b-a32e-1c3d3d9dff28.png",
+        "master_sha256": "f02463c8752b346bcd4e8d093b36464f2c9ac8b9b2043762de262fd8c40ab386",
+        "prompt_sha256": "d849d39909bcc1aae445901f8be923723f9b075587bd57c22e002cbee8e34856"
+      },
+      {
+        "name": "return",
+        "id": "exec-cf1f4f39-1e96-4ee2-90d1-2f4cea4af05a.png",
+        "master_sha256": "5be3f438c9087476d6070cae9b1bb3602716cbf7bf6e114349662ee7b662b13a",
+        "prompt_sha256": "cb166e23755f09202e7b07639d75432b82e9bf44e0adab45ebb2f10028cec93a"
+      },
+      {
+        "name": "mantle",
+        "id": "exec-fa4b1d2c-1db5-4140-9b0e-8fe0b40d1eb0.png",
+        "master_sha256": "918dae3ab541e54e4be7b8ea4e53e763a03094784170fe8cca7661d52b21fc7c",
+        "prompt_sha256": "d91600aa55acc6c779c8ea0ee4b0dfaa8e1f0c98ff03c85de876e1ab971bd096"
+      },
+      {
+        "name": "armature",
+        "id": "exec-805de9b3-3cc0-4eed-be13-3b8e321d3191.png",
+        "master_sha256": "8cca4314390e142ccdcf9a4ca468e04598a2f2362099d496128f60be4ed50d6e",
+        "prompt_sha256": "ccf64b9f61fa72fdc282a262c6b726d6d8bfe4d3d2bf988a344f5a4199eed4cf"
+      },
+      {
+        "name": "boots",
+        "id": "exec-5475daff-a14d-4d95-be3f-3c1db3dceb10.png",
+        "master_sha256": "f7239fec0b1ea40f5fb0590c1f0c30a559f5046904323da4ccb56d22f7f23815",
+        "prompt_sha256": "be662492a2c9357118038c06ec7f31f9f14751c49877aeae549234ba55b287e6"
+      },
+      {
+        "name": "wash",
+        "id": "exec-e214fdb7-1c63-4521-b0ec-64f4c8de7a92.png",
+        "master_sha256": "bfc8d8b515792b9b075b52b6201a8c537ea65420f3ad474b323254cdbef50eb1",
+        "prompt_sha256": "0b0316bb6622ef72125211ade5e7f9d8ad970702079fc81709a3383980fd28ce"
+      },
+      {
+        "name": "polish",
+        "id": "exec-8e63b762-16df-444d-8b54-75c1b2ef937f.png",
+        "master_sha256": "bc275f7f45e3ebb0f17a301cf7a952023309f860de87002c56481442f7e0737d",
+        "prompt_sha256": "1526231f32a8481d27a8dd7f93faa2986747d1d8996a4f67ccc64aee6bb2f52c"
+      },
+      {
+        "name": "slash",
+        "id": "exec-bff362d0-dff7-44ce-9ef0-9b6c59224c58.png",
+        "master_sha256": "f8a1c24b823d3906066da23fe911b8ff7b132feabad4e9e52496029ff06d4626",
+        "prompt_sha256": "7df2ba41e26b97edbf0eb07daa5f56cc0423bf7e319d82c5e4d094e96fec426e"
+      },
+      {
+        "name": "ink",
+        "id": "exec-2d6e5f23-4c40-4a96-856a-c94c637c80c5.png",
+        "master_sha256": "6309c38f5c3e3948a7bcc76c20d89bbd286f056cf6ba6d352aae4c724383347c",
+        "prompt_sha256": "d73193a72400381ce5959f727fe4fc03be76985bfd0b454efc612a87c703f6ed"
+      }
+    ],
+    "license": "用户提供的 AI 生成视频用于本项目合成。项目角色原画及其衍生稿沿用各自来源的许可条件，未附模型。",
+    "character_sha256": {
+      "assets/ui/headshots/qingya.png": "60509e84bb3d9b72c56b7d2dba67dfee45ea3bac0e209f21f8c710fee97b3aa7",
+      "assets/characters/combat_green_atlas.png": "f570cd7a7f8184e2a344403415074731c89fa223b0fe2f0d0edfa3036ea2c2a5",
+      "assets/characters/equipped_weapons.png": "ddc3d7ddf31d867eeeb249cedbeeeacc662c6f9cabe3e06e3b2d95479f1a2051"
+    },
+    "character_continuity": "选角造型和战斗图集为参考。侧脸握剑与正面抬眼取自用户提供的同角色动画。眼神倒影由青崖正面稿 resolve 制成，沿剑身两道刃面裁切。后段保留高马尾、白发带、云肩、斜背空鞘及右手持直剑。",
+    "motion_source": {
+      "performance": {
+        "name": "青崖剑使终结奥义动画制作.mp4",
+        "sha256": "5071b68e1db1f51f90e839bad3085c363d4201fb9a3f559ef8d1466f51c88983",
+        "origin": "用户提供，原片标有豆包 AI 生成",
+        "size": [
+          1280,
+          720
+        ],
+        "fps": 24,
+        "use": "取原片前半段的握剑与抬眼表演，黑白调色后重构刃内反光。取原片第 84 至 144 帧的衣摆宽度曲线驱动背影布料。",
+        "shot_shader_sha256": "3f9bb9e094a97bc8f59499adc3285c5e8efa7185239e4815f0458e63b2bbe9c7"
+      }
+    },
+    "walk": {
+      "frames_inclusive": [
+        81,
+        179
+      ],
+      "fps": 30,
+      "contact_frames": [
+        99,
+        121,
+        144,
+        165
+      ],
+      "release_frames": [
+        97,
+        146
+      ],
+      "rig_sha256": "73a78319bb3c91509dd7f88276d3cc8f1a18f334bf73c96b95f545b0319c3076",
+      "technique": "固定机位。双腿分别用髋、膝、踝位置约束支撑脚。靴底按抬跟角度换画，肩胯反向转动，发尾、衣带与握剑的手分别延迟收势。",
+      "cloth_reference_frames": [
+        84,
+        144
+      ]
+    }
+  },
+  "audio_source": {
+    "recipe": "保留用户原片的两句对白与剑鸣，句间留气口。原片鞋底声与项目拟音分别对齐四次着地。源工程附 foley.py 和七条分轨。",
+    "clips": [
+      {
+        "path": "assets/audio/combat/knife.wav",
+        "sha256": "cc6de70787adebd33d401124985fb58bfb15b87411975f6dc9c63bace3e87e41"
+      },
+      {
+        "path": "assets/audio/combat/steel.wav",
+        "sha256": "492bff2b07eefb7f6f050046d130090b939627bd7dd579568331850a793f1b73"
+      },
+      {
+        "path": "assets/audio/combat/blade.wav",
+        "sha256": "cafb4f5cb71a22500ddbf995ceef73240019d17a4f1a2ae9a78a4fb8c7ec035f"
+      },
+      {
+        "path": "assets/audio/combat/swing.wav",
+        "sha256": "221008a30a9e9f37da5b284ec2630aaba8ac56cff1e85ef32de51895e65ec61c"
+      },
+      {
+        "path": "assets/audio/combat/foot.wav",
+        "sha256": "7c89e55a9c172250021c41cea7ca0a7f573566a71950242ba472f33dfd21efd1"
+      },
+      {
+        "path": "assets/characters/yanqiu/audio/silk.wav",
+        "sha256": "f067c451fb8c2d3196f22adffb1d289ec299acad6300e735bcddf4aa466ec090"
+      }
+    ],
+    "license": "视频原声由用户提供，含台词与混合环境声。其余拟音沿用项目声音切片与离线合成。",
+    "performance_sha256": "5071b68e1db1f51f90e839bad3085c363d4201fb9a3f559ef8d1466f51c88983"
+  },
+  "typeface": {
+    "source": "assets/characters/qingya/finish/solitude.provenance.json",
+    "license": "OFL-1.1",
+    "notice": "assets/fonts/OFL-Brush.txt"
+  },
+  "assets": [
+    {
+      "path": "assets/characters/qingya/finish/solitude.ogv",
+      "sha256": "4e244ceaa610f5102d80f94d2123ed0ffc8adf4bd6f59be90a04ad9f4b47289e"
+    },
+    {
+      "path": "assets/characters/qingya/finish/opening.webp",
+      "sha256": "64988f783c11ed0939d0a7b2c35888ee97238f0024a8d38f0d23fa7326ad8ac3"
+    },
+    {
+      "path": "assets/characters/qingya/finish/foley.ogg",
+      "sha256": "6b1a44e6adfeef4d1c8f2f88b1991fc078e35a532cf0e15aacde44b17fe6fb94"
+    },
+    {
+      "path": "assets/characters/qingya/finish/solitude.ttf",
+      "sha256": "fc349fc65159e1d6e3da7e9a1f48aee2c100e41305ca2e24a31ac168b0c7d509"
+    }
+  ]
+}

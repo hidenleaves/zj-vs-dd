@@ -2,7 +2,8 @@
   "schema_version": 1,
   "collections": {
     "duel": "assets/duel_manifest.json",
-    "painted_fx": "assets/painted_fx_manifest.json"
+    "painted_fx": "assets/painted_fx_manifest.json",
+    "qingya_solitude": "assets/characters/qingya/finish/manifest.json"
   },
   "assets": [
     {

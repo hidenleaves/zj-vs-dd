@@ -55,6 +55,7 @@ func run():
 		await capture("home")
 		current_scene._on_mode_activated(mode)
 		await scene_changed
+		if current_scene.team_mode: current_scene._toggle_format()
 		current_scene.cycle(0)
 		current_scene.cycle(0)
 		await capture("select")

@@ -48,4 +48,23 @@ for item in painted['assets']:
             low, high = sheet.crop((x, y, x + w, y + h)).getchannel('A').getextrema()
             assert low < 5 and high > 40, (path, i, low, high)
     print('PAINTED_OK', item['id'], columns * rows)
+film = json.loads((project / manifest['collections']['qingya_solitude']).read_text(encoding='utf-8'))
+assert film['frames'] * 60 == film['duration_ticks'] * film['fps'] == 10800
+assert 0 <= film['subtitle_ticks'][0] < film['subtitle_ticks'][1] < film['duration_ticks']
+assert {Path(item['path']).suffix for item in film['assets']} == {'.ogv', '.webp', '.ogg', '.ttf'}
+for item in film['assets'] + film['audio_source']['clips']:
+    path = project / item['path']
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == item['sha256'], path
+    if path.suffix == '.webp':
+        with Image.open(path) as poster:
+            assert list(poster.size) == film['size']
+    if path.suffix in {'.ogv', '.ogg'}:
+        with path.open('rb') as source:
+            header = source.read(512)
+        codec = b'theora' if path.suffix == '.ogv' else b'vorbis'
+        assert header.startswith(b'OggS') and codec in header, path
+assert (project / film['typeface']['notice']).is_file()
+face = json.loads((project / film['typeface']['source']).read_text(encoding='utf-8'))
+assert face['sha256'] == next(it['sha256'] for it in film['assets'] if it['path'].endswith('.ttf'))
+print('FINISHER_OK', film['id'], len(film['visual_source']['plates']), 'plates', film['frames'], 'frames')
 print('All assets in the reviewed collections passed technical and provenance checks.')

@@ -59,7 +59,7 @@ func setup(stage:int,surfaces:Array):
 	texture_filter=TEXTURE_FILTER_NEAREST
 	map=clampi(stage,0,5)
 	floors=surfaces
-	var post_id:int=[3,0,-1,1,2,3][map]
+	var post_id:int=preload("res://scripts/combat/stage_platforms.gd").POSTS[map]
 	if post_id>=0:column=load("res://assets/arena/painted/post_%d.webp"%post_id)
 	ledge=load("res://assets/arena/painted/ledge_%d.webp"%map)
 	if map==4:

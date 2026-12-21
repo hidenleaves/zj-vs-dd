@@ -29,8 +29,8 @@ func run() -> void:
 	quit(failures)
 
 func protocol() -> void:
-	check(Protocol.VERSION == 29 and Protocol.MAP_COUNT == 6, "room version for raised spell anchors and maps")
-	check(nd.VERSION == 31, "direct version for raised spell anchors")
+	check(Protocol.VERSION == 31 and Protocol.MAP_COUNT == 6, "room version for independent match mode and maps")
+	check(nd.VERSION == 33, "direct version for independent match mode")
 	check(Protocol.COUNT_IN == 245 and Protocol.COUNT_IN == nd.COUNT_IN, "online countdown matches intro length")
 	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
 	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")
@@ -82,7 +82,7 @@ func registry() -> void:
 	check(snap.online == [true, true] and snap.occupied == [true, true], "snapshot online")
 	check(snap.choices.size() == 2 and snap.votes.size() == 2, "snapshot picks")
 	check(int(snap.map_id) == 0, "snapshot default map")
-	room.map_id = 4
+	check(room.draft.state.set_map(4),"change stage via editor")
 	check(int(room.snapshot().map_id) == 4, "snapshot carries host map")
 
 	var missing = r.join(12, "cccccccc3333", 123456, now)
@@ -150,7 +150,7 @@ func cpu_rooms() -> void:
 	check(room.cpu == [false, true], "cpu room marks seat 1")
 	check(room.votes == [false, true], "cpu seat always ready")
 	check(room.ai_level == 3, "cpu room keeps ai level")
-	check(room.choices[1] >= 0 and room.choices[1] <= 6, "cpu picks a character")
+	check(room.mode==3 and Duel.Relay.decode(room.choices[1])==room.draft.state.teams[1], "announced CPU lineup")
 	check(room.online_count() == 2 and room.human_online() == 1, "cpu counts online but not human")
 	var snap: Dictionary = room.snapshot()
 	check(snap.cpu == [false, true] and int(snap.ai_level) == 3, "cpu snapshot fields")

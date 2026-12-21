@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/google/fonts/tree/406197b/ofl/mashanzheng",
+  "original": "MaShanZheng-Regular.ttf",
+  "source_sha256": "6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb",
+  "license": "OFL-1.1",
+  "license_file": "assets/fonts/OFL-Brush.txt",
+  "modifications": "Ten subtitle characters from project Ma Shan Zheng, subset with fontTools, renamed Solitude Brush. Original copyright retained.",
+  "sha256": "fc349fc65159e1d6e3da7e9a1f48aee2c100e41305ca2e24a31ac168b0c7d509"
+}

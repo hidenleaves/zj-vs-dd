@@ -9,7 +9,7 @@ var energy: float = 0.2:
 
 func configure(_font: Font) -> void:
 	name = "VersusMark"
-	position = Vector2(278, 61)
+	position = Vector2(278, 52)
 	size = Vector2(84, 96)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

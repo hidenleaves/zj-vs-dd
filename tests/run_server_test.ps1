@@ -1,7 +1,9 @@
-﻿param(
+param(
     [string]$GodotBin = $env:GODOT_BIN,
     [ValidateSet('enet', 'ws')]
-    [string]$Transport = 'enet'
+    [string]$Transport = 'enet',
+    [switch]$Team,
+    [switch]$Finisher
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
@@ -44,6 +46,15 @@ try {
 
     $aArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client a --host {3} --port {2} --codefile {4}' -f $project, $clientALog, $serverPort, $clientHost, $codeFile
     $bArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client b --host {3} --port {2} --codefile {4}' -f $project, $clientBLog, $serverPort, $clientHost, $codeFile
+    if ($Team) {
+        $aArgs += " --team-flow"
+        $bArgs += " --team-flow"
+    }
+    if ($Finisher) {
+        if ($Team) { throw 'Run the finisher scenario in a separate duel.' }
+        $aArgs += " --finisher"
+        $bArgs += " --finisher"
+    }
     $clientA = Start-Process -FilePath $GodotBin -ArgumentList $aArgs -PassThru -WindowStyle Hidden
     Start-Sleep -Milliseconds 900
     $clientB = Start-Process -FilePath $GodotBin -ArgumentList $bArgs -PassThru -WindowStyle Hidden

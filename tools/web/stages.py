@@ -42,29 +42,17 @@ def prepare_web(stage, godot):
     edit(menu, '_background_video.autoplay = true', '_background_video.autoplay = false')
     edit(menu, 'get_tree().change_scene_to_file(', 'WebPacks.open_scene(')
     edit(menu, 'get_tree().call_deferred("change_scene_to_file",', 'WebPacks.call_deferred("open_scene",')
-    edit(scripts / "select.gd", '\t_starting_fight = true', '''	_starting_fight = true
-	if not await WebPacks.fight(selected(0), selected(1)):
-		_starting_fight = false
-		return''')
-    select = scripts / "select.gd"
-    # The hidden legacy animation is never displayed by the card-based selector.
-    edit(select, 'const SPIRIT: SpriteFrames = preload("res://assets/characters/xuanling/Xuanling.tres")', '')
-    edit(select, 'spirit.sprite_frames = SPIRIT', 'spirit.sprite_frames = SpriteFrames.new()')
-    edit(select, 'spirit.animation = &"idle_left" if i == 1 else &"idle"', '')
-    edit(select, "const MAP_THUMBNAILS: Array[Texture2D]", "const MAP_THUMBNAILS: Array[String]")
     backdrop = scripts / "presentation/adventure_backdrop.gd"
-    for file in [select, backdrop]:
+    for file in [backdrop]:
         for path in re.findall(r'preload\("(res://assets/(?:ui/map_thumbs|arena/adventure/backgrounds)/[^"]+)"\)', file.read_text(encoding="utf8")):
             edit(file, f'preload("{path}")', f'"{path}"')
     edit(backdrop, "TEXTURES[clampi(stage_index, 0, TEXTURES.size() - 1)]",
          "load(TEXTURES[clampi(stage_index, 0, TEXTURES.size() - 1)])")
-    edit(select, "MAP_THUMBNAILS[0]", "load(MAP_THUMBNAILS[0])")
-    edit(select, "MAP_THUMBNAILS[map_id]", "load(MAP_THUMBNAILS[map_id])")
     edit(scripts / "adventure.gd", "if AdventureRun.begin_battle():", """if not await WebPacks.prepare_adventure():
 		return
 	if AdventureRun.begin_battle():""")
     arena = scripts / "arena.gd"
-    edit(arena, 'func _ready() -> void:', 'func _ready() -> void:\n\tprint("WEB_ARENA_READY")')
+    edit(arena, '\tNetRoom.arena_loaded()', '\tNetRoom.arena_loaded()\n\tprint("WEB_ARENA_READY")')
     # Only the selected stage's music is required in an ordinary duel.
     for name in MUSIC:
         path = '"res://assets/audio/adventure/music/' + name + '.wav"'
@@ -113,6 +101,8 @@ def group(path):
         return "index"
     if path == "assets/inn/scroll/courier.webp":
         return "index"
+    if path.startswith("assets/characters/qingya/finish/"):
+        return "solitude"
     if path.startswith("assets/ui/main_menu_background.ogv"):
         return "video"
     if path.startswith("assets/arena/adventure/backgrounds/"):
@@ -224,7 +214,7 @@ def split(raw, stage, approved_art=()):
         offset, length = struct.unpack_from("<QQ", data, pos)
         key = imported.get(path, "index")
         if path.endswith(".ogv"):
-            key = "video"
+            key = group(path)
         groups.setdefault(key, []).append((data[start:pos], data[pos+8:pos+36], offset, length, authored.get(path)))
         pos += 36
     for name, entries in groups.items():

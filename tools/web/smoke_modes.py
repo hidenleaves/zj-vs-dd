@@ -34,7 +34,7 @@ class Check:
             print(msg[:300], flush=True)
         if msg.startswith("WEB_MOUNT "):
             self.mounted.append(msg.split()[-1])
-        if msg.startswith(("MENU_READY", "WEB_MOUNT", "PEAKS ", "SELECT_READY", "WEB_ARENA", "TRAINING_READY")):
+        if msg.startswith(("FINISHER_", "MENU_READY", "MATCH_ASSETS_", "WEB_MOUNT", "PEAKS ", "SELECT_READY", "WEB_ARENA", "TRAINING_READY")):
             print(msg, flush=True)
             self.saw.append(msg)
 
@@ -120,10 +120,93 @@ class Check:
         self.snap("11_challenge_continues")
         self.guard()
 
+    def relay(self):
+        """Cold 6-unique-character match. No battle files before both locks."""
+        self.launch(1)
+        with self.expect("SELECT_READY"):
+            self.key("Enter")
+        self.wait(350)
+        # Browser keyboard only. Deliberately draft all six members.
+        self.key("a")
+        self.key("j")
+        self.key("j")  # A repeated confirmation cannot fill the next position.
+        self.key("Enter")
+        self.snap("relay_00_one", 340)
+        assert self.mounted == ["select"], self.mounted
+        for key in ["d", "d", "d", "j", "d", "d", "j",
+                    ",", "ArrowRight", "ArrowRight", ",", "ArrowRight", "ArrowRight", ","]:
+            self.key(key)
+        self.key("m")
+        self.key("s")
+        self.wait(280)
+        self.snap("relay_01_edit")
+        self.key("j")
+        self.key("Enter")
+        self.snap("relay_02_one_ready")
+        assert self.mounted == ["select"], self.mounted
+        self.key(",")
+        self.snap("relay_03_ready")
+        with self.expect("WEB_ARENA_READY"):
+            self.key("Enter")
+        self.snap("relay_04_intro", 880)
+        want = {"select", "battle", "map1", "fox", "naruto", "duelists", "solitude", "night", "boxer", "ink"}
+        assert len(self.mounted) == len(want) and set(self.mounted) == want, self.mounted
+        plans = [s for s in self.saw if s.startswith("MATCH_ASSETS_READY")]
+        assert len(plans) == 1 and "slots=[2, 3, 5, 1, 4, 6]" in plans[0], self.saw
+        self.wait(5500)
+        self.page.keyboard.down("d")
+        self.page.keyboard.down("ArrowLeft")
+        self.wait(450)
+        self.page.keyboard.up("ArrowLeft")
+        self.page.keyboard.up("d")
+        self.key("j", delay=120)
+        self.snap("relay_05_duel", 190)
+        assert len(self.mounted) == len(want), self.mounted
+
+    def finale(self):
+        """Play an actual Qingya round with keyboard inputs, check both video and KO."""
+        self.launch(1)
+        with self.expect("SELECT_READY"):
+            self.key("Enter")
+        self.wait(450)
+        for key in ("Tab", "a", "a"):
+            self.key(key)
+            self.wait(165)
+        self.snap("film_00_choice")
+        with self.expect("WEB_ARENA_READY"):
+            self.key("Enter")
+        assert set(self.mounted) == {"select", "battle", "boxer", "duelists", "solitude"}, self.mounted
+        assert any("slots=[6, 1]" in s for s in self.saw), self.saw
+        self.wait(5300)
+        self.page.keyboard.down("d")
+        self.wait(1050)
+        for _ in range(14):
+            self.key("j", delay=69)
+            self.wait(380)
+        self.page.keyboard.up("d")
+        self.snap("film_01_before", 320)
+        with self.expect("FINISHER_BEGIN"):
+            self.page.keyboard.down("k")
+            self.wait(150)
+            self.key("l", delay=130)
+            self.page.keyboard.up("k")
+        with self.expect("FINISHER_END"):
+            self.snap("film_02_profile", 285)
+            self.snap("film_03_blade", 1345)
+            self.snap("film_04_walk", 1715)
+            self.snap("film_05_space", 1180)
+        self.snap("film_06_ko", 1680)
+        starts = [s for s in self.saw if s.startswith("FINISHER_BEGIN")]
+        ends = [s for s in self.saw if s.startswith("FINISHER_END")]
+        assert len(starts) == len(ends) == 1 and "ticks=360" in ends[0], self.saw
+        assert int(ends[0].split("shown=")[-1]) >= 24, ends
+        self.guard()
+
     def local(self):
         self.launch(1)
         with self.expect("SELECT_READY"):
             self.key("Enter")
+        self.key("Tab")
         for _ in range(5):
             self.key("m")
             self.wait(185)
@@ -149,6 +232,7 @@ class Check:
         self.launch(1)
         with self.expect("SELECT_READY"):
             self.key("Enter")
+        self.key("Tab")
         self.wait(600)
         with self.expect("WEB_ARENA_READY"):
             self.key("Enter")
@@ -206,6 +290,41 @@ class Check:
         self.key("End")
         self.snap("55_reloaded_last_frame")
         self.guard()
+
+    def adventure(self):
+        self.launch(-2)
+        with self.expect("WEB_MOUNT story"):
+            self.key("Enter")
+        self.snap("story_title", 2200)
+        assert {"battle", "select", "story"}.issubset(self.mounted)
+        assert "story_walk" not in self.mounted
+        with self.expect("WEB_MOUNT story_walk"):
+            self.key("Enter")
+        self.snap("story_prologue", 2800)
+        self.key("Enter")
+        self.wait(980)
+        self.key("d", delay=380)
+        self.snap("story_walk", 680)
+        self.key("m")
+        self.snap("story_map", 410)
+        self.key("Escape")
+        self.snap("story_back", 360)
+        assert len(self.mounted) == len(set(self.mounted))
+        assert not any(s.startswith("MATCH_ASSETS_READY") for s in self.saw), self.saw
+
+    def practice_kit(self):
+        self.launch(-1)
+        with self.expect("SELECT_READY"):
+            self.key("Enter")
+        self.wait(320)
+        for _ in range(2):
+            self.key("a")
+            self.wait(120)
+        with self.expect("TRAINING_READY"):
+            self.key("Enter")
+        self.snap("training_qingya", 680)
+        assert set(self.mounted) == {"battle", "select", "duelists", "boxer"}, self.mounted
+        assert any("slots=[6, 1]" in s for s in self.saw), self.saw
 
     def training(self):
         self.launch(-1)
@@ -271,7 +390,7 @@ def main():
                                      args=["--enable-unsafe-swiftshader", "--disable-background-networking"])
         stack.callback(browser.close)
         for mode in modes:
-            assert mode in {"tools", "tutorial", "challenge", "local", "training", "online", "archive"}
+            assert mode in {"tools", "tutorial", "challenge", "local", "training", "online", "archive", "relay", "adventure", "finale", "practice_kit"}
             check = Check(browser, f"http://127.0.0.1:{port}/", args.screens)
             try:
                 getattr(check, mode)()

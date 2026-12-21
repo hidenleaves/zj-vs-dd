@@ -12,6 +12,8 @@ var active: bool = false
 var avatar: TextureRect
 var name_label: Label
 var tag_label: Label
+var _owner_tag:=""
+var rank:=""
 
 var _flash_amount: float = 0.0
 var _scale_tween: Tween
@@ -40,7 +42,8 @@ func configure(
 	accent = player_accent
 	name = "P%dSlot%d" % [side + 1, id + 1]
 	accessibility_name = "%s · %s" % ["P1" if side == 0 else ("陪练" if GameInput.training else "CPU" if GameInput.solo else "P2"), display_name]
-	tooltip_text = "%s 选择 %s" % ["P1" if side == 0 else ("陪练" if GameInput.training else "电脑" if GameInput.solo else "P2"), display_name]
+	# Capture identity on press even if scrolling moves the button before release.
+	action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = BASE_SIZE
@@ -81,6 +84,7 @@ func configure(
 	tag_label = Label.new()
 	tag_label.name = "PlayerTag"
 	tag_label.text = "P1" if side == 0 else ("陪练" if GameInput.training else "CPU" if GameInput.solo else "P2")
+	_owner_tag=tag_label.text
 	tag_label.clip_text = true
 	tag_label.position = Vector2(2, 2)
 	tag_label.size = Vector2(16 if tag_label.text.length()<3 else 19, 10)
@@ -119,11 +123,20 @@ func _refresh_pivot() -> void:
 	queue_redraw()
 
 
+func set_rank(value:String,online:bool) -> void:
+	var title:=value if value!="" else "P%d"%(player_index+1) if online else _owner_tag
+	if rank==value and title==tag_label.text:return
+	rank=value
+	tag_label.text=title
+	tag_label.size.x=20 if rank!="" or title.length()>=3 else 16
+	tag_label.visible=active or not rank.is_empty()
+
+
 func set_active(value: bool, animate: bool = true) -> void:
 	if active == value and animate:
 		return
 	active = value
-	tag_label.visible = active
+	tag_label.visible = active or not rank.is_empty()
 	_apply_text_colors()
 	queue_redraw()
 	if not animate:

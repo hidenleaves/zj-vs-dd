@@ -3,6 +3,20 @@ extends RefCounted
 const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya"]
 const KINDS := [0, 1, 0, 2, 3, 4, 5]
 const SPIRIT_SLOT := 2
+const COUNT := len(IDS)
+const ORDER := [0, 1, 3, 4, 5, 6, SPIRIT_SLOT]
+const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6]
+const HEADSHOT_ANCHORS := [
+	Vector2(.5,.4),Vector2(.57,.28),Vector2(.58,.38),Vector2(.62,.32),
+	Vector2(.58,.34),Vector2(.5,0),Vector2(.58,0),
+]
+const FINALE_PACK := "solitude"
+const FINALE_ROOT := "res://assets/characters/qingya/finish/"
+const FINALE_FILES := ["opening.webp","solitude.ogv","foley.ogg","solitude.ttf"]
+const PACKS := {
+	"zj": [], "boxer": ["boxer"], "xuanling": ["fox"], "naruto": ["naruto"],
+	"yanqiu": ["ink"], "xuanyi": ["duelists","night"], "qingya": ["duelists",FINALE_PACK],
+}
 const CHARACTER_NAMES := {
 	"zj": "ZJ",
 	"xuanling": "玄铃",
@@ -24,3 +38,73 @@ static func character_id(kind:int, spirit:bool) -> String:
 
 static func display_names() -> Array:
 	return IDS.map(func(id): return CHARACTER_NAMES[id])
+
+
+static func valid_slot(slot:Variant) -> bool:
+	return typeof(slot)==TYPE_INT and slot>=0 and slot<COUNT
+
+
+static func network_slot(id:Variant) -> int:
+	return NETWORK_SLOTS[id] if typeof(id)==TYPE_INT and id>=0 and id<NETWORK_SLOTS.size() else -1
+
+
+static func network_id(slot:Variant) -> int:
+	return NETWORK_SLOTS.find(slot) if valid_slot(slot) else -1
+
+
+static func next(slot:int, direction:int) -> int:
+	return ORDER[posmod(ORDER.find(slot)+direction,COUNT)] if valid_slot(slot) else -1
+
+
+static func distance(from:int,to:int) -> int:
+	var steps := posmod(ORDER.find(to)-ORDER.find(from),COUNT)
+	return steps if steps<=COUNT/2 else steps-COUNT
+
+
+static func portraits() -> Array[Texture2D]:
+	var art:Array[Texture2D]=[]
+	for id in IDS:
+		art.append(load("res://assets/ui/headshots/"+id+".png"))
+	return art
+
+
+# Explicit lazy resources that are not fully covered by the arena's static
+# dependencies. Keep real paths next to the pack definitions, keyed by roster ID.
+const DUELIST := ["characters/combat_green_atlas.png","characters/combat_green_contact.png",
+	"characters/combat_green_fx_atlas.png","characters/equipped_weapons.png"]
+const BATTLE_ASSETS := {
+	"zj":["arena/robot.webp","arena/duel/gauntlet.png","arena/duel/ion.png"],
+	"boxer":["characters/boxer/Boxer_native.tres","vfx/pixelfx/jab.png","vfx/pixelfx/upper.png"],
+	"xuanling":["characters/xuanling/XuanlingNative.tres","characters/xuanling/pounce.png",
+			"vfx/pixelfx/breath.png","vfx/pixelfx/rune.png"],
+	"naruto":["characters/naruto/motion.png","characters/naruto/motion_left.png",
+			"characters/naruto/combo.png","characters/naruto/combo_left.png","characters/naruto/wave.png"],
+	"yanqiu":["characters/yanqiu/Yanqiu.tres","characters/yanqiu/face.png","characters/yanqiu/close.png",
+			"characters/yanqiu/strokes.png","characters/yanqiu/scene.png","characters/yanqiu/autumn.png",
+			"characters/yanqiu/painted/koi.png","characters/yanqiu/painted/tide.png","characters/yanqiu/painted/river.png",
+			"vfx/painted/crest.png"],
+	"xuanyi":["vfx/xuanyi_blood_night.png","audio/combat/fan.wav","audio/combat/knife.wav"],
+	"qingya":["vfx/painted/sky.png","vfx/painted/sword_arc.png","vfx/painted/needle.png",
+			"vfx/painted/fingers.png","vfx/painted/crest.png","audio/combat/sky_blade.wav"],
+}
+const INK_CUES := ["crane","falls_left","falls_right","guard","koi","point","ranged_brush","ranged_flight",
+	"ranged_splash","ranged_stamp","river","seal","silk","step","stroke","sweep","turn","water"]
+
+
+static func resources(slot:int,versus:=true) -> Array:
+	if not valid_slot(slot):
+		return []
+	var id:String=IDS[slot]
+	var out:=["res://assets/ui/headshots/"+id+".png","res://assets/audio/combat/voices/"+id+".wav"]
+	for asset in BATTLE_ASSETS[id]:
+		out.append("res://assets/"+asset)
+	if id in ["xuanyi","qingya"]:
+		for asset in DUELIST:
+			out.append("res://assets/"+asset)
+	if id=="qingya" and versus:
+		for file in FINALE_FILES:
+			out.append(FINALE_ROOT+file)
+	if id=="yanqiu":
+		for cue in INK_CUES:
+			out.append("res://assets/characters/yanqiu/audio/"+cue+".wav")
+	return out

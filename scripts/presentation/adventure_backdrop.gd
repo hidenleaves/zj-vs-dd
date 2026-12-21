@@ -8,7 +8,7 @@ const TEXTURES := [
 	preload("res://assets/arena/adventure/backgrounds/shuangji_640x360.png"),
 ]
 
-const BATTLE := ["neon","street","mirror","moon","falls","terminal"]
+const BATTLE := preload("res://scripts/combat/stage_platforms.gd").SCENERY
 var stage_index := 0
 var versus := false
 

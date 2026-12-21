@@ -17,6 +17,13 @@ var tick := 0
 var result := ""
 var pending_result := ""
 var ko_slow_clock := 0
+
+# Only sealed versus matches enable this. Never read video position, rendering
+# settings or local playback success from the deterministic simulation.
+const FINISHER_TICKS := 360
+var finisher_enabled := false
+var finisher_left := 0
+var finisher_side := -1
 var impacts: Array = []
 # Headless diagnostics only; normal games leave this disabled.
 var matrix_audit := false
@@ -50,16 +57,24 @@ func _init() -> void:
 const Relay=preload("res://scripts/combat/relay.gd")
 var relay:Relay
 
-func start_team(pair:Array):
-	if pair.size()!=2 or not Relay.valid(pair[0]) or not Relay.valid(pair[1]):return
+func start_team(pair:Variant) -> bool:
+	if relay!=null or tick!=0 or not Relay.valid_pair(pair,Relay.TEAM):
+		return false
 	relay=Relay.new(pair)
 	for i in 2:
 		var id:int=pair[i][0]
-		players[i].select(Roster.KINDS[id],id==2)
+		players[i].select(Roster.KINDS[id],id==Roster.SPIRIT_SLOT)
 		players[i].energy=0
 		poses[i]=motion_for(players[i])
+	return true
+
 
 func advance(inputs:Array)->void:
+	if finisher_left>0:
+		finisher_left-=1
+		if finisher_left==0:
+			finisher_side=-1
+		return
 	if not relay:
 		_step(inputs)
 		return
@@ -172,9 +187,25 @@ func _step(inputs: Array) -> void:
 			p.ttl = 0
 		pending_result = "DRAW" if players[0].health == players[1].health else ("P1 WINS" if players[0].health else "P2 WINS")
 		ko_slow_clock = 0
+		if _start_finisher():return
 		_settle_ko()
 		return
 	_update_ultimate_event()
+
+func _start_finisher() -> bool:
+	if not finisher_enabled or pending_result=="DRAW":return false
+	# This is the actual damaging hit, before the KO pose/score/relay can
+	# appear. A projected five-hit total is not a promise of five contacts.
+	for impact in impacts:
+		var side:int=impact.source
+		if impact.move!=5 or impact.blocked or impact.get("actual_damage",0)<=0:continue
+		if players[side].kind!=Roster.KINDS[Roster.IDS.find("qingya")]:continue
+		if players[1-side].health>0 or players[side].health<=0:continue
+		finisher_side=side
+		finisher_left=FINISHER_TICKS
+		return true
+	return false
+
 
 func _clock_ready() -> bool:
 	if not cinematic.is_empty():

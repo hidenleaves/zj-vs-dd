@@ -44,23 +44,40 @@ static func follow(c:CanvasItem, path:PackedVector2Array, frame:int, height:floa
 	if alpha<=0.0 or path.size()<2:
 		return
 	var tint := PackedColorArray([Color(1,1,1,alpha)])
-	var start := Vector2.ZERO
-	var end := Vector2.ZERO
 	var src_y := frame / 5.0
+	var normals := PackedVector2Array()
+	var half := height*.5
 	for i in path.size():
-		var dir := path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]
-		var normal := dir.normalized().orthogonal() * (height*.5)
-		var top := path[i]+normal
-		var bottom := path[i]-normal
-		if i>0 and dir.length_squared()>.0001:
-			var u0 := (i-1.0)/(path.size()-1)
-			var u1 := float(i)/(path.size()-1)
-			var rect := PackedVector2Array([start,top,bottom,end])
-			var uv := PackedVector2Array([Vector2(u0,src_y+.002),Vector2(u1,src_y+.002),
-				Vector2(u1,src_y+.198),Vector2(u0,src_y+.198)])
-			c.draw_polygon(rect,tint,uv,river)
-		start=top
-		end=bottom
+		var tangent := path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]
+		normals.append(tangent.normalized().orthogonal())
+	# A short cast against a wall can turn faster than the width of the
+	# painted strip. Keep the inner UV edge inside the local bend radius.
+	var widths := PackedFloat32Array()
+	widths.resize(path.size())
+	widths.fill(half)
+	for i in range(1,path.size()):
+		var run := path[i].distance_to(path[i-1])
+		var turn := normals[i].distance_to(normals[i-1])
+		if turn>.001:
+			var limit:=.82*run/turn
+			widths[i-1]=minf(widths[i-1],limit)
+			widths[i]=minf(widths[i],limit)
+	for i in range(1,path.size()):
+		var a:=path[i-1]
+		var b:=path[i]
+		if a.distance_squared_to(b)<.0001: continue
+		var left:=normals[i-1]*widths[i-1]
+		var right:=normals[i]*widths[i]
+		var rect:=PackedVector2Array([a+left,b+right,b-right,a-left])
+		if Geometry2D.triangulate_polygon(rect).size()!=6:
+			# A stationary turnaround has no well-defined tangent.
+			var offset:=(b-a).normalized().orthogonal()*minf(half,b.distance_to(a))
+			rect=PackedVector2Array([a+offset,b+offset,b-offset,a-offset])
+		var u0 := (i-1.0)/(path.size()-1)
+		var u1 := float(i)/(path.size()-1)
+		var uv := PackedVector2Array([Vector2(u0,src_y+.002),Vector2(u1,src_y+.002),
+			Vector2(u1,src_y+.198),Vector2(u0,src_y+.198)])
+		c.draw_polygon(rect,tint,uv,river)
 
 
 static func ink_frame(elapsed:int) -> int:

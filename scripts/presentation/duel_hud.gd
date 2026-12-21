@@ -355,7 +355,7 @@ func _portrait(i:int):
 	bar(0,-4,183,5,-5,Color(COLORS[i],opacity))
 	draw_set_transform(Vector2.ZERO)
 
-const JADE := [Color("65e6bc"),Color("ff8967")]
+const TEAM_TINT := [Color("65e6bc"),Color("ff8967")]
 const BRASS := Color("ebc480")
 const WASH := Color("0b1b21f5")
 
@@ -387,7 +387,7 @@ func _ink_gauge(i:int,p):
 	# Both sides paint from the portrait inwards. The transform only mirrors art.
 	var hp:=clampf(float(p.health),0.,100.)
 	var critical:=hp<=25. and hp>0.
-	var color:Color=Color("ff5153") if critical else JADE[i]
+	var color:Color=Color("ff5153") if critical else TEAM_TINT[i]
 	draw_texture_rect(SCROLL,Rect2(-9,-17,310,110),false)
 	if p.kind==3:
 		draw_texture_rect(SCROLL,Rect2(143,4,100,34),false)
@@ -704,7 +704,7 @@ func _team_status():
 		if t<19:id=Banner.FIGHT
 		elif match_state.timed:id=Banner.TIME
 		elif match_state.ended=="DRAW":id=Banner.DOUBLE
-		elif match_state.finish_move==5:id=Banner.FINISH
+		elif not match_state.bouts.is_empty() and match_state.bouts.back().move==5:id=Banner.FINISH
 		var lift:=roundi(110*smoothstep(56,66,t))
 		Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(121-lift,94,398,109))
 		_headline(id,Vector2(320-lift,137))
@@ -717,34 +717,48 @@ func _team_result():
 	var best:=-1
 	var star:=""
 	var sweep:=false
+	var timed:bool=m.bouts.any(func(b):return b.reason in ["time","time_draw"])
 	Paint.stamp(self,BANNERS,Vector2i(1,3),2,Rect2(18,38,604,288))
 	var id:=Banner.DRAW if duel.result=="DRAW" else Banner.CYAN if duel.result=="P1 WINS" else Banner.RED
 	_headline(id,Vector2(320,79))
 	label("出战角色",71,109,11,BRASS,102)
-	for k in 5:label(["击败","伤害","余血","完防","最长连击"][k],182+55*k,109,10,BRASS,48)
+	for k in 5:label(["击倒/判胜" if timed else "击倒","伤害","余血","完防","最长连击"][k],182+55*k,109,10,BRASS,48)
 	label("主力招式",468,109,11,BRASS,94)
 	for i in 2:
 		for j in 3:
 			var r:Dictionary=m.rows[i][j]
-			var y:=115+i*78+j*24
+			var y:=113+i*72+j*22
+			var played:bool=j<=m.cursor[i]
 			var score:int=r.damage+r.kills*30+r.perfect*3
-			if r.kills==3:sweep=true
-			if score>best:
+			if played and score>best:
 				best=score
+				sweep=r.kills==3
 				star=("青队 " if i==0 else "赤队 ")+names[r.slot]
-			bar(66,y,504,22,-4,Color(COLORS[i],.12))
-			draw_texture_rect(_head(r.slot),Rect2(70,y+1,32,20),false)
-			label(names[r.slot],108,y+15,11,COLORS[i],80)
+			bar(66,y,504,20,-4,Color(COLORS[i],.12 if played else .05))
+			draw_texture_rect(_head(r.slot),Rect2(70,y+1,32,18),false,Color.WHITE if played else Color("828899"))
+			label(names[r.slot],108,y+14,11,COLORS[i],80)
+			if not played:
+				label("未登场",182,y+14,10,Print.DIM,48)
+				continue
 			var top:=0
 			for k in r.skills:
 				if r.skills[k]>r.skills.get(top,0):top=k
 			var attack={4:"技能",5:"大招",6:"空袭",8:"远攻"}.get(top,"普攻")
-			var vals=[r.kills,r.damage,r.hp,r.perfect,r.best]
+			var vals=["%d / %d"%[r.kills,r.time_wins] if timed else r.kills,r.damage,r.hp,r.perfect,r.best]
 			for k in 5:label(str(vals[k]),182+55*k,y+15,11,PAPER,48)
 			label(str(attack)+" "+str(r.skills[top]) if top else "—",468,y+15,10,PAPER,94)
-	label("最佳  "+star+("   一穿三" if sweep else "")+"      用时 %d 秒"%(m.elapsed/60),78,288,13,Print.GOLD,480)
-	var online:=NetRoom.phase>=NetRoom.LOADING or NetDuel.phase>=NetDuel.LOADING
-	label("R  再战     Esc  离开房间" if online else "R  再战     C  更换阵容     Esc  主菜单",100,327,12,PAPER,440)
+	var last:String=m.bouts.back().reason if not m.bouts.is_empty() else ""
+	var ending:String={"time":"时间判胜","time_draw":"同血出局","double_ko":"双双击倒"}.get(last,"")
+	label("最佳  "+star+("   一穿三" if sweep else "")+"     "+ending+"     用时 %d 秒"%(m.elapsed/60),78,268,11,Print.GOLD,480)
+	var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
+	var hint:="R  再战     C  更换阵容     Esc  主菜单"
+	if net!=null:
+		hint="R  再战     Esc  离开房间"
+		if net.seat in [0,1]:
+			if net.votes[net.seat]:hint="等待对手同意再战     Esc  离开房间"
+			elif net.votes[1-net.seat] and not (net==NetRoom and net.cpu_battle()):
+				hint="对手邀请再战     R  同意     Esc  离开房间"
+	label(hint,74,327,12,PAPER,492)
 
 func _result_panel():
 	var winner=-1 if duel.result=="DRAW" else 0 if duel.result=="P1 WINS" else 1

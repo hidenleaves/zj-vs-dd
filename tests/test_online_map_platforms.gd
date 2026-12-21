@@ -49,15 +49,19 @@ func make_online_arena(room_server: bool, map_id: int):
 	adv.damage_bonus = 2
 	adv.battle_active = true
 	prefs.solo = false
-	prefs.map_id = map_id
-	if room_server:
-		room.phase = room.LOADING
-		room.loaded = false
-		room.deadline = 0
-	else:
-		direct.phase = direct.LOADING
-		direct.loaded = false
-		direct.deadline = 0
+	var peer = room if room_server else direct
+	peer.draft.open()
+	var state=peer.draft.state
+	state.set_mode(1)
+	state.set_map(map_id)
+	state.lock(0,true)
+	state.lock(1,true)
+	peer.sealed=state.config()
+	check(await peer.assets.prepare(self,peer.sealed),"preload map %d" % map_id)
+	check(prefs.submit_match(peer.sealed,peer.assets.resources,true),"commit map %d" % map_id)
+	peer.phase = peer.LOADING
+	peer.loaded = false
+	peer.deadline = 0
 	var arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	arena.set_physics_process(false)
@@ -72,6 +76,8 @@ func release_online_arena(arena) -> void:
 	room.loaded = false
 	direct.phase = direct.OFF
 	direct.loaded = false
+	room.clear_room()
+	direct.clear_room()
 
 
 func run() -> void:
@@ -86,8 +92,23 @@ func run() -> void:
 	var old_solo: bool = prefs.solo
 	var old_map: int = prefs.map_id
 
+	# Dropping into LOADING without a sealed ticket must not synthesize a fight.
+	var room=root.get_node("NetRoom")
+	room.draft.open()
+	room.phase=room.LOADING
+	room.deadline=0
+	var rejected=load("res://scenes/arena.tscn").instantiate()
+	root.add_child(rejected)
+	await process_frame
+	await process_frame
+	check(not rejected.visible and not rejected.is_processing() and not rejected.is_physics_processing(),"malformed start suspended")
+	check(room.draft.needs_sync and not room.loaded,"no loaded ACK on missing ticket")
+	rejected.queue_free()
+	await process_frame
+	room.phase=room.OFF
+	room.clear_room()
 	for map_id in range(6):
-		var arena = make_online_arena(true, map_id)
+		var arena = await make_online_arena(true, map_id)
 		var expected: Array = StagePlatforms.for_map(map_id)
 		check(arena.duel.platforms == expected, "room map %d installs matching surfaces" % map_id)
 		check(arena.duel.platforms.size() == EXPECTED_COUNTS[map_id], "room map %d surface count" % map_id)
@@ -120,7 +141,7 @@ func run() -> void:
 			check(jump_until_landed(arena.duel, 160) == -148, "terminal upper deck catches second online jump")
 		await release_online_arena(arena)
 
-	var direct_arena = make_online_arena(false, 3)
+	var direct_arena = await make_online_arena(false, 3)
 	check(direct_arena.duel.platforms == StagePlatforms.for_map(3), "direct connect installs selected map surfaces")
 	check(jump_until_landed(direct_arena.duel, 300) == -94, "direct connect can stand on selected moon ridge")
 	await release_online_arena(direct_arena)

@@ -81,6 +81,7 @@ func _run() -> void:
 
 	for solo in [false, true]:
 		prefs.solo = solo
+		prefs.selection_book={mode=1,singles=[0,3]}
 		prefs.map_id = 0
 		prefs.roster = [0, 1]
 		prefs.xuanling = [false, false]
@@ -94,7 +95,7 @@ func _run() -> void:
 		_check(ui.hero_cards.size() == 2 and ui.cards.size() == 2, "two independent hero-card controls exist")
 		_check(ui.vs_mark != null and ui.vs_mark.visible, "animated Versus mark is present")
 		_check(ui._transition != null and not ui._transition.visible, "battle transition waits until start")
-		_check(root.gui_get_focus_owner() == ui.fight_button, "fight button owns initial focus")
+		_check(root.gui_get_focus_owner() == ui.portraits[0][ui.selected(0)], "first editable slot owns focus")
 
 		for i in 2:
 			_check(ui._roster_rows[i] is Control and ui._roster_rows[i].clip_contents, "roster %d uses a clipped scrolling viewport" % (i + 1))
@@ -103,7 +104,7 @@ func _run() -> void:
 			for id in 7:
 				var slot: Button = ui.portraits[i][id]
 				_check(slot.get_parent() == ui._roster_rows[i], "slot %d/%d lives in its fixed row" % [i + 1, id + 1])
-				var visual_index: int = posmod(id - ui.selected(i) + 3, 7)
+				var visual_index: int = posmod(CYCLE_ORDER.find(id) - CYCLE_ORDER.find(ui.selected(i)) + 3, 7)
 				_check(is_equal_approx(slot.position.x, float(visual_index) * 68.0), "slot %d/%d follows the wheel order" % [i + 1, id + 1])
 				_check(not visual_index in used_slots, "slot %d/%d occupies a unique wheel position" % [i + 1, id + 1])
 				used_slots.append(visual_index)
@@ -135,11 +136,12 @@ func _run() -> void:
 				)
 		if not solo:
 			await _joy(JOY_BUTTON_DPAD_UP)
-			_check(root.gui_get_focus_owner() == ui.skins[1], "gamepad up reaches the P2 roster")
+			_check(root.gui_get_focus_owner()==ui.portraits[1][ui.selected(1)],"controller chooses P2 without special portrait")
 			await _joy(JOY_BUTTON_DPAD_LEFT)
-			_check(root.gui_get_focus_owner() == ui.skins[0], "gamepad left crosses to the matching P1 slot")
-			ui.fight_button.grab_focus()
-			await process_frame
+			_check(ui.selected(1)==1 and ui.selected(0)==0,"left is visual neighbour")
+			await _joy(JOY_BUTTON_DPAD_RIGHT)
+			await _joy(JOY_BUTTON_DPAD_DOWN)
+			await create_timer(.21).timeout
 
 		var map_name_label := ui.map_button.get("map_name_label") as Label
 		var map_thumbnail := ui.map_button.get("map_thumbnail") as TextureRect
@@ -147,7 +149,7 @@ func _run() -> void:
 		_check(map_thumbnail != null and map_thumbnail.texture != null and map_thumbnail.texture.resource_path.ends_with(MAP_FILES[0]), "map button starts with rooftop thumbnail")
 		for wanted in range(1, prefs.MAP_NAMES.size()):
 			await _click_at(ui.map_button.get_global_rect().get_center())
-			_check(prefs.map_id == wanted, "map click advances to %d" % wanted)
+			_check(ui.selection_map()==wanted and prefs.map_id==0, "map click advances to %d" % wanted)
 			_check(not ui._sky.visible and ui._map_backdrop.visible, "map %d switches the full backdrop" % wanted)
 			_check(ui._map_backdrop.stage_index == wanted - 1, "map %d selects the matching backdrop layer" % wanted)
 			_check(map_name_label.text == prefs.MAP_NAMES[wanted], "map %d updates the visible name" % wanted)
@@ -157,7 +159,7 @@ func _run() -> void:
 		_check(map_name_label.text == prefs.MAP_NAMES[0] and map_thumbnail.texture.resource_path.ends_with(MAP_FILES[0]), "rooftop name and thumbnail restore together")
 		for expected_map in [1, 2, 3]:
 			await _click_at(ui.map_button.get_global_rect().get_center())
-			_check(prefs.map_id == expected_map, "map advances to fight setup %d" % expected_map)
+			_check(ui.selection_map()==expected_map and prefs.map_id==0, "map advances to fight setup %d" % expected_map)
 
 		for side in 2:
 			for id in [1, 0, 3, 4, 6, 5, 2]:
@@ -173,13 +175,13 @@ func _run() -> void:
 				_check(float(hero.get("flash_amount")) > 0.0, "hero %d flashes after lock-in" % (side + 1))
 				var enter_tween := hero.get("_enter_tween") as Tween
 				_check(enter_tween != null and enter_tween.is_valid(), "hero %d starts a Tween on every switch" % (side + 1))
-				var wheel_tweens: Array = ui._wheel_tweens[side]
+				var wheel_tween: Tween = ui._scroll[side]
 				if previous != id:
-					_check(not wheel_tweens.is_empty(), "roster %d starts a scroll Tween" % (side + 1))
+					_check(wheel_tween!=null and wheel_tween.is_valid(), "roster %d starts a scroll Tween" % (side + 1))
 				await create_timer(0.24).timeout
 				for k in 7:
 					var slot: Button = ui.portraits[side][k]
-					var expected_index: int = posmod(k - id + 3, 7)
+					var expected_index: int = posmod(CYCLE_ORDER.find(k)-CYCLE_ORDER.find(id)+3, 7)
 					_check(is_equal_approx(slot.position.x, float(expected_index) * 68.0), "wheel %d settles fighter %d in a cyclic slot" % [side + 1, k + 1])
 					_check(bool(slot.get("active")) == (k == id), "slot highlight follows fighter %d/%d" % [side + 1, k + 1])
 				_check(is_equal_approx((ui.portraits[side][id] as Button).position.x, 204.0), "selected fighter %d stays centered after scrolling" % (side + 1))
@@ -195,6 +197,7 @@ func _run() -> void:
 		var expected_cycle: int = CYCLE_ORDER[posmod(CYCLE_ORDER.find(before_cycle) + 1, CYCLE_ORDER.size())]
 		_check(ui.selected(0) == expected_cycle, "clicking the large P1 card cycles the fighter")
 		ui.pick(0, 2)
+		ui.pick(1, 4)
 		ui.pick(1, 2)
 		for side in 2:
 			var cue := prefs.get_node_or_null("Selection%d" % side) as AudioStreamPlayer
@@ -214,7 +217,11 @@ func _run() -> void:
 			await create_timer(0.18).timeout
 			_check(absf(float(ui.vs_mark.get("energy")) - versus_before) > 0.02, "Versus mark light pulses periodically")
 
+		_check(prefs.roster==[0,1] and prefs.xuanling==[false,false] and prefs.map_id==0,"preview leaves match state untouched")
 		await _tap(KEY_ENTER)
+		var gate:=Time.get_ticks_msec()+3000
+		while current_scene==ui and not ui._transition.visible and Time.get_ticks_msec()<gate:
+			await process_frame
 		_check(current_scene == ui and ui._transition.visible, "starting the fight enters the diagonal transition before scene change")
 		_check(await _wait_for_scene("res://scenes/arena.tscn"), "arena loads after the transition")
 		var arena = current_scene

@@ -21,9 +21,14 @@ static func play(scene: Node, key: String) -> void:
 
 const Roster = preload("res://scripts/characters/roster.gd")
 
-static func pick_online(scene: Node, choice: int) -> void:
-	# The wire protocol places the spirit first, unlike the local roster.
-	selection(scene, Roster.character_id(maxi(0,choice-1),choice==0))
+const Relay = preload("res://scripts/combat/relay.gd")
+
+
+static func pick_online(scene: Node, choice: int, side:=0) -> void:
+	var slot:=Roster.network_slot(Relay.lead(choice))
+	if slot>=0:
+		selection(scene,Roster.IDS[slot],side)
+
 
 static func selection(scene: Node, key: String, side := 0) -> void:
 	var host := scene.get_node_or_null("/root/GameInput")

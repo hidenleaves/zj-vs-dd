@@ -50,9 +50,17 @@ func _sample_fan_idle(frames: Array, tick: int) -> void:
 	current.angle = -66.0 + 10.0 * turn
 	current.fan_width = 0.74 + 0.06 * turn
 
+static func warm(id:String) -> bool:
+	if data.is_empty() and FileAccess.file_exists(TABLE):
+		var parsed=JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+		if parsed is Dictionary:
+			data=parsed
+	return data.has(id)
+
+
 func sample(m, p) -> void:
 	if data.is_empty():
-		data = JSON.parse_string(FileAccess.get_file_as_string(TABLE)) as Dictionary
+		warm(m.character_id)
 	if _source == null:
 		_source = weakref(m)
 		_tex.filter_clip = true

@@ -4,13 +4,26 @@ extends RefCounted
 
 const Protocol = preload("res://scripts/net/protocol.gd")
 
+const Draft = preload("res://scripts/net/selection_sync.gd")
+
 class Room:
+	var draft := Draft.new()
+	var sealed := {}
+	var choices:Array:
+		get: return draft.choices()
+	var votes:Array:
+		get: return draft.state.locks
+	var mode:int:
+		get: return draft.state.mode
+	var map_id:int:
+		get: return draft.state.map_id
+
+	func _init() -> void:
+		draft.open()
+
 	var code := 0
 	var phase := "waiting"          # waiting / room / loading / play / over
 	var seats: Array = [null, null] # {peer, token, online, lost, joined}
-	var choices := [0, 2]
-	var votes := [false, false]
-	var map_id := 0
 	var round_id := 0
 	var loaded := [false, false]
 	var frame := 0
@@ -55,20 +68,10 @@ class Room:
 		for p in seats:
 			on.append(p != null and p.online)
 			occ.append(p != null)
-		return {
-			code = code,
-			phase = phase,
-			choices = choices.duplicate(),
-			votes = votes.duplicate(),
-			map_id = map_id,
-			online = on,
-			occupied = occ,
-			round = round_id,
-			result = result,
-			cpu = cpu.duplicate(),
-			ai_level = ai_level,
-		cpu_seed = cpu_seed,
-		}
+		var data:=draft.packet()
+		data.merge({code=code,phase=phase,online=on,occupied=occ,round=round_id,result=result,
+				ai_level=ai_level,cpu_seed=cpu_seed})
+		return data
 
 var rooms := {}
 var peer_room := {}
@@ -84,9 +87,10 @@ func _result(ok: bool, room = null, seat: int = -1, message: String = "") -> Dic
 func _player(peer: int, token: String, now: int) -> Dictionary:
 	return {peer = peer, token = token, online = true, lost = 0, joined = now}
 
-func _clear_match(room: Room) -> void:
+func reset_match(room: Room) -> void:
 	room.result = ""
-	room.votes = [false, true] if room.cpu[1] else [false, false]
+	room.draft.invalidate()
+	room.sealed={}
 	room.loaded = [false, false]
 	room.pending = [[], []]
 	room.duel = null
@@ -156,8 +160,7 @@ func create_cpu(peer: int, token: String, level: int, now: int) -> Dictionary:
 	room.cpu = [false, true]
 	room.cpu_seed = rng.randi_range(1, 2147483646)
 	room.ai_level = clampi(level, 0, 5)
-	room.choices[1] = rng.randi_range(0, 6)
-	room.votes = [false, true]
+	room.draft.open(true)
 	room.phase = "room"
 	rooms[code] = room
 	peer_room[peer] = code
@@ -190,7 +193,9 @@ func join(peer: int, token: String, code: int, now: int) -> Dictionary:
 			tokens[token] = {code = code, seat = i}
 			if room.phase in ["loading", "play", "over"]:
 				room.phase = "room"
-				_clear_match(room)
+				reset_match(room)
+			else:
+				room.draft.invalidate()
 			room.changed = now
 			return _result(true, room, i)
 	var free := -1
@@ -205,6 +210,7 @@ func join(peer: int, token: String, code: int, now: int) -> Dictionary:
 		if int(bound.get("code", 0)) != code:
 			return _result(false, null, -1, "连接标识已绑定其他房间")
 	room.seats[free] = _player(peer, token, now)
+	room.draft.invalidate()
 	peer_room[peer] = code
 	tokens[token] = {code = code, seat = free}
 	if room.occupied() >= 2 and room.phase == "waiting":
@@ -238,13 +244,14 @@ func leave(peer: int, now: int) -> Dictionary:
 	var token := String(player.token)
 	peer_room.erase(peer)
 	room.seats[seat] = null
+	room.draft.invalidate(seat)
 	tokens.erase(token)
 	if room.phase in ["loading", "play", "over"]:
 		room.phase = "room" if room.occupied() >= 2 else "waiting"
-		_clear_match(room)
+		reset_match(room)
 	elif room.occupied() < 2:
 		room.phase = "waiting"
-		room.votes = [false, false]
+		room.loaded = [false,false]
 	room.changed = now
 	if room.human_online() == 0:
 		_close(room)
@@ -259,6 +266,8 @@ func drop_peer(peer: int, now: int) -> Dictionary:
 	var seat = room.seat_of(peer)
 	peer_room.erase(peer)
 	var player: Dictionary = room.seats[seat]
+	room.draft.invalidate()
+	room.loaded=[false,false]
 	player.online = false
 	player.lost = now
 	room.changed = now
@@ -274,13 +283,14 @@ func expire(now: int) -> Array:
 			if p == null or p.online or p.lost <= 0: continue
 			if now - int(p.lost) < Protocol.GRACE_MS: continue
 			room.seats[i] = null
+			room.draft.invalidate(i)
 			tokens.erase(p.token)
 			if room.phase in ["loading", "play", "over"]:
 				room.phase = "room" if room.occupied() >= 2 else "waiting"
-				_clear_match(room)
+				reset_match(room)
 			elif room.occupied() < 2:
 				room.phase = "waiting"
-				room.votes = [false, false]
+				room.loaded = [false,false]
 			room.changed = now
 			events.append({room = room, kind = "freed", seat = i})
 		if room.human_online() == 0:
