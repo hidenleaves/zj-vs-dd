@@ -44,8 +44,10 @@ func run() -> void:
 
 	var overlay = Intro.new()
 	var finished := [0]
+	var unlocks := []
 	var countdown_values: Array[String] = []
 	overlay.finished.connect(func(): finished[0] += 1)
+	overlay.unlocked.connect(func(): unlocks.append(overlay.frame))
 	overlay.countdown_changed.connect(func(value: String): countdown_values.append(value))
 	root.add_child(overlay)
 	overlay.start()
@@ -56,6 +58,12 @@ func run() -> void:
 	check(countdown_values == ["3", "2", "1"], "countdown emits each number once")
 	check(not overlay.active and not overlay.visible, "intro hides after unlock")
 	check(finished[0] == 1, "intro emits finish once")
+	check(unlocks == [205], "FIGHT is spoken on the first unlock frame")
+	overlay.start()
+	overlay.tick(204)
+	overlay.tick(2)
+	overlay.tick(39)
+	check(unlocks == [205,206], "two network commits crossing FIGHT announce it once")
 	overlay.queue_free()
 	await process_frame
 
@@ -65,7 +73,7 @@ func run() -> void:
 	looped.loop_begin = 0
 	looped.loop_end = roundi(looped.get_length() * looped.mix_rate)
 	check(looped.loop_mode == AudioStreamWAV.LOOP_FORWARD, "battle music runtime loop is enabled")
-	check(BGM.get_length() >= 9.9, "battle music is ten seconds")
+	check(absf(BGM.get_length() - 60.0) < 0.001 and BGM.stereo, "rooftop music loops over 32 bars at 128 BPM")
 	check(AudioServer.get_bus_index("Music") >= 0, "music bus exists")
 
 	var arena_scene := load("res://scenes/arena.tscn") as PackedScene
@@ -105,6 +113,13 @@ func run() -> void:
 			var index := [25, 85, 145].find(frame)
 			check(not voices[index].playing, "cue waits for frame %d" % frame)
 		arena._physics_process(0)
+		if frame < Intro.TOTAL_FRAMES:
+			check(not arena.ambience.playing and not arena.battle_music.playing,"no music or ambience behind countdown")
+			check(not arena.accent.playing and arena.accent.stream==null,"no metal strike behind countdown")
+		if frame < Intro.UNLOCK:
+			check(not arena.system_sound.playing, "FIGHT waits for its own caption")
+		if frame==Intro.UNLOCK:
+			check(arena.system_sound.playing and arena.system_sound.stream==arena.ROUND_START,"spoken FIGHT at unlock")
 		if frame == 25:
 			check(arena.count_3_sound.playing, "three voice starts with the three")
 		elif frame == 85:
@@ -116,6 +131,13 @@ func run() -> void:
 	check(not arena.intro_active, "Arena releases locked intro")
 	check(not arena.hud.intro_shutters,"in-fight stage label restored after unlock")
 	check(arena.battle_music.playing, "battle music starts after unlock")
+	check(arena.ambience.playing, "stage ambience starts after unlock")
+	arena._restart()
+	check(arena.intro_active and not arena.battle_music.playing and not arena.ambience.playing and not arena.system_sound.playing,"restarting clears the old round first")
+	arena.sync_online_intro(25)
+	check(arena.count_3_sound.playing and not arena.accent.playing and not arena.ambience.playing, "committed frames also play voice alone")
+	arena.sync_online_intro(245)
+	check(arena.battle_music.playing and arena.ambience.playing and not arena.intro_active, "online unlock restores music and ambience")
 	check(
 		arena.battle_music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD,
 		"Arena installs a forward-looping BGM stream"

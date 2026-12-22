@@ -41,8 +41,14 @@ func stick(device:int,axis:JoyAxis,value:float):
 	a.axis_value=value
 	root.push_input(a,true)
 
-func click(button:Control,travel:=false):
-	var pos:=button.get_global_rect().get_center()
+func click(button:Control):
+	await click_at(button.get_global_rect().get_center())
+
+func pick_tile(id:int,travel:=false):
+	var board=ui.stage_board
+	await click_at(board.tile(board.ORDER.find(id)).get_center(),travel)
+
+func click_at(pos:Vector2,travel:=false):
 	var motion:=InputEventMouseMotion.new()
 	motion.position=pos
 	root.push_input(motion,true)
@@ -125,7 +131,7 @@ func run():
 	check(first==[[],[]] and ui.squads==first and ui.state.config().is_empty(),"all navigation only previewed")
 	check(ui.draft_buttons[0][2].disabled,"cannot skip ahead to third")
 	var picked:int=ui.selected(0)
-	await click(ui.portraits[0][picked])
+	await pick_tile(picked)
 	check(ui.squads==[[picked],[]] and ui.edit_slot==[1,0],"one click one member")
 	key(KEY_J)
 	key(KEY_ENTER)
@@ -149,50 +155,56 @@ func run():
 	for j in 2:
 		pad(1,JOY_BUTTON_DPAD_RIGHT)
 		pad(1,JOY_BUTTON_A)
-	check(Relay.valid(ui.squads[1]) and not ui.locks.has(true),"fill without auto-lock")
+	check(Relay.valid(ui.squads[1]) and ui.locks==[true,true] and ui.stage_board.showdown,"full teams automatically confirmed")
+	var team0:Array=ui.squads[0].duplicate()
+	var team1:Array=ui.squads[1].duplicate()
+	key(KEY_D)
+	key(KEY_DOWN)
+	check(ui.squads==[[team0[1],team0[2],team0[0]],[team1[0],team1[2],team1[1]]],"independent reorder on face-off")
+	key(KEY_A)
+	key(KEY_UP)
+	check(ui.squads==[team0,team1],"restore both orders")
+	key(KEY_K)
+	key(KEY_PERIOD)
+	check(ui.squads==[team0.slice(0,2),team1.slice(0,2)] and ui.locks==[false,false],"undo reopens both last slots")
 	print("MANUAL_DRAFT_OK empty -> one -> two -> undo -> full, both sides")
 	await click(ui.draft_buttons[0][0])
-	await click(ui.draft_buttons[0][2])
-	check(ui.edit_slot[0]==2,"mouse chooses third")
-	await create_timer(.21).timeout
+	await click(ui.draft_buttons[0][1])
+	check(ui.edit_slot[0]==1,"mouse chooses reserve")
 	var lead:int=ui.squads[0][0]
-	var previous:int=ui.squads[0][2]
-	await click(ui.portraits[0][lead])
-	check(ui.squads[0][0]==previous and ui.squads[0][2]==lead,"mouse swaps lead")
-	await create_timer(.21).timeout
+	var previous:int=ui.squads[0][1]
+	await pick_tile(lead)
+	check(ui.squads[0]==[previous,lead],"mouse swaps lead")
 	var moving:int=Roster.next(lead,2)
+	while moving in ui.squads[0]:moving=Roster.next(moving,1)
 	key(KEY_D)
 	await process_frame
-	await click(ui.portraits[0][moving],true)
-	check(ui.selected(0)==moving,"mouse held across scroll keeps original portrait id")
+	await pick_tile(moving,true)
+	check(ui.squads[0][1]==moving and ui.selected(0)==moving,"held mouse keeps the original tile")
 	await create_timer(.2).timeout
 	consistent(0,true)
 	await click(ui.draft_buttons[1][1])
 	var other:Array=ui.squads[1].duplicate()
 	await click(ui.draft_buttons[1][3])
-	check(ui.squads[1]!=other and Relay.valid(ui.squads[1]),"mouse shuffle without duplicates")
-	await click(ui.draft_buttons[0][4])
-	var locked:Array=ui.squads[0].duplicate()
-	var old_slot:int=ui.edit_slot[0]
-	for k in [KEY_D,KEY_W,KEY_U,KEY_L,KEY_TAB,KEY_ENTER]:key(k)
-	await click(ui.draft_buttons[0][3])
-	check(ui.team_mode and ui.edit_slot[0]==old_slot and ui.squads[0]==locked and ui.fight_button.disabled,"locked team immutable")
-	check(ui.selected(0)==locked[0],"lock restores true lead")
-	key(KEY_K)
-	check(not ui.locks[0] and ui.selected(0)==locked[old_slot],"unlock resumes edit preview")
+	check(ui.squads[1]!=other and Relay.valid(ui.squads[1]) and ui.locks[1],"mouse shuffle without duplicates")
+	var locked:Array=ui.squads[1].duplicate()
+	for k in [KEY_RIGHT,KEY_UP,KEY_APOSTROPHE,KEY_SEMICOLON,KEY_TAB,KEY_ENTER]:key(k)
+	await click(ui.draft_buttons[1][3])
+	check(ui.team_mode and ui.squads[1]==locked and ui.fight_button.disabled,"locked team immutable before face-off")
+	check(ui.selected(1)==locked[0],"lock restores true lead")
+	key(KEY_PERIOD)
+	check(not ui.locks[1] and ui.squads[1]==locked.slice(0,2),"unlock removes last pick")
 	print("MOUSE_OK slots, swapping, moving target, shuffle and lock")
-	key(KEY_S)
-	key(KEY_DOWN)
+	key(KEY_W)
+	key(KEY_UP)
 	check(ui.edit_slot==[0,1],"two position cursors")
 	for i in 2:
 		var a:Array=ui.squads[i].duplicate()
 		var j:int=ui.edit_slot[i]
 		key(KEY_U if i==0 else KEY_APOSTROPHE)
-		check(ui.squads[i][j]==a[(j+1)%3],"keyboard order swap")
+		check(ui.squads[i][j]==a[(j+1)%a.size()],"keyboard order swap")
 		key(KEY_L if i==0 else KEY_SEMICOLON)
-		check(Relay.valid(ui.squads[i]),"keyboard shuffle")
-	key(KEY_J)
-	key(KEY_COMMA)
+		check(Relay.valid(ui.squads[i]) and ui.locks[i],"keyboard shuffle and automatic lock")
 	check(ui.locks==[true,true] and not ui.fight_button.disabled,"keyboard both ready")
 	ui.fight_button.grab_focus()
 	key(KEY_PERIOD)
@@ -211,6 +223,8 @@ func run():
 		check(ui.team_mode and ui.squads==rows,"format isolation")
 	check(initial==settings.save_local_match() and settings.selection_book.is_empty(),"all previews isolated")
 	print("KEYBOARD_OK dual focus and 12 format cycles")
+	pad(1,JOY_BUTTON_RIGHT_SHOULDER)
+	check(ui.state.map_id==1,"pad changes stage")
 	var anchors:Array=ui.state.preview.duplicate()
 	for i in 2:
 		pad(i,JOY_BUTTON_DPAD_RIGHT)
@@ -224,31 +238,35 @@ func run():
 		stick(i,JOY_AXIS_LEFT_Y,0.)
 		var a:Array=ui.squads[i].duplicate()
 		pad(i,JOY_BUTTON_Y)
-		check(ui.edit_slot[i]==2 and ui.squads[i][2]==a[0],"gamepad focus and swap")
+		check(ui.edit_slot[i]==1 and ui.squads[i][1]==a[0],"gamepad focus and swap")
 		pad(i,JOY_BUTTON_X)
 		check(Relay.valid(ui.squads[i]),"gamepad unique shuffle")
 		anchors=ui.state.preview.duplicate()
-	pad(1,JOY_BUTTON_RIGHT_SHOULDER)
-	check(ui.state.map_id==1,"pad changes stage")
-	pad(0,JOY_BUTTON_A)
-	pad(1,JOY_BUTTON_A)
+	check(ui.locks==[true,true] and ui.stage_board.showdown,"two gamepad teams ready")
 	pad(0,JOY_BUTTON_B)
 	check(ui.locks==[false,true],"pad cancels only own lock")
-	pad(0,JOY_BUTTON_A)
-	check(not ui.fight_button.disabled,"pad confirms")
 	pad(1,JOY_BUTTON_LEFT_SHOULDER)
-	check(ui.locks==[false,false] and ui.state.map_id==0,"reconfirm after map change")
+	check(ui.locks==[false,true] and ui.state.map_id==0,"map change keeps a completed local team")
+	pad(1,JOY_BUTTON_B)
 	pad(1,JOY_BUTTON_BACK)
+	check(not ui.team_mode,"gamepad switches to singles")
 	pad(0,JOY_BUTTON_BACK)
-	check(ui.team_mode,"gamepad format")
+	check(ui.team_mode,"gamepad switches back to relay")
 	print("JOYPAD_OK simulated devices=0,1 controls=Dpad,sticks,A,B,X,Y,shoulders,Back")
 	for k in Roster.ORDER:
 		var row:=[k,Roster.next(k,1),Roster.next(k,2)]
 		for id in [Roster.network_id(k),Relay.encode(row)]:
 			Sounds.pick_online(ui,id,1)
 			check(settings.get_node("Selection1").stream.resource_path.ends_with("/"+Roster.IDS[k]+".wav"),"voice single and relay network id")
-	pad(0,JOY_BUTTON_A)
-	pad(1,JOY_BUTTON_A)
+	for i in 2:
+		for step in Roster.COUNT:
+			if not ui.selected(i) in ui.squads[i]:break
+			pad(i,JOY_BUTTON_DPAD_RIGHT)
+		pad(i,JOY_BUTTON_A)
+	check(not ui.fight_button.disabled and ui.locks==[true,true],"pad confirms both last picks")
+	if ui.fight_button.disabled:
+		quit(1)
+		return
 	ui.loader.arena_path="res://no-match-for-test.tscn"
 	pad(0,JOY_BUTTON_START)
 	check(ui._starting_fight,"gamepad begins once")

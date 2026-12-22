@@ -9,8 +9,9 @@
 | `combat/ultimate_cue.wav` | `m魔法-爆气-重-004.wav` | 已停用的旧提示素材 |
 | `combat/round_start.wav` | `fight.wav` | 进入战斗与重开 |
 | `combat/ko.wav` | `ko.wav` | 胜负结算 |
-| `combat/count_3.wav` | `three.wav` | 开场倒数 3 |
-| `combat/count_2.wav` | `two.wav` | 开场倒数 2 |
-| `combat/count_1.wav` | `one.wav` | 开场倒数 1 |
 
-音频原文件未做内容改写。`count_3.wav`、`count_2.wav`、`count_1.wav` 由用户从项目整理目录内的 `参考资料/bvn-open-source-ref/全部音频/试听.html` 指定，与上述本地包中的同名源文件逐字节一致。三档成品哈希与播放增益见 [count_voices_sources.json](combat/count_voices_sources.json)。Godot 以无损 PCM 导入 WAV，并按 `SFX` 总线播放。
+## 开场与地图
+
+`combat/count_3.wav`、`count_2.wav`、`count_1.wav` 由 Kenney 的 Voiceover Pack (Fighter) 中的数字人声制作，许可为 CC0 1.0。三个文件只含报数，原始音源、处理和校验值见[人声记录](combat/count_voices_sources.json)。
+
+霓虹天台使用新编曲《越过灯海》。原有环境声仍单独播放。合成脚本与校验值见[配乐记录](music/battle_bgm_sources.json)，时间点和复现方法见[战斗 BGM 与倒计时](../../docs/战斗BGM与倒计时.md)。

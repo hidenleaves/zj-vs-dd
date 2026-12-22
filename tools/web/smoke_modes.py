@@ -133,21 +133,26 @@ class Check:
         self.key("Enter")
         self.snap("relay_00_one", 340)
         assert self.mounted == ["select"], self.mounted
-        for key in ["d", "d", "d", "j", "d", "d", "j",
-                    ",", "ArrowRight", "ArrowRight", ",", "ArrowRight", "ArrowRight", ","]:
-            self.key(key)
+        # Change stage while the lineup is still editable. The second J
+        # above has already browsed to the first available reserve.
         self.key("m")
-        self.key("s")
-        self.wait(280)
+        for key in ["d", "d", "j", "d", "d", "j", ",", "ArrowRight",
+                    "ArrowRight", ",", "ArrowRight", "ArrowRight"]:
+            self.key(key)
+            self.wait(95)
         self.snap("relay_01_edit")
-        self.key("j")
         self.key("Enter")
         self.snap("relay_02_one_ready")
         assert self.mounted == ["select"], self.mounted
         self.key(",")
         self.snap("relay_03_ready")
+        assert self.mounted == ["select"], self.mounted
+        # Both teams are automatically confirmed. Reorder each and restore.
+        for key in ("d", "ArrowDown", "a", "ArrowUp"):
+            self.key(key)
+            self.wait(220)
         with self.expect("WEB_ARENA_READY"):
-            self.key("Enter")
+            self.key("Space")
         self.snap("relay_04_intro", 880)
         want = {"select", "battle", "map1", "fox", "naruto", "duelists", "solitude", "night", "boxer", "ink"}
         assert len(self.mounted) == len(want) and set(self.mounted) == want, self.mounted
@@ -348,6 +353,10 @@ class Check:
         with self.expect("SELECT_READY"):
             self.click(730, 315)
         self.wait(800)
+        # New rooms default to an empty three-person team. This check
+        # exercises the map and countdown with a one-on-one CPU match.
+        self.key("Tab")
+        self.wait(650)
         self.key("m")
         self.snap("20_online_map", 820)
         with self.expect("WEB_ARENA_READY"):

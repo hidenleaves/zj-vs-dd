@@ -12,11 +12,35 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize():
 	for side in 2:
+		check_chord(side)
 		for mode in ["blade","dash","wave","guard","perfect","far","intent","wall","release","wall_guard"]:
 			run_case(side,mode)
-	print("QINGYA_PROJECTILES cases=20 failures=",failures)
+	print("QINGYA_PROJECTILES cases=20 + chord boundaries failures=",failures)
 	quit(1 if failures else 0)
 
+
+func check_chord(side: int) -> void:
+	for delay in range(-1,5):
+		var d := Duel.new()
+		var a = d.players[side]
+		a.select(5)
+		var keys := [{},{}]
+		for t in range(-1,5):
+			keys[side] = {guard=t==delay,ranged=t==0}
+			d.advance(keys)
+			if t == 0: check(a.move==8 and a.age==1,"instant startup")
+		check(a.flying_sword==(delay<=3) and a.age==5,"chord edge "+str(delay))
+	for cd in [1,6,7]:
+		var d := Duel.new()
+		var a = d.players[side]
+		a.select(5)
+		a.rush_cooldown=cd
+		var keys := [{},{}]
+		for t in cd+1:
+			keys[side]={guard=true,ranged=t==0}
+			d.advance(keys)
+			if t<cd: check(a.state==a.State.GUARD,"guard until ready")
+		check(a.flying_sword==(cd<7),"cooldown boundary")
 
 func run_case(side: int, mode: String) -> void:
 	var d := Duel.new()

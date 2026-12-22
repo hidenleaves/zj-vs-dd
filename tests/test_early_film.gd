@@ -18,11 +18,27 @@ func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,tea
 	if lock:
 		b.state=Duel.Fighter.State.STUN
 		b.lock=lock
+	var reference:=Duel.new()
+	Match.apply(reference,Match.create(3 if team else 1,pair,0,1,0))
+	reference.finisher_enabled=false
+	reference.river_enabled=false
+	reference.players[0].x=a.x
+	reference.players[1].x=b.x
+	reference.players[0].energy=a.energy
+	reference.players[1].health=b.health
+	reference.players[1].state=b.state
+	reference.players[1].lock=b.lock
 	var timing:="none"
 	var count:=0
 	for frame in 440:
 		var before:=d.finisher_left
-		d.advance([{attack=true,ultimate=true} if frame==1 else {},{guard=guard or count>0,burst=count>0,jump=count>0}])
+		var inputs:=[{attack=true,ultimate=true} if frame==1 else {},{guard=guard or count>0,burst=count>0,jump=count>0}]
+		d.advance(inputs)
+		reference.advance(inputs)
+		if d.tick!=reference.tick or d.result!=reference.result or d.players[1].health!=reference.players[1].health or (team and d.relay.remaining!=reference.relay.remaining):
+			failures+=1
+			printerr("FAIL film changed combat timing at ",frame)
+			return
 		if before==0 and d.finisher_left>0:
 			count+=1
 			timing="cast" if b.health==hp else "combo" if b.health>0 else "ko"

@@ -155,6 +155,9 @@ func run() -> void:
 	if relay:
 		check(arena.duel.relay!=null and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"ordered full team config reached arena")
 	var film_at:=-1
+	var image_at:=-1
+	var image_done:=false
+	var cast_at:=-1
 	var old_hp:=100
 	var settled:=0
 	var frozen_at:=-1
@@ -180,16 +183,30 @@ func run() -> void:
 			saw_ridge = true
 		if film:
 			var d=arena.duel
+			if d.ultimate_event>0 and cast_at<0:cast_at=net.frame
+			if arena.finale.visible:
+				if image_at<0:
+					image_at=net.frame-arena.finale.clock
+					print("ROOM_IMAGE_BEGIN seat=",net.seat," frame=",image_at," since_cast=",image_at-cast_at)
+					check(cast_at>0 and image_at-cast_at in range(90,119),"image follows the last spoken syllable")
+				check(not image_done and arena.hud.finisher_pending and not arena.result_sound_played,"one film before KO announcement")
+				check(net.frame-image_at==arena.finale.clock,"one image tick per committed frame")
+			elif image_at>=0 and not image_done:
+				image_done=true
+				check(net.frame-image_at in [162,163,164,165],"complete visible clip")
+				check(not arena.hud.finisher_pending and not arena.finale.sound.playing,"handoff after the last frame")
+			if d.pending_result!="" and not image_done:
+				check(arena.hud.finisher_pending and not arena.result_sound_played,"no early knockout panel")
 			if d.finisher_left>0:
 				if film_at<0:
 					film_at=net.frame-(162-d.finisher_left)
 					frozen_at=d.tick
 					print("ROOM_FILM_BEGIN seat=",net.seat," frame=",film_at," tick=",frozen_at)
-				check(not released and d.result=="" and d.finisher_side==0 and d.tick==frozen_at and arena.finale.visible,"presentation before KO")
-				check(net.frame-film_at==162-d.finisher_left,"each committed frame advances the film once")
+				check(not released and d.result=="" and d.finisher_side==0 and d.tick==frozen_at,"protocol window before KO")
+				check(net.frame-film_at==162-d.finisher_left,"each committed frame advances the server window once")
 			elif film_at>=0 and not released:
 				released=true
-				check(net.frame-film_at in [162,163,164,165] and not arena.finale.visible,"finish before resuming play")
+				check(net.frame-film_at in [162,163,164,165],"unchanged server window")
 				print("ROOM_FILM_END seat=",net.seat," frame=",net.frame," shown=",arena.finale.shown_frames)
 			if role=="a":
 				var lead=d.players[0]
@@ -235,7 +252,9 @@ func run() -> void:
 				Input.action_press("p1_left")
 			else:
 				Input.action_release("p1_left")
-	if film:check(film_at>0 and released,"lethal cast triggered and completed")
+	if film:
+		check(film_at>0 and released,"lethal cast triggered and completed")
+		check(image_at>0 and image_done and not arena.finale.visible and arena.result_sound_played,"film yielded to result")
 	for action in ["p1_right","p1_left","p1_attack","p1_jump","p1_guard","p1_skill"]:
 		Input.action_release(action)
 

@@ -91,6 +91,7 @@ func run():
 		if child is AudioStreamPlayer:
 			child.stop()
 			child.queue_free()
-	current_scene.queue_free()
-	await wait_frames(6)
+	# The arena has just enqueued the announcer, music and ambient track.
+	# Drain those audio commands before tearing down this headless test.
+	await preload("res://tests/support/arena_teardown.gd").release(current_scene,current_scene)
 	quit(int(failures>0))

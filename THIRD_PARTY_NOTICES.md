@@ -62,10 +62,9 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 
 战斗命中、大招提示、开战和 KO 音效来自用户提供的本地音频包，文件映射见 [音效说明](assets/audio/README.md)。未核实公开再分发许可，项目代码许可不涵盖这些音频。
 
-## 生成音乐与倒计时音效
+## 霓虹天台配乐
 
-- 战斗 BGM 由本地 GAM Stable Audio 3 Medium 工作流生成，固定任务、seed、提示词、哈希和响度记录见 [battle_bgm_sources.json](assets/audio/music/battle_bgm_sources.json)。
-- 倒计时 `3`、`2`、`1` 由用户在 2026-12-14 从本机 BVN 全部音频试听目录指定。工程保存的是原版 Mono 16-bit PCM WAV，没有改写音频内容；设备响度平衡与哈希见 [count_voices_sources.json](assets/audio/combat/count_voices_sources.json)。该目录的来源和许可说明来自用户提供的参考包，公开再分发许可仍须单独核实。
+- 《越过灯海》为项目原创合成配乐，由 `tools/review/neon_score.py` 生成。音色和打击乐均在本地合成。节拍、校验值与测量结果见[配乐记录](assets/audio/music/battle_bgm_sources.json)。
 - 用户此前明确授权将审阅后的角色、音效、BGM 和倒计时人声随客户端发布；项目代码许可不替代这些素材各自的来源记录。
 
 ## 浮生劫卷一手书
@@ -91,4 +90,4 @@ assets/ui/select_fx/cards/ 中的卷轴底图由 OpenAI ImageGen 生成，六张
 
 ## 对战倒计时英文播报
 
-Kenney, [Voiceover Pack (Fighter)](https://kenney.nl/assets/voiceover-pack-fighter)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。从 [CC0 Sounds 镜像](https://cc0-sounds.exi.software/download/kenney_voiceoverfighter/) 取得 Audio/3.ogg、2.ogg、1.ogg。裁剪、降调、均衡、动态处理并加入自制低频冲击，输出为 assets/audio/combat/count_3.wav、count_2.wav、count_1.wav。
+倒数 Three、Two、One 使用 Kenney 的 [Voiceover Pack (Fighter)](https://kenney.nl/assets/voiceover-pack-fighter)，许可为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。从 [CC0 Sounds 镜像](https://cc0-sounds.exi.software/download/kenney_voiceoverfighter/) 取得 Audio/3.ogg、2.ogg、1.ogg。裁剪、降调、均衡、动态处理后只保留数字人声。来源和成品校验值见[倒计时记录](assets/audio/combat/count_voices_sources.json)。开战语音 Fight 仍使用[原有音频](assets/audio/README.md)。

@@ -73,7 +73,12 @@ func start_team(pair:Variant) -> bool:
 
 
 func advance(inputs:Array)->void:
-	if finisher_left>0:
+	# Local clips are one-shot presentation events. Only the existing network
+	# protocol reserves committed frames for the film.
+	if early_films:
+		finisher_left=0
+		finisher_side=-1
+	elif finisher_left>0:
 		finisher_left-=1
 		if finisher_left==0:
 			finisher_side=-1
@@ -190,7 +195,7 @@ func _step(inputs: Array) -> void:
 			p.ttl = 0
 		pending_result = "DRAW" if players[0].health == players[1].health else ("P1 WINS" if players[0].health else "P2 WINS")
 		ko_slow_clock = 0
-		if _start_finisher():return
+		if _start_finisher() and not early_films:return
 		_settle_ko()
 		return
 	_update_ultimate_event()
@@ -295,6 +300,99 @@ func _begin_time_stop() -> void:
 var early_films:=false
 var filmed_event:=-1
 
+# Read-only observer owned by the arena. Never allocate one in simulation
+# copies, include it in a replay digest, or use its result to change combat.
+class KillForecast:
+	enum Status { IDLE, INSUFFICIENT, POSSIBLE, GUARANTEED, LETHAL_HIT }
+	var status := Status.IDLE
+	var event := -1
+	var side := -1
+	var hp := 0
+	var remaining_hits := 0
+	var max_damage := 0
+	var guarding := false
+	var _tested_lock := false
+
+	func clear() -> void:
+		status = Status.IDLE
+		event = -1
+		side = -1
+		hp = 0
+		remaining_hits = 0
+		max_damage = 0
+		guarding = false
+		_tested_lock = false
+
+	func update(d, proven_event := -1) -> void:
+		var owner: int = d.ultimate_event_player
+		if owner < 0 or d.result != "" or (d.relay and d.relay.ready > 0):
+			if event >= 0: clear()
+			return
+		if event != d.ultimate_event or side != owner:
+			clear()
+			event = d.ultimate_event
+			side = owner
+		var attacker: Fighter = d.players[side]
+		var target: Fighter = d.players[1-side]
+		if d.pending_result != "":
+			if status == Status.LETHAL_HIT: return
+			for hit in d.impacts:
+				if hit.source == side and hit.move == 5 and hit.get("actual_damage",0) > 0 and target.health == 0 and attacker.health > 0:
+					status = Status.LETHAL_HIT
+					hp = 0
+					remaining_hits = 0
+					max_damage = 0
+					guarding = hit.blocked
+					return
+			clear()
+			return
+		if attacker.state != Fighter.State.ATTACK or attacker.move != 5:
+			clear()
+			return
+		hp = target.health
+		guarding = target.state in [Fighter.State.GUARD,Fighter.State.BLOCK]
+		var spec: Dictionary = attacker.moves[5]
+		var gap := maxi(1, int(spec.get("interval",1)))
+		var earliest := maxi(attacker.age + 1, int(spec.start))
+		if attacker.hits > 0: earliest = maxi(earliest, attacker.last_hit + gap)
+		var end_age := int(spec.start) + int(spec.active) - 1
+		# The cast animation can advance attack age without spending relay time.
+		if d.relay and d.cinematic.is_empty():
+			end_age = mini(end_age, attacker.age + d.relay.remaining)
+		var slots := 0 if earliest > end_age else 1 + floori(float(end_age-earliest)/gap)
+		remaining_hits = clampi(int(spec.get("hits",1))-attacker.hits,0,slots)
+		max_damage = remaining_hits * int(spec.damage)
+		if max_damage < hp:
+			status = Status.INSUFFICIENT
+			_tested_lock = false
+			return
+		# A damage budget alone never certifies a KO. Only a forced line
+		# through the actual hitboxes can do that, even on a single hit.
+		if not d.can_project_combo(side):
+			status = Status.POSSIBLE
+			_tested_lock = false
+			return
+		for i in 2:
+			if not d.wolves[i].is_empty() or not d.players[i].ink.is_empty() or not d.players[i].fan.is_empty():
+				status = Status.POSSIBLE
+				_tested_lock = false
+				return
+		if proven_event == event or status == Status.GUARANTEED:
+			status = Status.GUARANTEED
+			return
+		status = Status.POSSIBLE
+		if not _tested_lock or not d.impacts.is_empty():
+			_tested_lock = true
+			if d.proof_tick == d.tick and d.proof_side == side:
+				if d.proof_success: status = Status.GUARANTEED
+			elif d._forced_ko(side): status = Status.GUARANTEED
+
+# Share a same-tick result with the observer, including a failed projection.
+# The existing film decision always computes its own proof.
+var proof_tick := -1
+var proof_side := -1
+var proof_success := false
+
 static func _copy_motion(source:Object,target:Object)->void:
 	for field in source.get_property_list():
 		if not (field.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):continue
@@ -307,10 +405,18 @@ static func _copy_motion(source:Object,target:Object)->void:
 			continue
 		target.set(field.name,value)
 
+func can_project_combo(side:int)->bool:
+	var defender:Fighter=players[1-side]
+	var caster:Fighter=players[side]
+	if defender.state!=Fighter.State.STUN or defender.lock<=1:return false
+	# ZJ marks a knockdown on the first piston hit. The target is still
+	# standing in hitstun until lock expires. Only the probe can prove hit two.
+	return not defender.fallen or (caster.confirmed and caster.hits>0 and defender.grounded and not defender.juggled)
+
 func _forced_ko(side:int)->bool:
 	var defender:Fighter=players[1-side]
 	var caster:Fighter=players[side]
-	if defender.state!=Fighter.State.STUN or defender.lock<=1 or defender.fallen:return false
+	if not can_project_combo(side):return false
 	if caster.state!=Fighter.State.ATTACK or caster.move!=5:return false
 	var spec:Dictionary=caster.moves[5]
 	if defender.health>spec.damage*(spec.get("hits",1)-caster.hits):return false
@@ -338,15 +444,26 @@ func _forced_ko(side:int)->bool:
 			return a.health>0 and probe.impacts.size()==1 and probe.impacts[0].source==side and probe.impacts[0].move==5 and not probe.impacts[0].blocked
 	return false
 
-func _anticipate_film()->void:
-	if filmed_event==ultimate_event or ultimate_event_player<0:return
+# Presentation can also ask for a prediction on a network client. This
+# query must never reserve frames or alter the committed match digest.
+func confirmed_finisher() -> int:
+	if ultimate_event_player<0 or pending_result!="" or result!="":return -1
 	var side:=ultimate_event_player
 	var caster:Fighter=players[side]
-	if caster.move!=5 or caster.state!=Fighter.State.ATTACK:return
-	if caster.age!=1 and not (impacts.size()==1 and impacts[0].source==side and impacts[0].move==5 and not impacts[0].blocked):return
+	if caster.move!=5 or caster.state!=Fighter.State.ATTACK:return -1
+	if caster.age!=1 and not (impacts.size()==1 and impacts[0].source==side and impacts[0].move==5 and not impacts[0].blocked):return -1
 	var id:=Roster.character_id(caster.kind,caster.spirit)
-	if not ((id=="qingya" and finisher_enabled) or (id=="yanqiu" and river_enabled)):return
-	if not _forced_ko(side):return
+	if not ((id=="qingya" and finisher_enabled) or (id=="yanqiu" and river_enabled)):return -1
+	proof_tick = tick
+	proof_side = side
+	proof_success = _forced_ko(side)
+	return side if proof_success else -1
+
+func _anticipate_film()->void:
+	if filmed_event==ultimate_event:return
+	var side:=confirmed_finisher()
+	if side<0:return
+	var id:=Roster.character_id(players[side].kind,players[side].spirit)
 	filmed_event=ultimate_event
 	finisher_side=side
 	finisher_left=RIVER_TICKS if id=="yanqiu" else FINISHER_TICKS

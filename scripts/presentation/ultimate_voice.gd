@@ -7,6 +7,13 @@ var effects_bus: StringName
 var gain: Tween
 var ending: Tween
 
+# End of the last spoken syllable in the original 24 kHz takes. The rest
+# is room decay ("剑来") or padding ("翻江倒海"). Keep the source WAVs intact.
+const SPOKEN_END := {"qingya": 1.640, "yanqiu": 1.730}
+const MIXER_GRACE := 0.18
+var _cut_time := 0.0
+var _cut_age := 0
+
 func _ready() -> void:
 	bus = &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"
 	effects_bus = StringName("BattleFX_" + str(get_instance_id()))
@@ -29,10 +36,30 @@ func start_line(fighter) -> float:
 	var id := Roster.character_id(fighter.kind, fighter.spirit)
 	stream = clips.get(id)
 	if stream == null: return 0.0
+	if id in SPOKEN_END:
+		_cut_time = minf(SPOKEN_END[id], stream.get_length()) + AudioServer.get_output_latency()
 	volume_db = -2.0
 	play()
 	_fade_effects(-4.5, 0.045)
 	return stream.get_length()
+
+func advance_line() -> void:
+	if _cut_time > 0.0 and _cut_age < ceili((_cut_time + MIXER_GRACE) * 60) and not stream_paused:
+		_cut_age += 1
+
+func spoken() -> bool:
+	if stream_paused: return false
+	if _cut_time <= 0.0: return true
+	# Only presentation reads this clock. A paused menu contributes no ticks.
+	# Browser sample players can return a zero playhead throughout a take.
+	var elapsed := _cut_age / 60.0
+	# A mixer buffer can already contain the last syllable one frame
+	# before the listener hears it. Never cut on that lookahead.
+	if elapsed < _cut_time: return false
+	var position := get_playback_position() if playing else 0.0
+	if position <= 0.0: return true
+	var mixed := position + clampf(AudioServer.get_time_since_last_mix(), 0.0, 1.0 / 60.0)
+	return mixed >= _cut_time or elapsed >= _cut_time + MIXER_GRACE
 
 func _fade_effects(target: float, seconds: float) -> void:
 	if gain != null: gain.kill()
@@ -56,6 +83,8 @@ func finish_round() -> void:
 	_release()
 
 func reset() -> void:
+	_cut_age = 0
+	_cut_time = 0.0
 	if ending != null: ending.kill()
 	ending = null
 	if gain != null: gain.kill()

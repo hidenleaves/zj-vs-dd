@@ -1,73 +1,50 @@
 {
-  "schema_version": 1,
-  "purpose": "Battle intro countdown 3, 2, 1",
-  "status": "User-selected clips integrated locally on 2026-12-14.",
+  "schema_version": 2,
+  "purpose": "English countdown. Voice alone, one source per number.",
   "source": {
-    "type": "local BVN reference audio catalog",
-    "catalog_page": "file:///C:/Users/admin/Desktop/zj-vs-dd-%E9%A1%B9%E7%9B%AE%E6%95%B4%E7%90%86/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/bvn-open-source-ref/%E5%85%A8%E9%83%A8%E9%9F%B3%E9%A2%91/%E8%AF%95%E5%90%AC.html",
-    "directory": "C:/Users/admin/Desktop/zj-vs-dd-项目整理/参考资料/bvn-open-source-ref/全部音频/独立音频/FlashSrc战斗音效",
-    "selection": "User requested the battle intro countdown use the 3, 2, 1 clips from this catalog on 2026-12-14.",
-    "reference_readme_note": "The supplied catalog identifies the FlashSrc clips with 5DPLAY-Game-Studio/BleachVsNaruto_FlashSrc and marks the source package GPL-3.0. Public redistribution obligations have not been independently reviewed.",
-    "duplicate_in_user_pack": "Each source checksum matches the same-named WAV in the user's local 音效预览/系统与战斗音效 pack."
+    "author": "Kenney",
+    "pack": "https://kenney.nl/assets/voiceover-pack-fighter",
+    "license": "CC0-1.0",
+    "mirror": "https://cc0-sounds.exi.software/download/kenney_voiceoverfighter/"
   },
+  "render": "tools/review/rebuild_countdown.py",
   "processing": {
-    "file_edits": "None. Copied byte-for-byte from the selected source files.",
-    "godot_import": "WAV, compress/mode=0 (lossless PCM), trim=false, normalize=false, loop disabled.",
-    "playback": {
-      "bus": "SFX",
-      "max_polyphony": 1,
-      "gain_db": {
-        "count_3.wav": -7.5,
-        "count_2.wav": -4.0,
-        "count_1.wav": -4.0
-      },
-      "gain_reason": "The raw three.wav measures about 3.5 dB louder than two.wav and one.wav. Per-player gain balances the intro without editing the WAV files."
-    }
-  },
-  "validation": {
-    "test": "tests/test_battle_intro.gd: 67 checks, 0 failures.",
-    "capture": "Godot 4.8 Movie Maker, 1280x720 at 60 Hz, recorded intro plus start of battle. The captured stereo PCM track was compared with the three resampled source WAVs.",
-    "measured_start_seconds": [0.4068, 1.4094, 2.4014],
-    "normalized_waveform_correlation": [1.0, 0.9995, 1.0],
-    "measured_voice_rms_dbfs": [-19.9, -19.8, -19.9],
-    "music_start_seconds": 4.08
+    "filter": "atrim=start={start},asetpts=PTS-STARTPTS,asetrate=39800,aresample=48000,atempo=1.115,highpass=f=75,equalizer=f=155:t=q:w=1:g=2,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=0.16:ratio=2.3:attack=8:release=95:makeup=1.5,apad,atrim=end=0.96,afade=t=out:st=0.76:d=0.20,alimiter=limit=0.86:level=false:latency=1",
+    "bus": "SFX",
+    "gain_db": -4.0,
+    "sample_rate": 48000,
+    "channels": 1,
+    "bits_per_sample": 16,
+    "loop": false,
+    "added_sounds": []
   },
   "files": [
     {
       "path": "assets/audio/combat/count_3.wav",
-      "source_file": "three.wav",
-      "intro_frame": 25,
-      "duration_seconds": 0.609333,
-      "sample_rate": 24000,
-      "channels": 1,
-      "bits_per_sample": 16,
-      "raw_true_peak_dbfs": 0.0,
-      "playback_gain_db": -7.5,
-      "sha256": "55c03343f184e3d6a03be248553a74dae88481dcd0dbc0c2a1aa30cb86cb284a"
+      "sha256": "e052b0b036613dd20e09830b222bd04fb8e1880cc0a1cbcadae04c159f4bb0e5",
+      "source_file": "Audio/3.ogg",
+      "source_sha256": "44ea4ef78e6cc9c871f9eb7c13398142109dcc657d33216f57b8883b767044a1",
+      "trim_start_seconds": 0.076,
+      "duration_seconds": 0.96,
+      "intro_frame": 25
     },
     {
       "path": "assets/audio/combat/count_2.wav",
-      "source_file": "two.wav",
-      "intro_frame": 85,
-      "duration_seconds": 0.526667,
-      "sample_rate": 24000,
-      "channels": 1,
-      "bits_per_sample": 16,
-      "raw_true_peak_dbfs": -1.4,
-      "playback_gain_db": -4.0,
-      "sha256": "dcb73c1cecbbbf00706f15b445f4df5b33f0861b5f32f27ee6c996b7731cdd25"
+      "sha256": "785dab1e55a2d3009c42969156fb6bc0e842a02e27967d6e258cabbdc60320c2",
+      "source_file": "Audio/2.ogg",
+      "source_sha256": "95155ea07826b3c4f5fb034441f460e02e1d9e8646ee82260959f98045c86990",
+      "trim_start_seconds": 0.079,
+      "duration_seconds": 0.96,
+      "intro_frame": 85
     },
     {
       "path": "assets/audio/combat/count_1.wav",
-      "source_file": "one.wav",
-      "intro_frame": 145,
-      "duration_seconds": 0.498667,
-      "sample_rate": 24000,
-      "channels": 1,
-      "bits_per_sample": 16,
-      "raw_true_peak_dbfs": -2.5,
-      "playback_gain_db": -4.0,
-      "sha256": "4393d687d4e860708d493fd84a34a0a78a452d996d97b6152cc409896c6509b8"
+      "sha256": "dbb3f55993866b3e3ce056eb5150739a254070f937294f29d538a9b872fb47de",
+      "source_file": "Audio/1.ogg",
+      "source_sha256": "232c59c88113298e4d7de15a0ad4e00efb4d040d3efec683dd5f9b1394ce0eac",
+      "trim_start_seconds": 0.056,
+      "duration_seconds": 0.96,
+      "intro_frame": 145
     }
   ]
 }

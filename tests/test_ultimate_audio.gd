@@ -144,10 +144,15 @@ func run() -> void:
 
 	prefs.roster = [1,2]
 	prefs.xuanling = [false,false]
+	# Compare with the ordinary opening frame, including the venue's easing.
+	arena._restart()
+	arena._advance_match([{},{}])
+	var neutral_camera := Vector3(arena.camera_x, arena.camera_y, arena.camera_zoom)
 	arena._restart()
 	arena.players[0].energy = 100
 	arena._advance_match([{skill=true,ultimate=true},{}])
-	check(arena.cinematic.is_empty() and arena.duel.freeze==0 and arena.camera_x==0.0 and arena.camera_zoom==1.0,"charged ultimate skips camera stop")
+	var charge_camera := Vector3(arena.camera_x, arena.camera_y, arena.camera_zoom)
+	check(arena.cinematic.is_empty() and arena.duel.freeze==0 and charge_camera.is_equal_approx(neutral_camera),"charged ultimate keeps the ordinary camera")
 	check(stream_name(arena.ultimate_voice)=="boxer.wav","boxer starts his own charge")
 
 	prefs.roster = [4,5]

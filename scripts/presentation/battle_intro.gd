@@ -2,6 +2,7 @@ extends Control
 
 signal finished
 signal countdown_changed(value: String)
+signal unlocked
 
 const TOTAL_FRAMES := 245
 const LOCK := preload("res://assets/arena/intro_lock.png")
@@ -46,12 +47,15 @@ func start() -> void:
 func tick(amount := 1) -> void:
 	if not active:
 		return
+	var previous := frame
 	frame += amount
 	if ribbon:ribbon.sync(frame)
 	var countdown := digit_for_frame(frame)
 	if countdown != "" and countdown != _last_countdown:
 		_last_countdown = countdown
 		countdown_changed.emit(countdown)
+	if previous < UNLOCK and frame >= UNLOCK:
+		unlocked.emit()
 	queue_redraw()
 	if frame >= TOTAL_FRAMES:
 		active = false

@@ -53,7 +53,6 @@ func run():
 			ui.portraits[i][id].pressed.emit()
 			await hold(15)
 		expected.append(lineup)
-		if team:ui.draft_buttons[i][4].pressed.emit()
 	expect(ui.state.pair()==expected and ui.state.can_start(),"confirmed teams")
 	if errors:
 		quit(1)
@@ -79,7 +78,7 @@ func run():
 		else:
 			var user=d.players[side]
 			var inputs:=[{},{}]
-			if d.pending_result.is_empty() and d.freeze==0 and user.state==user.State.FREE and not (d.relay and d.relay.ready):
+			if not seen and not a._pending_film and d.pending_result.is_empty() and d.freeze==0 and user.state==user.State.FREE and not (d.relay and d.relay.ready):
 				if opponent.health<=(28 if river else 40) and user.energy==100:
 					inputs[side]={attack=true,ultimate=true}
 				elif absi(opponent.x-user.x)>48:
@@ -89,14 +88,14 @@ func run():
 			a._advance_match(inputs)
 			if hp!=opponent.health:
 				print("CONTACT ",frame," damage=",hp-opponent.health," hp=",opponent.health," special=",user.move," energy=",user.energy)
-			if d.finisher_left==ticks:
+			if a._overlay_ticks==ticks:
 				seen+=1
 				trigger=frame
-				expect(d.finisher_side==side and d.result=="" and a.finale.visible and opponent.health==0,"before KO")
+				expect(a.finale.visible and not a.ultimate_voice.playing,"overlay follows line")
 				print("FINALE_BEGIN frame=",frame," movie_frame=",Engine.get_process_frames()," side=",side," tick=",d.tick)
-			if d.finisher_left>0:
+			if a._overlay_ticks>0:
 				duration+=1
-				var elapsed:int=ticks-d.finisher_left
+				var elapsed:int=ticks-a._overlay_ticks
 				expect(a.finale.caption.visible==(not river and elapsed>=20 and elapsed<146),"subtitle timing at tick %d"%elapsed)
 				if elapsed==80 and test_pause:
 					a._open_menu("main")
@@ -110,11 +109,14 @@ func run():
 					if elapsed>=30 and elapsed<=340:
 						skew=maxf(skew,absf(a.finale.movie.stream_position-a.finale.sound.get_playback_position()))
 					await shot("film%03d"%elapsed)
-				expect(a.finale.visible and d.result=="" and d.pending_result!="","no earlier result")
+				expect(a.finale.visible,"active overlay")
+				expect(a.finale.get_global_rect().is_equal_approx(a.get_viewport_rect()),"film fills viewport")
+				if team and d.relay.serial>0 and d.relay.ready<=6:
+					expect(a.finale.modulate.a==0.0,"next fighter unobstructed")
 				if a.finale.movie.visible:
 					decoded+=1
 					last=maxf(last,a.finale.movie.stream_position)
-			if d.result!="" or (team and d.relay.serial>0):
+			if seen and not a.finale.visible and (d.result!="" or (team and d.relay.serial>0)):
 				print("FINALE_RESULT frame=",frame," result=",d.result," duration=",duration," decoded=",decoded," video_s=",last," swaps=",d.relay.serial if team else 0)
 				expect(seen==1 and duration==ticks and frame-trigger>=ticks and not a.finale.visible and not a.finale.sound.playing,"complete window")
 				print("FINALE_AV largest_sample_delta=",snappedf(skew,.001))

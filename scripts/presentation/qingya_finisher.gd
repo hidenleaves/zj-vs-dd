@@ -40,6 +40,8 @@ func prepare(resources:Dictionary,reduced:bool,is_river:=false) -> bool:
 	sound.stream=resources.get(base+"foley.ogg")
 	var face:Font=resources.get(base+"solitude.ttf")
 	if not movie.stream or not sound.stream or not poster.texture or (not river and not face):return false
+	if not network_clock:
+		sound.volume_db=-5.
 	poster.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	movie.expand=true
 	movie.loop=false

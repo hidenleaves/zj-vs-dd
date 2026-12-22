@@ -46,6 +46,7 @@ const TrainingDummy = preload("res://scripts/combat/training_dummy.gd")
 var training := false
 var drill:=TrainingDummy.Drill.IDLE
 var duel := Duel.new()
+var kill_forecast := Duel.KillForecast.new()
 var players := duel.players
 var debug_boxes := false
 var debug_current_hits: Array = [Rect2(), Rect2()]
@@ -301,7 +302,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	if paused:
 		return
-	if duel.finisher_left>0:
+	if not duel.early_films and duel.finisher_left>0:
 		_advance_match([{},{}])
 		return
 	var opponent := {}
@@ -311,65 +312,84 @@ func _physics_process(_dt: float) -> void:
 		else:opponent=combat_ai.fight_input(duel)
 	_advance_match([Controls.read(0),opponent])
 
-# Local presentation only. Let the cast animate under the line, then hold
-# at release (or confirmed hit) without spending any frames of the movie.
-var _cast_film_ticks:=0
-var _voice_wait_ticks:=0
-var _line_audible_until:=0
+# A queued clip belongs to the original caster even if the relay
+# changes fighters while the cast voice is still playing.
+var _pending_film:Finisher
+var _overlay_ticks:=0
+var _film_event:=-1
+var _slow_side := -1
+var _slow_actor: Duel.Fighter
+var _slow_pose
+var _slow_ticks := 0
 
-var _lead_start:=0
-var _lead_transform:=Transform2D.IDENTITY
+func _clear_slow_fall() -> void:
+	_slow_side = -1
+	_slow_actor = null
+	_slow_pose = null
+	_slow_ticks = 0
 
-func _voice_lead() -> void:
-	if hud.reduced:return
-	var now:=Time.get_ticks_msec()
-	if _lead_start==0:
-		_lead_start=now
-		_lead_transform=transform
-	var progress:=clampf(float(now-_lead_start)/maxi(1,_line_audible_until-_lead_start),0.,1.)
-	var caster=players[duel.finisher_side]
-	var focus:=_lead_transform*Vector2(caster.x,250+caster.y)
-	focus=focus.clamp(Vector2(80,60),Vector2(560,300))
-	var zoom:=1.+.21*smoothstep(0.,1.,progress)
-	scale=_lead_transform.get_scale()*zoom
-	position=focus+(_lead_transform.origin-focus)*zoom
-	hud.advance_portraits(false)
+func _slow_fall() -> void:
+	# The duel already slows a knockout. Stretch only the visible fall
+	# while the last syllable is playing, never the voice or match clock.
+	if _pending_film == null or duel.pending_result == "":return
+	if _slow_side < 0:
+		var side := 0 if players[0].health == 0 else 1
+		var actor: Duel.Fighter = players[side]
+		if actor.state != State.KO:return
+		_slow_side = side
+		_slow_actor = Duel.Fighter.new(actor.x)
+		Duel._copy_motion(actor,_slow_actor)
+		_slow_pose = Duel.motion_for(actor)
+		if _slow_pose != null and duel.poses[side] != null:
+			Duel._copy_motion(duel.poses[side],_slow_pose)
+		return
+	_slow_ticks += 1
+	if _slow_ticks % 2 == 0:
+		_slow_actor.advance({},_slow_actor.face,duel.platforms)
+		if _slow_pose != null:_slow_pose.advance(_slow_actor)
+
+func _queue_finisher(side:int) -> void:
+	if side<0 or _film_event==duel.ultimate_event:return
+	var caster=players[side]
+	var clip:Finisher=films.get(Match.Roster.character_id(caster.kind,caster.spirit))
+	if not clip:return
+	_film_event=duel.ultimate_event
+	_pending_film=clip
+	hud.finisher_pending=true
 	hud.queue_redraw()
-	queue_redraw()
+	# A late hit (for example, dropping guard on sword five) can be the
+	# first proof of a KO after the line ended. Cut on that same hit.
+	# A prediction on the cast frame must wait for start_line() below.
+	if last_ultimate_event==duel.ultimate_event:_play_ready_film()
 
-func _reset_lead() -> void:
-	if _lead_start!=0:
-		transform=_lead_transform
-		_lead_start=0
+func _advance_overlay() -> void:
+	ultimate_voice.advance_line()
+	if _overlay_ticks>0:
+		_overlay_ticks-=1
+		finale.sync(_overlay_ticks)
+		if _overlay_ticks==0:
+			hud.finisher_pending=false
+			hud.queue_redraw()
+			_resume_bed()
+	_play_ready_film()
 
-func _begin_film() -> void:
-	_reset_lead()
-	_voice_wait_ticks=0
+func _play_ready_film() -> void:
+	if not _pending_film or not ultimate_voice.spoken():return
+	if _overlay_ticks>0:finale.finish()
+	finale=_pending_film
+	_clear_slow_fall()
+	_pending_film=null
+	finale.modulate.a=1.
+	_overlay_ticks=finale.duration_ticks
 	_silence_for_film()
 	finale.begin()
 
 func _advance_match(inputs: Array) -> void:
-	if _cast_film_ticks>0 and duel.cinematic.is_empty():
-		duel.finisher_left=_cast_film_ticks
-		_cast_film_ticks=0
-		_voice_wait_ticks=1
-	if _voice_wait_ticks>0:
-		if ultimate_voice.stream_paused:return
-		if Time.get_ticks_msec()<_line_audible_until:
-			_voice_lead()
-			return
-		if ultimate_voice.playing and ultimate_voice.stream!=null:
-			# A failed audio backend must not permanently block a local fight.
-			if _voice_wait_ticks<ceili(ultimate_voice.stream.get_length()*60.0)+60:
-				_voice_wait_ticks+=1
-				return
-		_begin_film()
-		return
-	if duel.finisher_left>0:
+	_advance_overlay()
+	if not duel.early_films and duel.finisher_left>0:
+		# Keep the existing server clock. A late word can run into its
+		# reserved window and the movie can finish over the KO motion.
 		duel.advance([{},{}])
-		if finale:
-			finale.sync(duel.finisher_left)
-			if duel.finisher_left==0:_resume_bed()
 		return
 	var relay_before:int=duel.relay.serial if duel.relay else 0
 	var before := duel.tick
@@ -379,7 +399,17 @@ func _advance_match(inputs: Array) -> void:
 	var previous_x := [players[0].x, players[1].x]
 	var grounded_before := [players[0].grounded, players[1].grounded]
 	duel.advance([inputs[0],players[1].practice_input(before,players[0])] if training else inputs)
+	# Reveal the incoming fighter before controls unlock. Let the audio tail finish.
+	if duel.relay and duel.relay.ready>0:
+		if _overlay_ticks>0:
+			finale.modulate.a=smoothstep(6.,18.,float(duel.relay.ready))
+		if duel.relay.ready<=18:
+			if _slow_side>=0:_clear_slow_fall()
+			_pending_film=null
+			hud.finisher_pending=false
 	if duel.relay and relay_before!=duel.relay.serial:
+		kill_forecast.clear()
+		_film_event=-1
 		last_ultimate_event=0
 		_finish_ultimate_audio()
 		debug_current_hits=[Rect2(),Rect2()]
@@ -408,13 +438,14 @@ func _advance_match(inputs: Array) -> void:
 			hud.trail[i]=players[i].health
 		ultimate_voice.prepare(players)
 		if combat_ai:_solo_controller(731+duel.relay.serial)
-		_play_system_sound(ROUND_START if duel.relay.timed else KO_SOUND,-7.)
+		if not hud.finisher_pending:
+			_play_system_sound(ROUND_START if duel.relay.timed else KO_SOUND,-7.)
 		_update_camera()
 		queue_redraw()
 		return
-	if duel.relay and duel.relay.ready==42:
+	if duel.relay and duel.relay.ready==42 and not hud.finisher_pending:
 		_accent(ENTRANCE,1.1 if duel.relay.cursor.max()==2 else .96,-11.)
-	if duel.relay and duel.relay.ready==18:_play_system_sound(ROUND_START,-8.)
+	if duel.relay and duel.relay.ready==18 and _overlay_ticks==0:_play_system_sound(ROUND_START,-8.)
 	if training and players[0].state == State.FREE:
 		players[0].energy = 100
 	if match_capture_active and before != duel.tick:
@@ -424,19 +455,17 @@ func _advance_match(inputs: Array) -> void:
 		combat_ai.record(duel, cpu_hp_before)
 	cinematic=duel.cinematic
 	if duel.finisher_left>0:
-		var caster=players[duel.finisher_side]
-		finale=films.get(Match.Roster.character_id(caster.kind,caster.spirit))
-	if duel.finisher_left>0 and finale:
-		if duel.early_films and not cinematic.is_empty() and duel.ultimate_event!=last_ultimate_event:
-			_cast_film_ticks=duel.finisher_left
-			duel.finisher_left=0
-		else:
+		_queue_finisher(duel.finisher_side)
+		if not duel.early_films:
+			kill_forecast.update(duel,_film_event)
 			for hit in duel.impacts:hud.register_hit(hit)
-			if duel.early_films and (ultimate_voice.playing or Time.get_ticks_msec()<_line_audible_until):
-				_voice_wait_ticks=1
-			else:
-				_begin_film()
 			return
+	elif not duel.early_films and duel.finisher_enabled and before!=duel.tick and duel.ultimate_event>0 and _film_event!=duel.ultimate_event:
+		_queue_finisher(duel.confirmed_finisher())
+	if before!=duel.tick and (duel.ultimate_event!=last_ultimate_event or kill_forecast.event>=0):
+		kill_forecast.update(duel,_film_event)
+		if kill_forecast.status==Duel.KillForecast.Status.GUARANTEED and not duel.impacts.is_empty():
+			_queue_finisher(kill_forecast.side)
 	hud.advance_portraits(duel.ultimate_event!=last_ultimate_event)
 	if debug_suppress_combat_fx:
 		for i in 2:
@@ -445,7 +474,6 @@ func _advance_match(inputs: Array) -> void:
 		last_ultimate_event=duel.ultimate_event
 		var source_index: int = duel.ultimate_event_player
 		var duration := 0.0 if chapter_lead!=null and (source_index==0 or chapter_lead.encounter=="shade") else ultimate_voice.start_line(players[source_index] if source_index >= 0 else null)
-		_line_audible_until=Time.get_ticks_msec()+ceili((duration+AudioServer.get_output_latency())*1000.0) if duel.early_films and duration>0 else 0
 		if source_index < 0:
 			# A simultaneous cast has no cut-in. Keep both identities without talking over one another.
 			for side in 2:
@@ -479,14 +507,16 @@ func _advance_match(inputs: Array) -> void:
 			else:
 				ActionAudio.advance(action_voices[releasing],released,released.grounded)
 	var advanced := before != duel.tick
+	if advanced:_slow_fall()
 	if advanced:
 		if venue:venue.step(duel,grounded_before,hud.reduced or not GameInput.flash)
 		_update_debug_hit_boxes()
-	if advanced and duel.result != "" and not result_sound_played:
+	if duel.result != "" and not result_sound_played and not hud.finisher_pending:
 		result_sound_played = true
 		_finish_ultimate_audio()
 		_play_system_sound(ROUND_START if duel.relay and duel.relay.timed else KO_SOUND,-6.0)
 		if duel.relay:_accent(FINISH,1.08 if duel.relay.cursor.min()==0 else 1.,-10.)
+	if advanced and duel.result != "":
 		if adventure_battle and not adventure_resolved:
 			adventure_resolved = true
 			adventure_won = duel.result == "P1 WINS"
@@ -498,21 +528,25 @@ func _advance_match(inputs: Array) -> void:
 	_update_camera()
 	hud.track_actors(self)
 	if advanced:
+		# A guaranteed combo can still land its last hit underneath the film.
+		# Keep the simulation, poses and HUD running without covering the dialogue.
+		var covered := _overlay_ticks>0 and finale.modulate.a>0.
 		for spark in sparks:
 			spark.age += 1
 		while sparks and sparks.front().age > 13:
 			sparks.pop_front()
 		for i in 2:
 			if chapter_lead!=null and i==0:continue
-			ActionAudio.footstep(step_voices[i], players[i], previous_x[i])
-			ActionAudio.advance(action_voices[i], players[i], grounded_before[i])
 			if costumes[i] != null:
 				costumes[i] = duel.poses[i]
-				if players[i].kind == 3 and (chapter_lead==null or chapter_lead.encounter!="shade"):
-					RiverSound.advance(self,players[i],costumes[i],step_voices[i])
+			if covered:continue
+			ActionAudio.footstep(step_voices[i], players[i], previous_x[i])
+			ActionAudio.advance(action_voices[i], players[i], grounded_before[i])
+			if costumes[i] != null and players[i].kind == 3 and (chapter_lead==null or chapter_lead.encounter!="shade"):
+				RiverSound.advance(self,players[i],costumes[i],step_voices[i])
 		for contact in duel.impacts:
 			hud.register_hit(contact)
-			if contact.move==6 and not contact.blocked:_accent(SEAL,1.21,-15.)
+			if not covered:_contact_audio(contact)
 			if training:
 				var target=players[1]
 				if target.drill==TrainingDummy.Drill.PULSE and contact.source==1:
@@ -522,15 +556,6 @@ func _advance_match(inputs: Array) -> void:
 					target.report="有空隙 · 已挡住"
 					target.report_for=42
 			var source: Duel.Fighter = players[contact.source]
-			var sound_fighter := 5 if source.kind == 4 else 6 if source.kind == 5 else 4 if source.spirit else source.kind
-			if source.kind == 3 and not contact.blocked and (chapter_lead==null or chapter_lead.encounter!="shade"):
-				if contact.move == 8:
-					# Keep the harmonic tail independent of the rotating hit pool.
-					RiverSound.cue(self,"ranged_splash",0,action_voices[contact.source])
-				else:
-					RiverSound.cue(self,"sweep" if contact.spec.damage>=12 else "point",-5)
-			else:
-				play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),sound_fighter,contact.move==5)
 			if contact.blocked or players[contact.source].kind != 2 or contact.move not in [4,5]:
 				var spark_event: Dictionary = contact.duplicate()
 				spark_event["source_kind"] = int(source.kind)
@@ -542,6 +567,19 @@ func _advance_match(inputs: Array) -> void:
 	_update_falls()
 	queue_redraw()
 
+
+func _contact_audio(contact:Dictionary) -> void:
+	if contact.move==6 and not contact.blocked:_accent(SEAL,1.21,-15.)
+	var source: Duel.Fighter = players[contact.source]
+	if source.kind == 3 and not contact.blocked and (chapter_lead==null or chapter_lead.encounter!="shade"):
+		if contact.move == 8:
+			# Keep the harmonic tail independent of the rotating hit pool.
+			RiverSound.cue(self,"ranged_splash",0,action_voices[contact.source])
+		else:
+			RiverSound.cue(self,"sweep" if contact.spec.damage>=12 else "point",-5)
+	else:
+		var sound_fighter := 5 if source.kind == 4 else 6 if source.kind == 5 else 4 if source.spirit else source.kind
+		play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),sound_fighter,contact.move==5)
 
 func _update_debug_hit_boxes() -> void:
 	for i in 2:
@@ -700,10 +738,12 @@ func _pause_ultimate(value: bool) -> void:
 			else: fade.play()
 
 func stop_audio(keep_bed:=false) -> void:
-	_reset_lead()
-	_cast_film_ticks=0
-	_voice_wait_ticks=0
-	_line_audible_until=0
+	kill_forecast.clear()
+	_clear_slow_fall()
+	_pending_film=null
+	_overlay_ticks=0
+	_film_event=-1
+	hud.finisher_pending=false
 	if finale:finale.finish()
 	ultimate_voice.reset()
 	if keep_bed:ambience.recover()
@@ -752,6 +792,18 @@ func _restart() -> void:
 	_start_round()
 
 func _draw() -> void:
+	if _slow_side >= 0:
+		# Use separate arrays so tags, shadows and sprites share the same pose.
+		var actual := players
+		var motions := costumes
+		players = actual.duplicate()
+		costumes = motions.duplicate()
+		players[_slow_side] = _slow_actor
+		costumes[_slow_side] = _slow_pose
+		ArenaRenderer.draw(self)
+		players = actual
+		costumes = motions
+		return
 	ArenaRenderer.draw(self)
 
 
@@ -781,6 +833,7 @@ var battle_music := AudioStreamPlayer.new()
 var music_fade: Tween
 
 func _finish_ultimate_audio() -> void:
+	if _pending_film:return
 	if not ultimate_voice.playing or ultimate_voice.ending != null: return
 	ultimate_voice.finish_round()
 	ambience.recover()
@@ -1007,6 +1060,7 @@ func _setup_battle_intro() -> void:
 		battle_intro.roster(hud)
 	battle_intro.finished.connect(_on_battle_intro_finished)
 	battle_intro.countdown_changed.connect(_on_intro_countdown_changed)
+	battle_intro.unlocked.connect(_announce_start)
 
 func _start_round() -> void:
 	if duel.map_id==5:
@@ -1018,22 +1072,18 @@ func _start_round() -> void:
 		battle_intro.hide()
 		return
 	var warm:=training or record_mode_override=="tutorial"
-	if not warm or not ambience.playing:
-		ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
 	if warm:
 		intro_active = false
 		battle_intro.hide()
+		if not ambience.playing:ambience.begin(GameInput.map_id)
 		if not battle_music.playing:battle_music.play()
 		if training:print("TRAINING_READY")
 		return
+	# The 3-2-1 and FIGHT announcements own the intro, including on rematch.
+	ambience.silence()
+	battle_music.stop()
 	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
-	if not local_match:
-		intro_active = true
-		battle_intro.shake_enabled = GameInput.shake and not hud.reduced
-		battle_intro.flash_enabled = GameInput.flash and not hud.reduced
-		battle_intro.start()
-		return
-	if local_match and (DisplayServer.get_name()!="headless" or force_intro_for_test):
+	if not local_match or DisplayServer.get_name()!="headless" or force_intro_for_test:
 		intro_active = true
 		battle_intro.shake_enabled = GameInput.shake and not hud.reduced
 		battle_intro.flash_enabled = GameInput.flash and not hud.reduced
@@ -1042,6 +1092,7 @@ func _start_round() -> void:
 	intro_active = false
 	if battle_intro != null:
 		battle_intro.visible = false
+	_announce_start()
 	_play_round_start()
 
 ## Online intros advance from committed network frames. The countdown value and
@@ -1059,8 +1110,6 @@ func _on_battle_intro_finished() -> void:
 	_play_round_start()
 
 func _on_intro_countdown_changed(value: String) -> void:
-	if not adventure_battle and not chapter_duel:
-		_accent(SEAL,[1.24,.87,1.11,.93,1.04,1.16][GameInput.map_id]+.035*(3-int(value)),-16.)
 	match value:
 		"3":
 			count_3_sound.play()
@@ -1069,13 +1118,16 @@ func _on_intro_countdown_changed(value: String) -> void:
 		"1":
 			count_1_sound.play()
 
+func _announce_start() -> void:
+	_play_system_sound(ROUND_START,-4.0)
+
 func _play_round_start() -> void:
+	ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
 	if not battle_music.playing:
 		battle_music.volume_db = -15.0
 		battle_music.play()
 		music_fade = create_tween()
 		music_fade.tween_property(battle_music,"volume_db",0.0,0.28)
-	_play_system_sound(ROUND_START,-4.0)
 
 func _play_system_sound(stream: AudioStream, volume_db: float) -> void:
 	system_sound.stream = stream

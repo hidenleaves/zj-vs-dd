@@ -15,6 +15,8 @@ var aim_y := 0
 var wave_parried := false
 var flying_sword := false
 const GUARD_RANGED := 12
+const SWORD_CHORD_FRAMES := 3
+const SWORD_BUFFER_FRAMES := 7
 var sword_mark := Vector2i.ZERO
 
 func sky_tip() -> int:
@@ -116,9 +118,20 @@ func buffer(input: Dictionary) -> void:
 				ttl = maxi(ttl,int(moves[move].end)-age+3)
 			else:
 				ttl = maxi(ttl,window-age+1)
+	elif kind == 5 and input.get("ranged",false) and (input.get("guard",false) or state == State.GUARD) and rush_cooldown < SWORD_BUFFER_FRAMES:
+		# A release on the ranged press still belongs to the guard stance.
+		command = GUARD_RANGED
+		ttl = SWORD_BUFFER_FRAMES
 	elif can_ranged() and input.get("ranged",false):
-		command = GUARD_RANGED if kind == 5 and input.get("guard",false) else 8
+		command = 8
 		ttl = 7
+
+	# Both variants share startup. Accept the second key without restarting it.
+	if kind == 5 and input.get("guard",false) and not input.get("skill",false):
+		if command == 8 and ttl >= 7 - SWORD_CHORD_FRAMES:
+			command = GUARD_RANGED
+		if state == State.ATTACK and move == 8 and age <= SWORD_CHORD_FRAMES:
+			flying_sword = true
 
 	if state==State.ATTACK and move==6 and command!=0:
 		ttl=mini(ttl,4)
@@ -251,7 +264,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 			lock = 8 if kind == 2 else 18
 			fallen = false
 	elif state == State.GUARD:
-		if command == GUARD_RANGED or not input.get("guard",false):
+		if (command == GUARD_RANGED and can_ranged()) or not input.get("guard",false):
 			state = State.FREE
 			guard_window = 0
 	elif state == State.DASH and not dash:

@@ -75,6 +75,7 @@ var round_mark:=""
 var intro_shutters:=false
 var round_status:=""
 var outcome_owner:=false
+var finisher_pending := false
 const SUFFIX=["left","right","jump","dash","attack","guard","skill","ranged"]
 var last_hit := [-100,-100]
 
@@ -632,6 +633,7 @@ func _draw() -> void:
 			label(GameInput.map_name() if round_status=="" else "六境连战",233,323,11,Print.GOLD,174)
 		label(hint,233,341,10,PAPER,174)
 	if duel.relay and not duel.result:_team_status()
+	if finisher_pending:return
 	if duel.pending_result!="" and not inn_encounter and not adventure_mode and not training:
 		Finish.mark(self)
 	if duel.result and outcome_owner:return
@@ -702,7 +704,7 @@ func _team_status():
 		label(text,102 if i==0 else 423,75,10,PAPER,115)
 	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(286,54,68,28))
 	label(str(ceili(match_state.remaining/60.)),298,72,12,BRASS,44)
-	if match_state.ready>0:
+	if match_state.ready>0 and not finisher_pending:
 		var t:int=match_state.ready
 		var id:=Banner.BREAK
 		if t<19:id=Banner.FIGHT
