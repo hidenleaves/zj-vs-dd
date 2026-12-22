@@ -49,7 +49,7 @@ for item in painted['assets']:
             assert low < 5 and high > 40, (path, i, low, high)
     print('PAINTED_OK', item['id'], columns * rows)
 film = json.loads((project / manifest['collections']['qingya_solitude']).read_text(encoding='utf-8'))
-assert film['frames'] * 60 == film['duration_ticks'] * film['fps'] == 10800
+assert film['frames'] * 60 == film['duration_ticks'] * film['fps'] == 4860
 assert 0 <= film['subtitle_ticks'][0] < film['subtitle_ticks'][1] < film['duration_ticks']
 assert {Path(item['path']).suffix for item in film['assets']} == {'.ogv', '.webp', '.ogg', '.ttf'}
 for item in film['assets'] + film['audio_source']['clips']:

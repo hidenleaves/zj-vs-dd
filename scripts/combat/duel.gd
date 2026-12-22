@@ -20,9 +20,9 @@ var ko_slow_clock := 0
 
 # Only sealed versus matches enable this. Never read video position, rendering
 # settings or local playback success from the deterministic simulation.
-const FINISHER_TICKS := 360
-const RIVER_TICKS := 240
-# Local presentation only while network versions share the six-second cut.
+const FINISHER_TICKS := 162
+const RIVER_TICKS := 120
+# Local presentation only while network versions share the Qingya cut.
 var river_enabled := false
 var finisher_enabled := false
 var finisher_left := 0
@@ -194,8 +194,10 @@ func _step(inputs: Array) -> void:
 		_settle_ko()
 		return
 	_update_ultimate_event()
+	if early_films:_anticipate_film()
 
 func _start_finisher() -> bool:
+	if filmed_event==ultimate_event:return false
 	if not (finisher_enabled or river_enabled) or pending_result=="DRAW":return false
 	# This is the actual damaging hit, before the KO pose/score/relay can
 	# appear. A projected five-hit total is not a promise of five contacts.
@@ -287,3 +289,64 @@ func _begin_time_stop() -> void:
 	cinematic.start_age=caster.age
 	cinematic.release=maxi(caster.age,int(caster.moves[caster.move].start))
 	freeze=maxi(freeze,duration)
+
+# Forecast only while both fighters are committed. Never assume neutral input
+# after the defender gets a playable frame, even if a neutral replay would KO.
+var early_films:=false
+var filmed_event:=-1
+
+static func _copy_motion(source:Object,target:Object)->void:
+	for field in source.get_property_list():
+		if not (field.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):continue
+		var value=source.get(field.name)
+		if value is Array or value is Dictionary:
+			value=value.duplicate(true)
+		elif value is AtlasTexture:
+			value=value.duplicate()
+		elif value is Object:
+			continue
+		target.set(field.name,value)
+
+func _forced_ko(side:int)->bool:
+	var defender:Fighter=players[1-side]
+	var caster:Fighter=players[side]
+	if defender.state!=Fighter.State.STUN or defender.lock<=1 or defender.fallen:return false
+	if caster.state!=Fighter.State.ATTACK or caster.move!=5:return false
+	var spec:Dictionary=caster.moves[5]
+	if defender.health>spec.damage*(spec.get("hits",1)-caster.hits):return false
+	for i in 2:
+		if not wolves[i].is_empty() or not players[i].ink.is_empty() or not players[i].fan.is_empty():return false
+	var probe=get_script().new()
+	probe.map_id=map_id
+	probe.platforms=platforms.duplicate(true)
+	probe.tick=tick
+	probe.cinematic=cinematic.duplicate(true)
+	probe.freeze=freeze
+	probe.guard_held=guard_held.duplicate()
+	for i in 2:
+		_copy_motion(players[i],probe.players[i])
+		if poses[i]!=null:
+			probe.poses[i]=motion_for(players[i])
+			_copy_motion(poses[i],probe.poses[i])
+	var a:Fighter=probe.players[side]
+	var b:Fighter=probe.players[1-side]
+	for frame in 240:
+		if b.state!=Fighter.State.STUN or b.lock<=1 or a.state!=Fighter.State.ATTACK or a.move!=5:return false
+		if relay and probe.tick-tick+1>=relay.remaining:return false
+		probe.advance([{},{}])
+		if b.health<=0:
+			return a.health>0 and probe.impacts.size()==1 and probe.impacts[0].source==side and probe.impacts[0].move==5 and not probe.impacts[0].blocked
+	return false
+
+func _anticipate_film()->void:
+	if filmed_event==ultimate_event or ultimate_event_player<0:return
+	var side:=ultimate_event_player
+	var caster:Fighter=players[side]
+	if caster.move!=5 or caster.state!=Fighter.State.ATTACK:return
+	if caster.age!=1 and not (impacts.size()==1 and impacts[0].source==side and impacts[0].move==5 and not impacts[0].blocked):return
+	var id:=Roster.character_id(caster.kind,caster.spirit)
+	if not ((id=="qingya" and finisher_enabled) or (id=="yanqiu" and river_enabled)):return
+	if not _forced_ko(side):return
+	filmed_event=ultimate_event
+	finisher_side=side
+	finisher_left=RIVER_TICKS if id=="yanqiu" else FINISHER_TICKS

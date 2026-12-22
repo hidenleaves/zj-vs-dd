@@ -1,0 +1,45 @@
+extends SceneTree
+const Duel=preload("res://scripts/combat/duel.gd")
+const Match=preload("res://scripts/combat/match_config.gd")
+var failures:=0
+
+func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,team:=false):
+	var d:=Duel.new()
+	var pair:=[[slot,0,2],[1,0,5]] if team else [[slot],[1]]
+	Match.apply(d,Match.create(3 if team else 1,pair,0,1,0))
+	d.early_films=true
+	d.river_enabled=true
+	var a=d.players[0]
+	var b=d.players[1]
+	a.x=32 if miss else 275
+	b.x=608 if miss else 328
+	a.energy=100
+	b.health=hp
+	if lock:
+		b.state=Duel.Fighter.State.STUN
+		b.lock=lock
+	var timing:="none"
+	var count:=0
+	for frame in 440:
+		var before:=d.finisher_left
+		d.advance([{attack=true,ultimate=true} if frame==1 else {},{guard=guard or count>0,burst=count>0,jump=count>0}])
+		if before==0 and d.finisher_left>0:
+			count+=1
+			timing="cast" if b.health==hp else "combo" if b.health>0 else "ko"
+		if d.result!="" or (team and d.relay.serial>0):break
+	if expected!=timing or count>1 or (count>0 and b.health!=0):
+		failures+=1
+		printerr("FAIL ",slot," ",hp," ",lock," expected ",expected," got ",timing," count ",count," hp ",b.health)
+	else:print("PASS ",slot," ",hp," ",lock," ",timing)
+
+func _initialize():
+	for slot in [6,4]:
+		var hp:=40 if slot==6 else 32
+		trial(slot,hp,60,"cast")
+		trial(slot,hp,0,"combo")
+		trial(slot,hp,0,"combo",false,false,true)
+		trial(slot,hp+1,0,"none")
+		trial(slot,hp,3,"none",true)
+		trial(slot,1,0,"ko")
+	trial(6,1,60,"none",false,true)
+	quit(int(failures>0))

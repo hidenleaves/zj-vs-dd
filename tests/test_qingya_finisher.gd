@@ -54,19 +54,19 @@ func trial(label:String,side:int,slot:int,hp:int,guard:bool,ult:bool,relay:bool,
 		if d.finisher_left>0:
 			shown+=1
 			at=frame
-			check(d.finisher_side==side and d.finisher_left==360 and last==5 and damage==hp,label+" lethal hit")
+			check(d.finisher_side==side and d.finisher_left==162 and last==5 and damage==hp,label+" lethal hit")
 			check(d.result=="" and d.pending_result=="P%d WINS"%(side+1),label+" before score")
 			check(d.players[1-side].health==0 and d.players[1-side].command==0,"actual kill")
 			var before:=d.tick
 			var time:int=d.relay.remaining if relay else -1
 			var first:=Protocol.digest(d)
-			for k in 360:
+			for k in 162:
 				d.advance([{attack=true,axis=1},{skill=true,axis=-1}])
-				check(d.tick==before and d.finisher_left==359-k and d.result=="" and d.ko_slow_clock==0,"timing")
+				check(d.tick==before and d.finisher_left==161-k and d.result=="" and d.ko_slow_clock==0,"timing")
 				check(d.players[0].command==0 and d.players[1].command==0,"no buffered commands")
 				if relay:check(d.relay.serial==0 and d.relay.remaining==time and d.relay.cursor==[0,0],"no replacement during film")
 				if k==1:check(first!=Protocol.digest(d),"different cutscene times affect digest")
-			check(d.finisher_side==-1 and d.finisher_left==0,"held exactly six seconds")
+			check(d.finisher_side==-1 and d.finisher_left==0,"held exactly 2.7 seconds")
 		check(Protocol.digest(baseline)==Protocol.digest(d),label+" no change in playable state")
 		if d.result!="" or (d.relay and d.relay.serial>0):break
 	check(shown==int(want),label+" trigger count")

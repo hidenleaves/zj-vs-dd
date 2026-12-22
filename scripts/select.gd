@@ -51,12 +51,12 @@ var state:=Editor.new()
 var loader:=Loader.new()
 var commands:=Commands.new()
 var draft_buttons:=[]
-var badges:Array[Label]=[]
 var mode_button:Button
 var _draft_key:=[]
 var _last_pad:=false
 var _message:=""
 var _last_actor:=0
+var stage_board:=preload("res://scripts/select/relay_stage.gd").new()
 var _map_cache:={}
 var team_mode:bool:
 	get:return state.mode==Relay.TEAM
@@ -125,37 +125,6 @@ func _draft_button(x:int,w:int,tint:Color,action:Callable) -> Button:
 
 func _draft_init() -> void:
 	for i in 2:
-		var badge:=_label("",9,_display_font,PLAYER_COLORS[i])
-		badge.name="DraftLabel%d"%i
-		badge.position=Vector2(42 if i==0 else 522,44)
-		badge.size=Vector2(76,16)
-		badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		badge.add_theme_constant_override("shadow_offset_y",0)
-		badge.add_theme_constant_override("shadow_offset_x",0)
-		var background:=StyleBoxFlat.new()
-		background.bg_color=Color(INK,.92)
-		background.border_color=PLAYER_COLORS[i]
-		background.border_width_left=2 if i==0 else 0
-		background.border_width_right=2 if i==1 else 0
-		background.skew=Vector2(.10,0)
-		badge.add_theme_stylebox_override("normal",background)
-		add_child(badge)
-		badges.append(badge)
-		var progress:=_label("",12,_display_font,PLAYER_COLORS[i])
-		progress.name="DraftProgress%d"%i
-		progress.position=Vector2(565 if i==0 else 15,177+46*i)
-		progress.size=Vector2(58,32)
-		progress.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		progress.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		var plate:=StyleBoxFlat.new()
-		plate.bg_color=Color(INK,.86)
-		plate.skew=Vector2(-.09,0)
-		plate.border_color=PLAYER_COLORS[i]
-		plate.border_width_bottom=2
-		progress.add_theme_stylebox_override("normal",plate)
-		add_child(progress)
 		var row:=[]
 		var x:=8+i*355
 		for j in Relay.TEAM:
@@ -191,30 +160,12 @@ func _draw_draft() -> void:
 	_draft_key=key
 	var rules:=_can_change_rules()
 	var map_enabled:=_can_map()
-	mode_button.show_slot("三人接力" if team_mode else "单挑",_format_hint(),false,false,not rules)
+	mode_button.show_slot("三人接力" if team_mode else "单挑","" if team_mode else _format_hint(),false,false,not rules)
 	for i in 2:
 		var can_edit:=editable(i)
 		var slot_controls:Array=draft_buttons[i]
-		var badge:=badges[i]
-		badge.visible=team_mode
-		var progress:Label=get_node("DraftProgress%d"%i)
-		progress.visible=team_mode
-		progress.text="已确认" if locks[i] else "%d / 3"%squads[i].size()
-		if team_mode:
-			var label:String=Editor.RANK[edit_slot[i]]
-			if locks[i]:
-				badge.text="首发 · 已确认"
-			elif not can_edit:
-				badge.text="已选 %d / 3"%squads[i].size()
-			else:
-				var picked:int=squads[i].find(selected(i))
-				if picked>=0 and edit_slot[i]>=squads[i].size():
-					badge.text=Editor.RANK[picked]+" · 已选"
-				else:
-					badge.text=label+(" · 编辑" if picked==edit_slot[i] else " · 预览")
 		for id in portraits[i].size():
-			var rank:int=squads[i].find(id) if team_mode else -1
-			portraits[i][id].set_rank(Editor.RANK[rank] if rank>=0 else "",_seat()>=0)
+			portraits[i][id].set_rank("",_seat()>=0)
 		for j in slot_controls.size():
 			var b=slot_controls[j]
 			b.visible=team_mode
@@ -222,14 +173,14 @@ func _draw_draft() -> void:
 			if j<Relay.TEAM:
 				var active:bool=can_edit and j==edit_slot[i]
 				if j>=squads[i].size():
-					b.show_slot(Editor.RANK[j],"待选" if j==squads[i].size() else "空位",active,false,
+					b.show_slot("","待选" if j==squads[i].size() else "空位",active,false,
 							not can_edit or j>squads[i].size())
 					b.tooltip_text=("点击角色头像入队" if can_edit else "等待选人")
 				else:
 					var id:int=squads[i][j]
-					b.show_slot(Editor.RANK[j],NAMES[id],active,locks[i],not can_edit,
-						HEADSHOTS[id],_crop_region(HEADSHOTS[id],25.0/28.0,HEADSHOT_ANCHORS[id]),id)
-					b.tooltip_text=Editor.RANK[j]+" · "+NAMES[id]+("   左键编辑，右键撤下" if can_edit else "")
+					b.show_slot("",NAMES[id],active,locks[i],not can_edit,
+						HEADSHOTS[id],_crop_region(HEADSHOTS[id],59.0/40.0,HEADSHOT_ANCHORS[id]),id)
+					b.tooltip_text=NAMES[id]+("   左键编辑，右键撤下" if can_edit else "")
 			elif j==Relay.TEAM:
 				b.show_slot("随机","",false,false,not can_edit)
 			else:
@@ -249,6 +200,7 @@ func _draw_draft() -> void:
 	back_button.disabled=_starting_fight
 	_update_action()
 	_update_help()
+	stage_board.sync()
 	_last_pad=commands.pad
 
 
@@ -257,6 +209,7 @@ func _format_hint() -> String:
 
 
 func _action_title(text:String,enabled:bool) -> void:
+	fight_button.visible=not text.is_empty()
 	fight_button.disabled=not enabled
 	fight_button.focus_mode=Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 	fight_button.title_label.add_theme_font_size_override("font_size",16 if text.length()>8 else 20)
@@ -265,20 +218,17 @@ func _action_title(text:String,enabled:bool) -> void:
 	fight_button.queue_redraw()
 
 
+func lineup_ready() -> bool:
+	return locks==[true,true] and not state.config().is_empty()
+
+
 func _update_action() -> void:
 	var enabled:=state.can_start() and not _starting_fight
 	var text:="开始训练" if state.training else "开始对决"
 	if _starting_fight:
 		text="载入对局…"
 	elif team_mode and (not Relay.valid(squads[0]) or not Relay.valid(squads[1])):
-		var a:int=squads[0].size()
-		var b:int=squads[1].size()
-		if a==b or state.cpu[1]:
-			text="请选择"+Editor.RANK[clampi(a,0,2)]
-		elif a==3 or b==3:
-			text=("赤队选" if a==3 else "青队选")+Editor.RANK[mini(a,b)]
-		else:
-			text="青选%s　赤选%s"%[Editor.RANK[a],Editor.RANK[b]]
+		text=""
 	elif not enabled:
 		text="等待双方确认" if not locks.has(true) else "等待青队确认" if not locks[0] else "等待赤队确认"
 	_action_title(text,enabled)
@@ -286,16 +236,16 @@ func _update_action() -> void:
 
 func _update_help() -> void:
 	var note:="点击入队　右键撤下" if team_mode and (squads[0].size()<3 or squads[1].size()<3) else "选中队友可交换顺位" if team_mode else "自由选择双方角色"
-	if team_mode and locks==[true,true]:note="阵容已定，准备开战"
+	if team_mode:note=""
 	if state.training: note="上排选角色，下排选陪练"
 	$SelectSubtitle.text=note if _message.is_empty() else _message
 	var lines:String
 	if commands.pad:
 		lines="左右预览  上下顺位  A 入队\nX 随机   Y 换位   B 取消\n肩键换图   开始键 开战" if team_mode else "左右选人   上下换队\n肩键换图   开始键 开战"
 	elif team_mode:
-		lines="A D 预览   W S 顺位   J 入队\n← → 预览   ↑ ↓ 顺位  逗号入队\n满员确认　回车开战"
+		lines="A D 预览   W S 顺位   J 入队\n← → 预览   ↑ ↓ 顺位  逗号入队\n满员锁定　回车开战"
 		if state.cpu[1]:
-			lines="A D 预览   W S 顺位   J 入队\nL 随机   U 交换   K 取消\n满员确认　回车开战"
+			lines="A D 预览   W S 顺位   J 入队\nL 随机   U 交换   K 取消\n满员锁定　回车开战"
 	else:
 		lines="A D 选青队   ← → 选赤队\nM 换图   回车 开始"
 	$SelectionKeys.text=lines
@@ -321,7 +271,8 @@ func _toggle_format() -> void:
 func _focus_member(i:int,j:int) -> void:
 	if not editable(i) or not team_mode:
 		return
-	if state.focus(i,j):
+	if state.focus(i,j) or (stage_board.blank[i] and j==edit_slot[i] and j<squads[i].size()):
+		stage_board.reveal(i)
 		MenuSounds.play(self,"tick")
 		refresh(i,true,false)
 		_draw_draft()
@@ -337,6 +288,12 @@ func _slot_input(event:InputEvent,i:int,j:int) -> void:
 
 func _confirm_slot(i:int) -> void:
 	if not team_mode or not _mine(i):return
+	if stage_board.blank[i] and editable(i) and squads[i].size()<Relay.TEAM:
+		for step in range(1,Roster.COUNT+1):
+			var candidate:=Roster.next(selected(i),step)
+			if not squads[i].has(candidate):
+				_browse(i,candidate)
+				return
 	if locks[i]:
 		_lock_team(i)
 	elif editable(i):
@@ -360,12 +317,14 @@ func _lock_team(i:int) -> void:
 			MenuSounds.selection(self,"lock")
 			hero_cards[i].play_lock_flash()
 		else:
+			state.remove(i,Relay.TEAM-1)
 			MenuSounds.play(self,"back")
 		_changed(i,false)
 
 
 func _after_pick(i:int) -> void:
-	MenuSounds.selection(self,Roster.IDS[selected(i)],i)
+	if team_mode and Relay.valid(squads[i]):state.lock(i,true)
+	if not team_mode:MenuSounds.selection(self,Roster.IDS[selected(i)],i)
 	_changed(i)
 
 func _ready() -> void:
@@ -380,6 +339,8 @@ func _ready() -> void:
 	_roster_theme = _build_theme()
 	theme = _roster_theme
 	_build_background()
+	stage_board.attach(self)
+	add_child(stage_board)
 	_build_header()
 	_build_roster()
 	_build_actions()
@@ -461,7 +422,7 @@ func _build_header() -> void:
 	back_button = ACTION_BUTTON.new()
 	back_button.call("configure", "back", CYAN, _display_font, _body_font)
 	back_button.position = Vector2(16, 5)
-	back_button.pressed.connect(back)
+	back_button.pressed.connect(_return_from_board)
 	back_button.gui_input.connect(_pointer_focus.bind(back_button))
 	add_child(back_button)
 
@@ -619,7 +580,7 @@ func pick(i:int,id:int) -> void:
 	if state.choose(i,id):
 		_after_pick(i)
 	elif team_mode and edit_slot[i]==squads[i].size() and squads[i].has(id):
-		_message="已在队中，请选另一名角色"
+		_message="已入队"
 		_draw_draft()
 	elif team_mode and squads[i].find(id)==edit_slot[i] and selected(i)!=id:
 		_browse(i,id)
@@ -630,6 +591,7 @@ func _browse(i:int,id:int) -> void:
 	if not team_mode:
 		pick(i,id)
 	elif state.browse(i,id):
+		stage_board.reveal(i)
 		_message=""
 		MenuSounds.play(self,"tick")
 		refresh(i,true,false)
@@ -722,7 +684,10 @@ func cycle_map() -> void:
 
 
 func _change_stage(direction:int) -> void:
-	if _can_map() and state.set_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
+	if not stage_board.showdown and _can_map() and state.set_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
+		if team_mode:
+			for i in 2:
+				if Relay.valid(squads[i]):state.lock(i,true)
 		MenuSounds.play(self,"turn")
 		_refresh_map_preview(true)
 		_changed()
@@ -761,12 +726,15 @@ func _update_focus(side:=-1) -> void:
 	if side in [0,1]:
 		_last_actor=side
 	_wire_focus()
-	if not fight_button.disabled and (team_mode and locks==[true,true]):
+	if not fight_button.disabled and stage_board.showdown:
 		fight_button.grab_focus()
 		return
 	for i in [_last_actor,1-_last_actor]:
 		if editable(i):
-			portraits[i][selected(i)].grab_focus()
+			if team_mode:
+				draft_buttons[i][edit_slot[i]].grab_focus()
+			else:
+				portraits[i][selected(i)].grab_focus()
 			return
 	if not fight_button.disabled:
 		fight_button.grab_focus()
@@ -819,6 +787,13 @@ func _recover_start(reason:String) -> void:
 	_update_focus()
 
 
+func _return_from_board() -> void:
+	if stage_board.showdown and _seat()<0:
+		_cancel(_last_actor,true)
+	else:
+		back()
+
+
 func back() -> void:
 	if _starting_fight:
 		return
@@ -842,9 +817,23 @@ func _cancel(side:int,leave:bool) -> void:
 
 
 func _operate(op:int,side:int) -> void:
+	if stage_board.showdown and op in [Commands.Op.PREVIOUS,Commands.Op.NEXT,Commands.Op.ABOVE,Commands.Op.BELOW,Commands.Op.SWAP]:
+		if _seat()>=0:return
+		if state.cpu[1]:side=0
+		var shift:=0
+		if op in [Commands.Op.PREVIOUS,Commands.Op.NEXT]:
+			var direction:=1 if op==Commands.Op.NEXT else -1
+			shift=direction if side==1 else -direction
+		var changed_order:=state.swap_reserves(side) if shift==0 else state.rotate_lineup(side,shift)
+		if changed_order:
+			stage_board.slide(side,shift)
+			MenuSounds.play(self,"turn")
+			_changed(side,false)
+		return
 	match op:
 		Commands.Op.PREVIOUS,Commands.Op.NEXT:
-			_browse(side,Roster.next(selected(side),1 if op==Commands.Op.NEXT else -1))
+			var direction:=1 if op==Commands.Op.NEXT else -1
+			_browse(side,Roster.next(selected(side),direction))
 		Commands.Op.ABOVE,Commands.Op.BELOW:
 			if team_mode:
 				_focus_member(side,posmod(edit_slot[side]+(1 if op==Commands.Op.BELOW else -1),state.next_slot(side)+1))
@@ -860,6 +849,16 @@ func _operate(op:int,side:int) -> void:
 			_change_stage(1 if op==Commands.Op.MAP_NEXT else -1)
 		Commands.Op.FORMAT:
 			_toggle_format()
+		Commands.Op.PICK_CURRENT:
+			if stage_board.showdown:
+				if not fight_button.disabled:
+					fight()
+				return
+			var actor:=_seat() if _seat()>=0 else 0 if state.cpu[1] else _last_actor
+			if team_mode and editable(actor):
+				_confirm_slot(actor)
+			elif not team_mode:
+				fight()
 		Commands.Op.CONFIRM:
 			if team_mode and not locks[side]:
 				_confirm_slot(side)
@@ -878,6 +877,9 @@ var _pad_side:=[0,1]
 
 func _input(event:InputEvent) -> void:
 	if _starting_fight:
+		get_viewport().set_input_as_handled()
+		return
+	if stage_board.pointer(event):
 		get_viewport().set_input_as_handled()
 		return
 	var op:=commands.command(event,GameInput,_seat())

@@ -13,6 +13,7 @@ var poster:=TextureRect.new()
 var caption:=Label.new()
 var clock:=0
 var held:=false
+var network_clock:=true
 var shown_frames:=0
 var _idle:=0.
 var _audio_resume_at:=-1.
@@ -105,7 +106,7 @@ func sync(left:int) -> void:
 	if _reduced and not river:
 		var amount:=1.-.38*smoothstep(140,153,clock)*(1.-smoothstep(168,215,clock))
 		movie.modulate=Color(amount,amount,amount)
-	_align_tracks()
+	if network_clock:_align_tracks()
 
 
 func _align_tracks() -> void:
@@ -147,7 +148,7 @@ func _process(delta:float) -> void:
 	_idle+=delta
 	# Network peers can stall between committed inputs. Allow at most a
 	# small lead; the next committed frame resumes the two tracks together.
-	if _idle>.09:
+	if network_clock and _idle>.09:
 		_pause_media(true)
 		return
 	if not _ended and movie.is_playing() and movie.get_video_texture()!=null and movie.stream_position>0.:

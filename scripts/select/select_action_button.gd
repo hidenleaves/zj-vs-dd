@@ -11,6 +11,13 @@ var map_thumbnail: TextureRect
 var _pulse_amount: float = 0.0
 var _pulse_tween: Tween
 var _scale_tween: Tween
+var _base_scale:=1.
+
+func compact(on:bool):
+	_base_scale=(.65 if button_kind=="fight" else .79) if on else 1.
+	if _scale_tween and _scale_tween.is_valid():_scale_tween.kill()
+	scale=Vector2.ONE*_base_scale
+
 
 var pulse_amount: float:
 	get:
@@ -112,7 +119,7 @@ func _animate_scale(target: float) -> void:
 	if _scale_tween != null:
 		_scale_tween.kill()
 	_scale_tween = create_tween()
-	_scale_tween.tween_property(self, "scale", Vector2.ONE * target, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_scale_tween.tween_property(self, "scale", Vector2.ONE * target * _base_scale, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func set_map(map_name: String, texture: Texture2D, animate: bool = true) -> void:

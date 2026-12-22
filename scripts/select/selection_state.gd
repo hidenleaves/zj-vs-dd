@@ -5,7 +5,6 @@ const Match = preload("res://scripts/combat/match_config.gd")
 const Relay = Match.Relay
 const Roster = Match.Roster
 const Stages = Match.Stages
-const RANK := ["首发","次锋","大将"]
 enum Phase { EDIT, PREPARE, START }
 var mode := Relay.TEAM
 var singles := [0,1]
@@ -109,7 +108,9 @@ func set_map(stage:int) -> bool:
 		return false
 	map_id=stage
 	reset_locks()
-	_changed()
+	# A stage change invalidates votes, but keeps both browsing cursors.
+	revision+=1
+	version+=1
 	return true
 
 
@@ -217,3 +218,24 @@ func _changed(side:=-1) -> void:
 	revision+=1
 	version+=1
 	refresh_preview(side)
+
+func _can_reorder(side:int) -> bool:
+	return session==0 and mode==Relay.TEAM and side in [0,1] and not cpu[side] and can_start()
+
+
+func swap_reserves(side:int) -> bool:
+	if not _can_reorder(side):return false
+	var row:Array=teams[side]
+	teams[side]=[row[0],row[2],row[1]]
+	_changed(side)
+	return true
+
+
+func rotate_lineup(side:int,shift:int) -> bool:
+	if not _can_reorder(side) or absi(shift)!=1:
+		return false
+	var row:Array=teams[side]
+	if shift>0:row.push_front(row.pop_back())
+	else:row.push_back(row.pop_front())
+	_changed(side)
+	return true

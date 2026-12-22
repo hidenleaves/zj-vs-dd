@@ -2,8 +2,8 @@ extends RefCounted
 ## Commands are routed by device / player, independent of GUI focus. The left
 ## stick generates one edge at a time and must be released before repetition.
 enum Op { NONE, PREVIOUS, NEXT, ABOVE, BELOW, CONFIRM, CANCEL, SWAP, RANDOM,
-		MAP_PREV, MAP_NEXT, FORMAT, START, BACK }
-const KEY_OPS := {KEY_ENTER:Op.START,KEY_KP_ENTER:Op.START,KEY_ESCAPE:Op.BACK,
+		MAP_PREV, MAP_NEXT, FORMAT, START, BACK, PICK_CURRENT }
+const KEY_OPS := {KEY_SPACE:Op.PICK_CURRENT,KEY_ENTER:Op.START,KEY_KP_ENTER:Op.START,KEY_ESCAPE:Op.BACK,
 	KEY_TAB:Op.FORMAT,KEY_M:Op.MAP_NEXT,KEY_N:Op.MAP_PREV}
 const PAD_OPS := {
 	JOY_BUTTON_DPAD_LEFT:Op.PREVIOUS,JOY_BUTTON_DPAD_RIGHT:Op.NEXT,

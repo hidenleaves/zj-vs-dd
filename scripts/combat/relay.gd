@@ -165,6 +165,7 @@ func settle(d) -> void:
 	d.finisher_left=0
 	d.cinematic={}
 	d.ultimate_event=0
+	d.filmed_event=-1
 	d.ultimate_event_player=-1
 	d.freeze=0
 	d.guard_held=[false,false]

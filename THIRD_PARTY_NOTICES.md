@@ -78,10 +78,17 @@ assets/arena/hitbox_2d.svg — Copyright (c) 2022 Pyxus, MIT.
 
 ## 青崖终结奥义《孤剑·无归》
 
-握剑、抬眸、远行画面、对白和部分音效取自用户提供的《青崖剑使终结奥义动画制作.mp4》，原片标有豆包 AI 生成。项目使用 OpenAI ImageGen 分层画稿合成剑刃倒影、墨痕及血滴。远行段按原片步态和投影重新定时，局部修整发束与鞘口。原始视频未收入仓库。项目代码许可不涵盖外部素材。来源、使用范围与校验值见[终结片清单](assets/characters/qingya/finish/manifest.json)。
+握剑、抬眸画面、对白和部分音效取自用户提供的《青崖剑使终结奥义动画制作.mp4》，原片标有豆包 AI 生成。项目使用 OpenAI ImageGen 分层画稿合成剑刃倒影和墨痕。原始视频未收入仓库。项目代码许可不涵盖外部素材。来源、使用范围与校验值见[终结片清单](assets/characters/qingya/finish/manifest.json)。
 
 ### 对战展示立绘
 assets/ui/headshots 下的 zj、boxer、xuanling、yanqiu、xuanyi、qingya 六张 PNG 由 OpenAI ImageGen 依据项目现有角色图重绘，按角色拆分导出。原设计权属沿用项目原有记录。鸣人素材未重绘。
 
 ### 砚秋终结短片《眸中千里》
-原片由用户提供，文件名为《青崖剑使终结奥义动画制作.mp4》，实际内容为砚秋的瞳孔山水及瀑布，原片标有豆包 AI 生成。保留来源标识，调整影调、收尾和音量，另混入用户提供的《砚秋水墨锦鲤山水画卷.mp3》台词。资源位于 assets/characters/yanqiu/finish。原素材权利归相应权利人。
+原片由用户提供，文件名为《青崖剑使终结奥义动画制作.mp4》，实际内容为砚秋的瞳孔山水及瀑布，原片标有豆包 AI 生成。保留来源标识，调整影调、收尾和音量，两秒版保留用户提供的《砚秋水墨锦鲤山水画卷.mp3》中的“天地为画”原声。资源位于 assets/characters/yanqiu/finish。原素材权利归相应权利人。
+
+### 三人接力选角舞台
+assets/ui/select_fx/cards/ 中的卷轴底图由 OpenAI ImageGen 生成，六张角色半身像由同一工具参考项目现有角色头像重绘并拆分导出。其他角色图、地图预览、对决标志及确认音沿用项目已有资源与来源记录。
+
+## 对战倒计时英文播报
+
+Kenney, [Voiceover Pack (Fighter)](https://kenney.nl/assets/voiceover-pack-fighter)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。从 [CC0 Sounds 镜像](https://cc0-sounds.exi.software/download/kenney_voiceoverfighter/) 取得 Audio/3.ogg、2.ogg、1.ogg。裁剪、降调、均衡、动态处理并加入自制低频冲击，输出为 assets/audio/combat/count_3.wav、count_2.wav、count_1.wav。

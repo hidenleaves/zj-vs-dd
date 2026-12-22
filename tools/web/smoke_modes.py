@@ -198,7 +198,7 @@ class Check:
         self.snap("film_06_ko", 1680)
         starts = [s for s in self.saw if s.startswith("FINISHER_BEGIN")]
         ends = [s for s in self.saw if s.startswith("FINISHER_END")]
-        assert len(starts) == len(ends) == 1 and "ticks=360" in ends[0], self.saw
+        assert len(starts) == len(ends) == 1 and "ticks=162" in ends[0], self.saw
         assert int(ends[0].split("shown=")[-1]) >= 24, ends
         self.guard()
 

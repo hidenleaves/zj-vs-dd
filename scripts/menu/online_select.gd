@@ -85,7 +85,7 @@ func _after_pick(i:int) -> void:
 	var sent:bool=net.choose_team(squads[i]) if team_mode else net.choose(Roster.network_id(selected(i)),false)
 	if sent:
 		_message=""
-		MenuSounds.selection(self,Roster.IDS[selected(i)],i)
+		if not team_mode:MenuSounds.selection(self,Roster.IDS[selected(i)],i)
 	_seen.clear()
 	sync_room()
 	_update_focus(i)
@@ -157,6 +157,11 @@ func back() -> void:
 
 func _draft_signature() -> Array:
 	return super()+[net.draft.state.session,net.draft.state.version,net.seat,net.draft.sequence,net.draft.waiting(),net.phase,preparing,_connected()]
+
+
+func lineup_ready() -> bool:
+	var config:=state.config()
+	return not config.is_empty() and net.draft.matches(config.ticket)
 
 
 func _update_action() -> void:

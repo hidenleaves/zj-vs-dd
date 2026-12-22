@@ -7,9 +7,9 @@
     20,
     146
   ],
-  "duration_ticks": 360,
+  "duration_ticks": 162,
   "fps": 30,
-  "frames": 180,
+  "frames": 81,
   "size": [
     1280,
     720
@@ -63,7 +63,7 @@
       "assets/characters/combat_green_atlas.png": "f570cd7a7f8184e2a344403415074731c89fa223b0fe2f0d0edfa3036ea2c2a5",
       "assets/characters/equipped_weapons.png": "ddc3d7ddf31d867eeeb249cedbeeeacc662c6f9cabe3e06e3b2d95479f1a2051"
     },
-    "character_continuity": "青崖的扣剑、抬眼和远行取自同一段用户提供的表演。剑身倒影取自项目正面原画。保留原片发束、衣摆、背鞘与右手长剑的运动，局部修整肩后多余的剑柄轮廓。",
+    "character_continuity": "原片握剑、抬眼，刃内倒影取自项目正面原画。",
     "motion_source": {
       "performance": {
         "name": "青崖剑使终结奥义动画制作.mp4",
@@ -74,48 +74,13 @@
           720
         ],
         "fps": 24,
-        "use": "以原片握剑和抬眼表演合成刃内倒影。原片第 80 至 144 帧提供整个远景，包括人物、光影和环境。",
+        "use": "保留举剑与抬眼，在横斩剑光处结束。",
         "shot_shader_sha256": "3f9bb9e094a97bc8f59499adc3285c5e8efa7185239e4815f0458e63b2bbe9c7"
       }
-    },
-    "walk": {
-      "frames_inclusive": [
-        81,
-        179
-      ],
-      "fps": 30,
-      "source_frames_inclusive": [
-        80,
-        144
-      ],
-      "source_contact_frames": [
-        87,
-        100,
-        112,
-        130
-      ],
-      "contact_frames": [
-        90,
-        108,
-        124,
-        147
-      ],
-      "release_frames": [
-        83,
-        134
-      ],
-      "landing_frames": [
-        89,
-        140
-      ],
-      "technique": "按四次脚掌着地保留原片关键帧，邻帧双向运动补间，最后半步减速。保留原片完整视野、逆光和位于脚下的倒影。",
-      "shot_shader_sha256": "88353201f47647ac2b780ec467b65e4334083b56047c69442ffa0df4787bc579",
-      "timing_sha256": "dbeed62261cc1e58895985b3c77349c91fb42f827ab2bd439000c2ea1835d925",
-      "track_sha256": "5c65d9c4b04356167955e31aa5ea79d89233e70997c05527fa76e25324166de7"
     }
   },
   "audio_source": {
-    "recipe": "沿用原片两句对白和剑鸣，按原片远行的四次落脚调整拟音。7 条分轨在独立制作包内。",
+    "recipe": "保留原片对白与剑鸣，末尾 90 毫秒淡出。",
     "clips": [
       {
         "path": "assets/audio/combat/knife.wav",
@@ -134,10 +99,6 @@
         "sha256": "221008a30a9e9f37da5b284ec2630aaba8ac56cff1e85ef32de51895e65ec61c"
       },
       {
-        "path": "assets/audio/combat/foot.wav",
-        "sha256": "7c89e55a9c172250021c41cea7ca0a7f573566a71950242ba472f33dfd21efd1"
-      },
-      {
         "path": "assets/characters/yanqiu/audio/silk.wav",
         "sha256": "f067c451fb8c2d3196f22adffb1d289ec299acad6300e735bcddf4aa466ec090"
       }
@@ -153,7 +114,7 @@
   "assets": [
     {
       "path": "assets/characters/qingya/finish/solitude.ogv",
-      "sha256": "ceeef318a745f407b9b31e572a811ac98dd65c0bd79d7f98805334dbfe61f0db"
+      "sha256": "cc753a3e65712badbd6dd069597550e9107d00ff9467f0fc05179bb963d0a247"
     },
     {
       "path": "assets/characters/qingya/finish/opening.webp",
@@ -161,7 +122,7 @@
     },
     {
       "path": "assets/characters/qingya/finish/foley.ogg",
-      "sha256": "bbdcd8d68b67f0779719ca76beda29109ed54923d219d1810f4fb7921ad44f68"
+      "sha256": "a9fed31b808d45965fec21e2f0ef1093400414974a9ba965470fd70dedf0e187"
     },
     {
       "path": "assets/characters/qingya/finish/solitude.ttf",

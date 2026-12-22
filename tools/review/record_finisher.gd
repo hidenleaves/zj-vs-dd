@@ -31,7 +31,7 @@ func run():
 	var team:="team" in flags
 	var river:="river" in flags
 	var lead:=4 if river else 6
-	var ticks:=240 if river else 360
+	var ticks:=120 if river else 162
 	var test_pause:="pause" in flags
 	token=("relay" if team else "duel")+str(side+1)
 	root.get_node("VersionClient").checked=true
@@ -105,7 +105,7 @@ func run():
 					expect(is_equal_approx(film_time,a.finale.movie.stream_position) and a.finale.sound.stream_paused,"pause both tracks")
 					a._close_menu()
 					expect(not a.finale.movie.paused and not a.finale.sound.stream_paused,"resume")
-				if elapsed in [1,30,57,90,125,150,179,215,ticks-6,278,340,356]:
+				if elapsed in [1,30,57,90,125,150,179,215,ticks-6]:
 					print("MEDIA n=",elapsed," film_s=",snappedf(a.finale.movie.stream_position,.001)," audio_s=",snappedf(a.finale.sound.get_playback_position(),.001)," subtitle=",a.finale.caption.visible)
 					if elapsed>=30 and elapsed<=340:
 						skew=maxf(skew,absf(a.finale.movie.stream_position-a.finale.sound.get_playback_position()))

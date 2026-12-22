@@ -182,14 +182,14 @@ func run() -> void:
 			var d=arena.duel
 			if d.finisher_left>0:
 				if film_at<0:
-					film_at=net.frame-(360-d.finisher_left)
+					film_at=net.frame-(162-d.finisher_left)
 					frozen_at=d.tick
 					print("ROOM_FILM_BEGIN seat=",net.seat," frame=",film_at," tick=",frozen_at)
 				check(not released and d.result=="" and d.finisher_side==0 and d.tick==frozen_at and arena.finale.visible,"presentation before KO")
-				check(net.frame-film_at==360-d.finisher_left,"each committed frame advances the film once")
+				check(net.frame-film_at==162-d.finisher_left,"each committed frame advances the film once")
 			elif film_at>=0 and not released:
 				released=true
-				check(net.frame-film_at in [360,361,362,363] and not arena.finale.visible,"finish before resuming play")
+				check(net.frame-film_at in [162,163,164,165] and not arena.finale.visible,"finish before resuming play")
 				print("ROOM_FILM_END seat=",net.seat," frame=",net.frame," shown=",arena.finale.shown_frames)
 			if role=="a":
 				var lead=d.players[0]

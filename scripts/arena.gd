@@ -226,6 +226,7 @@ func _ready() -> void:
 	for id in ["qingya","yanqiu"]:
 		if not (duel.river_enabled if id=="yanqiu" else duel.finisher_enabled):continue
 		var clip:=Finisher.new()
+		clip.network_clock=not duel.early_films
 		layer.add_child(clip)
 		if not clip.prepare(match_resources,hud.reduced or not GameInput.flash,id=="yanqiu"):
 			clip.queue_free()
@@ -310,7 +311,60 @@ func _physics_process(_dt: float) -> void:
 		else:opponent=combat_ai.fight_input(duel)
 	_advance_match([Controls.read(0),opponent])
 
+# Local presentation only. Let the cast animate under the line, then hold
+# at release (or confirmed hit) without spending any frames of the movie.
+var _cast_film_ticks:=0
+var _voice_wait_ticks:=0
+var _line_audible_until:=0
+
+var _lead_start:=0
+var _lead_transform:=Transform2D.IDENTITY
+
+func _voice_lead() -> void:
+	if hud.reduced:return
+	var now:=Time.get_ticks_msec()
+	if _lead_start==0:
+		_lead_start=now
+		_lead_transform=transform
+	var progress:=clampf(float(now-_lead_start)/maxi(1,_line_audible_until-_lead_start),0.,1.)
+	var caster=players[duel.finisher_side]
+	var focus:=_lead_transform*Vector2(caster.x,250+caster.y)
+	focus=focus.clamp(Vector2(80,60),Vector2(560,300))
+	var zoom:=1.+.21*smoothstep(0.,1.,progress)
+	scale=_lead_transform.get_scale()*zoom
+	position=focus+(_lead_transform.origin-focus)*zoom
+	hud.advance_portraits(false)
+	hud.queue_redraw()
+	queue_redraw()
+
+func _reset_lead() -> void:
+	if _lead_start!=0:
+		transform=_lead_transform
+		_lead_start=0
+
+func _begin_film() -> void:
+	_reset_lead()
+	_voice_wait_ticks=0
+	_silence_for_film()
+	finale.begin()
+
 func _advance_match(inputs: Array) -> void:
+	if _cast_film_ticks>0 and duel.cinematic.is_empty():
+		duel.finisher_left=_cast_film_ticks
+		_cast_film_ticks=0
+		_voice_wait_ticks=1
+	if _voice_wait_ticks>0:
+		if ultimate_voice.stream_paused:return
+		if Time.get_ticks_msec()<_line_audible_until:
+			_voice_lead()
+			return
+		if ultimate_voice.playing and ultimate_voice.stream!=null:
+			# A failed audio backend must not permanently block a local fight.
+			if _voice_wait_ticks<ceili(ultimate_voice.stream.get_length()*60.0)+60:
+				_voice_wait_ticks+=1
+				return
+		_begin_film()
+		return
 	if duel.finisher_left>0:
 		duel.advance([{},{}])
 		if finale:
@@ -373,12 +427,16 @@ func _advance_match(inputs: Array) -> void:
 		var caster=players[duel.finisher_side]
 		finale=films.get(Match.Roster.character_id(caster.kind,caster.spirit))
 	if duel.finisher_left>0 and finale:
-		# The KO has been earned, but no victory placard, hit burst, HUD
-		# damage or relay can be drawn in front of the film.
-		for hit in duel.impacts:hud.register_hit(hit)
-		_silence_for_film()
-		finale.begin()
-		return
+		if duel.early_films and not cinematic.is_empty() and duel.ultimate_event!=last_ultimate_event:
+			_cast_film_ticks=duel.finisher_left
+			duel.finisher_left=0
+		else:
+			for hit in duel.impacts:hud.register_hit(hit)
+			if duel.early_films and (ultimate_voice.playing or Time.get_ticks_msec()<_line_audible_until):
+				_voice_wait_ticks=1
+			else:
+				_begin_film()
+			return
 	hud.advance_portraits(duel.ultimate_event!=last_ultimate_event)
 	if debug_suppress_combat_fx:
 		for i in 2:
@@ -387,6 +445,7 @@ func _advance_match(inputs: Array) -> void:
 		last_ultimate_event=duel.ultimate_event
 		var source_index: int = duel.ultimate_event_player
 		var duration := 0.0 if chapter_lead!=null and (source_index==0 or chapter_lead.encounter=="shade") else ultimate_voice.start_line(players[source_index] if source_index >= 0 else null)
+		_line_audible_until=Time.get_ticks_msec()+ceili((duration+AudioServer.get_output_latency())*1000.0) if duel.early_films and duration>0 else 0
 		if source_index < 0:
 			# A simultaneous cast has no cut-in. Keep both identities without talking over one another.
 			for side in 2:
@@ -641,6 +700,10 @@ func _pause_ultimate(value: bool) -> void:
 			else: fade.play()
 
 func stop_audio(keep_bed:=false) -> void:
+	_reset_lead()
+	_cast_film_ticks=0
+	_voice_wait_ticks=0
+	_line_audible_until=0
 	if finale:finale.finish()
 	ultimate_voice.reset()
 	if keep_bed:ambience.recover()
@@ -769,6 +832,7 @@ func configure() -> bool:
 		if not Match.apply(duel,match_config):
 			_abort_start()
 			return false
+		duel.early_films=not online_match
 		duel.river_enabled=not online_match and Match.Roster.IDS.find("yanqiu") in match_config.slots
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
