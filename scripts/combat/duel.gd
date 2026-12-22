@@ -201,9 +201,9 @@ func _step(inputs: Array) -> void:
 	_update_ultimate_event()
 	if early_films:_anticipate_film()
 
-func _start_finisher() -> bool:
-	if filmed_event==ultimate_event:return false
-	if not (finisher_enabled or river_enabled) or pending_result=="DRAW":return false
+func lethal_finisher() -> int:
+	if filmed_event==ultimate_event:return -1
+	if not (finisher_enabled or river_enabled) or pending_result=="DRAW":return -1
 	# This is the actual damaging hit, before the KO pose/score/relay can
 	# appear. A projected five-hit total is not a promise of five contacts.
 	for impact in impacts:
@@ -212,10 +212,18 @@ func _start_finisher() -> bool:
 		var caster:=Roster.character_id(players[side].kind,players[side].spirit)
 		if not ((caster=="qingya" and finisher_enabled) or (caster=="yanqiu" and river_enabled)):continue
 		if players[1-side].health>0 or players[side].health<=0:continue
-		finisher_side=side
-		finisher_left=RIVER_TICKS if caster=="yanqiu" else FINISHER_TICKS
-		return true
-	return false
+		return side
+	return -1
+
+func _start_finisher() -> bool:
+	var side:=lethal_finisher()
+	if side<0:return false
+	var river:=Roster.character_id(players[side].kind,players[side].spirit)=="yanqiu"
+	# v31/v33 only reserve authoritative frames for Qingya. River is presentation-only online.
+	if river and not early_films:return false
+	finisher_side=side
+	finisher_left=RIVER_TICKS if river else FINISHER_TICKS
+	return true
 
 
 func _clock_ready() -> bool:

@@ -70,6 +70,18 @@ func prepare(resources:Dictionary,reduced:bool,is_river:=false) -> bool:
 	return true
 
 
+# The full-screen opening is visible during the end of the cast line.
+# The video, captions and second voice still start together at clock zero.
+func reveal() -> void:
+	clock=0
+	held=false
+	set_process(false)
+	modulate.a=1.
+	caption.hide()
+	movie.hide()
+	poster.show()
+	show()
+
 func begin() -> void:
 	clock=0
 	held=false

@@ -155,6 +155,7 @@ func run() -> void:
 	if relay:
 		check(arena.duel.relay!=null and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"ordered full team config reached arena")
 	var film_at:=-1
+	var art_at:=-1
 	var image_at:=-1
 	var image_done:=false
 	var cast_at:=-1
@@ -184,7 +185,11 @@ func run() -> void:
 		if film:
 			var d=arena.duel
 			if d.ultimate_event>0 and cast_at<0:cast_at=net.frame
-			if arena.finale.visible:
+			if arena.finale.visible and art_at<0:
+				art_at=net.frame
+				print("ROOM_ART seat=",net.seat," since_cast=",art_at-cast_at)
+				check(art_at-cast_at in range(43,47) and arena.finale.poster.visible,"full-screen opening on hit")
+			if arena.finale.visible and arena._overlay_ticks>0:
 				if image_at<0:
 					image_at=net.frame-arena.finale.clock
 					print("ROOM_IMAGE_BEGIN seat=",net.seat," frame=",image_at," since_cast=",image_at-cast_at)

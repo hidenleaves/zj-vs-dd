@@ -29,7 +29,6 @@ var ai_level := 1
 # Only server-seeded single-human rooms simulate ahead of the echo.
 var cpu_seed := 0
 var local_cpu = null
-var attack_edge := false
 var attack_held := false
 var predicted := {}
 var predicted_hashes := {}
@@ -43,7 +42,7 @@ var countdown := 0
 var loaded := false
 var received := 0
 var sent := 0
-var buffered := 0
+var actions := preload("res://scripts/net/input_queue.gd").new()
 var stream: Array[int] = []
 var checks := {}
 var stall := 0
@@ -381,27 +380,24 @@ func disconnect_server(reason: String = "已断开服务器") -> void:
 
 func _input(event: InputEvent) -> void:
 	# A quick press and release can both arrive between Web physics callbacks.
-	if phase == PLAY and local_cpu != null and event.is_action_pressed("p1_attack"):
-		attack_edge = true
+	if phase == PLAY and event.is_action_pressed("p1_attack"):
+		actions.attack_edge = true
 
 func _step_cpu(arena, input: Dictionary) -> void:
 	# Never advance beyond a predicted KO. Wait for the server's match_over.
 	if arena.duel.result != "" or ending:
 		return
 	var held := Input.is_action_pressed("p1_attack")
-	input.attack = attack_edge or (held and not attack_held)
-	attack_edge = false
+	input.attack = input.get("attack", false) or (held and not attack_held)
 	attack_held = held
-	var bits := Protocol.pack_input(input)
+	actions.sample(input)
 	if sent - received >= CPU_MAX_IN_FLIGHT:
-		buffered |= bits & ~3
 		return
-	var a := bits | buffered
+	var a := actions.take()
 	var b := 1
-	buffered = 0
 	if countdown > 0:
-		# Keep a short attack tap just before the start bell, never movement.
-		if countdown <= 5: buffered = a & 16
+		actions.reset()
+		actions.attack_edge = countdown <= 5 and bool(a & 16)
 		a = 1
 	else:
 		b = Protocol.room_cpu_input(local_cpu, arena.duel)
@@ -425,18 +421,13 @@ func step(arena, input: Dictionary) -> void:
 		_step_cpu(arena, input)
 		return
 	if not ending:
-		var bits := Protocol.pack_input(input)
-		var ahead := Protocol.lookahead(latency)
-		if sent < frame + ahead:
-			var out := bits | buffered
-			if sent < Protocol.COUNT_IN:
-				out = 1
-			NetServer.request_input(code, round_id, sent, out)
+		if sent >= Protocol.COUNT_IN:
+			actions.sample(input)
+		else:
+			actions.reset()
+		if sent < frame + Protocol.lookahead(latency):
+			NetServer.request_input(code, round_id, sent, actions.take())
 			sent += 1
-			buffered = 0
-		elif sent >= Protocol.COUNT_IN:
-			# Retain one-shot buttons while the commit stream is behind.
-			buffered |= bits & ~3
 	if stream.is_empty():
 		if ending:
 			phase = OVER
@@ -708,7 +699,6 @@ func _on_lobby_info(count: int, open: int) -> void:
 
 func _reset_match() -> void:
 	local_cpu = null
-	attack_edge = false
 	attack_held = false
 	predicted.clear()
 	predicted_hashes.clear()
@@ -717,7 +707,7 @@ func _reset_match() -> void:
 	countdown = 0
 	received = 0
 	sent = 0
-	buffered = 0
+	actions.reset()
 	stream.clear()
 	checks.clear()
 	loaded = false

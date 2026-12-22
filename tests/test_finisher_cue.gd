@@ -38,6 +38,8 @@ func run() -> void:
 		await trial(slot, 0, damage, true)
 		await trial(slot, 0, damage, false, false, true)
 		await exclusions(slot, damage)
+	await trial(4, 1, 1, false, true)
+	await trial(4, 0, 32, true, true)
 	await trial(6, 1, 1, false, true)
 	await trial(6, 0, 40, true, true)
 	await guard_release(false)
@@ -140,7 +142,7 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 		d.early_films = false
 		a.finale.network_clock = true
 	reference.early_films = d.early_films
-	reference.river_enabled = d.river_enabled
+	reference.river_enabled = d.river_enabled and not online
 	prepare(d, side, hp)
 	prepare(reference, side, hp)
 	if stunned:
@@ -153,15 +155,22 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 	var shown := 0
 	var announced := false
 	var seat_ready := false
-	var saw_slow := false
+	var image := -1
 	var reference_ok := true
 	var expected := 0
 	var duration := Duel.FINISHER_TICKS if slot == 6 else Duel.RIVER_TICKS
 	for frame in 480:
 		var inputs := [{}, {}]
 		if frame == 0: inputs[side] = {attack=true, ultimate=true}
-		a._advance_match(inputs)
-		reference.advance(inputs)
+		if online and d.result != "":
+			var room = root.get_node("NetRoom")
+			var previous = room.phase
+			room.phase = room.OVER
+			a._physics_process(1.0 / 60)
+			room.phase = previous
+		else:
+			a._advance_match(inputs)
+			reference.advance(inputs)
 		if reference_ok and Protocol.digest(d) != Protocol.digest(reference):
 			reference_ok = false
 			check(false, "arena changed committed frame %d" % frame)
@@ -181,15 +190,17 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 			check(a.kill_forecast.status==Prediction.LETHAL_HIT,"actual hit")
 		if cue>=0 and ko<0:
 			check(a.kill_forecast.status==Prediction.GUARANTEED,"locked sequence")
-		if a._slow_side >= 0:
-			check(a._slow_side == 1-side and ko >= 0 and start < 0,"only lethal before speech ends")
-			if a._slow_actor.lock > d.players[1-side].lock:saw_slow=true
+		if a.finale.visible and image<0:
+			image=frame
+			check(d.impacts.size()==1 and d.impacts[0].source==side and not d.impacts[0].blocked,"picture on confirmed hit")
+			check(d.players[side].hits==1 and a.finale.poster.visible,"first contact shows art")
+		if image>=0 and start<0 and a._overlay_ticks==0:
+			check(a.finale.visible and a.finale.poster.visible and not a.finale.sound.playing,"continuous art, no second voice")
 		if cue >= 0 and start < 0:
 			check(a.hud.finisher_pending and not a.result_sound_played, "hide KO until the cut")
 		if a._overlay_ticks > 0:
 			shown += 1
 			if start < 0:
-				check(a._slow_actor == null,"release slow pose at cut")
 				start = frame
 				check(start == maxi(cue, expected), "first frame after spoken line")
 				check(a.finale.river == (slot == 4), "original speaker")
@@ -213,11 +224,10 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 		if seat_ready and shown == duration and not a.finale.visible: break
 	check(cue >= 0 and ko >= 0 and start >= 0 and shown == duration, "one complete film")
 	if stunned: check(cue == 0 and start == expected, "confirmed at cast still waits for the new voice")
-	if hp == 1 and not online: check(saw_slow,"slow down early KO")
-	if ko > start: check(not saw_slow,"no slow motion for a late KO")
+	check(image>=0 and image<start and image<=ko,"art before clip and no later than KO")
 	check(ko < start if hp == 1 else cue < ko, "first-hit KO or guaranteed combo")
 	check(seat_ready if team else announced, "handoff or result")
-	print("CUE ", case_name, " reserved=", cue, " KO=", ko, " shown=", start, " duration=", shown)
+	print("CUE ", case_name, " reserved=", cue, " KO=", ko, " image=", image, " shown=", start, " duration=", shown)
 	await Teardown.release(a,a)
 
 func guard_release(online: bool) -> void:
@@ -247,7 +257,7 @@ func guard_release(online: bool) -> void:
 			check(a.hud.finisher_pending == (lethal >= 0), "guarded hits do not predict a finish")
 			check(not a.result_sound_played, "no early announcement")
 		if blocks < 5:
-			check(lethal >= 0 and image == maxi(last_word, lethal), "cut at the later of proof and speech")
+			check(lethal >= 0 and image == lethal, "art on decisive hit")
 			check((lethal > last_word) == (blocks == 4), "test covers both orders")
 		else:
 			check(image < 0 and lethal < 0 and d.players[1].health > 0, "survives five blocks")
@@ -266,7 +276,7 @@ func exclusions(slot: int, damage: int) -> void:
 			a._advance_match([opening, {guard=attempt == "guard"}])
 			if frame == 0: a.ultimate_voice.stop()
 			if attempt == "queued" and a._pending_film != null: break
-			if attempt == "playing" and a.finale.visible: break
+			if attempt == "playing" and a._overlay_ticks>0: break
 			if attempt in ["survival","guard","normal"]:
 				check(not a.hud.finisher_pending and not a.finale.visible, "ordinary fight")
 		if attempt == "queued": check(a._pending_film != null, "queued before restart")

@@ -31,7 +31,7 @@ var stream:Array[int]=[]
 var sent:=0
 var received:=0
 var checks:={}
-var buffered:=0
+var actions := preload("res://scripts/net/input_queue.gd").new()
 var local_frames:Array[int]=[]
 const COUNT_IN=Protocol.COUNT_IN
 
@@ -97,7 +97,12 @@ func _process(_dt):
 	_check_pending()
 	if phase==OFF: return
 	if deadline and Time.get_ticks_msec()>deadline:
-		leave("连接超时，请检查 IP、端口和网络")
+		if _reconnecting:
+			leave("未能恢复连接，房主可能已离开" if seat == 1 else "对手未能重新连接", false)
+		elif phase == LOADING:
+			leave("等待双方加载对战资源超时")
+		else:
+			leave("连接超时，请检查 IP、端口和网络")
 		return
 	if _retry_at and Time.get_ticks_msec()>=_retry_at:
 		_retry_at=0
@@ -305,7 +310,7 @@ func _begin(id:int,ticket:Array) -> void:
 	sent=0
 	received=0
 	stall=0
-	buffered=0
+	actions.reset()
 	local_frames.clear()
 	countdown=COUNT_IN
 	_load_round.call_deferred(id,sealed)
@@ -387,22 +392,24 @@ func _commit(id:int,n:int,a:int,b:int):
 	received+=1
 	stream.append(a|(b<<9))
 
+func _input(event: InputEvent) -> void:
+	if phase == PLAY and event.is_action_pressed("p1_attack"):
+		actions.attack_edge = true
+
 func step(arena,input:Dictionary):
 	if phase!=PLAY: return
 	# Sample once, even when ENet momentarily stalls. Retain one-shot keys.
-	var bits:=pack_input(input)
-	if seat==0:
-		if local_frames.size()<4:
-			local_frames.append((bits|buffered) if frame+local_frames.size()>=COUNT_IN else 1)
-			buffered=0
-		else:
-			buffered|=bits&~3
-	elif sent-frame>=45:
-		buffered|=bits&~3
-	if seat==1 and sent-frame<45:
-		_intent.rpc_id(1,round_id,sent,(bits|buffered) if sent>=COUNT_IN else 1)
-		buffered=0
-		sent+=1
+	var bits := 1
+	var target := frame + local_frames.size() if seat == 0 else sent
+	if target >= COUNT_IN:
+		actions.sample(input)
+	else:
+		actions.reset()
+	if seat == 0 and local_frames.size() < 4:
+		local_frames.append(actions.take())
+	elif seat == 1 and sent - frame < Protocol.lookahead(latency):
+		_intent.rpc_id(1,round_id,sent,actions.take())
+		sent += 1
 	if seat==0 and pending.size()>=(3 if frame==0 else 1):
 		bits=local_frames.pop_front()
 		var guest:int=pending.pop_front()
