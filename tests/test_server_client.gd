@@ -193,6 +193,7 @@ func run() -> void:
 					playback_at=Engine.get_physics_frames()-arena.finale.clock
 					print("ROOM_IMAGE_BEGIN seat=",net.seat," frame=",image_at," since_cast=",image_at-cast_at)
 					check(cast_at>0 and image_at-cast_at in range(90,119),"image follows the last spoken syllable")
+				check(d.finisher_left>0 and d.ko_slow_clock==0,"no knockdown behind film")
 				check(not image_done and arena.hud.finisher_pending and not arena.result_sound_played,"one film before KO announcement")
 				check(Engine.get_physics_frames()-playback_at==arena.finale.clock,"local playback independent of commits")
 			elif image_at>=0 and not image_done:
@@ -203,14 +204,14 @@ func run() -> void:
 				check(arena.hud.finisher_pending and not arena.result_sound_played,"no early knockout panel")
 			if d.finisher_left>0:
 				if film_at<0:
-					film_at=net.frame-(162-d.finisher_left)
+					film_at=net.frame-(162+d.finisher_lead-d.finisher_left)
 					frozen_at=d.tick
 					print("ROOM_FILM_BEGIN seat=",net.seat," frame=",film_at," tick=",frozen_at)
 				check(not released and d.result=="" and d.finisher_side==0 and d.tick==frozen_at,"protocol window before KO")
-				check(net.frame-film_at==162-d.finisher_left,"each committed frame advances the server window once")
+				check(net.frame-film_at==162+d.finisher_lead-d.finisher_left,"each committed frame advances the server window once")
 			elif film_at>=0 and not released:
 				released=true
-				check(net.frame-film_at in [162,163,164,165],"unchanged server window")
+				check(net.frame-film_at-d.finisher_lead in [162,163,164,165],"full film after cast tail")
 				print("ROOM_FILM_END seat=",net.seat," frame=",net.frame," shown=",arena.finale.shown_frames)
 			if role=="a":
 				var lead=d.players[0]

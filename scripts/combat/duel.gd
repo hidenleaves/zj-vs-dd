@@ -22,7 +22,9 @@ var ko_slow_clock := 0
 # settings or local playback success from the deterministic simulation.
 const FINISHER_TICKS := 162
 const RIVER_TICKS := 120
-# Local presentation only while network versions share the Qingya cut.
+# Elapsed simulation callbacks since cast, including hit stop. No device clocks.
+var cast_age:=0
+var finisher_lead:=0
 var river_enabled := false
 var finisher_enabled := false
 var finisher_left := 0
@@ -83,6 +85,7 @@ func advance(inputs:Array)->void:
 		if finisher_left==0:
 			finisher_side=-1
 		return
+	if ultimate_event>0:cast_age=mini(120,cast_age+1)
 	if not relay:
 		_step(inputs)
 		return
@@ -219,10 +222,12 @@ func _start_finisher() -> bool:
 	var side:=lethal_finisher()
 	if side<0:return false
 	var river:=Roster.character_id(players[side].kind,players[side].spirit)=="yanqiu"
-	# v31/v33 only reserve authoritative frames for Qingya. River is presentation-only online.
-	if river and not early_films:return false
+	# Preserve the full KO even when a single hit kills before the last word.
+	finisher_lead=0
+	if not early_films and ultimate_event_player==side:
+		finisher_lead=maxi(0,(104 if river else 99)-cast_age)
 	finisher_side=side
-	finisher_left=RIVER_TICKS if river else FINISHER_TICKS
+	finisher_left=finisher_lead+(RIVER_TICKS if river else FINISHER_TICKS)
 	return true
 
 
@@ -275,6 +280,7 @@ func _update_ultimate_event() -> void:
 	if starters.is_empty():
 		return
 	ultimate_event += 1
+	cast_age=0
 	# Never advance just one fighter in a simultaneous cast.
 	ultimate_event_player = starters[0] if starters.size() == 1 else -1
 	if ultimate_event_player < 0 or not cinematic.is_empty():

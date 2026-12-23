@@ -2,8 +2,8 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 31 # Ordered drafts, distinct from complete match tickets.
-const DIRECT_VERSION := 33
+const VERSION := 32 # Shared cast tail and frozen knockout for both finishers.
+const DIRECT_VERSION := 34
 const Stages = preload("res://scripts/combat/stage_platforms.gd")
 const MAP_COUNT := len(Stages.MAP_NAMES)
 const LOAD_MS := 60000

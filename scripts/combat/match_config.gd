@@ -50,6 +50,7 @@ static func valid(config:Variant) -> bool:
 static func apply(duel, config:Dictionary) -> bool:
 	if not valid(config) or duel.relay!=null or duel.tick!=0:
 		return false
+	duel.river_enabled = Roster.IDS.find("yanqiu") in config.slots
 	duel.finisher_enabled = Roster.IDS.find("qingya") in config.slots
 	duel.map_id = config.map_id
 	duel.platforms = Stages.for_map(config.map_id)

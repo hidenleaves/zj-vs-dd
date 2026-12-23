@@ -439,7 +439,8 @@ func step(arena, input: Dictionary) -> void:
 	stall = 0
 	deadline = Time.get_ticks_msec() + Protocol.STALL_MS
 	for k in (2 if stream.size() > 2 else 1):
-		var pair: int = stream.pop_front()
+		if k>0 and arena.duel.finisher_left>0:break
+		var pair:int=stream.pop_front()
 		frame += 1
 		if countdown > 0:
 			countdown -= 1

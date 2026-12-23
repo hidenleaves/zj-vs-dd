@@ -142,7 +142,7 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 		d.early_films = false
 		a.finale.network_clock = true
 	reference.early_films = d.early_films
-	reference.river_enabled = d.river_enabled and not online
+	reference.river_enabled = d.river_enabled
 	prepare(d, side, hp)
 	prepare(reference, side, hp)
 	if stunned:
@@ -159,7 +159,8 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 	var reference_ok := true
 	var expected := 0
 	var duration := Duel.FINISHER_TICKS if slot == 6 else Duel.RIVER_TICKS
-	for frame in 480:
+	var snapshot:=[]
+	for frame in 800:
 		var inputs := [{}, {}]
 		if frame == 0: inputs[side] = {attack=true, ultimate=true}
 		if online and d.result != "":
@@ -169,8 +170,11 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 			a._physics_process(1.0 / 60)
 			room.phase = previous
 		else:
+			var was_playing:bool=a._overlay_ticks>0
+			var waiting:bool=not online and d.pending_result!="" and a.hud.finisher_pending
 			a._advance_match(inputs)
-			reference.advance(inputs)
+			if online or not (waiting or was_playing or (a._overlay_ticks>0 and cue>=0 and frame==expected)):
+				reference.advance(inputs)
 		if reference_ok and Protocol.digest(d) != Protocol.digest(reference):
 			reference_ok = false
 			check(false, "arena changed committed frame %d" % frame)
@@ -197,18 +201,22 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 		if cue >= 0 and start < 0:
 			check(a.hud.finisher_pending and not a.result_sound_played, "hide KO until the cut")
 		if a._overlay_ticks > 0:
+			var state:=[d.tick,d.ko_slow_clock,d.players[1-side].state,d.players[1-side].age,d.players[1-side].y,d.players[1-side].health]
+			if team:state.append_array([d.relay.remaining,d.relay.elapsed,d.relay.serial,d.relay.ready])
+			if snapshot.is_empty():snapshot=state
+			check(snapshot==state and d.ko_slow_clock==0 and d.result=="","film freezes pose, clock and relay")
 			shown += 1
 			if start < 0:
 				start = frame
-				check(start == maxi(cue, expected), "first frame after spoken line")
+				check(start == maxi(ko if online else cue, expected), "first frame after spoken line")
 				check(a.finale.river == (slot == 4), "original speaker")
 				a._open_menu("main")
 				a._physics_process(1.0/60)
 				check(a.finale.held and a.finale.sound.stream_paused and a._overlay_ticks == duration, "pause inside film")
 				a._close_menu()
 			check(a.finale.visible and a._overlay_ticks == duration + start - frame, "one uninterrupted clip")
-			if not team or d.relay.serial == 0 or d.relay.ready > 18:
-				check(a.hud.finisher_pending and not a.result_sound_played, "hidden finish")
+			check(a.hud.finisher_pending and not a.result_sound_played, "hidden finish")
+			if team: check(d.relay.serial==0 and d.relay.ready==0,"no relay before film ends")
 			if a.finale.modulate.a > 0:
 				for voice in a.hit_voices + a.action_voices + a.step_voices:
 					check(not voice.playing, "late hit competing with dialogue")

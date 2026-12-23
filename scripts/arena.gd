@@ -231,7 +231,6 @@ func _ready() -> void:
 		layer.add_child(clip)
 		if not clip.prepare(match_resources,hud.reduced or not GameInput.flash,id=="yanqiu"):
 			clip.queue_free()
-			if id=="yanqiu":duel.river_enabled=false
 			push_warning("终结短片未能打开 "+id)
 			continue
 		films[id]=clip
@@ -303,6 +302,8 @@ func _physics_process(_dt: float) -> void:
 		_advance_overlay()
 		if duel.result != "":
 			_announce_result()
+		# Do not consume the first KO frame while a slow mixer finishes.
+		if _waiting_for_film():return
 	if NetRoom.phase>=NetRoom.LOADING:
 		NetRoom.step(self,Controls.read(0))
 		return
@@ -314,7 +315,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	if paused:
 		return
-	if not duel.early_films and duel.finisher_left>0:
+	if _local_stop() or (not duel.early_films and duel.finisher_left>0):
 		_advance_match([{},{}])
 		return
 	var opponent := {}
@@ -369,7 +370,15 @@ func _advance_overlay() -> void:
 			_resume_bed()
 	_play_ready_film()
 
+func _local_stop() -> bool:
+	return duel.early_films and (_overlay_ticks>0 or (_pending_film!=null and _film_contact and duel.pending_result!=""))
+
+func _waiting_for_film() -> bool:
+	return not duel.early_films and duel.finisher_left==1 and hud.finisher_pending
+
 func _play_ready_film() -> void:
+	# Network peers enter the same authoritative stop on the lethal contact.
+	if not duel.early_films and duel.finisher_left<=0:return
 	if not _pending_film or not _film_contact or not ultimate_voice.spoken():return
 	if _overlay_ticks>0:finale.finish()
 	finale=_pending_film
@@ -381,10 +390,12 @@ func _play_ready_film() -> void:
 	finale.begin()
 
 func _advance_match(inputs: Array) -> void:
-	if not _online_clock():_advance_overlay()
+	if not _online_clock():
+		var was_stopped:=_local_stop()
+		_advance_overlay()
+		if was_stopped or _local_stop() or _waiting_for_film():return
 	if not duel.early_films and duel.finisher_left>0:
-		# Keep the existing server clock. A late word can run into its
-		# reserved window and the movie can finish over the KO motion.
+		# Only the shared stop counter advances. Do not buffer combat input.
 		duel.advance([{},{}])
 		return
 	var relay_before:int=duel.relay.serial if duel.relay else 0
@@ -395,13 +406,6 @@ func _advance_match(inputs: Array) -> void:
 	var previous_x := [players[0].x, players[1].x]
 	var grounded_before := [players[0].grounded, players[1].grounded]
 	duel.advance([inputs[0],players[1].practice_input(before,players[0])] if training else inputs)
-	# Reveal the incoming fighter before controls unlock. Let the audio tail finish.
-	if duel.relay and duel.relay.ready>0:
-		if _overlay_ticks>0:
-			finale.modulate.a=smoothstep(6.,18.,float(duel.relay.ready))
-		if duel.relay.ready<=18:
-			_pending_film=null
-			hud.finisher_pending=false
 	if duel.relay and relay_before!=duel.relay.serial:
 		kill_forecast.clear()
 		_film_event=-1
@@ -451,6 +455,8 @@ func _advance_match(inputs: Array) -> void:
 	if duel.finisher_left>0:
 		_queue_finisher(duel.finisher_side)
 		if not duel.early_films:
+			if _pending_film:_reveal_on_contact()
+			_play_ready_film()
 			kill_forecast.update(duel,_film_event)
 			for hit in duel.impacts:hud.register_hit(hit)
 			return
@@ -519,7 +525,7 @@ func _advance_match(inputs: Array) -> void:
 	_update_camera()
 	hud.track_actors(self)
 	if advanced:
-		# A guaranteed combo can still land its last hit underneath the film.
+		# Suppress the impact sound if the clip begins on this hit.
 		# Keep the simulation, poses and HUD running without covering the dialogue.
 		var covered := finale != null and finale.visible and finale.modulate.a>0.
 		for spark in sparks:
@@ -864,7 +870,6 @@ func configure() -> bool:
 			_abort_start()
 			return false
 		duel.early_films=not online_match
-		duel.river_enabled=Match.Roster.IDS.find("yanqiu") in match_config.slots
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
 		if adventure_battle:

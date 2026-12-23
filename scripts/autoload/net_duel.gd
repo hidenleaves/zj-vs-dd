@@ -422,6 +422,7 @@ func step(arena,input:Dictionary):
 	deadline=Time.get_ticks_msec()+10000
 	# Drain brief packet bursts without letting clients set the host's clock.
 	for k in (2 if seat==1 and stream.size()>2 else 1):
+		if k>0 and arena.duel.finisher_left>0:break
 		var pair:int=stream.pop_front()
 		frame+=1
 		if countdown>0:
