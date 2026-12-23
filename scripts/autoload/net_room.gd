@@ -380,14 +380,14 @@ func disconnect_server(reason: String = "已断开服务器") -> void:
 
 func _input(event: InputEvent) -> void:
 	# A quick press and release can both arrive between Web physics callbacks.
-	if phase == PLAY and event.is_action_pressed("p1_attack"):
+	if phase == PLAY and not OS.has_feature("android") and event.is_action_pressed("p1_attack"):
 		actions.attack_edge = true
 
 func _step_cpu(arena, input: Dictionary) -> void:
 	# Never advance beyond a predicted KO. Wait for the server's match_over.
 	if arena.duel.result != "" or ending:
 		return
-	var held := Input.is_action_pressed("p1_attack")
+	var held := not OS.has_feature("android") and Input.is_action_pressed("p1_attack")
 	input.attack = input.get("attack", false) or (held and not attack_held)
 	attack_held = held
 	actions.sample(input)
@@ -401,7 +401,7 @@ func _step_cpu(arena, input: Dictionary) -> void:
 		a = 1
 	else:
 		b = Protocol.room_cpu_input(local_cpu, arena.duel)
-	predicted[sent] = a | (b << 9)
+	predicted[sent] = Protocol.pack_pair(a, b)
 	NetServer.request_input(code, round_id, sent, a)
 	sent += 1
 	frame += 1
@@ -447,7 +447,7 @@ func step(arena, input: Dictionary) -> void:
 			if arena.intro_active:
 				arena.sync_online_intro(Protocol.COUNT_IN - countdown)
 		else:
-			arena._advance_match([Protocol.unpack_input(pair & 511), Protocol.unpack_input(pair >> 9)])
+			arena._advance_match(Protocol.unpack_pair(pair))
 			if checks.has(frame):
 				if int(checks[frame]) != Protocol.digest(arena.duel):
 					leave_room("双方状态不同步，已离开房间")
@@ -623,13 +623,13 @@ func _on_commit(round: int, n: int, a: int, b: int) -> void:
 		return
 	received += 1
 	if local_cpu != null:
-		if predicted.get(n, -1) != (a | (b << 9)):
+		if predicted.get(n, -1) != Protocol.pack_pair(a, b):
 			leave_room("人机输入校验不一致，已离开房间")
 			return
 		predicted.erase(n)
 		deadline = Time.get_ticks_msec() + Protocol.STALL_MS
 		return
-	stream.append(a | (b << 9))
+	stream.append(Protocol.pack_pair(a, b))
 	if stream.size() > 90:
 		leave_room("同步缓冲溢出，已离开房间")
 

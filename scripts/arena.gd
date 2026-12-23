@@ -60,6 +60,12 @@ var debug_suppress_weapons := false
 var hud := HUD.new()
 var menu := PauseMenu.new()
 var paused := false
+var touch_pad
+var touch_actions
+var _lost_focus:=false
+var _back_default:=true
+var _down_time:=[-1000,-1000,-1000,-1000]
+var _drop_once:=[false,false]
 var sparks: Array = []
 var costumes: Array = [null,null]
 var cinematic := {}
@@ -222,8 +228,20 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud.duel = duel
+	var touch_play:=MobileDisplay.uses_touch() and not adventure_battle and not chapter_duel and record_mode_override.is_empty()
+	hud.touch_play=touch_play
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if touch_play:
+		touch_pad=preload("res://scripts/mobile/touch_pad.gd").new()
+		layer.add_child(touch_pad)
+		touch_pad.pause_requested.connect(_mobile_menu)
+		_back_default=get_tree().quit_on_go_back
+		get_tree().quit_on_go_back=false
+		touch_actions=preload("res://scripts/mobile/match_buttons.gd").new()
+		layer.add_child(touch_actions)
+		var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
+		touch_actions.setup(self,net)
 	for id in ["qingya","yanqiu"]:
 		if not (duel.river_enabled if id=="yanqiu" else duel.finisher_enabled):continue
 		var clip:=Finisher.new()
@@ -239,6 +257,7 @@ func _ready() -> void:
 	layer.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
+	if touch_pad:menu.attach_pad(touch_pad)
 	menu.resume.connect(_close_menu)
 	menu.restart.connect(_restart)
 	menu.next_drill.connect(_cycle_drill)
@@ -252,6 +271,7 @@ func _ready() -> void:
 	)
 	_setup_battle_intro()
 	_start_round()
+	_sync_touch()
 	# The loaded acknowledgement is sent after fighters, stage and audio exist.
 	NetDuel.arena_loaded()
 	NetRoom.arena_loaded()
@@ -296,7 +316,57 @@ func _announce_result() -> void:
 		_play_system_sound(ROUND_START if duel.relay and duel.relay.timed else KO_SOUND,-6.0)
 		if duel.relay:_accent(FINISH,1.08 if duel.relay.cursor.min()==0 else 1.,-10.)
 
+func _mobile_menu() -> void:
+	if not touch_pad or duel.result!="" or intro_active:return
+	if touch_actions.net:
+		touch_actions.request_exit()
+	elif paused:_close_menu()
+	else:_open_menu("main")
+	_sync_touch()
+
+func _notification(what:int) -> void:
+	if not is_node_ready():return
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_down_time.fill(-1000)
+		_drop_once.fill(false)
+	if not is_instance_valid(touch_pad):return
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		if duel.result!="" and not hud.finisher_pending:touch_actions._leave()
+		else:_mobile_menu()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_lost_focus=true
+		touch_pad.clear_input()
+		if touch_actions.net:
+			touch_actions.net.actions.reset()
+		elif not paused and not intro_active and duel.result=="":_open_menu("main")
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_WM_WINDOW_FOCUS_IN]:
+		_lost_focus=false
+		touch_pad.clear_input()
+
+func _sync_touch() -> void:
+	if not touch_pad:return
+	var done:bool=duel.result!="" and not hud.finisher_pending
+	touch_actions.update_state(done)
+	var playing:bool=not (paused or intro_active or _lost_focus or touch_actions.visible or hud.finisher_pending or duel.pending_result!="" or (duel.relay and duel.relay.ready>0))
+	if touch_pad.visible!=playing:touch_pad.visible=playing
+	if playing:
+		touch_pad.set_fighters(hud.projected,hud.projected_height)
+		var seat:int=touch_actions.net.seat if touch_actions.net else 0
+		if seat in [0,1]:
+			var p=players[seat]
+			touch_pad.set_availability(p.can_ranged(),p.energy>=50,p.energy>=100)
+
+func _read_player(seat:int) -> Dictionary:
+	if touch_pad and seat==0:
+		return touch_pad.read_intent() if touch_pad.visible and not _lost_focus else {}
+	var intent:=Controls.read(seat)
+	if _drop_once[seat]:
+		intent.drop=true
+		_drop_once[seat]=false
+	return intent
+
 func _physics_process(_dt: float) -> void:
+	_sync_touch()
 	# Playback advances once per local tick, including gaps and catch-up bursts.
 	if _online_clock():
 		_advance_overlay()
@@ -305,25 +375,24 @@ func _physics_process(_dt: float) -> void:
 		# Do not consume the first KO frame while a slow mixer finishes.
 		if _waiting_for_film():return
 	if NetRoom.phase>=NetRoom.LOADING:
-		NetRoom.step(self,Controls.read(0))
+		NetRoom.step(self,_read_player(0))
 		return
 	if NetDuel.phase>=NetDuel.LOADING:
-		NetDuel.step(self,Controls.read(0))
+		NetDuel.step(self,_read_player(0))
 		return
+	if paused or _lost_focus:return
 	if intro_active:
 		battle_intro.tick()
-		return
-	if paused:
 		return
 	if _local_stop() or (not duel.early_films and duel.finisher_left>0):
 		_advance_match([{},{}])
 		return
 	var opponent := {}
 	if not training:
-		if combat_ai==null:opponent=Controls.read(1)
+		if combat_ai==null:opponent=_read_player(1)
 		elif adventure_battle or chapter_duel:opponent=combat_ai.think(duel)
 		else:opponent=combat_ai.fight_input(duel)
-	_advance_match([Controls.read(0),opponent])
+	_advance_match([_read_player(0),opponent])
 
 # A queued clip belongs to the original caster even if the relay
 # changes fighters while the cast voice is still playing.
@@ -596,6 +665,16 @@ func _update_debug_hit_boxes() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if touch_pad and OS.has_feature("android") and (event is InputEventKey or event is InputEventJoypadButton):return
+	if not touch_pad and not paused and not intro_active and event is InputEventKey and event.pressed and not event.echo:
+		var down:int=[KEY_S,KEY_DOWN,KEY_X,KEY_END].find(event.physical_keycode if event.physical_keycode else event.keycode)
+		if down>=0 and not (adventure_battle or chapter_duel) and record_mode_override.is_empty():
+			for action in GameInput.REBINDABLE_ACTIONS:
+				if InputMap.event_is_action(event,action,true):return
+			var now:=Time.get_ticks_msec()
+			var twice:=now-int(_down_time[down])<=300
+			if twice:_drop_once[down%2]=true
+			_down_time[down]=-1000 if twice else now
 	if duel.relay and duel.result!="" and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 		var exit_key:=KEY_NONE
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -693,6 +772,11 @@ func _cycle_drill():
 		menu.drill_button.grab_focus()
 
 func _open_menu(target: String) -> void:
+	_down_time.fill(-1000)
+	_drop_once.fill(false)
+	if touch_pad:
+		touch_pad.clear_input()
+		touch_pad.hide()
 	for p in players:
 		p.command = 0
 		p.ttl = 0
@@ -705,6 +789,7 @@ func _close_menu() -> void:
 	paused = false
 	_pause_ultimate(false)
 	menu.close()
+	_sync_touch()
 
 
 func _silence_for_film() -> void:
@@ -987,6 +1072,7 @@ func _fighter_character_id(fighter: Duel.Fighter) -> String:
 
 
 func _exit_tree() -> void:
+	if touch_pad:get_tree().quit_on_go_back=_back_default
 	capture.abort()
 	# A rejected ticket exits before the HUD and audio nodes are parented.
 	# Attached nodes are managed normally by the scene tree.
@@ -1046,6 +1132,9 @@ func _setup_battle_intro() -> void:
 	battle_intro.unlocked.connect(_announce_start)
 
 func _start_round() -> void:
+	_down_time.fill(-1000)
+	_drop_once.fill(false)
+	if touch_pad:touch_pad.clear_input()
 	if duel.map_id==5:
 		camera_x=320.-StagePlatforms.width_for(duel.map_id)*.5
 		position.x=camera_x

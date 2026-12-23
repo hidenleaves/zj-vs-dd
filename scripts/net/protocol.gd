@@ -2,8 +2,8 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 32 # Shared cast tail and frozen knockout for both finishers.
-const DIRECT_VERSION := 34
+const VERSION := 33 # Optional drop-through action occupies bit 9 on both transports.
+const DIRECT_VERSION := 35
 const Stages = preload("res://scripts/combat/stage_platforms.gd")
 const MAP_COUNT := len(Stages.MAP_NAMES)
 const LOAD_MS := 60000
@@ -31,7 +31,9 @@ const GRACE_MS := 30000
 const STALL_MS := 12000
 const HELLO_MS := 10000
 
-const BUTTONS := ["jump","burst","attack","guard","skill","ranged","ultimate"]
+const BUTTONS := ["jump","burst","attack","guard","skill","ranged","ultimate","drop"]
+const INPUT_BITS := 2 + len(BUTTONS)
+const INPUT_MASK := (1 << INPUT_BITS) - 1
 
 ## The local prediction and authoritative peer must run exactly the same
 ## decision, platform navigation and input quantisation on every physics step.
@@ -51,7 +53,14 @@ static func unpack_input(bits: int) -> Dictionary:
 	return intent
 
 static func valid(bits: int) -> bool:
-	return bits >= 0 and bits < 512 and (bits&3) != 3 and (not (bits&256) or bool(bits&64))
+	return bits >= 0 and bits <= INPUT_MASK and (bits&3) != 3 and (not (bits&256) or bool(bits&64))
+
+# RPCs transmit two validated ints. Prediction and both commit queues store a pair.
+static func pack_pair(a: int, b: int) -> int:
+	return a | (b << INPUT_BITS)
+
+static func unpack_pair(pair: int) -> Array:
+	return [unpack_input(pair & INPUT_MASK), unpack_input(pair >> INPUT_BITS)]
 
 ## Same state hash as the direct-connect mode, used to compare client and server.
 static func digest(d) -> int:
@@ -59,6 +68,7 @@ static func digest(d) -> int:
 	if d.finisher_left>0:data.append([d.finisher_side,d.finisher_left])
 	for p in d.players:
 		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.cooldown,p.sword_intent,p.intent_ttl,p.cast_intent,p.confirmed,p.last_hit]
+		if p.drop_held:row.append(true)
 		if p.kind in [2, 4, 5]:
 			row.append(p.rush_cooldown)
 		if p.raised_casts and p.spirit and p.state==p.State.ATTACK and p.move in [3,7]:

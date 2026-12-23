@@ -390,10 +390,10 @@ func _commit(id:int,n:int,a:int,b:int):
 		leave("对局数据异常，请重新连接")
 		return
 	received+=1
-	stream.append(a|(b<<9))
+	stream.append(Protocol.pack_pair(a,b))
 
 func _input(event: InputEvent) -> void:
-	if phase == PLAY and event.is_action_pressed("p1_attack"):
+	if phase == PLAY and not OS.has_feature("android") and event.is_action_pressed("p1_attack"):
 		actions.attack_edge = true
 
 func step(arena,input:Dictionary):
@@ -414,7 +414,7 @@ func step(arena,input:Dictionary):
 		bits=local_frames.pop_front()
 		var guest:int=pending.pop_front()
 		_commit.rpc_id(rival,round_id,frame,bits,guest)
-		stream.append(bits|(guest<<9))
+		stream.append(Protocol.pack_pair(bits,guest))
 	if stream.is_empty():
 		stall+=1
 		return
@@ -429,7 +429,7 @@ func step(arena,input:Dictionary):
 			countdown-=1
 			if arena.intro_active:
 				arena.sync_online_intro(COUNT_IN-countdown)
-		else: arena._advance_match([unpack_input(pair&511),unpack_input(pair>>9)])
+		else: arena._advance_match(Protocol.unpack_pair(pair))
 		if arena.duel.result:
 			phase=OVER
 			deadline=0

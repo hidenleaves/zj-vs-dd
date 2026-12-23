@@ -21,6 +21,7 @@ const MODES := [
 	{id="training",title="训练模式",description="自由选取陪练，测试连招与技能",color=Color("a7ed87")},
 ]
 
+var _available := MODES.duplicate()
 var _font: Font
 var _display_font: Font
 var _background_poster: TextureRect
@@ -43,6 +44,9 @@ var _toast_tween: Tween
 
 func _ready() -> void:
 	GameInput.training = false
+	if MobileDisplay.uses_touch():
+		_available = [MODES[0], MODES[2], MODES[5]]
+		_last_mode=clampi(_last_mode,0,_available.size()-1)
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/server.tscn")
 		return
@@ -82,7 +86,7 @@ func _ready() -> void:
 
 	_on_mode_changed(_carousel.selected_index)
 	call_deferred(&"_focus_default")
-	print("MENU_READY modes=%d" % MODES.size())
+	print("MENU_READY modes=%d" % _available.size())
 
 
 func _input(event: InputEvent) -> void:
@@ -99,7 +103,7 @@ func _input(event: InputEvent) -> void:
 				return
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 			var local:Vector2=make_canvas_position_local(event.position)-size*Vector2(0.5,0.62)
-			if absf(local.x)<(155 if _carousel.selected_index==1 else 91) and local.y<6 and local.y> -174:
+			if absf(local.x)<(155 if _available[_carousel.selected_index].id=="local" else 91) and local.y<6 and local.y> -174:
 				_backdrop.swap(_backdrop.slot+1)
 				_carousel.grab_focus()
 				get_viewport().set_input_as_handled()
@@ -129,14 +133,14 @@ func _focus_default() -> void:
 
 
 func _on_mode_changed(index: int) -> void:
-	if index < 0 or index >= MODES.size():
+	if index < 0 or index >= _available.size():
 		return
 	if index != _last_mode: MenuSounds.play(self, "tick")
 	_last_mode=index
-	var mode:Dictionary=MODES[index]
+	var mode:Dictionary=_available[index]
 	_mode_description.text=mode.description
 	_carousel.accessibility_name=mode.title
-	_backdrop.choose(index,mode.color)
+	_backdrop.choose(MODES.find(mode),mode.color)
 	_hide_toast()
 
 
@@ -149,9 +153,9 @@ func _tutorial() -> void:
 
 
 func _on_mode_activated(index: int) -> void:
-	if index < 0 or index >= MODES.size():
+	if index < 0 or index >= _available.size():
 		return
-	var mode: Dictionary = MODES[index]
+	var mode: Dictionary = _available[index]
 	if mode.id not in ["single","local","training"]:
 		MenuSounds.play(self, "confirm")
 	match String(mode["id"]):
@@ -259,9 +263,10 @@ func _lobby_button(id:int,caption:String,node_name:String,handler:Callable) -> B
 
 
 func _build_header() -> void:
-	_lobby_button(0,"历史战绩","MatchHistoryButton",func(): get_tree().change_scene_to_file("res://scenes/history.tscn"))
-	_lobby_button(1,"新手教程","TutorialButton",_tutorial)
-	_lobby_button(2,"键位设置","ControlsButton",_open_settings.bind("controls"))
+	if not MobileDisplay.uses_touch():
+		_lobby_button(0,"历史战绩","MatchHistoryButton",func(): get_tree().change_scene_to_file("res://scenes/history.tscn"))
+		_lobby_button(1,"新手教程","TutorialButton",_tutorial)
+		_lobby_button(2,"键位设置","ControlsButton",_open_settings.bind("controls"))
 	_ai_button=_lobby_button(3,"电脑难度","AISettingsButton",_open_settings.bind("ai"))
 	_sound_button=_lobby_button(4,"声音","SoundSettingsButton",_open_settings.bind("audio"))
 	_video_button=_lobby_button(5,"设置","VideoSettingsButton",_open_settings.bind("video"))
@@ -272,7 +277,7 @@ func _build_carousel() -> void:
 	_carousel=CAROUSEL_SCRIPT.new()
 	_carousel.name="ModeCarousel"
 	_carousel.font=_display_font
-	_carousel.set_modes(MODES)
+	_carousel.set_modes(_available)
 	_carousel.select_index(_last_mode,false)
 	add_child(_carousel)
 	_carousel.anchor_left=0.5
@@ -302,6 +307,9 @@ func _footer_label(y:int,px:int,hue:Color) -> Label:
 func _build_footer() -> void:
 	_mode_description=_footer_label(-119,12,PAPER)
 	_hint=_footer_label(-27,9,Color("d4e5e9"))
+	if MobileDisplay.uses_touch():
+		_hint.text="轻触箭头切换模式　·　点击模式进入"
+		return
 	_hint.text="方向键或滚轮切换　·　回车确认　·　点击角色换人"
 	var shortcuts:=_footer_label(-27,9,Color("ccdae1"))
 	shortcuts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

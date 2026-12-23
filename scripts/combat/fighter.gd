@@ -6,6 +6,7 @@ var kind := 0
 var moves := Moves.profile(0)
 var fallen := false
 var air_used := false
+var drop_held := false
 var juggled := false
 
 var spirit := false
@@ -185,6 +186,9 @@ func begin(id: int) -> void:
 		rush_cooldown = int(moves[8].cooldown)
 
 func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
+	# Consume the edge even during hit/recovery frames. Never carry it across landing.
+	var dropping := bool(input.get("drop",false)) and not drop_held and state == State.FREE
+	drop_held = bool(input.get("drop",false))
 	visual_facing = face
 	if kind == 4:
 		_advance_fan()
@@ -289,7 +293,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 	rush_cooldown = maxi(0, rush_cooldown - 1)
 	var before_step_x := x
 	step(input.get("axis",0) if free else 0, free and input.get("jump",false),
-		free and input.get("burst",false), face, platforms)
+		free and input.get("burst",false), face, platforms, free and dropping)
 	if dash:
 		state = State.DASH
 	if state == State.DASH:

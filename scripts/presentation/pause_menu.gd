@@ -47,6 +47,24 @@ func _ready() -> void:
 	_back.position = Vector2(228,292)
 	add_child(_back)
 
+var _touch
+const SKINS:=preload("res://scripts/mobile/touch_pad.gd").SKIN_NAMES
+
+func attach_pad(pad) -> void:
+	_touch=pad
+	_controls_button.pressed.disconnect(_show_controls)
+	_controls_button.pressed.connect(_cycle_skin)
+	_update_skin_label()
+
+func _cycle_skin() -> void:
+	if _touch.has_method("set_skin"):
+		_touch.set_skin((int(_touch.skin)+1)%SKINS.size())
+		_update_skin_label()
+
+func _update_skin_label() -> void:
+	var style:int=int(_touch.get("skin")) if _touch.has_method("set_skin") else 0
+	_controls_button.text="按键  /  "+SKINS[style]+"  ›"
+
 func open(target: String) -> void:
 	page = target
 	_main.visible = target=="main"
@@ -112,6 +130,10 @@ func _draw() -> void:
 		_text("%d HP"%p.health,x+81,y,11,INK,59,2)
 		Print.skew(self,x,y+7,141,6,Color("d1bfb8"),-1)
 		Print.skew(self,x,y+7,clampf(p.health*.01,0,1)*141,6,Color("15817b") if i==0 else Color("c3433f"),-1)
+	if _touch:
+		_text("上推跳跃 · 双下穿台",87,281,11,INK,159,1)
+		_text("切换陪练会复位双方" if hud.training else "防御 + 远攻可组合出招",312,294 if hud.training else 289,11,Print.DIM,200,1)
+		return
 	_text("Esc   /   Start    继续",87,281,11,INK,159,1)
 	_text("切换陪练会复位双方" if hud.training else "Tab  查看操作",312,294 if hud.training else 289,11,Print.DIM,200,1)
 

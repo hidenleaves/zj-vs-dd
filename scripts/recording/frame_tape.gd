@@ -1,8 +1,8 @@
 extends RefCounted
 ## Read-only, incremental view of our version-1 60 Hz recording. Store just the
 ## plotted scalars and normalized input masks. Never keep raw device events.
-const KEYS=["jump","burst","attack","guard","skill","ranged","ultimate"]
-const LABELS=["跳","冲刺","普攻","防御","技能","远攻","奥义"]
+const KEYS=["jump","burst","attack","guard","skill","ranged","ultimate","drop"]
+const LABELS=["跳","冲刺","普攻","防御","技能","远攻","奥义","穿台"]
 const STATES=["自由","冲刺","防御","出招","受击","格挡","倒地 · KO","倒地","起身"]
 enum Field { TICK, FREEZE, HIT, LIFE, QI, X, Y, STATE, MOVE, AGE, INPUT, DMG, NEXT_LIFE }
 const STRIDE:=Field.NEXT_LIFE-Field.LIFE

@@ -64,6 +64,7 @@ var duel
 var reduced := false
 var adventure_mode := false
 var training := false
+var touch_play:=false
 var adventure_result := false
 var inn_encounter := false
 var adventure_won := false
@@ -567,6 +568,7 @@ func _draw() -> void:
 				bar(163 if i==0 else 477-width,28,width,1.5,0,COLORS[i])
 			else:
 				bar(201+i*405,347,width,2,0,COLORS[i])
+		if touch_play:continue
 		var net=NetDuel.phase>=NetDuel.LOADING or NetRoom.phase>=NetRoom.LOADING
 		var seat=NetDuel.seat if NetDuel.phase>=NetDuel.LOADING else NetRoom.seat
 		if not inn_encounter and not adventure_mode and ((net and i!=seat) or (not net and GameInput.solo and i==1)):
@@ -603,7 +605,24 @@ func _draw() -> void:
 		bar(261,67,122,22,-6,INK)
 		label("等待同步…",260,82,12,Print.GOLD,120)
 	if pad_hint and (NetRoom.phase>=NetRoom.LOADING or NetDuel.phase>=NetDuel.LOADING):hint=hint.replace("Esc 离开","Back 离开")
-	if training:
+	if touch_play:hint=hint.replace("   ·   Esc 离开","")
+	if training and touch_play:
+		var dummy=duel.players[1]
+		var tip:String=dummy.cue(duel.tick)
+		bar(107,58,426,22,-3,Color("10192ccd"))
+		label(dummy.NAMES[dummy.drill],111,73,11,Print.CYAN,65)
+		var values:=[dummy.chain_hits,dummy.last_damage,dummy.chain_damage,dummy.best_damage]
+		for j in 4:
+			var sx:=178+j*66
+			label(["连击","伤害","总伤","最高"][j],sx,73,10,PAPER,26)
+			label(str(values[j]),sx+25,74,13,Print.GOLD if j==3 else Print.CYAN,38)
+		label(tip,443,73,10,PAPER,85)
+		if dummy.idle_ticks>0:
+			bar(105,80,426.*dummy.idle_ticks/dummy.REFILL_TICKS,2,0,COLORS[1])
+		elif dummy.drill==dummy.Drill.PULSE:
+			var wait:=posmod(dummy.STRIKE-duel.tick,dummy.TEMPO)
+			bar(105,80,426.*(1.-float(wait)/dummy.TEMPO),2,0,Print.GOLD)
+	elif training:
 		var dummy = duel.players[1]
 		bar(240,307,391,39,-5,Color("10192cf2"))
 		bar(240,307,4,39,-5,COLORS[0])
@@ -764,7 +783,7 @@ func _team_result():
 			if net.votes[net.seat]:hint="等待对手同意再战     Esc  离开房间"
 			elif net.votes[1-net.seat] and not (net==NetRoom and net.cpu_battle()):
 				hint="对手邀请再战     R  同意     Esc  离开房间"
-	label(hint,74,327,12,PAPER,492)
+	if not touch_play:label(hint,74,327,12,PAPER,492)
 
 func _result_panel():
 	var winner=-1 if duel.result=="DRAW" else 0 if duel.result=="P1 WINS" else 1
@@ -783,4 +802,4 @@ func _result_panel():
 		elif net.votes[1-net.seat]:hint="对手邀请再战    /    R 同意    /    Esc 离开"
 	if GameInput.prompt_devices[0]==1 or (not net and not GameInput.solo and GameInput.prompt_devices[1]==1):
 		hint=hint.replace("R  再战","Start 再战").replace("R 同意","Start 同意").replace("Esc 离开","Back 离开") if net else "Start  菜单    /    选择「重新开始」"
-	Finish.plaque(self,winner,hue,caption,tag,hint)
+	Finish.plaque(self,winner,hue,caption,tag,"" if touch_play else hint)

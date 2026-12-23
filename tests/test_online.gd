@@ -209,6 +209,7 @@ func run():
 	check(net.map_id==5 and current_scene.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"rematch keeps selected map")
 	check(current_scene.duel.platforms==StagePlatforms.for_map(5),"rematch keeps selectable decks")
 	check(current_scene.intro_active and current_scene.battle_intro.visible,"rematch replays the synced intro")
+	check(await preload("res://tests/support/drop_rematch.gd").check_drop(self,net,-68),"both seats dropped through the rematch deck")
 	await create_timer(0.25).timeout
 	if host: net.leave()
 	if not await until_phase(net.OFF): return

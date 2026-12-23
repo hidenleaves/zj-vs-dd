@@ -29,15 +29,15 @@ func run() -> void:
 	quit(failures)
 
 func protocol() -> void:
-	check(Protocol.VERSION == 32 and Protocol.MAP_COUNT == 6, "room version for independent match mode and maps")
-	check(nd.VERSION == 34, "direct version for independent match mode")
+	check(Protocol.VERSION == 33 and Protocol.MAP_COUNT == 6, "room version for independent match mode and maps")
+	check(nd.VERSION == 35, "direct version for independent match mode")
 	check(Protocol.COUNT_IN == 245 and Protocol.COUNT_IN == nd.COUNT_IN, "online countdown matches intro length")
 	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
 	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")
 	check(Protocol.lookahead(40) == 6, "lookahead 40ms adaptive")
 	check(Protocol.lookahead(73) == 8, "lookahead 73ms adaptive")
 	check(Protocol.lookahead(500) == Protocol.AHEAD, "lookahead cap")
-	for bits in 512:
+	for bits in Protocol.INPUT_MASK+1:
 		if (bits & 3) == 3:
 			continue
 		check(Protocol.valid(bits) == nd.valid(bits), "valid parity %d" % bits)

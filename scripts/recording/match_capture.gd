@@ -96,6 +96,7 @@ func _canonical_input(value: Variant) -> Dictionary:
 	return {
 		"axis": int(input.get("axis", 0)),
 		"jump": bool(input.get("jump", false)),
+		"drop": bool(input.get("drop", false)),
 		"burst": bool(input.get("burst", false)),
 		"attack": bool(input.get("attack", false)),
 		"guard": bool(input.get("guard", false)),

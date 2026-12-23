@@ -248,6 +248,7 @@ func _update_help() -> void:
 			lines="A D 预览   W S 顺位   J 入队\nL 随机   U 交换   K 取消\n满员锁定　回车开战"
 	else:
 		lines="A D 选青队   ← → 选赤队\nM 换图   回车 开始"
+	if MobileDisplay.uses_touch():lines="点头像选人\n点地图切换场地"
 	$SelectionKeys.text=lines
 
 

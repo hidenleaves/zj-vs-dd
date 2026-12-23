@@ -300,6 +300,7 @@ func run() -> void:
 	check(net.map_id == 3 and arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room rematch keeps selected map")
 	check(arena.duel.platforms == StagePlatforms.for_map(3), "room rematch keeps selectable ridge")
 	check(arena.intro_active and arena.battle_intro.visible, "room rematch replays synced intro")
+	check(await preload("res://tests/support/drop_rematch.gd").check_drop(self,net,-94),"both seats dropped through the rematch deck")
 
 	if role == "a":
 		net.leave_room("测试结束")

@@ -7,10 +7,10 @@ var preview := false
 var native := false
 
 func _ready() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
 	native = OS.has_feature("android")
 	preview = OS.has_feature("editor") and PREVIEW_FLAG in OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless":
+		return
 	if not native and not preview:
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -44,3 +44,6 @@ func _report() -> void:
 	var safe := DisplayServer.get_display_safe_area() if native else Rect2i(Vector2i.ZERO, size)
 	print("MOBILE_DISPLAY native=",native," preview=",preview," size=",size,
 			" arena=",arena_rect(size)," safe=",safe," logical=",get_window().content_scale_size)
+
+func uses_touch() -> bool:
+	return native or preview
