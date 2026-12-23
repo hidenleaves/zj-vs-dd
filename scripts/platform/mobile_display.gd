@@ -15,6 +15,12 @@ func _ready() -> void:
 	if not native and not preview:
 		return
 	options.start()
+	if OS.is_debug_build():
+		var marker:="user://qa_soak_once"
+		if preview and "--mobile-soak" in OS.get_cmdline_user_args():
+			_begin_soak.call_deferred()
+		elif native and FileAccess.file_exists(marker) and DirAccess.remove_absolute(ProjectSettings.globalize_path(marker))==OK:
+			_begin_soak.call_deferred()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var window := get_window()
 	window.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
@@ -168,3 +174,7 @@ func _update_art() -> void:
 	if source_grade!=grade:
 		source_grade=grade
 		mat.set_shader_parameter("grade",grade)
+
+
+func _begin_soak() -> void:
+	add_child(load("res://scripts/mobile/soak.gd").new())
