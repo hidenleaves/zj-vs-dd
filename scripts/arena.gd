@@ -298,12 +298,11 @@ func _announce_result() -> void:
 		if duel.relay:_accent(FINISH,1.08 if duel.relay.cursor.min()==0 else 1.,-10.)
 
 func _physics_process(_dt: float) -> void:
-	# Both transports stop committing frames at OVER. Drain only presentation.
-	if NetRoom.phase==NetRoom.OVER or NetDuel.phase==NetDuel.OVER:
-		if hud.finisher_pending or _overlay_ticks>0:
-			_advance_overlay()
+	# Playback advances once per local tick, including gaps and catch-up bursts.
+	if _online_clock():
+		_advance_overlay()
+		if duel.result != "":
 			_announce_result()
-			hud.queue_redraw()
 	if NetRoom.phase>=NetRoom.LOADING:
 		NetRoom.step(self,Controls.read(0))
 		return
@@ -331,6 +330,11 @@ var _pending_film:Finisher
 var _overlay_ticks:=0
 var _film_event:=-1
 var _film_side:=-1
+var _film_contact:=false
+
+func _online_clock() -> bool:
+	return NetRoom.phase in [NetRoom.PLAY,NetRoom.OVER] or NetDuel.phase in [NetDuel.PLAY,NetDuel.OVER]
+
 func _queue_finisher(side:int) -> void:
 	if side<0 or _film_event==duel.ultimate_event:return
 	var caster=players[side]
@@ -338,20 +342,19 @@ func _queue_finisher(side:int) -> void:
 	if not clip:return
 	_film_event=duel.ultimate_event
 	_film_side=side
+	_film_contact=false
 	_pending_film=clip
 	hud.finisher_pending=true
 	hud.queue_redraw()
 	_reveal_on_contact()
 
 func _reveal_on_contact() -> void:
-	if not _pending_film or _pending_film.visible:return
+	if not _pending_film or _film_contact:return
 	# A forced line can be known at cast time. Let the first actual contact land.
 	for hit in duel.impacts:
 		if hit.source != _film_side or hit.move != 5 or hit.blocked:continue
 		if hit.get("actual_damage",0)<=0:continue
-		finale=_pending_film
-		finale.reveal()
-		_silence_for_film()
+		_film_contact=true
 		_play_ready_film()
 		return
 
@@ -367,17 +370,18 @@ func _advance_overlay() -> void:
 	_play_ready_film()
 
 func _play_ready_film() -> void:
-	if not _pending_film or not _pending_film.visible or not ultimate_voice.spoken():return
+	if not _pending_film or not _film_contact or not ultimate_voice.spoken():return
 	if _overlay_ticks>0:finale.finish()
 	finale=_pending_film
 	_pending_film=null
 	finale.modulate.a=1.
 	_overlay_ticks=finale.duration_ticks
 	ultimate_voice.reset()
+	_silence_for_film()
 	finale.begin()
 
 func _advance_match(inputs: Array) -> void:
-	_advance_overlay()
+	if not _online_clock():_advance_overlay()
 	if not duel.early_films and duel.finisher_left>0:
 		# Keep the existing server clock. A late word can run into its
 		# reserved window and the movie can finish over the KO motion.

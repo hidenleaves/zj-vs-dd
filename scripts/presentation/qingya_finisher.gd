@@ -15,7 +15,9 @@ var clock:=0
 var held:=false
 var network_clock:=true
 var shown_frames:=0
-var _idle:=0.
+var _last_position:=-1.
+var _stalled:=0.
+var _fade_age:=0.
 var _audio_resume_at:=-1.
 var _seek_after:=0
 var _ended:=false
@@ -70,29 +72,20 @@ func prepare(resources:Dictionary,reduced:bool,is_river:=false) -> bool:
 	return true
 
 
-# The full-screen opening is visible during the end of the cast line.
-# The video, captions and second voice still start together at clock zero.
-func reveal() -> void:
-	clock=0
-	held=false
-	set_process(false)
-	modulate.a=1.
-	caption.hide()
-	movie.hide()
-	poster.show()
-	show()
-
 func begin() -> void:
 	clock=0
 	held=false
 	shown_frames=0
-	_idle=0.
+	_last_position=-1.
+	_fade_age=0.
+	movie.self_modulate.a=0.
+	_stalled=0.
 	_ended=false
 	_audio_resume_at=-1.
 	_seek_after=0
 	show()
 	caption.hide()
-	poster.show()
+	poster.hide()
 	movie.modulate=Color.WHITE
 	movie.hide()
 	movie.paused=false
@@ -113,7 +106,6 @@ func sync(left:int) -> void:
 		finish()
 		return
 	clock=duration_ticks-left
-	_idle=0.
 	caption.visible=not river and clock>=SUBTITLE_IN and clock<SUBTITLE_OUT
 	if caption.visible:
 		caption.modulate.a=minf(smoothstep(SUBTITLE_IN,SUBTITLE_IN+6,clock),1.-smoothstep(SUBTITLE_OUT-5,SUBTITLE_OUT,clock))
@@ -131,8 +123,6 @@ func _align_tracks() -> void:
 	if held:
 		_pause_media(true)
 		return
-	var wait_for_tick:=movie.stream_position>position_s+.045
-	if movie.paused!=wait_for_tick:movie.paused=wait_for_tick
 	var image_s:=position_s if _ended else movie.stream_position
 	if _audio_resume_at>image_s:return
 	_audio_resume_at=-1.
@@ -159,16 +149,26 @@ func _pause_media(value:bool) -> void:
 
 func _process(delta:float) -> void:
 	if not visible or held:return
-	_idle+=delta
-	# Network peers can stall between committed inputs. Allow at most a
-	# small lead; the next committed frame resumes the two tracks together.
-	if network_clock and _idle>.09:
-		_pause_media(true)
-		return
-	if not _ended and movie.is_playing() and movie.get_video_texture()!=null and movie.stream_position>0.:
-		shown_frames+=1
-		movie.show()
-		poster.hide()
+	# Never cover the arena with an opening still or a stuck decoder.
+	var pos:=movie.stream_position
+	if pos>_last_position:
+		_stalled=0.
+		_last_position=pos
+		if pos>0. and movie.get_video_texture()!=null:
+			shown_frames+=1
+			movie.show()
+	else:
+		_stalled+=delta
+		if _stalled>.15:
+			movie.hide()
+			_fade_age=0.
+	if movie.visible:
+		# Dissolve only decoded frames. Relay fade remains on the parent.
+		_fade_age+=minf(delta,1./30.)
+		var entry:=smoothstep(0.,.14 if river else .10,_fade_age)
+		var exit_alpha:=smoothstep(0.,9.,float(duration_ticks-clock))
+		movie.self_modulate.a=entry*exit_alpha*(1.-smoothstep(.08,.15,_stalled))
+	caption.visible=movie.visible and caption.visible
 
 
 func finish() -> void:

@@ -190,12 +190,10 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 			check(a.kill_forecast.status==Prediction.LETHAL_HIT,"actual hit")
 		if cue>=0 and ko<0:
 			check(a.kill_forecast.status==Prediction.GUARANTEED,"locked sequence")
-		if a.finale.visible and image<0:
-			image=frame
-			check(d.impacts.size()==1 and d.impacts[0].source==side and not d.impacts[0].blocked,"picture on confirmed hit")
-			check(d.players[side].hits==1 and a.finale.poster.visible,"first contact shows art")
-		if image>=0 and start<0 and a._overlay_ticks==0:
-			check(a.finale.visible and a.finale.poster.visible and not a.finale.sound.playing,"continuous art, no second voice")
+		if a.finale.visible and image<0: image=frame
+		if cue>=0 and start<0 and a._overlay_ticks==0:
+			check(not a.finale.visible and not a.finale.sound.playing,"arena remains visible during cast")
+		if a.finale.visible: check(not a.finale.poster.visible,"no static poster")
 		if cue >= 0 and start < 0:
 			check(a.hud.finisher_pending and not a.result_sound_played, "hide KO until the cut")
 		if a._overlay_ticks > 0:
@@ -224,7 +222,7 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 		if seat_ready and shown == duration and not a.finale.visible: break
 	check(cue >= 0 and ko >= 0 and start >= 0 and shown == duration, "one complete film")
 	if stunned: check(cue == 0 and start == expected, "confirmed at cast still waits for the new voice")
-	check(image>=0 and image<start and image<=ko,"art before clip and no later than KO")
+	check(image==start and image>=0,"first visible frame starts playback")
 	check(ko < start if hp == 1 else cue < ko, "first-hit KO or guaranteed combo")
 	check(seat_ready if team else announced, "handoff or result")
 	print("CUE ", case_name, " reserved=", cue, " KO=", ko, " image=", image, " shown=", start, " duration=", shown)
@@ -257,7 +255,7 @@ func guard_release(online: bool) -> void:
 			check(a.hud.finisher_pending == (lethal >= 0), "guarded hits do not predict a finish")
 			check(not a.result_sound_played, "no early announcement")
 		if blocks < 5:
-			check(lethal >= 0 and image == lethal, "art on decisive hit")
+			check(lethal >= 0 and image == maxi(lethal,last_word), "clip follows hit and voice")
 			check((lethal > last_word) == (blocks == 4), "test covers both orders")
 		else:
 			check(image < 0 and lethal < 0 and d.players[1].health > 0, "survives five blocks")
