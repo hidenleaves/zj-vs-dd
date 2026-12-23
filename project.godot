@@ -6,6 +6,10 @@ run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]
+window/handheld/orientation.android=4
+window/energy_saving/keep_screen_on.android=true
+window/size/mode.android=3
+window/stretch/scale_mode.android="fractional"
 window/size/viewport_width=640
 window/size/viewport_height=360
 window/size/window_width_override=1280
@@ -19,6 +23,7 @@ window/stretch/scale_mode="integer"
 theme/custom_font="res://assets/fonts/NotoSansSC-VF.ttf"
 
 [autoload]
+MobileDisplay="*res://scripts/platform/mobile_display.gd"
 
 GameInput="*res://scripts/autoload/game_input.gd"
 MatchLog="*res://scripts/autoload/match_log.gd"
@@ -32,6 +37,7 @@ NetRoom="*res://scripts/autoload/net_room.gd"
 common/physics_ticks_per_second=60
 
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0

@@ -40,7 +40,7 @@ func _set_bus_volume(bus_name: String, linear_value: float) -> void:
 
 
 func apply_window_mode() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_feature("android"):
 		return
 	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN \
 		if bool(values["fullscreen"]) \

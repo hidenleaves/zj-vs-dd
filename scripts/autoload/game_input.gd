@@ -458,7 +458,7 @@ func _key_label(keycode: Key) -> String:
 	var short := {KEY_LEFT:"←",KEY_RIGHT:"→",KEY_UP:"↑",KEY_DOWN:"↓",KEY_COMMA:",",KEY_PERIOD:".",KEY_SLASH:"/",KEY_APOSTROPHE:"'",KEY_SEMICOLON:";",KEY_SPACE:"SP",KEY_SHIFT:"⇧",KEY_CTRL:"CT",KEY_ENTER:"↵"}
 	if short.has(keycode):
 		return short[keycode]
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_feature("android"):
 		return OS.get_keycode_string(keycode).to_upper()
 	var localized := DisplayServer.keyboard_get_label_from_physical(keycode)
 	return OS.get_keycode_string(localized).to_upper()

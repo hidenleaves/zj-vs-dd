@@ -24,7 +24,7 @@ func _ready() -> void:
 	if ProjectSettings.get_setting("application/config/duel_preview",false):
 		status_text="本机试玩 v%s　·　请使用同一批客户端与房间服"%current_version()
 		return
-	if DisplayServer.get_name()=="headless":
+	if DisplayServer.get_name()=="headless" or OS.has_feature("android"):
 		return
 	_http=HTTPRequest.new()
 	_http.timeout=12.0

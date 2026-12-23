@@ -199,7 +199,8 @@ func _build_audio_settings() -> void:
 
 func _build_video_settings() -> void:
 	_add_section_label("显示", "游戏画布 640 × 360  ·  像素缩放")
-	_add_video_toggle("全屏显示", "fullscreen", "在窗口与全屏之间切换。")
+	if not OS.has_feature("android"):
+		_add_video_toggle("全屏显示", "fullscreen", "在窗口与全屏之间切换。")
 	_add_video_toggle("保留镜头震动", "shake_enabled", "关闭后不播放战斗镜头震动。")
 	_add_video_toggle("保留强闪光", "flash_enabled", "关闭后弱化或替换强白闪。")
 	_settings_notice.text = "设置自动保存。对局中也可在暂停页减少特效。"
