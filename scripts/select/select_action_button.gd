@@ -64,7 +64,7 @@ func configure(kind: String, player_accent: Color, heading: Font, body: Font) ->
 			custom_minimum_size = Vector2(208, 38)
 			size = custom_minimum_size
 			title_label.text = "地图选择  ▶"
-			title_label.add_theme_font_size_override(&"font_size", 9)
+			title_label.add_theme_font_size_override(&"font_size", 11 if MobileDisplay.uses_touch() else 9)
 			title_label.position = Vector2(36, 3)
 			title_label.size = Vector2(90, 14)
 			title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -73,7 +73,7 @@ func configure(kind: String, player_accent: Color, heading: Font, body: Font) ->
 			map_name_label.text = GameInput.map_name()
 			map_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			map_name_label.add_theme_font_override(&"font", heading)
-			map_name_label.add_theme_font_size_override(&"font_size", 10)
+			map_name_label.add_theme_font_size_override(&"font_size", 12 if MobileDisplay.uses_touch() else 10)
 			map_name_label.add_theme_color_override(&"font_color", Color("8ffff8"))
 			map_name_label.position = Vector2(36, 17)
 			map_name_label.size = Vector2(88, 16)
@@ -92,7 +92,7 @@ func configure(kind: String, player_accent: Color, heading: Font, body: Font) ->
 			custom_minimum_size = Vector2(66, 25)
 			size = custom_minimum_size
 			title_label.text = "‹ 返回"
-			title_label.add_theme_font_size_override(&"font_size", 10)
+			title_label.add_theme_font_size_override(&"font_size", 12 if MobileDisplay.uses_touch() else 10)
 			title_label.position = Vector2(2, 0)
 			title_label.size = Vector2(60, 24)
 

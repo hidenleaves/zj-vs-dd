@@ -18,6 +18,7 @@ var confirming := false
 var press := 0.0
 var stick_ready := true
 var down_zone := -2
+var _press_at:=Vector2.ZERO
 
 func _ready() -> void:
 	focus_mode=FOCUS_ALL
@@ -86,9 +87,14 @@ func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		grab_focus()
 		var z:=_zone(event.position)
-		if event.pressed: down_zone=z
+		if event.pressed:
+			down_zone=z
+			_press_at=event.position
 		else:
-			if z==down_zone and z!=-2:
+			var drag:Vector2=event.position-_press_at
+			if MobileDisplay.uses_touch() and down_zone!=-2 and absf(drag.x)>=32 and absf(drag.x)>absf(drag.y):
+				select_relative(-signi(int(drag.x)))
+			elif z==down_zone and z!=-2 and (not MobileDisplay.uses_touch() or drag.length()<22):
 				if z==0: activate_selected()
 				else: select_relative(z)
 			down_zone=-2

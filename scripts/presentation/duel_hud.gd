@@ -116,6 +116,22 @@ func _draw_chain(i: int,hue: Color) -> void:
 			if foot.x>=x-33. and foot.x<=x+119. and foot.y-projected_height<117.:
 				x=179. if i==0 else 377.
 				break
+	if touch_play:
+		# Keep the pause button and relay roster clear. Training already
+		# displays the live chain in its own strip.
+		if training:return
+		var y:=90 if duel.relay or round_mark!="" else 64
+		x=78.-shift if i==0 else 485.+shift
+		for foot:Vector2 in projected:
+			if foot.x>x-30 and foot.x<x+109 and foot.y-projected_height<y+25:
+				x=201. if i==0 else 361.
+				break
+		bar(x,y,78,24,-6,Color(INK,a*.9))
+		bar(x,y,4,24,-6,Color(hue,a))
+		label(str(counts[i]),x+3,y+19,19,Color(hue,a),30)
+		label("连击",x+32,y+17,14,Color(PAPER,a),39)
+		bar(x-6,y+24,78*(1-age/42.0),2,0,Color(hue,a))
+		return
 	bar(x,70,84,25,-7,Color(INK,a*0.88))
 	bar(x,70,4,25,-7,Color(hue,a))
 	label(str(counts[i]),x+3,90,21,Color(hue,a),27)
@@ -421,6 +437,10 @@ func _ink_gauge(i:int,p):
 	_round_face(i,p)
 	draw_set_transform(Vector2.ZERO)
 	var player:="P1" if i==0 else ("陪练" if training else "CPU" if GameInput.solo or NetRoom.cpu_battle() else "P2")
+	if touch_play:
+		var seat:=NetRoom.seat if NetRoom.phase>=NetRoom.LOADING else NetDuel.seat if NetDuel.phase>=NetDuel.LOADING else 0
+		player="我方" if i==seat else "陪练" if training else "电脑" if NetRoom.cpu_battle() or (GameInput.solo and NetRoom.phase<NetRoom.LOADING and NetDuel.phase<NetDuel.LOADING) else "对手"
+		bar(212 if i==0 else 364,46,64,12,-3,Color(INK,.84))
 	label(player,65 if i==0 else 545,25,11,PAPER,30)
 	_brushed(_fighter_title(i,p),98 if i==0 else 478,26,64,16,PAPER)
 	label(str(int(hp)),232 if i==0 else 360,28,21,Color("ff897a") if critical else Print.GOLD,48)
@@ -518,7 +538,7 @@ func _draw() -> void:
 				draw_set_transform(Vector2.ZERO)
 		if p.kind == 5:
 			var intent_x := 214 if i == 0 else 362
-			label("剑意",intent_x+4,55,9,PAPER,22)
+			label("剑意",intent_x+4,55,10 if touch_play else 9,PAPER,22)
 			for j in 2:
 				var tint:=Color("ffe08a") if j<p.sword_intent else Color("554e65")
 				if versus:
@@ -534,11 +554,11 @@ func _draw() -> void:
 		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
 			_draw_breath(i,p)
 		elif p.spirit and p.energy==100 and not duel.result:
-			label("焚息可用",214 if i==0 else 367,55,9,Color("ffcf7c"),58)
+			label("焚息可用",214 if i==0 else 367,55,11 if touch_play else 9,Color("ffcf7c"),58)
 		elif p.energy>=50 and p.kind != 5 and not duel.result:
-			label("满气" if p.energy==100 else "可用",213 if i==0 else 369,55,9,Color("ffea91"),57)
+			label("满气" if p.energy==100 else "可用",213 if i==0 else 369,55,11 if touch_play else 9,Color("ffea91"),57)
 		elif p.kind!=5 and not duel.result:
-			label("%d 气"%p.energy,213 if i==0 else 369,55,9,Print.DIM,57)
+			label("%d 气"%p.energy,213 if i==0 else 369,55,11 if touch_play else 9,Print.DIM,57)
 	if versus:
 		_seal()
 	else:
@@ -602,10 +622,13 @@ func _draw() -> void:
 		hint="你是 P%d   ·   %s   ·   Esc 离开"%[NetRoom.seat+1,NetRoom.connection_text()]
 	# The lock owns the 3, 2, 1 countdown. Only show status if play stalls.
 	if not duel.result and ((NetDuel.phase==NetDuel.PLAY and NetDuel.stall>24) or (NetRoom.phase==NetRoom.PLAY and NetRoom.stall>24)):
-		bar(261,67,122,22,-6,INK)
-		label("等待同步…",260,82,12,Print.GOLD,120)
+		var sync_y:=87 if touch_play and (duel.relay or round_mark!="") else 67
+		bar(261,sync_y,122,22,-6,INK)
+		label("等待同步…",260,sync_y+15,12,Print.GOLD,120)
 	if pad_hint and (NetRoom.phase>=NetRoom.LOADING or NetDuel.phase>=NetDuel.LOADING):hint=hint.replace("Esc 离开","Back 离开")
-	if touch_play:hint=hint.replace("   ·   Esc 离开","")
+	if touch_play and hint!="":
+		var network=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel
+		hint="联机  ·  "+network.connection_text()
 	if training and touch_play:
 		var dummy=duel.players[1]
 		var tip:String=dummy.cue(duel.tick)
@@ -646,7 +669,7 @@ func _draw() -> void:
 		if not (duel.relay and duel.result!=""):_stage_title(hint!="")
 		if hint!="" and not (duel.relay and duel.result!=""):
 			bar(231,330,178,16,-3,WASH)
-			label(hint,233,342,10,PAPER,174)
+			label(hint,233,342,12 if touch_play else 10,PAPER,174)
 	else:
 		if not inn_encounter:
 			label(GameInput.map_name() if round_status=="" else "六境连战",233,323,11,Print.GOLD,174)
@@ -720,9 +743,12 @@ func _team_status():
 			if j<active:draw_line(Vector2(x,78),Vector2(x+24,63),Color("ff5944"),2)
 			if j==active:bar(x,80,24,2,-2,COLORS[i])
 		var text:String="%d人  "%(3-active)+("下一位 "+names[match_state.teams[i][active+1]] if active<2 else "背水一战")
-		label(text,102 if i==0 else 423,75,10,PAPER,115)
+		if touch_play:
+			text="接力 · "+names[match_state.teams[i][active+1]] if active<2 else "背水一战"
+		label(text,102 if i==0 else 423,75,12 if touch_play else 10,PAPER,115)
 	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(286,54,68,28))
-	label(str(ceili(match_state.remaining/60.)),298,72,12,BRASS,44)
+	var seconds:=ceili(match_state.remaining/60.)
+	label(str(seconds),298,74 if touch_play else 72,16 if touch_play else 12,Print.CORAL if touch_play and seconds<=10 else BRASS,44)
 	if match_state.ready>0 and not finisher_pending:
 		var t:int=match_state.ready
 		var id:=Banner.BREAK

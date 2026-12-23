@@ -42,9 +42,27 @@ var _toast_label: Label
 var _toast_tween: Tween
 
 
+var _touch_back_default:=true
+var _back_until:=-1
+
+func _notification(what:int) -> void:
+	if what!=NOTIFICATION_WM_GO_BACK_REQUEST or not is_inside_tree() or not MobileDisplay.uses_touch():return
+	if is_instance_valid(_settings_overlay) and _settings_overlay.visible:
+		_settings_overlay.close()
+	elif is_instance_valid(_carousel) and not _carousel.confirming:
+		var now:=Time.get_ticks_msec()
+		if now<_back_until and _toast_panel.visible:
+			get_tree().quit()
+		else:
+			_back_until=now+1600
+			_show_toast("再按一次返回键退出游戏")
+
+
 func _ready() -> void:
 	GameInput.training = false
 	if MobileDisplay.uses_touch():
+		_touch_back_default=get_tree().quit_on_go_back
+		get_tree().quit_on_go_back=false
 		_available = [MODES[0], MODES[2], MODES[5]]
 		_last_mode=clampi(_last_mode,0,_available.size()-1)
 	if "--server" in OS.get_cmdline_user_args():
@@ -119,6 +137,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if OS.has_feature("android"):return
 	if not event.is_action_pressed(&"ui_cancel"):
 		return
 	if _settings_overlay.visible:
@@ -194,6 +213,7 @@ func _build_background() -> void:
 	_background_poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_background_poster.z_index = -3
 	add_child(_background_poster)
+	if MobileDisplay.uses_touch():_background_poster.add_to_group("wing_source")
 	_background_poster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_background_video = VideoStreamPlayer.new()
@@ -233,6 +253,7 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if MobileDisplay.uses_touch():get_tree().quit_on_go_back=_touch_back_default
 	if is_instance_valid(_background_video):
 		_background_video.stop()
 		_background_video.stream = null
@@ -258,6 +279,13 @@ func _lobby_button(id:int,caption:String,node_name:String,handler:Callable) -> B
 		b.offset_left=-174+(id-4)*53
 		b.offset_top=17
 		b.size=Vector2(49,22)
+	if MobileDisplay.uses_touch():
+		if id<4:
+			b.size=Vector2(88,35)
+		else:
+			b.offset_left=-204+(id-4)*63
+			b.offset_top=12
+			b.size=Vector2(59,33)
 	_buttons.append(b)
 	return b
 
@@ -308,7 +336,8 @@ func _build_footer() -> void:
 	_mode_description=_footer_label(-119,12,PAPER)
 	_hint=_footer_label(-27,9,Color("d4e5e9"))
 	if MobileDisplay.uses_touch():
-		_hint.text="轻触箭头切换模式　·　点击模式进入"
+		_hint.add_theme_font_size_override("font_size",11)
+		_hint.text="左右滑动切换模式　·　点按进入"
 		return
 	_hint.text="方向键或滚轮切换　·　回车确认　·　点击角色换人"
 	var shortcuts:=_footer_label(-27,9,Color("ccdae1"))

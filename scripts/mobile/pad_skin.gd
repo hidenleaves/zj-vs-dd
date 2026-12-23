@@ -122,11 +122,11 @@ static func _tech(c:Control,r:float,col:Color,base:Color) -> void:
 			c.draw_line(q,q+Vector2(1.,-2.),col,1.2,true)
 
 static func button(c:Control,style:int,key:String,label:String,center:Vector2,r:float,ready:bool,held:bool,flash:float,clearance:float) -> void:
-	var alpha:=(1. if ready or held else .56)*clearance
+	var alpha:=(1. if ready or held else .62)*clearance
 	var col:=Color(tone(style,key),alpha)
 	var base:=Color(INK,.86*alpha)
 	if style==1:base=Color("8c261f" if key=="ultimate" else "103737",.89*alpha)
-	if style==2:base=Color("162840",.37*alpha)
+	if style==2:base=Color("162840",.56*alpha)
 	if style==3:base=Color("151735",.83*alpha)
 	if held:
 		base=Color(col,.96*alpha)
@@ -140,20 +140,29 @@ static func button(c:Control,style:int,key:String,label:String,center:Vector2,r:
 		3:_tech(c,r,col,base)
 	if flash>0.:
 		c.draw_arc(Vector2.ZERO,r+2.+5.*(1.-flash),-PI,PI,48,Color(col,flash*clearance),1.7,true)
+	# Filled notch and white crest indicate readiness without relying on hue.
+	if key in ["skill","ultimate","ranged"]:
+		var tip:=Vector2(0,-r*.94)
+		var crest:=PackedVector2Array([tip+Vector2(-4.,0.),tip+Vector2(0.,-2.8),tip+Vector2(4.,0.),tip+Vector2(0.,2.8)])
+		c.draw_colored_polygon(crest,Color(PAPER if ready else INK,alpha))
+		if not ready:
+			c.draw_line(tip-Vector2(2.,0.),tip+Vector2(2.,0.),col,1.2,true)
 	var glyph:=Color(INK,alpha) if held else col
-	var glyph_scale:=r*(.044 if style==2 else .039)
-	var pos:=center+Vector2(0,-r*.24)
-	if style==2:
-		c.draw_set_transform(pos+Vector2(.55,.7),0.,Vector2.ONE*glyph_scale)
-		_emblem(c,key,Color(INK,.79*alpha),PAPER)
+	var glyph_scale:=r*(.037 if style==1 and key=="ultimate" else .040)
+	var pos:=center+Vector2(0,-r*.265)
+	if not held:
+		c.draw_set_transform(pos+Vector2(.6,1.),0.,Vector2.ONE*glyph_scale)
+		_emblem(c,key,Color(INK,.82*alpha),Color(INK,.82*alpha))
 	c.draw_set_transform(pos,0.,Vector2.ONE*glyph_scale)
 	_emblem(c,key,glyph,base)
 	c.draw_set_transform(center,0.)
-	var px:=14 if key=="attack" else 10
+	var px:=15 if key=="attack" else 11 if key=="ultimate" else 12
 	var font:=Art.face(850 if style!=2 else 720)
-	var at:=Vector2(-r,roundf(.6*r))
-	if not held:c.draw_string_outline(font,at,label,HORIZONTAL_ALIGNMENT_CENTER,2.*r,px,1,Color(INK,alpha*.91))
-	c.draw_string(font,at,label,HORIZONTAL_ALIGNMENT_CENTER,2.*r,px,Color(INK,alpha) if held else Color(PAPER,alpha))
+	var at:=Vector2(-r,roundf(.645*r))
+	# Keep a locator when an actor passes behind an otherwise faded key.
+	var text_alpha:=maxf(alpha,.46 if ready or held else .36)
+	if not held:c.draw_string_outline(font,at,label,HORIZONTAL_ALIGNMENT_CENTER,2.*r,px,2,Color(INK,text_alpha*.91))
+	c.draw_string(font,at,label,HORIZONTAL_ALIGNMENT_CENTER,2.*r,px,Color(INK,text_alpha) if held else Color(PAPER,text_alpha))
 	c.draw_set_transform(Vector2.ZERO)
 
 static func stick(c:Control,style:int,center:Vector2,vector:Vector2,held:bool) -> void:

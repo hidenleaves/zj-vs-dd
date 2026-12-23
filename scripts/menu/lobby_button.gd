@@ -15,13 +15,14 @@ func _ready() -> void:
 
 func _process(delta:float) -> void:
 	var v:=move_toward(active,1 if is_hovered() or has_focus() else 0,delta*8)
-	if symbol<4: size.x=80+6*v
+	if symbol<4: size.x=(88 if MobileDisplay.uses_touch() else 80)+6*v
 	if v!=active:
 		active=v
 		queue_redraw()
 
 func _draw() -> void:
 	var side:=symbol<4
+	var px:=12 if MobileDisplay.uses_touch() else 10
 	var w:float=size.x
 	var h:=size.y
 	var color:=PAPER.lerp(JADE,active)
@@ -36,9 +37,9 @@ func _draw() -> void:
 	draw_line(pts[0],pts[3],JADE if side else color,1.4,true)
 	draw_line(pts[2],pts[3],Color(color,0.32+0.6*active),0.8,true)
 	if side:
-		draw_string(get_theme_font("font"),Vector2(29+3*active,h/2+4),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,color)
+		draw_string(get_theme_font("font"),Vector2(29+3*active,h/2+4),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 	elif not side:
-		draw_string(get_theme_font("font"),Vector2(20,h/2+3.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10,color)
+		draw_string(get_theme_font("font"),Vector2(20,h/2+3.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 	var s:=1.0 if side else 0.72
 	draw_set_transform(Vector2(15 if side else 11,h/2),0,Vector2.ONE*s)
 	match symbol:

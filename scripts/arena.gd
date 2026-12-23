@@ -212,6 +212,7 @@ func _ready() -> void:
 		else:
 			backdrop.configure_versus(GameInput.map_id)
 			painted_bays.append(backdrop)
+			if offset==0 and MobileDisplay.uses_touch():backdrop.add_to_group("wing_source")
 			if offset:
 				backdrop.position.x=0 if offset<0 else 2*StagePlatforms.width_for(GameInput.map_id)
 				backdrop.scale.x=-1

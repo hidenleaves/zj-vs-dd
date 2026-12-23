@@ -19,8 +19,10 @@ var shake_enabled := true
 var flash_enabled := true
 var _last_countdown := ""
 var ribbon: Control
+var touch_play:=false
 
 func roster(hud):
+	touch_play=hud.touch_play
 	ribbon=load("res://scripts/presentation/intro_ribbon.gd").new()
 	ribbon.hud=hud
 	add_child(ribbon)
@@ -90,20 +92,23 @@ const Paint := preload("res://scripts/presentation/fx/painted.gd")
 func _draw() -> void:
 	if not active:
 		return
-	var center := Vector2(320, 169)
+	var center := Vector2(320, 150 if touch_play else 169)
 	var fade := smoothstep(0, 14, frame) * (1.0 - smoothstep(225, TOTAL_FRAMES, frame))
 	var start_fight := frame >= UNLOCK
 	var beat := frame - UNLOCK if start_fight else (frame - 25) % 60
 	var art_size := Vector2(365, 135) if start_fight else Vector2(334, 124)
+	if touch_play:art_size*=.86
 	Paint.pose(self, STAGE_ART, Vector2i(2,3), stage, center, art_size, fade)
 	if frame < 25:
 		return
 	var index := 3 if start_fight else clampi((frame - 25) / 60, 0, 2)
 	if beat < 18 and flash_enabled:
 		var radius := 190.0 if start_fight else 153.0
+		if touch_play:radius*=.82
 		Paint.pose(self, STRIKE, Vector2i(3,2), beat / 3, center, Vector2.ONE * radius, fade * .92)
 	var opacity := fade if start_fight else 1.0 - smoothstep(51, 60, beat)
 	var extent := 126.0 if start_fight else 103.0
+	if touch_play:extent=118. if start_fight else 110.
 	Paint.pose(self, MARKS, Vector2i(2,2), index, center, Vector2.ONE * extent, opacity)
 
 

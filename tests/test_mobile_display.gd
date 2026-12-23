@@ -20,7 +20,7 @@ func run() -> void:
 	check(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on.android") == true, "keep awake")
 	check(ProjectSettings.get_setting("display/window/size/mode.android") == Window.MODE_FULLSCREEN, "fullscreen on Android")
 	check(ProjectSettings.get_setting("display/window/stretch/scale_mode.android") == "fractional", "mobile scaling")
-	check(root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP, "same playfield aspect")
+	check(root.content_scale_aspect == (Window.CONTENT_SCALE_ASPECT_IGNORE if adapter.preview and DisplayServer.get_name()!="headless" else Window.CONTENT_SCALE_ASPECT_KEEP), "full render target only on mobile")
 	check(root.content_scale_size == Display.ARENA, "640 x 360 remains the logical playfield")
 	check(Engine.physics_ticks_per_second == 60, "60 Hz simulation")
 	var sizes := [
@@ -36,6 +36,11 @@ func run() -> void:
 	check(Display.arena_rect(Vector2i.ZERO)==Rect2i(), "zero-sized window")
 	check(Display.arena_rect(Vector2i(2460,1080))==Rect2i(270,0,1920,1080), "Redmi viewport")
 	check(Display.arena_rect(Vector2i(2560,1600))==Rect2i(0,80,2560,1440), "16:10 viewport")
+	for safe in [Rect2i(110,0,1810,1080),Rect2i(0,0,1810,1080),Rect2i(0,40,1920,1000)]:
+		var fitted:=Display.safe_arena(Vector2i(1920,1080),safe)
+		check(safe.encloses(fitted),"avoid cutout on either edge")
+		check(absi(fitted.size.x*9-fitted.size.y*16)<16,"uniform safe fit")
+	check(Display.safe_arena(Vector2i(2460,1080),Rect2i(100,0,2360,1080))==Rect2i(270,0,1920,1080),"no needless zoom-out")
 	if adapter != null:
 		if Display.PREVIEW_FLAG in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
 			check(adapter.preview and not adapter.native, "preview stays desktop")
@@ -61,7 +66,7 @@ func run() -> void:
 		check(image != null and not image.is_empty(), "menu rendered")
 		if image != null:
 			if adapter != null and adapter.preview:
-				check(image.get_size()==Display.arena_rect(root.size).size, "rendered arena matches preview report")
+				check(image.get_size()==root.size, "rendered arena matches preview report")
 			var path := ProjectSettings.globalize_path("res://artifacts/mobile-menu-%dx%d.png" % [root.size.x, root.size.y])
 			DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 			check(image.save_png(path)==OK, "save menu capture")

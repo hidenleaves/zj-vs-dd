@@ -111,7 +111,7 @@ func _ready() -> void:
 	_settings_kicker = _make_label("系统", 10, Print.CYAN, heading_box)
 	_settings_title = _make_label("设置", 17, INK, heading_box)
 
-	_settings_close = _make_button("×", Vector2(28, 28), "CloseSettingsButton")
+	_settings_close = _make_button("×", Vector2(42,34) if MobileDisplay.uses_touch() else Vector2(28,28), "CloseSettingsButton")
 	Print.button(_settings_close,Print.NAVY,Print.CORAL,17)
 	_reset_button=_make_button("恢复默认键位",Vector2(102,25),"ResetBindingsButton")
 	Print.button(_reset_button,Print.NAVY,Print.GOLD,11)
@@ -190,7 +190,7 @@ func _rebuild_settings_content() -> void:
 
 
 func _build_audio_settings() -> void:
-	_add_section_label("音量", "拖动滑块或按左右方向键调整。")
+	_add_section_label("音量", "拖动滑块调整音量。" if MobileDisplay.uses_touch() else "拖动滑块或按左右方向键调整。")
 	_add_audio_slider("主音量", "master_volume")
 	_add_audio_slider("音乐", "music_volume")
 	_add_audio_slider("战斗音效", "sfx_volume")
@@ -199,7 +199,7 @@ func _build_audio_settings() -> void:
 
 func _build_video_settings() -> void:
 	_add_section_label("显示", "游戏画布 640 × 360  ·  像素缩放")
-	if not OS.has_feature("android"):
+	if not MobileDisplay.uses_touch() and not OS.has_feature("android"):
 		_add_video_toggle("全屏显示", "fullscreen", "在窗口与全屏之间切换。")
 	_add_video_toggle("保留镜头震动", "shake_enabled", "关闭后不播放战斗镜头震动。")
 	_add_video_toggle("保留强闪光", "flash_enabled", "关闭后弱化或替换强白闪。")
@@ -307,7 +307,7 @@ func _add_audio_slider(title: String, key: String) -> void:
 	slider.max_value = 100.0
 	slider.step = 1.0
 	slider.value = float(_settings[key]) * 100.0
-	slider.custom_minimum_size = Vector2(0, 18)
+	slider.custom_minimum_size = Vector2(0, 25 if MobileDisplay.uses_touch() else 18)
 	value_label.text = "%d%%" % int(slider.value)
 	slider.value_changed.connect(_on_audio_changed.bind(key, value_label))
 	block.add_child(slider)

@@ -66,7 +66,7 @@ func place(c:Control,x:int,y:int,w:int,h:int):
 	c.position=Vector2(x,y)
 	c.size=Vector2(w,h)
 	c.add_theme_font_override("font",Print.face(650))
-	c.add_theme_font_size_override("font_size",13)
+	c.add_theme_font_size_override("font_size",15 if _touch_ui else 13)
 	c.add_theme_color_override("font_color",LIGHT)
 	c.add_theme_color_override("font_hover_color",Print.INK)
 	c.add_theme_color_override("font_focus_color",LIGHT)
@@ -84,7 +84,7 @@ func place(c:Control,x:int,y:int,w:int,h:int):
 		c.add_theme_color_override("font_placeholder_color",Color("92a7ba"))
 		c.add_theme_color_override("caret_color",Print.CYAN)
 	elif c is Button:
-		Print.button(c,Color("263854"),Print.CYAN,13)
+		Print.button(c,Color("263854"),Print.CYAN,14 if _touch_ui else 13)
 
 func button(title:String,x:int,y:int,w:int,action:Callable)->Button:
 	var b:=Button.new()
@@ -95,7 +95,10 @@ func button(title:String,x:int,y:int,w:int,action:Callable)->Button:
 
 var _touch_ui:=false
 var _back_default:=true
-var _keyboard_shift:=0.0
+var _editing:LineEdit
+var _rest:Rect2
+var _editor_bar:ColorRect
+var _editor_name:Label
 
 func _ready():
 	_touch_ui=MobileDisplay.uses_touch()
@@ -105,6 +108,28 @@ func _ready():
 	_stage=Stage.new()
 	_stage.z_index=-2
 	add_child(_stage)
+	if _touch_ui:
+		_stage.add_to_group("wing_source")
+		_editor_bar=ColorRect.new()
+		_editor_bar.color=Color("0c172c")
+		_editor_bar.size=Vector2(640,88)
+		_editor_bar.z_index=8
+		_editor_bar.hide()
+		add_child(_editor_bar)
+		Print.theme_for(_editor_bar,680)
+		_editor_name=Label.new()
+		_editor_name.position=Vector2(22,28)
+		_editor_name.add_theme_font_size_override("font_size",14)
+		_editor_name.add_theme_color_override("font_color",GOLD)
+		_editor_bar.add_child(_editor_name)
+		var done:=Button.new()
+		done.text="完成"
+		done.position=Vector2(515,23)
+		done.size=Vector2(95,40)
+		Print.button(done,Print.NAVY,Print.GOLD,15)
+		done.focus_mode=Control.FOCUS_NONE
+		done.pressed.connect(_end_edit)
+		_editor_bar.add_child(done)
 	for addr in IP.get_local_addresses():
 		if "." in addr and not ":" in addr and not addr.begins_with("127.") and not addr.begins_with("169.254."):
 			addresses.append(addr)
@@ -153,6 +178,7 @@ func _ready():
 			field.virtual_keyboard_enabled=true
 			field.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_URL if field in [ip,sip] else LineEdit.KEYBOARD_TYPE_NUMBER
 			field.select_all_on_focus=true
+			field.clear_button_enabled=true
 		sip.placeholder_text="服务器地址或 ws:// 链接"
 	_refresh()
 	VersionClient.check_latest()
@@ -231,7 +257,10 @@ func _back():
 	_refresh()
 
 func _unhandled_key_input(event):
-	if event.pressed and not event.echo and event.keycode==KEY_ESCAPE: _back()
+	if OS.has_feature("android"):return
+	if event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+		if _touch_ui:_mobile_back()
+		else:_back()
 
 func _exit_tree():
 	if _touch_ui:
@@ -240,25 +269,49 @@ func _exit_tree():
 
 func _notification(what):
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST and _touch_ui and is_inside_tree():
-		var focus:=get_viewport().gui_get_focus_owner()
-		if focus is LineEdit:
-			focus.release_focus()
-			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):DisplayServer.virtual_keyboard_hide()
-		else:
-			_back()
+		_mobile_back()
+
+func _mobile_back():
+	var focus:=get_viewport().gui_get_focus_owner()
+	if focus is LineEdit:
+		focus.release_focus()
+		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):DisplayServer.virtual_keyboard_hide()
+	elif is_instance_valid(selector):
+		selector.back()
+	else:
+		_back()
+
+func _end_edit():
+	if is_instance_valid(_editing):
+		_editing.release_focus()
+		_editing.position=_rest.position
+		_editing.size=_rest.size
+		_editing.z_index=0
+		_editing=null
+	_editor_bar.hide()
+	DisplayServer.virtual_keyboard_hide()
 
 func _avoid_keyboard():
-	var shift:=0.0
+	# Some Android keyboards report a zero height even when covering most
+	# of the window. Keep the original LineEdit and IME composition intact.
 	var focus:=get_viewport().gui_get_focus_owner()
+	if focus==_editing:return
+	if _editing:
+		_editing.position=_rest.position
+		_editing.size=_rest.size
+		_editing.z_index=0
+		_editing=null
+		_editor_bar.hide()
 	if focus is LineEdit and focus.get_parent()==self:
-		var height:=DisplayServer.virtual_keyboard_get_height()
-		if height>0:
-			var screen:=get_screen_transform()
-			var bottom:float=(screen*Vector2(0,focus.position.y+focus.size.y+8)).y
-			shift=clampf(_keyboard_shift+(bottom+height-get_window().size.y)/screen.y.y,0,focus.position.y-6)
-	if not is_equal_approx(shift,_keyboard_shift):
-		position.y+=_keyboard_shift-shift
-		_keyboard_shift=shift
+		_editing=focus
+		_rest=Rect2(focus.position,focus.size)
+		_editor_name.text="端口" if focus in [port,sport] else "房间号" if focus==code_in else "服务器地址"
+		move_child(_editor_bar,-1)
+		move_child(focus,-1)
+		_editor_bar.show()
+		focus.z_index=9
+		focus.position=Vector2(115,23)
+		focus.size=Vector2(380,40)
 
 func _process(_dt):
 	if _touch_ui and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):_avoid_keyboard()
@@ -433,7 +486,7 @@ func _draw_lobby():
 		else:
 			label("服务器地址",90,134,12)
 			label("端口",427,134,12,GOLD)
-			if _desktop_preview and sip.text=="127.0.0.1":label("本机试玩先启动「房间服-桌面」",90,186,10,Print.GOLD)
+			if _desktop_preview and not _touch_ui and sip.text=="127.0.0.1":label("本机试玩先启动「房间服-桌面」",90,186,10,Print.GOLD)
 		label("连接后可创建房间、匹配",338,207,12,Print.CYAN,217,0)
 		label("或使用六位房间号加入对战",338,224,11,MUTED,221,0)
 		label(NetRoom.note,55,263,13,MUTED,530)

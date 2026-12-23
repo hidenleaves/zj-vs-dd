@@ -34,10 +34,28 @@ var _last_down := -1000
 var _last_side := 0
 var _last_horizontal := -1000
 var _preview_mouse := false
+var _stick_art:Control
+
+func _stick_display_center() -> Vector2:
+	return _anchor.clamp(Vector2(48,48),Vector2(592,312))
+
+func _stick_redraw() -> void:
+	if _stick_art:_stick_art.queue_redraw()
+
+func _draw_stick() -> void:
+	if mode==Mode.CROSS:
+		_draw_cross()
+	else:
+		SkinArt.stick(_stick_art,skin,_stick_display_center(),_vector,_pressed("stick"))
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_stick_art = Control.new()
+	_stick_art.mouse_filter = MOUSE_FILTER_IGNORE
+	_stick_art.show_behind_parent = true
+	_stick_art.draw.connect(_draw_stick)
+	add_child(_stick_art)
 	_preview_mouse = OS.has_feature("editor") and "--mobile-preview" in OS.get_cmdline_user_args()
 	visibility_changed.connect(_visibility_changed)
 	var config := ConfigFile.new()
@@ -64,12 +82,14 @@ func set_mode(value:int, persist:=true) -> void:
 	if value<0 or value>=Mode.size():return
 	clear_input()
 	mode = value as Mode
+	_stick_redraw()
 	if persist:_save()
 
 func set_skin(value:int,persist:=true) -> void:
 	if value<0 or value>=SKIN_NAMES.size():return
 	if skin!=value:
 		skin=value
+		_stick_redraw()
 		queue_redraw()
 	if persist:_save()
 
@@ -95,6 +115,7 @@ func clear_input() -> void:
 	_last_side = 0
 	_last_horizontal = -1000
 	set_process(false)
+	_stick_redraw()
 	queue_redraw()
 
 func _pressed(action:String) -> bool:
@@ -252,7 +273,7 @@ func _set_vector(value:Vector2,index:int,now:int) -> void:
 			_last_down=-1000
 		else:
 			_last_down=now
-	queue_redraw()
+	_stick_redraw()
 
 const SkinArt = preload("res://scripts/mobile/pad_skin.gd")
 var _available := {"ranged":true,"skill":true,"ultimate":true}
@@ -267,25 +288,26 @@ var _coverage:Dictionary = {}
 # The HUD already knows each foot's projection, including camera zoom.
 # Only redraw on a meaningful opacity change. Interactive regions never move.
 func set_fighters(feet:Array,height:float) -> void:
-	for key:String in LABELS:
-		var center:Vector2=BUTTONS[key]
-		var alpha:=1.
-		for foot:Vector2 in feet:
-			var offset:=center-foot
-			var dx:=maxf(0.,absf(offset.x)-height*.29)
-			var dy:=maxf(0.,maxf(offset.y,-offset.y-height))
-			var margin:=Vector2(dx,dy).length()-float(RADII[key])
-			alpha=minf(alpha,.16+.84*smoothstep(-5.,16.,margin))
-		alpha=roundf(alpha*20.)*.05
-		if not is_equal_approx(_coverage.get(key,1.),alpha):
-			_coverage[key]=alpha
+	for key:String in BUTTONS:
+		var fade:=_clearance(BUTTONS[key],RADII[key],feet,height)
+		if not is_equal_approx(_coverage.get(key,1.),fade):
+			_coverage[key]=fade
 			queue_redraw()
+	if _stick_art:
+		var fade:=_clearance(_stick_display_center(),55. if mode==Mode.CROSS else 47.,feet,height)
+		_stick_art.self_modulate.a=lerpf(.18,1.,fade)
+
+func _clearance(center:Vector2,radius:float,feet:Array,height:float) -> float:
+	var alpha:=1.
+	for foot:Vector2 in feet:
+		var offset:=center-foot
+		var dx:=maxf(0.,absf(offset.x)-height*.32)
+		var dy:=maxf(0.,maxf(offset.y,-offset.y-height))
+		var margin:=Vector2(dx,dy).length()-radius
+		alpha=minf(alpha,.20+.80*smoothstep(-4.,16.,margin))
+	return roundf(alpha*20.)*.05
 
 func _draw() -> void:
-	if mode==Mode.CROSS:
-		_draw_cross()
-	else:
-		SkinArt.stick(self,skin,_anchor.clamp(Vector2(48,48),Vector2(592,312)),_vector,_pressed("stick"))
 	for action:String in LABELS:
 		SkinArt.button(self,skin,action,LABELS[action],BUTTONS[action],RADII[action],
 				_available.get(action,true),_pressed(action),float(_flash.get(action,0.))/.105,
@@ -295,7 +317,7 @@ func _draw() -> void:
 func _arrow(at:Vector2, angle:float, selected:bool) -> void:
 	var a:=Vector2.from_angle(angle)
 	var b:=a.orthogonal()
-	draw_polyline(PackedVector2Array([at-a*2.5+b*5.,at+a*2.5,at-a*2.5-b*5.]), SkinArt.tone(skin,"guard") if selected else Color(Art.PAPER,.82),2.,true)
+	_stick_art.draw_polyline(PackedVector2Array([at-a*2.5+b*5.,at+a*2.5,at-a*2.5-b*5.]), SkinArt.tone(skin,"guard") if selected else Color(Art.PAPER,.82),2.,true)
 
 func _draw_cross() -> void:
 	var accent:=SkinArt.tone(skin,"guard")
@@ -306,24 +328,27 @@ func _draw_cross() -> void:
 		var c:=STICK_CENTER
 		var pressed:=_vector.dot(a)>.35
 		var points:=PackedVector2Array([c+a*6.,c+a*18.-b*15.,c+a*49.-b*15.,c+a*55.,c+a*49.+b*15.,c+a*18.+b*15.])
-		draw_colored_polygon(points,Color(accent,.55) if pressed else Color(Art.INK,.65))
+		_stick_art.draw_colored_polygon(points,Color(accent,.55) if pressed else Color(Art.INK,.65))
 		points.append(points[0])
-		draw_polyline(points,Color(accent,.92 if pressed else .55),1.2,true)
+		_stick_art.draw_polyline(points,Color(accent,.92 if pressed else .55),1.2,true)
 		_arrow(c+a*36.,angle,pressed)
 
 func _draw_switches() -> void:
 	var pause:Vector2=BUTTONS.pause
-	Art.skew(self,pause.x-12.,pause.y-12.,29.,24.,Color(Art.INK,.67),-5.,Color(Art.PAPER,.6))
+	var alpha:=lerpf(.30,1.,_coverage.get("pause",1.))
+	Art.skew(self,pause.x-12.,pause.y-12.,29.,24.,Color(Art.INK,.81*alpha),-5.,Color(Art.PAPER,.75*alpha))
 	for dx in [-4.,4.]:
-		draw_line(pause+Vector2(dx,-5),pause+Vector2(dx,5),Art.PAPER,3.,true)
+		draw_line(pause+Vector2(dx,-5),pause+Vector2(dx,5),Color(Art.PAPER,alpha),3.,true)
 	for key in ["mode","vibration","dash_toggle"]:
 		var c:Vector2=BUTTONS[key]
 		var enabled:bool=key=="mode" or (vibration if key=="vibration" else double_tap_dash)
 		var tint:=SkinArt.tone(skin,"guard") if enabled else Art.DIM
-		var width:=45. if key=="mode" else 31.
-		Art.skew(self,c.x-width*.5+2.,c.y-11.,width,22.,Color(Art.INK,.77),-4.,Color(tint,.73))
+		alpha=lerpf(.2,1.,_coverage.get(key,1.))
+		tint.a*=alpha
+		var width:=45. if key=="mode" else 35.
+		Art.skew(self,c.x-width*.5+2.,c.y-11.,width,22.,Color(Art.INK,.83*alpha),-4.,Color(tint,.73*alpha))
 		var label:String=MODE_LABELS[mode] if key=="mode" else ("振" if key=="vibration" else "双闪")
-		Art.text(self,label,c.x-width*.5,c.y+4.,10,tint,width,HORIZONTAL_ALIGNMENT_CENTER,720)
+		Art.text(self,label,c.x-width*.5,c.y+4.,11,tint,width,HORIZONTAL_ALIGNMENT_CENTER,720)
 		if key!="mode":
-			draw_circle(c+Vector2(width*.5-2.,-10.),2.5,Art.GOLD if enabled else Art.INK,true,-1,true)
+			draw_circle(c+Vector2(width*.5-2.,-10.),2.5,Color(Art.GOLD if enabled else Art.INK,alpha),true,-1,true)
 		if _flash.has(key):draw_line(c+Vector2(-12.,11.),c+Vector2(12.,11.),Art.PAPER,2.)

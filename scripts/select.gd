@@ -202,6 +202,7 @@ func _draw_draft() -> void:
 	_update_action()
 	_update_help()
 	stage_board.sync()
+	_sync_local_touch()
 	_last_pad=commands.pad
 
 
@@ -330,8 +331,52 @@ func _after_pick(i:int) -> void:
 	if not team_mode:MenuSounds.selection(self,Roster.IDS[selected(i)],i)
 	_changed(i)
 
+var _touch_actions:Array[Button]=[]
+var _restore_android_back:=false
+var _old_android_back:=true
+
+func _notification(what:int) -> void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and _restore_android_back and is_inside_tree() and not _starting_fight:
+		_return_from_board()
+
+
+func _exit_tree() -> void:
+	if _restore_android_back:get_tree().quit_on_go_back=_old_android_back
+
+
+func _add_touch_action(title:String,x:int,action:Callable) -> void:
+	var b:=_button(Rect2(x,301,94,33),title,action)
+	b.text=title
+	b.focus_mode=Control.FOCUS_NONE
+	Print.button(b,Print.NAVY,Print.GOLD,13)
+	_touch_actions.append(b)
+
+
+func _sync_local_touch() -> void:
+	if _touch_actions.is_empty():return
+	var complete:bool=stage_board.showdown
+	_touch_actions[0].visible=team_mode and not complete and editable(0) and not squads[0].is_empty()
+	for j in [1,2]:
+		_touch_actions[j].visible=complete
+	if complete:
+		map_button.visible=true
+		map_button.position=Vector2(414,298)
+	elif team_mode:
+		map_button.position=Vector2(216,323)
+
+
+func _touch_remove() -> void:
+	if team_mode and editable(0) and state.remove(0,squads[0].size()-1):
+		MenuSounds.play(self,"back")
+		_after_pick(0)
+
+
 func _ready() -> void:
 	_setup_state()
+	if MobileDisplay.uses_touch() and _seat()<0:
+		_restore_android_back=true
+		_old_android_back=get_tree().quit_on_go_back
+		get_tree().quit_on_go_back=false
 	if state.training:loader=Loader.new(false)
 	HEADSHOTS=Roster.portraits()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -347,6 +392,11 @@ func _ready() -> void:
 	_build_header()
 	_build_roster()
 	_build_actions()
+	if _restore_android_back and state.cpu[1] and not state.training:
+		_add_touch_action("撤下末位",80,_touch_remove)
+		_touch_actions[0].position.y=324
+		_add_touch_action("轮换顺序",14,_operate.bind(Commands.Op.NEXT,0))
+		_add_touch_action("交换后排",118,_operate.bind(Commands.Op.SWAP,0))
 	_draft_init()
 	_build_transition()
 	_wire_focus()
@@ -388,6 +438,9 @@ func _build_background() -> void:
 	_map_backdrop.modulate = Color(0.66, 0.70, 0.82, 1.0)
 	_map_backdrop.visible = false
 	add_child(_map_backdrop)
+	if MobileDisplay.uses_touch():
+		_sky.add_to_group("wing_source")
+		_map_backdrop.add_to_group("wing_source")
 
 	var grade := ColorRect.new()
 	grade.name = "BackdropColorGrade"
@@ -518,7 +571,7 @@ func _build_actions() -> void:
 	map_button.pressed.connect(cycle_map)
 	map_button.gui_input.connect(_pointer_focus.bind(map_button))
 	add_child(map_button)
-	var legend := _label("",9,_display_font,Color("def7ff"))
+	var legend := _label("",11 if MobileDisplay.uses_touch() else 9,_display_font,Color("def7ff"))
 	legend.name="SelectionKeys"
 	legend.position=Vector2(13,305)
 	legend.size=Vector2(149,48)
@@ -687,7 +740,7 @@ func cycle_map() -> void:
 
 
 func _change_stage(direction:int) -> void:
-	if not stage_board.showdown and _can_map() and state.set_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
+	if (not stage_board.showdown or not _touch_actions.is_empty()) and _can_map() and state.set_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
 		if team_mode:
 			for i in 2:
 				if Relay.valid(squads[i]):state.lock(i,true)
