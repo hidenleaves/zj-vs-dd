@@ -21,6 +21,7 @@ func _ready() -> void:
 	var index := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(index, effects_bus)
 	AudioServer.set_bus_send(index, bus)
+	if AudioServer.get_bus_index("CastVoice")>=0:bus=&"CastVoice"
 	finished.connect(_release)
 
 func prepare(players: Array) -> void:

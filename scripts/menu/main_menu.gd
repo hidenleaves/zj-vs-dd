@@ -35,7 +35,7 @@ var _hint:Label
 var _sound_button: Button
 var _video_button: Button
 var _ai_button: Button
-var _settings_overlay: SettingsPanel
+var _settings_overlay
 var preferences := Preferences.new()
 var _toast_panel: PanelContainer
 var _toast_label: Label
@@ -97,7 +97,7 @@ func _ready() -> void:
 	_build_carousel()
 	_build_footer()
 	_build_toast()
-	_settings_overlay = SettingsPanel.new()
+	_settings_overlay = preload("res://scripts/mobile/settings.gd").new() if MobileDisplay.uses_touch() else SettingsPanel.new()
 	_settings_overlay.preferences = preferences
 	add_child(_settings_overlay)
 	_settings_overlay.closed.connect(_restore_lobby)

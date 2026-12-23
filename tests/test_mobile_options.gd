@@ -1,0 +1,40 @@
+extends SceneTree
+const Options=preload("res://scripts/mobile/options.gd")
+func _initialize():
+	call_deferred("run")
+
+func run():
+	var path="user://test_options_%d.cfg"%OS.get_process_id()
+	var ticks=Engine.physics_ticks_per_second
+	var o=Options.new()
+	o.start(path)
+	for fps in Options.CAPS:
+		o.set_cap(fps)
+		assert(Engine.max_fps==fps and Engine.physics_ticks_per_second==ticks)
+	o.set_cap(33)
+	assert(o.cap==165)
+	o.set_quality(0)
+	assert(not o.motion and not o.glow)
+	o.set_quality(1)
+	assert(o.motion and not o.light)
+	o.set_quality(3)
+	o.show_link=false
+	o.set_voice(0.)
+	var idx=AudioServer.get_bus_index("CastVoice")
+	assert(idx>=0 and AudioServer.is_bus_mute(idx))
+	assert(AudioServer.get_bus_send(idx)==&"Master")
+	o.set_voice(.5)
+	var other=Options.new()
+	other.start(path)
+	assert(not other.show_link and other.cap==165 and other.motion and not other.light)
+	assert(other.voice==.5 and not AudioServer.is_bus_mute(idx))
+	var cfg=ConfigFile.new()
+	cfg.set_value("video","cap",-1)
+	cfg.set_value("video","quality","bad")
+	cfg.save(path)
+	var clean=Options.new()
+	clean.start(path)
+	assert(clean.quality==2 and clean.cap==60)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	print("OPTIONS PASS")
+	quit()

@@ -628,7 +628,10 @@ func _draw() -> void:
 	if pad_hint and (NetRoom.phase>=NetRoom.LOADING or NetDuel.phase>=NetDuel.LOADING):hint=hint.replace("Esc 离开","Back 离开")
 	if touch_play and hint!="":
 		var network=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel
-		hint="联机  ·  "+network.connection_text()
+		hint="联机  ·  "+network.connection_text() if MobileDisplay.options.show_link else ""
+	if touch_play and MobileDisplay.options.show_fps:
+		bar(14,60,64,18,-3,Color("10192ccd"))
+		label("%d 帧"%Engine.get_frames_per_second(),14,73,11,PAPER,64)
 	if training and touch_play:
 		var dummy=duel.players[1]
 		var tip:String=dummy.cue(duel.tick)

@@ -5,6 +5,7 @@ uniform vec4 arena;
 uniform vec4 region;
 uniform float grade;
 uniform bool dimmed;
+uniform int taps = 7;
 
 void fragment(){
 	vec2 p=(SCREEN_UV-arena.xy)/arena.zw;
@@ -20,15 +21,15 @@ void fragment(){
 	if(grade>0.){
 		vec2 r=vec2(.013,.021)*smoothstep(0.,52.,d);
 		vec3 sum=vec3(0.);
-		for(int i=0;i<7;i++){
+		for(int i=0;i<taps;i++){
 			float a=float(i)*2.39996;
-			vec2 uv=clamp(q+r*vec2(cos(a),sin(a))*sqrt(float(i)/6.),vec2(0.),vec2(1.));
+			vec2 uv=clamp(q+r*vec2(cos(a),sin(a))*sqrt(float(i)/float(max(1,taps-1))),vec2(0.),vec2(1.));
 			// Match the reflected outer bays when the camera passes a stage edge.
 			vec2 paint=region.xy+uv*region.zw;
 			paint=1.-abs(mod(paint,2.)-1.);
 			sum+=texture(scene_art,paint).rgb;
 		}
-		c=sum/7.;
+		c=sum/float(taps);
 		if(grade>0.85 && grade<0.95){
 			float shade=.45*max(0.,1.-q.y/.32)+.95*max(0.,(q.y-.52)/.48);
 			c=mix(mix(c,ink,.16),ink,shade);

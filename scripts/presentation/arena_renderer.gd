@@ -73,7 +73,7 @@ static func draw(canvas: Node2D) -> void:
 			canvas.draw_set_transform(Vector2.ZERO)
 			chapter.sentry.fight(canvas,p,tick)
 			if p.state==State.ATTACK and p.move==4 and not canvas.debug_suppress_combat_fx and not duel.result:
-				SkillTrails.draw(canvas,p,canvas.hud.reduced or not GameInput.flash)
+				SkillTrails.draw(canvas,p,canvas.hud.reduced or not GameInput.flash or not MobileDisplay.options.trails)
 			continue
 		if motion == null:
 			_draw_robot(canvas, i,p,tick)
@@ -91,7 +91,7 @@ static func draw(canvas: Node2D) -> void:
 					if chapter!=null and chapter.encounter=="boss" and i==1:
 						chapter.outfit(motion)
 				if p.kind in [4,5] and p.state == State.DASH and not canvas.debug_suppress_combat_fx:
-					FX.character_dash(canvas,p,motion,canvas.hud.reduced or not GameInput.flash)
+					FX.character_dash(canvas,p,motion,canvas.hud.reduced or not GameInput.flash or not MobileDisplay.options.trails)
 				var character_scale := float(motion.pose_scale)
 				var draw_feet: Vector2 = feet + motion.visual_offset
 				var draw_angle: float = 0.0
@@ -146,7 +146,7 @@ static func draw(canvas: Node2D) -> void:
 			chapter.eyes(canvas,chapter.encounter,Vector2(screen_x,280+p.y),p.visual_facing,tick)
 		var center := Vector2(p.x,p.y+250)
 		var angle := 0.0 if p.face > 0 else PI
-		if p.state == State.DASH and not canvas.hud.reduced and p.kind not in [3,4,5]:
+		if p.state == State.DASH and MobileDisplay.options.trails and not canvas.hud.reduced and p.kind not in [3,4,5]:
 			for k in 5:
 				var origin := center + Vector2(0,k*8-15)
 				canvas.draw_line(origin,origin-Vector2(p.direction*(35+8*(k%3)),0),Color(COLORS[i],0.55),2)
@@ -157,7 +157,7 @@ static func draw(canvas: Node2D) -> void:
 		var hit := p.strike()
 		if p.state == State.ATTACK and p.move == 4:
 			if not canvas.debug_suppress_combat_fx and not duel.result:
-				SkillTrails.draw(canvas,p,canvas.hud.reduced or not GameInput.flash)
+				SkillTrails.draw(canvas,p,canvas.hud.reduced or not GameInput.flash or not MobileDisplay.options.trails)
 		elif p.kind == 3 and not canvas.debug_suppress_combat_fx:
 			FX.ink(canvas,p,canvas.debug_boxes)
 		elif p.kind == 2 and p.state == State.ATTACK and p.move == 5:
@@ -165,7 +165,7 @@ static func draw(canvas: Node2D) -> void:
 				canvas.draw_texture(Duel.Pixels.RASEN[p.age % 2], Vector2(hit.position) + Vector2(0,280))
 		elif p.state==State.ATTACK and not duel.result and not canvas.debug_suppress_combat_fx and not (p.kind==1 and p.move==7) and not (p.spirit and p.move in [3,5,8]) and not (p.kind==2 and p.move in [1,2,3]):
 			if not _back_wave(canvas,p):
-				FX.swing(canvas,p,COLORS[i],canvas.hud.reduced or not GameInput.flash,motion)
+				FX.swing(canvas,p,COLORS[i],canvas.hud.reduced or not GameInput.flash or not MobileDisplay.options.light,motion)
 		if canvas.debug_boxes:
 			if canvas.get("chapter_duel") or canvas.get("adventure_battle"):
 				canvas.draw_rect(Rect2(p.x-20,228+p.y,40,52),Color.CYAN,false,1)
@@ -215,7 +215,7 @@ static func draw(canvas: Node2D) -> void:
 			if spark.event.get("source_kind",-1) == 3 and not paper_ghost:
 				var pos := Vector2(spark.event.pos) + Vector2(0,280)
 				River.stamp(canvas,13,pos,Vector2(45,35),spark.event.side,1.0-spark.age/14.0,-.8)
-			FX.impact(canvas,spark.event,spark.age,canvas.hud.reduced or not GameInput.flash)
+			FX.impact(canvas,spark.event,spark.age,canvas.hud.reduced or not GameInput.flash or not MobileDisplay.options.particles)
 
 	# Player tags stay readable above flame, smoke and hit canvas.sparks.
 	if not canvas.get("chapter_duel") and not canvas.get("adventure_battle") and not canvas.cinematic and not duel.result:

@@ -17,6 +17,23 @@ const RADII := {"attack":31., "guard":23., "burst":22., "skill":23., "ranged":22
 const LABELS := {"attack":"攻","guard":"守","burst":"闪","skill":"技","ranged":"远","ultimate":"奥义"}
 const MODE_LABELS := ["浮动","固定","十字"]
 var settings_path := "user://mobile_pad.cfg"
+const PadLayout = preload("res://scripts/mobile/pad_layout.gd")
+var _layout:PadLayout
+var layout:PadLayout:
+	get:
+		if _layout==null:
+			_layout=PadLayout.new() if settings_path=="user://mobile_pad.cfg" else PadLayout.new(settings_path+".layout")
+			_layout.changed.connect(_apply_layout)
+		return _layout
+	set(value):
+		if _layout!=null and _layout.changed.is_connected(_apply_layout):
+			_layout.changed.disconnect(_apply_layout)
+		_layout=value
+		if _layout!=null and not _layout.changed.is_connected(_apply_layout):
+			_layout.changed.connect(_apply_layout)
+		if is_node_ready():_apply_layout()
+var _switches:Dictionary={}
+var _art:Dictionary={}
 var mode := Mode.FLOATING
 var skin:int=0
 const SKIN_NAMES:=["青金锋线","墨玉朱印","琉璃光环","星轨机枢"]
@@ -37,16 +54,19 @@ var _preview_mouse := false
 var _stick_art:Control
 
 func _stick_display_center() -> Vector2:
-	return _anchor.clamp(Vector2(48,48),Vector2(592,312))
+	var edge:=Vector2.ONE*48.*layout.scale_for("stick")
+	return _anchor.clamp(edge,PadLayout.SIZE-edge)
 
 func _stick_redraw() -> void:
-	if _stick_art:_stick_art.queue_redraw()
+	if _stick_art:
+		_stick_art.position=_stick_display_center()
+		_stick_art.queue_redraw()
 
 func _draw_stick() -> void:
 	if mode==Mode.CROSS:
 		_draw_cross()
 	else:
-		SkinArt.stick(_stick_art,skin,_stick_display_center(),_vector,_pressed("stick"))
+		SkinArt.stick(_stick_art,skin,Vector2.ZERO,_vector,_pressed("stick"))
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -56,6 +76,13 @@ func _ready() -> void:
 	_stick_art.show_behind_parent = true
 	_stick_art.draw.connect(_draw_stick)
 	add_child(_stick_art)
+	for key:String in LABELS:
+		var art:=Control.new()
+		art.mouse_filter=MOUSE_FILTER_IGNORE
+		art.draw.connect(_draw_action.bind(key))
+		add_child(art)
+		_art[key]=art
+	_apply_layout()
 	_preview_mouse = OS.has_feature("editor") and "--mobile-preview" in OS.get_cmdline_user_args()
 	visibility_changed.connect(_visibility_changed)
 	var config := ConfigFile.new()
@@ -94,7 +121,67 @@ func set_skin(value:int,persist:=true) -> void:
 	if persist:_save()
 
 func button_center(action:String) -> Vector2:
-	return BUTTONS.get(action,Vector2(-1,-1))
+	if PadLayout.DEFAULTS.has(action):return layout.center(action)
+	return _switches.get(action,BUTTONS.get(action,Vector2(-1,-1)))
+
+func _radius(key:String) -> float:
+	return float(PadLayout.RADII.get(key,RADII.get(key,0.)))*layout.scale_for(key)
+
+func _apply_layout() -> void:
+	_coverage.clear()
+	_last_mode=-1
+	_switches.clear()
+	clear_input()
+	if not _stick_art:return
+	_stick_art.scale=Vector2.ONE*layout.scale_for("stick")
+	_stick_art.visible=not layout.hidden("stick")
+	_stick_art.self_modulate.a=layout.opacity("stick")
+	for key:String in _art:
+		var art:Control=_art[key]
+		art.position=layout.center(key)
+		art.scale=Vector2.ONE*layout.scale_for(key)
+		art.self_modulate.a=layout.opacity(key)
+		art.visible=not layout.hidden(key)
+	# Place the utility buttons once per edit, never during a gesture.
+	for key in ["pause","mode","vibration","dash_toggle"]:
+		var home:Vector2=BUTTONS[key]
+		if _right_stick():home.x=640.-home.x
+		_switches[key]=_free_switch(key,home)
+
+func _free_switch(key:String,home:Vector2) -> Vector2:
+	var nearest:=INF
+	var best:=home
+	for y in range(0,260,20):
+		for x in range(0,640,20):
+			if x*x+y*y>=nearest:break
+			for sx in [-1,1]:
+				for sy in [-1,1]:
+					var at:=home+Vector2(x*sx,y*sy)
+					if at.x<26 or at.x>614 or at.y<96 or at.y>337:continue
+					if not _fits_switch(key,at):continue
+					if x==0 and y==0:return home
+					nearest=x*x+y*y
+					best=at
+	return best
+
+func _fits_switch(key:String,at:Vector2) -> bool:
+	for action:String in PadLayout.DEFAULTS:
+		if layout.hidden(action):continue
+		if at.distance_to(layout.center(action))<_radius(action)+RADII[key]+6.:return false
+	for action:String in _switches:
+		if at.distance_to(_switches[action])<RADII[action]+RADII[key]+6.:return false
+	return true
+
+func _right_stick() -> bool:
+	return layout.center("stick").x>320.
+
+func _stick_zone(pos:Vector2,dragging:bool) -> bool:
+	var center:=layout.center("stick")
+	var inward:=center.x-pos.x if _right_stick() else pos.x-center.x
+	var edge:=absf(center.x-320.)
+	if dragging:
+		return inward<=maxf(edge,108.*layout.scale_for("stick"))
+	return inward<=maxf(edge-64.,80.*layout.scale_for("stick")) and pos.y>=minf(150.,center.y-_radius("stick"))
 
 func _visibility_changed() -> void:
 	if not is_visible_in_tree():clear_input()
@@ -107,7 +194,7 @@ func clear_input() -> void:
 	_contacts.clear()
 	_edges.clear()
 	_flash.clear()
-	_anchor = STICK_CENTER
+	_anchor = layout.center("stick")
 	_vector = Vector2.ZERO
 	_axis = 0
 	_vertical = 0
@@ -168,8 +255,16 @@ func _input(event:InputEvent) -> void:
 
 func _press(index:int, pos:Vector2, now:int) -> bool:
 	if _contacts.has(index):return true
-	for action:String in BUTTONS:
-		if pos.distance_to(BUTTONS[action])>RADII[action]+3.:continue
+	var nearest:=""
+	var distance:=INF
+	for key:String in BUTTONS:
+		if layout.hidden(key):continue
+		var d:=pos.distance_to(button_center(key))
+		if d<=_radius(key)+3. and d<distance:
+			nearest=key
+			distance=d
+	if nearest!="":
+		var action:=nearest
 		match action:
 			"pause":
 				clear_input()
@@ -189,19 +284,20 @@ func _press(index:int, pos:Vector2, now:int) -> bool:
 		_contacts[index] = action
 		_pulse(action)
 		return true
+	if layout.hidden("stick"):return false
 	if mode==Mode.CROSS:
-		if pos.distance_to(STICK_CENTER)>100.:return false
+		if pos.distance_to(layout.center("stick"))>100.*layout.scale_for("stick"):return false
 		_contacts[index] = _cross_action(pos)
 		_update_cross(index,now)
 		return true
 	if _pressed("stick"):return false
 	if mode==Mode.FLOATING:
-		if pos.x>256. or pos.y<150.:return false
+		if not _stick_zone(pos,false):return false
 		_anchor = pos
-	elif pos.distance_to(STICK_CENTER)>108.:
+	elif pos.distance_to(layout.center("stick"))>108.*layout.scale_for("stick"):
 		return false
 	_contacts[index] = "stick"
-	_set_vector((pos-_anchor)/STICK_RADIUS,index,now)
+	_set_vector((pos-_anchor)/(STICK_RADIUS*layout.scale_for("stick")),index,now)
 	return true
 
 func _drag(index:int,pos:Vector2,now:int) -> bool:
@@ -210,14 +306,14 @@ func _drag(index:int,pos:Vector2,now:int) -> bool:
 	if action=="stick":
 		# Letterbox touches have negative logical X. Keep the original finger until
 		# release/cancel or an intentional slide into the opposite control zone.
-		if pos.x>320.:
+		if not _stick_zone(pos,true):
 			return _release(index,true)
-		_set_vector((pos-_anchor)/STICK_RADIUS,index,now)
+		_set_vector((pos-_anchor)/(STICK_RADIUS*layout.scale_for("stick")),index,now)
 	elif action.begins_with("dir_"):
-		if pos.x>320.:return _release(index,true)
+		if not _stick_zone(pos,true):return _release(index,true)
 		_contacts[index] = _cross_action(pos)
 		_update_cross(index,now)
-	elif pos.distance_to(BUTTONS[action])>RADII[action]+7.:
+	elif pos.distance_to(button_center(action))>_radius(action)+7.:
 		return _release(index,true)
 	return true
 
@@ -233,7 +329,7 @@ func _release(index:int,canceled:bool) -> bool:
 			_last_down=-1000
 			_last_side=0
 		if action=="stick":
-			_anchor = STICK_CENTER
+			_anchor = layout.center("stick")
 			_set_vector(Vector2.ZERO,index,0)
 		else:
 			_update_cross(index,Time.get_ticks_msec())
@@ -241,7 +337,7 @@ func _release(index:int,canceled:bool) -> bool:
 	return true
 
 func _cross_action(pos:Vector2) -> String:
-	var v:=pos-STICK_CENTER
+	var v:=(pos-layout.center("stick"))/layout.scale_for("stick")
 	if v.length()<10.:return "dir_center"
 	if absf(v.x)>absf(v.y):return "dir_left" if v.x<0 else "dir_right"
 	return "dir_up" if v.y<0 else "dir_down"
@@ -252,8 +348,13 @@ func _update_cross(index:int,now:int) -> void:
 	_set_vector(Vector2(x,y),index,now)
 
 func _set_vector(value:Vector2,index:int,now:int) -> void:
-	_vector = Vector2.ZERO if value.length()<.15 else value.limit_length(1.)
-	var next_axis:=int(signf(_vector.x)) if absf(_vector.x)>=.25 else 0
+	# Deadzone is physical travel; gain applies only after clearing it.
+	if mode==Mode.CROSS:
+		_vector=value.limit_length(1.)
+	else:
+		_vector=Vector2.ZERO if value.length()<layout.deadzone else (value*layout.sensitivity).limit_length(1.)
+	var direction:=value if mode==Mode.CROSS else _vector
+	var next_axis:=int(signf(direction.x)) if absf(direction.x)>=layout.horizontal else 0
 	if next_axis!=_axis and next_axis!=0:
 		if double_tap_dash and _last_side==next_axis and now-_last_horizontal<=250:
 			_edge("burst",index)
@@ -262,8 +363,8 @@ func _set_vector(value:Vector2,index:int,now:int) -> void:
 			_last_side=next_axis
 			_last_horizontal=now
 	_axis=next_axis
-	if _vector.y*_vertical<=.35:_vertical=0
-	if _vertical==0 and absf(_vector.y)>=.65:
+	if direction.y*_vertical<=minf(.35,layout.vertical*.65):_vertical=0
+	if _vertical==0 and absf(direction.y)>=layout.vertical:
 		_vertical=int(signf(_vector.y))
 		if _vertical<0:
 			_edge("jump",index)
@@ -284,18 +385,31 @@ func set_availability(ranged:bool, skill:bool, ultimate:bool) -> void:
 	queue_redraw()
 
 var _coverage:Dictionary = {}
+var _last_feet:Array=[]
+var _last_height:=-1.
+var _last_center:=Vector2.ZERO
+var _last_mode:=-1
 
 # The HUD already knows each foot's projection, including camera zoom.
 # Only redraw on a meaningful opacity change. Interactive regions never move.
 func set_fighters(feet:Array,height:float) -> void:
+	var center:=_stick_display_center()
+	if _last_mode==mode and height==_last_height and center==_last_center and feet==_last_feet:
+		return
+	# The HUD mutates its projections in place. Snapshot the values, not the array reference.
+	_last_feet.assign(feet)
+	_last_height=height
+	_last_center=center
+	_last_mode=mode
 	for key:String in BUTTONS:
-		var fade:=_clearance(BUTTONS[key],RADII[key],feet,height)
+		if layout.hidden(key):continue
+		var fade:=_clearance(button_center(key),_radius(key),feet,height)
 		if not is_equal_approx(_coverage.get(key,1.),fade):
 			_coverage[key]=fade
 			queue_redraw()
 	if _stick_art:
-		var fade:=_clearance(_stick_display_center(),55. if mode==Mode.CROSS else 47.,feet,height)
-		_stick_art.self_modulate.a=lerpf(.18,1.,fade)
+		var fade:=_clearance(center,(55. if mode==Mode.CROSS else 47.)*layout.scale_for("stick"),feet,height)
+		_stick_art.self_modulate.a=layout.opacity("stick")*lerpf(.18,1.,fade)
 
 func _clearance(center:Vector2,radius:float,feet:Array,height:float) -> float:
 	var alpha:=1.
@@ -307,11 +421,13 @@ func _clearance(center:Vector2,radius:float,feet:Array,height:float) -> float:
 		alpha=minf(alpha,.20+.80*smoothstep(-4.,16.,margin))
 	return roundf(alpha*20.)*.05
 
-func _draw() -> void:
-	for action:String in LABELS:
-		SkinArt.button(self,skin,action,LABELS[action],BUTTONS[action],RADII[action],
+func _draw_action(action:String) -> void:
+	SkinArt.button(_art[action],skin,action,LABELS[action],Vector2.ZERO,RADII[action],
 				_available.get(action,true),_pressed(action),float(_flash.get(action,0.))/.105,
 				_coverage.get(action,1.))
+
+func _draw() -> void:
+	for art:Control in _art.values():art.queue_redraw()
 	_draw_switches()
 
 func _arrow(at:Vector2, angle:float, selected:bool) -> void:
@@ -325,7 +441,7 @@ func _draw_cross() -> void:
 		var angle:=i*PI*.5
 		var a:=Vector2.from_angle(angle)
 		var b:=a.orthogonal()
-		var c:=STICK_CENTER
+		var c:=Vector2.ZERO
 		var pressed:=_vector.dot(a)>.35
 		var points:=PackedVector2Array([c+a*6.,c+a*18.-b*15.,c+a*49.-b*15.,c+a*55.,c+a*49.+b*15.,c+a*18.+b*15.])
 		_stick_art.draw_colored_polygon(points,Color(accent,.55) if pressed else Color(Art.INK,.65))
@@ -334,13 +450,13 @@ func _draw_cross() -> void:
 		_arrow(c+a*36.,angle,pressed)
 
 func _draw_switches() -> void:
-	var pause:Vector2=BUTTONS.pause
+	var pause:=button_center("pause")
 	var alpha:=lerpf(.30,1.,_coverage.get("pause",1.))
 	Art.skew(self,pause.x-12.,pause.y-12.,29.,24.,Color(Art.INK,.81*alpha),-5.,Color(Art.PAPER,.75*alpha))
 	for dx in [-4.,4.]:
 		draw_line(pause+Vector2(dx,-5),pause+Vector2(dx,5),Color(Art.PAPER,alpha),3.,true)
 	for key in ["mode","vibration","dash_toggle"]:
-		var c:Vector2=BUTTONS[key]
+		var c:=button_center(key)
 		var enabled:bool=key=="mode" or (vibration if key=="vibration" else double_tap_dash)
 		var tint:=SkinArt.tone(skin,"guard") if enabled else Art.DIM
 		alpha=lerpf(.2,1.,_coverage.get(key,1.))

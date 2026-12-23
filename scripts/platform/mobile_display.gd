@@ -5,6 +5,7 @@ const ARENA := Vector2i(640, 360)
 const PREVIEW_FLAG := "--mobile-preview"
 var preview := false
 var native := false
+var options:=preload("res://scripts/mobile/options.gd").new()
 
 func _ready() -> void:
 	native = OS.has_feature("android")
@@ -13,6 +14,7 @@ func _ready() -> void:
 		return
 	if not native and not preview:
 		return
+	options.start()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var window := get_window()
 	window.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
@@ -119,7 +121,12 @@ var source_texture:Texture2D
 var source_rect:=Vector4.ZERO
 var source_grade:=-1.
 var shaded:=false
+var _taps:=0
 func _update_art() -> void:
+	var taps:=7 if options.glow else (3 if options.light or options.motion else 1)
+	if _taps!=taps:
+		_taps=taps
+		wings[0].material.set_shader_parameter("taps",taps)
 	var texture:Texture2D
 	var region:=Vector4(0,0,1,1)
 	var grade:=0.

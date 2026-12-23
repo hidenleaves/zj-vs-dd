@@ -120,7 +120,7 @@ func _update_falls() -> void:
 			add_child(_falls)
 		_falls.material.set_shader_parameter("age",float(painter.age))
 		_falls.material.set_shader_parameter("facing",float(painter.face))
-		_falls.material.set_shader_parameter("intensity",0.48 if hud.reduced or not GameInput.flash else 1.0)
+		_falls.material.set_shader_parameter("intensity",0.48 if hud.reduced or not GameInput.flash or not MobileDisplay.options.light else 1.0)
 		# A full-screen ink wash must cover the whole viewport when either
 		# fighter takes a high platform or the camera pushes into a corner.
 		if not chapter_duel and not adventure_battle:

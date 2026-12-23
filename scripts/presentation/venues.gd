@@ -78,6 +78,7 @@ func reset():
 
 func step(duel,was_grounded:Array,quiet:bool):
 	if duel.tick<frame:reset()
+	quiet=quiet or not MobileDisplay.options.motion
 	if slow!=quiet:
 		slow=quiet
 		reset()
@@ -116,6 +117,7 @@ func _box(x:float,y:float,w:float,h:float,color:Color):
 	draw_rect(Rect2(roundf(x),roundf(y),roundf(w),roundf(h)),color)
 
 func _glow(x:float,y:float,size:float,c:Color,strength:float):
+	if not MobileDisplay.options.glow:return
 	var p:=Vector2(roundf(x),roundf(y))
 	for j in 4:
 		draw_circle(p,size*(1-j*.21),Color(c,strength*(.031+j*.018)))
@@ -230,6 +232,7 @@ func _terminal():
 		_box(xx,yy,1,3,Color("ebf8ff",.24+.21*sin(t*1.7+i)))
 
 func _leaves(c:Color,count:int,speed:float):
+	if not MobileDisplay.options.particles:return
 	for i in count:
 		var phase:=t*(.97+i%4*.071)+i*1.37
 		var x:=fposmod(i*137+t*speed+sin(phase)*13.+gust*6,662.)-11
