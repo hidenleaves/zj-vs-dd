@@ -93,7 +93,15 @@ func button(title:String,x:int,y:int,w:int,action:Callable)->Button:
 	b.pressed.connect(action)
 	return b
 
+var _touch_ui:=false
+var _back_default:=true
+var _keyboard_shift:=0.0
+
 func _ready():
+	_touch_ui=MobileDisplay.uses_touch()
+	if _touch_ui:
+		_back_default=get_tree().quit_on_go_back
+		get_tree().quit_on_go_back=false
 	_stage=Stage.new()
 	_stage.z_index=-2
 	add_child(_stage)
@@ -140,6 +148,12 @@ func _ready():
 	tab_lobby=button("大厅",89,84,80,_set_tab.bind("lobby"))
 	tab_direct=button("直连",173,84,80,_set_tab.bind("direct"))
 	back=button("返回",523,25,76,_back)
+	if _touch_ui:
+		for field:LineEdit in [ip,sip,port,sport,code_in]:
+			field.virtual_keyboard_enabled=true
+			field.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_URL if field in [ip,sip] else LineEdit.KEYBOARD_TYPE_NUMBER
+			field.select_all_on_focus=true
+		sip.placeholder_text="服务器地址或 ws:// 链接"
 	_refresh()
 	VersionClient.check_latest()
 	if not auto_tried and NetDuel.phase==NetDuel.OFF:
@@ -219,7 +233,35 @@ func _back():
 func _unhandled_key_input(event):
 	if event.pressed and not event.echo and event.keycode==KEY_ESCAPE: _back()
 
+func _exit_tree():
+	if _touch_ui:
+		get_tree().quit_on_go_back=_back_default
+		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):DisplayServer.virtual_keyboard_hide()
+
+func _notification(what):
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and _touch_ui and is_inside_tree():
+		var focus:=get_viewport().gui_get_focus_owner()
+		if focus is LineEdit:
+			focus.release_focus()
+			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):DisplayServer.virtual_keyboard_hide()
+		else:
+			_back()
+
+func _avoid_keyboard():
+	var shift:=0.0
+	var focus:=get_viewport().gui_get_focus_owner()
+	if focus is LineEdit and focus.get_parent()==self:
+		var height:=DisplayServer.virtual_keyboard_get_height()
+		if height>0:
+			var screen:=get_screen_transform()
+			var bottom:float=(screen*Vector2(0,focus.position.y+focus.size.y+8)).y
+			shift=clampf(_keyboard_shift+(bottom+height-get_window().size.y)/screen.y.y,0,focus.position.y-6)
+	if not is_equal_approx(shift,_keyboard_shift):
+		position.y+=_keyboard_shift-shift
+		_keyboard_shift=shift
+
 func _process(_dt):
+	if _touch_ui and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):_avoid_keyboard()
 	if NetRoom.phase==NetRoom.LOBBY and Time.get_ticks_msec()-last_list>2000:
 		last_list=Time.get_ticks_msec()
 		NetRoom.refresh_lobby()
@@ -349,7 +391,7 @@ func _draw():
 		"error": version_color=Color("ff8f86")
 	var wire:="大厅 %d"%Protocol.VERSION if _web_client() else "大厅 %d  /  直连 %d"%[Protocol.VERSION,NetDuel.VERSION]
 	label(VersionClient.status_text+"    ·    "+wire,20,313,10,version_color,600)
-	label("双方各用自己的 P1 键位     /     Esc 返回或离开",16,334,12,LIGHT,608)
+	label("直连请填写房主地址和端口" if _touch_ui and tab=="direct" else "双方需连接同一台服务器，使用房间号加入" if _touch_ui else "双方各用自己的 P1 键位     /     Esc 返回或离开",16,334,12,LIGHT,608)
 
 func _draw_direct():
 	var dp:=NetDuel.phase

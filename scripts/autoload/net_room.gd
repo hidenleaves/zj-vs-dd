@@ -51,6 +51,7 @@ var retry_at := 0
 var close_at := 0
 var retries := 0
 var rejoin_pending := false
+var recover_until := 0
 var ending := false
 var block_auto := false
 var world = null
@@ -223,12 +224,17 @@ func _failed() -> void:
 		_reset_state("未能连接网页房间服，启动后可重新连接" if is_web_client() else "无法连接服务器，请检查地址与端口")
 
 func _on_lost() -> void:
+	if phase == CONNECTING and rejoin_pending:
+		_begin_retry("正在重新连接…")
+		return
 	if phase == OFF:
 		return
 	var was_match := phase >= LOADING
 	if code > 0 and phase >= WAITING:
 		_restore_input()
 		rejoin_pending = true
+		recover_until = Time.get_ticks_msec() + Protocol.GRACE_MS
+		_reset_match()
 		retries = 0
 		_begin_retry("连接中断，正在重连…")
 		if was_match:
@@ -241,14 +247,15 @@ func _on_lost() -> void:
 
 func _begin_retry(reason: String) -> void:
 	retries += 1
-	if retries > 3:
+	var now := Time.get_ticks_msec()
+	if now >= recover_until:
 		_give_up("重连失败，已离开房间")
 		return
 	phase = CONNECTING
-	note = "%s（%d/3）" % [reason, retries]
+	note = "%s（第 %d 次）" % [reason, retries]
 	deadline = 0
 	_close_peer()
-	retry_at = Time.get_ticks_msec() + 1500
+	retry_at = mini(now + mini(3000, retries * 700), recover_until)
 
 func _give_up(reason: String) -> void:
 	var was_arena := _in_arena()
@@ -460,13 +467,27 @@ func step(arena, input: Dictionary) -> void:
 	if ending and stream.is_empty():
 		phase = OVER
 
+func _notification(what:int) -> void:
+	if not OS.has_feature("android") or phase<WAITING:return
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_RESUMED]:
+		actions.reset()
+		attack_held=false
+		# Allow reliable messages queued during Android suspension to arrive
+		# before treating a stale local deadline as a voluntary departure.
+		if what==NOTIFICATION_APPLICATION_RESUMED and deadline>0:
+			deadline=maxi(deadline,Time.get_ticks_msec()+2000)
+			stall=0
+
 func _process(_dt: float) -> void:
-	_check_pending()
+	if not rejoin_pending:_check_pending()
 	var now := Time.get_ticks_msec()
 	if close_at > 0 and now >= close_at:
 		close_at = 0
 		_close_peer()
 	if phase == OFF:
+		return
+	if rejoin_pending and now >= recover_until:
+		_give_up("房间重连超时，请重新加入")
 		return
 	if retry_at > 0 and now >= retry_at:
 		retry_at = 0
@@ -535,6 +556,7 @@ func _on_joined(room_code:int,room_seat:int,data:Dictionary) -> void:
 	deadline=0
 	_apply_room(data)
 	note="房间号 %s" % Protocol.code_text(code)
+	if OS.is_debug_build():print("ROOM_SEATED seat=",seat," mode=",mode," round=",round_id)
 
 
 func _valid_room(data:Dictionary) -> bool:
@@ -609,6 +631,7 @@ func _on_go(round_number:int,ticket:Array) -> void:
 		leave_room("开战阵容不符，已停止本局")
 		return
 	phase = PLAY
+	if OS.is_debug_build():print("ROOM_PLAY seat=",seat," round=",round_id," mode=",mode," ticket=",ticket)
 	if seat == 0 and cpu[1] and cpu_seed > 0:
 		local_cpu = preload("res://scripts/combat/ai_controller.gd").new(1, ai_level, cpu_seed + round_id)
 	countdown = Protocol.COUNT_IN
@@ -654,6 +677,7 @@ func _on_verify(round: int, n: int, digest: int) -> void:
 func _on_over(round: int, result: String, reason: String) -> void:
 	if round!=round_id or phase not in [PLAY,LOADING]:
 		return
+	if OS.is_debug_build():print("ROOM_RESULT round=",round," result=",result," received=",received)
 	note = reason if not reason.is_empty() else result
 	ending = true
 	deadline = 0

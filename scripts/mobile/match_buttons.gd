@@ -5,10 +5,22 @@ var arena
 var net
 var again:Button
 var asking:=false
+var wait_label:Label
 
 func setup(game, network) -> void:
 	arena=game
 	net=network
+	if net:
+		wait_label=Label.new()
+		wait_label.text="正在等待双方加载完成…"
+		wait_label.position=Vector2(200,308)
+		wait_label.size=Vector2(240,28)
+		wait_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		wait_label.add_theme_font_size_override("font_size",13)
+		wait_label.add_theme_constant_override("outline_size",6)
+		wait_label.mouse_filter=MOUSE_FILTER_IGNORE
+		wait_label.hide()
+		get_parent().add_child(wait_label)
 	mouse_filter=MOUSE_FILTER_IGNORE
 	alignment=BoxContainer.ALIGNMENT_CENTER
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -32,6 +44,8 @@ func _add(title:String, action:Callable) -> Button:
 	return b
 
 func update_state(done:bool) -> void:
+	if wait_label:
+		wait_label.visible=net.phase==net.LOADING and not asking and not done
 	if done:
 		asking=false
 		if net and net.seat in [0,1]:

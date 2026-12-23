@@ -180,7 +180,8 @@ func _draw_draft() -> void:
 					var id:int=squads[i][j]
 					b.show_slot("",NAMES[id],active,locks[i],not can_edit,
 						HEADSHOTS[id],_crop_region(HEADSHOTS[id],59.0/40.0,HEADSHOT_ANCHORS[id]),id)
-					b.tooltip_text=NAMES[id]+("   左键编辑，右键撤下" if can_edit else "")
+					b.tooltip_text=NAMES[id]
+					if can_edit:b.tooltip_text+="   点击编辑" if MobileDisplay.uses_touch() else "   左键编辑，右键撤下"
 			elif j==Relay.TEAM:
 				b.show_slot("随机","",false,false,not can_edit)
 			else:
@@ -205,6 +206,7 @@ func _draw_draft() -> void:
 
 
 func _format_hint() -> String:
+	if MobileDisplay.uses_touch():return "点按切换"
 	return "返回键 切换" if commands.pad else "Tab 切换"
 
 

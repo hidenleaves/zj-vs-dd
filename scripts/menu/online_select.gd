@@ -9,6 +9,7 @@ var _seen:=[]
 var _advertised:=[]
 var _warm_at:=0
 var _status_at:=0
+var _undo_pick:Button
 
 
 func _setup_state() -> void:
@@ -22,6 +23,12 @@ func _seat() -> int:
 func _ready() -> void:
 	super()
 	$SelectTitle.text="联网选角"
+	if MobileDisplay.uses_touch():
+		_undo_pick=_button(Rect2(74,324,104,32),"撤下末位",_undo_last,"UndoPick")
+		_undo_pick.text="撤下末位"
+		_undo_pick.focus_mode=Control.FOCUS_NONE
+		Print.button(_undo_pick,Print.NAVY,Print.GOLD,13)
+		_sync_touch_actions()
 	for i in 2:
 		var side:="P%d"%(i+1)
 		cards[i].accessibility_name=side+" 切换角色"
@@ -29,6 +36,31 @@ func _ready() -> void:
 			var b=portraits[i][id]
 			b.accessibility_name=side+" · "+NAMES[id]
 	sync_room()
+
+
+func _undo_last() -> void:
+	if team_mode and editable(net.seat) and not net.draft.waiting():
+		if state.remove(net.seat,squads[net.seat].size()-1):
+			_after_pick(net.seat)
+
+
+func _sync_touch_actions() -> void:
+	if not _undo_pick:return
+	_undo_pick.visible=team_mode and editable(net.seat) and not squads[net.seat].is_empty()
+	_undo_pick.disabled=net.draft.waiting()
+	if team_mode:
+		var complete:=lineup_ready()
+		_undo_pick.position=Vector2(115,301) if complete else Vector2(74,324)
+		# Touch players need access to both choices even on the final lineup.
+		map_button.visible=true
+		map_button.position=Vector2(414,298) if complete else Vector2(216,323)
+		mode_button.visible=not complete or net.seat==0
+		mode_button.position=Vector2(13,305) if complete else Vector2(275,36)
+
+
+func _draw_draft() -> void:
+	super()
+	_sync_touch_actions()
 
 
 func _process(_delta:float) -> void:
@@ -67,7 +99,11 @@ func _can_lock(i:int) -> bool:
 
 
 func _connected() -> bool:
-	return net==NetDuel or NetRoom.online==[true,true]
+	return net==NetDuel or (NetRoom.online==[true,true] and NetRoom.occupied==[true,true])
+
+
+func _reserved() -> bool:
+	return net==NetRoom and net.seat in [0,1] and NetRoom.occupied[1-net.seat] and not NetRoom.online[1-net.seat]
 
 
 func _format_hint() -> String:
@@ -112,6 +148,7 @@ func _lock_team(i:int) -> void:
 
 
 func fight() -> void:
+	if not _connected():return
 	if net.phase==net.OVER:
 		net.rematch()
 		return
@@ -138,7 +175,7 @@ func fight() -> void:
 	if not is_inside_tree(): return
 	preparing=false
 	state.phase=Editor.Phase.EDIT
-	if net.seat!=own or net.phase!=net.ROOM or not net.draft.matches(config.ticket):
+	if net.seat!=own or net.phase!=net.ROOM or not _connected() or not net.draft.matches(config.ticket):
 		_message="阵容已更新，请重新确认"
 	elif not ok or not net.assets.ready_for(config):
 		_message="资源加载失败，请重试"
@@ -156,7 +193,7 @@ func back() -> void:
 
 
 func _draft_signature() -> Array:
-	return super()+[net.draft.state.session,net.draft.state.version,net.seat,net.draft.sequence,net.draft.waiting(),net.phase,preparing,_connected()]
+	return super()+[net.draft.state.session,net.draft.state.version,net.seat,net.draft.sequence,net.draft.waiting(),net.phase,preparing,_connected(),_reserved()]
 
 
 func lineup_ready() -> bool:
@@ -167,13 +204,15 @@ func lineup_ready() -> bool:
 func _update_action() -> void:
 	var can:=_can_lock(net.seat)
 	var text:="确认准备"
-	if net.phase==net.OVER:
+	if _reserved():
+		text="对手离线 · 保留席位 30 秒"
+	elif not _connected():
+		text="等待加入"
+	elif net.phase==net.OVER:
 		text="申请再战"
 		can=net.seat in [0,1] and not votes_locked() and _connected()
 	elif net.phase==net.LOADING:
 		text="对阵确认"
-	elif not _connected():
-		text="等待重连"
 	elif preparing:
 		text="载入双方阵容…"
 	elif net.draft.waiting():
@@ -185,6 +224,7 @@ func _update_action() -> void:
 	elif votes_locked():
 		text="取消准备"
 	_action_title(text,can)
+	if _reserved():fight_button.title_label.add_theme_font_size_override("font_size",13)
 	map_button.title_label.text="地图选择  ▶" if net.seat==0 else "房主选图"
 
 
@@ -201,13 +241,16 @@ func _update_help() -> void:
 		keys="双方确认后自动开始\nB 取消准备" if commands.pad else "双方确认后自动开始\n回车 取消准备"
 	elif net.seat==0:
 		keys+="\n肩键换图   返回键切换赛制" if commands.pad else "\nM 换图   Tab 切换赛制"
+	if MobileDisplay.uses_touch():
+		keys="点头像选人" + ("\n点地图切换场地" if net.seat==0 else "\n由房主选择场地")
+		if votes_locked():keys="等待对方准备\n可点取消准备"
 	$SelectionKeys.text=keys
 
 
 func sync_room() -> void:
 	if not is_inside_tree(): return
 	var key:=[net.draft.state.version,net.draft.state.session,net.draft.sequence,net.draft.waiting(),
-			net.phase,net.seat,preparing,_message,_connected()]
+			net.phase,net.seat,preparing,_message,_connected(),_reserved()]
 	if key==_seen: return
 	_seen=key
 	var old_session:=state.session
@@ -235,8 +278,9 @@ func sync_room() -> void:
 	for i in 2:
 		var mine:bool=i==net.seat
 		var offline:bool=net==NetRoom and not NetRoom.online[i]
+		var vacant:bool=net==NetRoom and not NetRoom.occupied[i]
 		var who:="我方" if mine else "电脑" if net==NetRoom and NetRoom.cpu[i] else "对手"
-		var status:="掉线" if offline else "就绪" if locks[i] else "选角"
+		var status:="待加入" if vacant else "离线" if offline else "就绪" if locks[i] else "选角"
 		var tag:Label=get_node("RosterTagP%d/TagText"%(i+1))
 		tag.text=who+" "+status
 		tag.position.x=4 if i==0 else -4

@@ -169,15 +169,15 @@ func _press(index:int, pos:Vector2, now:int) -> bool:
 		_pulse(action)
 		return true
 	if mode==Mode.CROSS:
-		if pos.distance_to(STICK_CENTER)>67.:return false
+		if pos.distance_to(STICK_CENTER)>100.:return false
 		_contacts[index] = _cross_action(pos)
 		_update_cross(index,now)
 		return true
 	if _pressed("stick"):return false
 	if mode==Mode.FLOATING:
-		if not Rect2(6,182,190,171).has_point(pos):return false
+		if pos.x>256. or pos.y<150.:return false
 		_anchor = pos
-	elif pos.distance_to(STICK_CENTER)>72.:
+	elif pos.distance_to(STICK_CENTER)>108.:
 		return false
 	_contacts[index] = "stick"
 	_set_vector((pos-_anchor)/STICK_RADIUS,index,now)
@@ -187,11 +187,13 @@ func _drag(index:int,pos:Vector2,now:int) -> bool:
 	if not _contacts.has(index):return false
 	var action:String = _contacts[index]
 	if action=="stick":
-		if not Rect2(0,100,282,260).has_point(pos) or pos.distance_to(_anchor)>155.:
+		# Letterbox touches have negative logical X. Keep the original finger until
+		# release/cancel or an intentional slide into the opposite control zone.
+		if pos.x>320.:
 			return _release(index,true)
 		_set_vector((pos-_anchor)/STICK_RADIUS,index,now)
 	elif action.begins_with("dir_"):
-		if pos.distance_to(STICK_CENTER)>78.:return _release(index,true)
+		if pos.x>320.:return _release(index,true)
 		_contacts[index] = _cross_action(pos)
 		_update_cross(index,now)
 	elif pos.distance_to(BUTTONS[action])>RADII[action]+7.:
@@ -283,7 +285,7 @@ func _draw() -> void:
 	if mode==Mode.CROSS:
 		_draw_cross()
 	else:
-		SkinArt.stick(self,skin,_anchor,_vector,_pressed("stick"))
+		SkinArt.stick(self,skin,_anchor.clamp(Vector2(48,48),Vector2(592,312)),_vector,_pressed("stick"))
 	for action:String in LABELS:
 		SkinArt.button(self,skin,action,LABELS[action],BUTTONS[action],RADII[action],
 				_available.get(action,true),_pressed(action),float(_flash.get(action,0.))/.105,

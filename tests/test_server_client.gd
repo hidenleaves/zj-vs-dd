@@ -133,6 +133,9 @@ func run() -> void:
 		fail("match never started: " + net.note)
 		return
 	arena = current_scene
+	if "--probe-rejoin" in OS.get_cmdline_user_args():
+		await verify_rejoin()
+		return
 	check(arena != null, "arena loaded")
 	if arena == null:
 		fail("arena missing")
@@ -182,6 +185,16 @@ func run() -> void:
 		playing += 1
 		if arena.players[0].grounded and arena.players[0].y == -94:
 			saw_ridge = true
+		# A knockback can push either fighter off the ridge. Follow via a real drop input.
+		var own = arena.players[net.seat]
+		var other = arena.players[1 - net.seat]
+		if not film and own.grounded and other.grounded and own.y < other.y:
+			# Drop is edge-triggered and ignored during recovery. Leave a release gap.
+			for action in ["p1_left", "p1_right", "p1_attack", "p1_jump"]:
+				Input.action_release(action)
+			if own.state == own.State.FREE and playing % 8 == 0:
+				net.actions.sample({drop=true})
+			continue
 		if film:
 			var d=arena.duel
 			if d.ultimate_event>0 and cast_at<0:cast_at=net.frame
@@ -305,7 +318,8 @@ func run() -> void:
 	if role == "a":
 		net.leave_room("测试结束")
 	else:
-		if not await until_any([net.WAITING, net.ROOM], 8000):
+		# The return-to-draft message can arrive before the new seat snapshot.
+		if not await until(net.WAITING, 8000):
 			fail("opponent leave not received: " + net.note)
 			return
 		check(net.phase == net.WAITING, "room waits for a new opponent")
@@ -328,3 +342,48 @@ func wait_code(timeout: int) -> int:
 					return int(text)
 		await create_timer(0.1).timeout
 	return 0
+
+func verify_rejoin() -> void:
+	var room_code=net.code
+	var old_seat=net.seat
+	var old_match=net.round_id
+	var old_picks=net.choices.duplicate()
+	while net.frame<280 and net.phase==net.PLAY: await process_frame
+	print("CUT_READY role=",role," frame=",net.frame," room=",room_code," seat=",old_seat)
+	var limit:=Time.get_ticks_msec()+24000
+	var last=-1
+	while Time.get_ticks_msec()<limit:
+		if net.phase!=last:
+			print("PHASE ",net.phase," ",net.note," online=",net.online," frame=",net.frame)
+			last=net.phase
+		if net.phase==net.ROOM and net.online==[true,true] and net.round_id==old_match:break
+		await process_frame
+	await create_timer(0.6).timeout
+	print("REJOIN role=",role," phase=",net.phase," room=",net.code," seat=",net.seat," picks=",net.choices," scene=",current_scene.scene_file_path," frame=",net.frame," round=",net.round_id," map=",net.map_id)
+	check(net.phase==net.ROOM and net.code==room_code and net.seat==old_seat and net.online==[true,true],"room restored")
+	check(current_scene!=arena and net.frame==0,"stale arena discarded")
+	check(net.choices==old_picks and net.map_id==3,"map and choices retained")
+	if net.phase!=net.ROOM:
+		fail("no rejoin")
+		return
+	check(net.choose(old_picks[net.seat],true),"new ready vote")
+	if not await until(net.PLAY,18000):
+		fail("second match: "+net.note)
+		return
+	check(net.round_id==old_match+1,"new match")
+	while net.frame<280 and net.phase==net.PLAY: await process_frame
+	check(net.phase==net.PLAY and net.frame>=280,"second play")
+	print("CLIENT_RESULT role=",role," round=",net.round_id," seatok=",net.seat==old_seat)
+	await create_timer(0.8).timeout
+	# Let both peers finish collecting proof before tearing down the arena.
+	if role=="b":
+		net.leave_room("测试结束")
+		await create_timer(0.6).timeout
+	else:
+		check(await until(net.WAITING,8000),"guest left restored match")
+	net.disconnect_server("测试结束")
+	await create_timer(0.6).timeout
+	print("SERVER_CLIENT_OK role=",role," errors=",failures)
+	if role=="a" and FileAccess.file_exists(code_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(code_path))
+	quit(int(failures>0))

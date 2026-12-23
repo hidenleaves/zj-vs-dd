@@ -47,6 +47,16 @@ func run() -> void:
 	var neutral:=pad.read_intent()
 	check(neutral=={axis=0,jump=false,burst=false,attack=false,guard=false,skill=false,ranged=false,ultimate=false,drop=false},"idle")
 	check(pad.mode==Pad.Mode.FLOATING and not pad.vibration and not pad.double_tap_dash,"defaults")
+	for mode in [Pad.Mode.FIXED,Pad.Mode.CROSS,Pad.Mode.FLOATING]:
+		pad.set_mode(mode,false)
+		var start:=Vector2(240,166) if mode==Pad.Mode.FLOATING else Vector2(1,285)
+		touch(0,start)
+		drag(0,Vector2(-85,start.y))
+		check(pad.read_intent().axis==-1,"hold across black bar")
+		drag(0,Vector2(290,start.y))
+		check(pad.read_intent().axis==1,"reverse after crossing bar")
+		touch(0,Vector2(-85,start.y),false)
+		check(pad.read_intent()==neutral,"release in bar")
 	for action:String in Pad.LABELS:
 		tap(action)
 		var out:=pad.read_intent()

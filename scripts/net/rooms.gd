@@ -293,7 +293,8 @@ func expire(now: int) -> Array:
 				room.loaded = [false,false]
 			room.changed = now
 			events.append({room = room, kind = "freed", seat = i})
-		if room.human_online() == 0:
+		# Even a lone host (including vs CPU) may reconnect during grace.
+		if room.human_online() == 0 and not room.seats.any(func(p):return p!=null and not p.online):
 			_close(room)
 			events.append({room = room, kind = "closed"})
 	return events

@@ -321,7 +321,7 @@ func _c_sync(code:int,session:int,round_id:int) -> void:
 	var room=rooms.room_of(id)
 	if room==null or room.code!=code or room.draft.state.session!=session: return
 	if room.phase=="loading" and room.round_id==round_id:
-		_cancel_load(room,"阵容或加载版本不符，已取消本次准备")
+		_return_to_draft(room,"阵容或加载版本不符，已取消本次准备")
 	elif room.phase in ["waiting","room","over"]:
 		var state:Dictionary=room.snapshot()
 		state.refresh=true
@@ -339,7 +339,7 @@ func _c_loaded(code:int,round_id:int,ticket:Array) -> void:
 	if seat<0 or room.loaded[seat]: return
 	if not room.draft.matches(ticket) or ticket!=room.sealed.get("ticket"):
 		if ticket.size()==6 and ticket[0]==room.draft.state.session:
-			_cancel_load(room,"加载的阵容已过期，请重新确认")
+			_return_to_draft(room,"加载的阵容已过期，请重新确认")
 		return
 	room.loaded[seat]=true
 	if room.loaded==[true,true]:
@@ -418,7 +418,7 @@ func _c_list() -> void:
 
 # ------------------------------------------------------------ server logic
 
-func _cancel_load(room,note:String) -> void:
+func _return_to_draft(room,note:String) -> void:
 	room.phase="room" if room.occupied()==2 else "waiting"
 	rooms.reset_match(room)
 	room.changed=Time.get_ticks_msec()
@@ -431,7 +431,7 @@ func _cancel_load(room,note:String) -> void:
 func _start_round(room) -> void:
 	if room.phase not in ["room","over"] or room.online_count()!=2: return
 	if not room.draft.state.can_start():
-		_cancel_load(room,"阵容无效，请双方重新确认")
+		_return_to_draft(room,"阵容无效，请双方重新确认")
 		return
 	room.sealed=room.draft.state.config()
 	room.round_id+=1
@@ -454,11 +454,11 @@ func _go_round(room) -> void:
 	if room.phase!="loading" or room.loaded!=[true,true] or room.online_count()!=2:
 		return
 	if not room.draft.state.can_start() or not room.draft.matches(room.sealed.get("ticket")):
-		_cancel_load(room,"双方阵容已变更，请重新确认")
+		_return_to_draft(room,"双方阵容已变更，请重新确认")
 		return
 	room.duel = Duel.new()
 	if not Match.apply(room.duel,room.sealed):
-		_cancel_load(room,"阵容验证失败")
+		_return_to_draft(room,"阵容验证失败")
 		return
 	room.phase="play"
 	room.frame=0
@@ -522,16 +522,7 @@ func _finish(room, result: String, note: String) -> void:
 
 func _abort(room, note: String) -> void:
 	if room.phase != "play": return
-	room.phase = "over"
-	room.result = "中断"
-	room.draft.state.reset_locks()
-	room.draft.state.version+=1
-	room.changed = Time.get_ticks_msec()
-	for i in 2:
-		var p = room.seats[i]
-		if p != null and p.online and p.peer > 0:
-			_s_over.rpc_id(p.peer, room.round_id, "中断", note)
-	_broadcast(room)
+	_return_to_draft(room,note)
 	print("ROUND_ABORT code=%s %s" % [Protocol.code_text(room.code), note])
 
 func _send_joined(id: int, res: Dictionary, nonce:int) -> void:
@@ -595,16 +586,12 @@ func _peer_disconnected(id: int) -> void:
 	var res = rooms.drop_peer(id, Time.get_ticks_msec())
 	if not res.ok: return
 	var room = res.room
-	if room.phase in ["loading", "play"]:
-		room.phase = "over"
-		room.result = "对手已离线"
-		room.loaded = [false, false]
-		room.changed = Time.get_ticks_msec()
-		for i in 2:
-			var p = room.seats[i]
-			if p != null and p.online and p.peer > 0:
-				_s_over.rpc_id(p.peer, room.round_id, "对手已离线", "等待对手重连（30 秒）")
-	_broadcast(room)
+	# A lost peer has no winning result. Never strand the other client
+	# in an arena waiting for a KO or for the loading barrier to open.
+	if room.phase in ["loading", "play", "over"]:
+		_return_to_draft(room,"对手离线，保留席位 30 秒")
+	else:
+		_broadcast(room)
 	print("PEER_LOST id=%d room=%s seat=%d" % [id, Protocol.code_text(room.code), int(res.seat)])
 
 func _process(_dt: float) -> void:
@@ -622,7 +609,7 @@ func _process(_dt: float) -> void:
 	for code in rooms.rooms.keys():
 		var room = rooms.rooms[code]
 		if room.phase=="loading" and now-int(room.changed)>Protocol.LOAD_MS:
-			_cancel_load(room,"对局资源加载超时，请重新确认")
+			_return_to_draft(room,"对局资源加载超时，请重新确认")
 		if room.phase == "play" and now - int(room.changed) > Protocol.STALL_MS:
 			_abort(room, "同步超时，等待双方重新准备")
 	for ev in rooms.expire(now):

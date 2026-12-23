@@ -61,7 +61,12 @@ func drive(runner) -> bool:
 		suite.check(net.choose_mode(3),"restore teams")
 	if not await _wait("team format",func():return net.mode==3):return false
 	suite.check(net.draft.state.teams==original.teams and net.draft.state.singles[1]==6,"preserve each format separately")
-	if host:
+	# Make the host wait for an acknowledgement. Under jitter, a subsequent
+	# host edit may otherwise arrive in the same poll as the restored teams.
+	if not host:
+		if not await _lock():return false
+	else:
+		if not await _wait("guest saw restored teams",func():return net.votes[1]):return false
 		# Intentionally hold back the old packet, then deliver it twice.
 		var old:Dictionary=net.draft.propose(0,Draft.Action.PICK,Relay.encode([4,0,2]))
 		var latest:Dictionary=net.draft.propose(0,Draft.Action.PICK,Relay.encode(ROWS[0]))

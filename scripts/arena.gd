@@ -239,7 +239,10 @@ func _ready() -> void:
 		_back_default=get_tree().quit_on_go_back
 		get_tree().quit_on_go_back=false
 		touch_actions=preload("res://scripts/mobile/match_buttons.gd").new()
-		layer.add_child(touch_actions)
+		var action_layer:=CanvasLayer.new()
+		action_layer.layer=21
+		add_child(action_layer)
+		action_layer.add_child(touch_actions)
 		var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
 		touch_actions.setup(self,net)
 	for id in ["qingya","yanqiu"]:
@@ -317,7 +320,7 @@ func _announce_result() -> void:
 		if duel.relay:_accent(FINISH,1.08 if duel.relay.cursor.min()==0 else 1.,-10.)
 
 func _mobile_menu() -> void:
-	if not touch_pad or duel.result!="" or intro_active:return
+	if not touch_pad or duel.result!="" or (intro_active and not touch_actions.net):return
 	if touch_actions.net:
 		touch_actions.request_exit()
 	elif paused:_close_menu()
@@ -347,7 +350,8 @@ func _sync_touch() -> void:
 	if not touch_pad:return
 	var done:bool=duel.result!="" and not hud.finisher_pending
 	touch_actions.update_state(done)
-	var playing:bool=not (paused or intro_active or _lost_focus or touch_actions.visible or hud.finisher_pending or duel.pending_result!="" or (duel.relay and duel.relay.ready>0))
+	var live:bool=not touch_actions.net or touch_actions.net.phase==touch_actions.net.PLAY
+	var playing:bool=live and not (paused or intro_active or _lost_focus or touch_actions.visible or hud.finisher_pending or duel.pending_result!="" or (duel.relay and duel.relay.ready>0))
 	if touch_pad.visible!=playing:touch_pad.visible=playing
 	if playing:
 		touch_pad.set_fighters(hud.projected,hud.projected_height)
