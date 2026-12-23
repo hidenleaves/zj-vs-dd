@@ -1,200 +1,283 @@
 extends Node
-
 signal status_changed
+const Channel=preload("res://scripts/update/channel.gd")
+const Policy=preload("res://scripts/update/policy.gd")
+const Media=preload("res://scripts/update/media.gd")
+const Windows=preload("res://scripts/update/windows.gd")
+const Android=preload("res://scripts/update/android.gd")
+var status_text:="尚未检查版本"
+var status_level:="muted"
+var update_available:=false
+var busy:=false
+var checked:=false
+var required:=false
+var announcement:=""
+var progress:=-1
+var ready_to_apply:=false
+var origins:Array[String]=Channel.ORIGINS.duplicate()
+var pem:String=Channel.PUBLIC_KEY
+var platform:="android" if OS.has_feature("android") else "web" if OS.has_feature("web") else "windows"
+var folder:="user://updates7/"
+var _item:={}
+var _index:={}
+var _active:={}
+var _asset_build:=0
+var _raw:=PackedByteArray()
+var _sig:=PackedByteArray()
+var _file:=""
+var _verified:=false
+var _http:HTTPRequest
+var _time:=0
+var _disabled:=false
+var _testing:=false
+var _mounted:=false
+var _origin_index:=0
 
-const MANIFEST_URL := "https://github.com/hidenleaves/zj-vs-dd/releases/latest/download/version.json"
-const RELEASE_PREFIX := "https://github.com/hidenleaves/zj-vs-dd/releases/latest/download/"
-const WINDOWS_LAUNCHER := "启动游戏.cmd"
-enum RequestKind { NONE, MANIFEST, PCK }
-
-var status_text := "尚未检查版本"
-var status_level := "muted"
-var update_available := false
-var busy := false
-var checked := false
-
-var _http: HTTPRequest
-var _request_kind := RequestKind.NONE
-var _manifest: Dictionary = {}
-var _download_path := ""
-var _last_progress := -1
-
-func _ready() -> void:
-	status_text="当前版本 v%s"%current_version()
-	if ProjectSettings.get_setting("application/config/duel_preview",false):
-		status_text="本机试玩 v%s　·　请使用同一批客户端与房间服"%current_version()
-		return
-	if DisplayServer.get_name()=="headless" or OS.has_feature("android"):
-		return
-	_http=HTTPRequest.new()
-	_http.timeout=12.0
-	add_child(_http)
-	_http.request_completed.connect(_on_request_completed)
-
-func current_version() -> String:
+func current_version()->String:
 	return str(ProjectSettings.get_setting("application/config/version","0.0.0"))
 
-func check_latest(force := false) -> void:
-	if DisplayServer.get_name()=="headless" or _http==null:
+func _ready():
+	status_text="当前版本 v"+current_version()
+	_disabled=origins.is_empty() or pem.is_empty() or DisplayServer.get_name()=="headless" or OS.has_feature("editor") or "--server" in OS.get_cmdline_user_args()
+	if _disabled:
+		checked=true
 		return
-	if OS.has_feature("web"):
-		return
-	if busy or (checked and not force):
-		return
-	checked=true
-	busy=true
-	update_available=false
-	_set_status("正在检查客户端版本…","gold")
-	_request_kind=RequestKind.MANIFEST
-	_http.download_file=""
-	var error: Error = _http.request(MANIFEST_URL,PackedStringArray(),HTTPClient.METHOD_GET,"")
-	if error != OK:
-		_finish_error("版本检查启动失败")
+	_boot()
+	if OS.get_environment("ZJDD_ROLLBACK")=="1":
+		checked=true
+		required=true
+		_set_status("启动失败，已恢复旧版，可离线游玩","error")
+	else:check_latest.call_deferred()
 
-func _on_request_completed(result: int,response_code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
-	if _request_kind==RequestKind.MANIFEST:
-		_handle_manifest(result,response_code,body)
-	elif _request_kind==RequestKind.PCK:
-		_handle_download(result,response_code)
+func _boot():
+	DirAccess.make_dir_recursive_absolute(folder+"chunks")
+	_http=HTTPRequest.new()
+	_http.timeout=15
+	_http.max_redirects=0
+	add_child(_http)
+	if FileAccess.file_exists(folder+"trying"):
+		_remove("pending")
+		_remove("trying")
+	elif FileAccess.file_exists(folder+"pending"):
+		if _mount("pending"):return
+		_remove("pending")
+	if not _mount("active"):_mount("previous")
 
-func _handle_manifest(result: int,response_code: int,body: PackedByteArray) -> void:
-	if result!=HTTPRequest.RESULT_SUCCESS or response_code!=200:
-		_finish_error("无法读取最新版本信息")
-		return
-	var parsed: Variant=JSON.parse_string(body.get_string_from_utf8())
-	if not parsed is Dictionary or not valid_manifest(parsed):
-		_finish_error("最新版本信息格式无效")
-		return
-	_manifest=(parsed as Dictionary).duplicate(true)
-	var latest := str(_manifest.version)
-	if compare_versions(latest,current_version())<=0:
-		busy=false
-		_request_kind=RequestKind.NONE
-		_set_status("已是最新版本 v%s"%current_version(),"ok")
-		return
-	update_available=true
-	if OS.has_feature("editor"):
-		busy=false
-		_request_kind=RequestKind.NONE
-		_set_status("发现 v%s，开发环境请更新源码"%latest,"gold")
-		return
-	_start_download()
+func _remove(name:String):
+	if FileAccess.file_exists(folder+name):DirAccess.remove_absolute(ProjectSettings.globalize_path(folder+name))
 
-func _start_download() -> void:
-	var downloads := ProjectSettings.globalize_path("user://updates")
-	DirAccess.make_dir_recursive_absolute(downloads)
-	_download_path=downloads.path_join("versus.pck")
-	if FileAccess.file_exists(_download_path):
-		DirAccess.remove_absolute(_download_path)
-	_request_kind=RequestKind.PCK
-	_last_progress=-1
-	_set_status("正在下载 v%s…"%str(_manifest.version),"gold")
-	_http.download_file=_download_path
-	var error: Error = _http.request(str(_manifest.download_url),PackedStringArray(),HTTPClient.METHOD_GET,"")
-	if error != OK:
-		_finish_error("更新下载启动失败")
+func _write(name:String,data:PackedByteArray)->bool:
+	var out:=FileAccess.open(folder+name+".new",FileAccess.WRITE)
+	if not out:return false
+	var ok:=out.store_buffer(data)
+	out.close()
+	return ok and DirAccess.rename_absolute(ProjectSettings.globalize_path(folder+name+".new"),ProjectSettings.globalize_path(folder+name))==OK
 
-func _process(_delta: float) -> void:
-	if _request_kind!=RequestKind.PCK or _http==null or not busy:
-		return
-	var total := _http.get_body_size()
-	if total<=0:
-		return
-	var percent := clampi(floori(_http.get_downloaded_bytes()*100.0/total),0,100)
-	if percent!=_last_progress:
-		_last_progress=percent
-		_set_status("正在下载 v%s  %d%%"%[str(_manifest.version),percent],"gold")
+func _saved(name:String)->Dictionary:
+	if not FileAccess.file_exists(folder+name):return {}
+	var envelope=JSON.parse_string(FileAccess.get_file_as_string(folder+name))
+	if not envelope is Array or envelope.size()!=2 or not envelope[0] is String or not envelope[1] is String:return {}
+	return Policy.verify(Marshalls.base64_to_raw(envelope[0]),Marshalls.base64_to_raw(envelope[1]),pem)
 
-func _handle_download(result: int,response_code: int) -> void:
-	if result!=HTTPRequest.RESULT_SUCCESS or response_code!=200:
-		_finish_error("新版客户端下载失败")
-		return
-	var expected := str(_manifest.sha256).to_lower()
-	var actual := FileAccess.get_sha256(_download_path).to_lower()
-	if actual!=expected:
-		DirAccess.remove_absolute(_download_path)
-		_finish_error("更新文件校验失败")
-		return
-	busy=false
-	_request_kind=RequestKind.NONE
-	_set_status("更新已下载，正在重启…","ok")
-	if not launch_updater(_download_path):
-		_finish_error("无法启动自动更新")
+func _envelope()->PackedByteArray:
+	return JSON.stringify([Marshalls.raw_to_base64(_raw),Marshalls.raw_to_base64(_sig)]).to_utf8_buffer()
 
-func _finish_error(message: String) -> void:
-	busy=false
-	_request_kind=RequestKind.NONE
-	_set_status(message,"error")
+func _mount(name:String)->bool:
+	var data:=_saved(name)
+	if not data.has("assets") or data.rules!=Channel.RULES:return false
+	var path:=folder+str(data.assets.sha256)+".zip"
+	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=data.assets.sha256:return false
+	if name=="pending" and not _write("trying","1".to_utf8_buffer()):return false
+	_active=Media.decode(path)
+	if _active.is_empty():return false
+	for key in _active:_active[key].take_over_path(key)
+	_asset_build=int(data.assets.build)
+	_mounted=name=="pending"
+	return true
 
-func _set_status(text: String,level: String) -> void:
-	status_text=text
+func menu_ready():
+	if OS.has_feature("windows") and not OS.has_feature("editor"):Windows.acknowledge()
+	if not _mounted:return
+	if FileAccess.file_exists(folder+"active") and not _write("previous",FileAccess.get_file_as_bytes(folder+"active")):return
+	if _write("active",FileAccess.get_file_as_bytes(folder+"pending")):
+		_remove("pending")
+		_remove("trying")
+		_mounted=false
+
+func can_connect()->bool:
+	return _disabled or (checked and not busy and _verified and not required)
+
+func _set_status(msg:String,level:="muted"):
+	status_text=msg
 	status_level=level
 	status_changed.emit()
 
-static func compare_versions(left: String,right: String) -> int:
-	var a := left.trim_prefix("v").split(".")
-	var b := right.trim_prefix("v").split(".")
-	var count := maxi(a.size(),b.size())
-	for i in count:
-		var av := int(a[i]) if i<a.size() and a[i].is_valid_int() else 0
-		var bv := int(b[i]) if i<b.size() and b[i].is_valid_int() else 0
-		if av!=bv:
-			return 1 if av>bv else -1
-	return 0
+func _error(msg:String):
+	busy=false
+	checked=true
+	progress=-1
+	_set_status(msg,"error")
 
-static func valid_manifest(data: Variant) -> bool:
-	if not data is Dictionary:
-		return false
-	var manifest := data as Dictionary
-	var version := str(manifest.get("version",""))
-	var download := str(manifest.get("download_url",""))
-	var sha := str(manifest.get("sha256",""))
-	if version.is_empty() or download.is_empty() or sha.length()!=64:
-		return false
-	if not download.begins_with(RELEASE_PREFIX):
-		return false
-	for char in sha:
-		if char not in "0123456789abcdefABCDEF":
-			return false
-	return true
+func _fetch_bytes(base:String,path:String,limit:int)->PackedByteArray:
+	if not base.begins_with("https://") and not (_testing and base.begins_with("http://127.0.0.1:")):return PackedByteArray()
+	_http.body_size_limit=limit
+	if _http.request(base.trim_suffix("/")+"/"+path,PackedStringArray(["Cache-Control: no-cache"]))!=OK:return PackedByteArray()
+	var response:Array=await _http.request_completed
+	if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200:return PackedByteArray()
+	return response[3]
 
-func launch_updater(download_path: String) -> bool:
-	if not OS.has_feature("windows"):
-		_set_status("当前平台不支持自动替换，请手动下载新版","error")
-		return false
-	var executable := OS.get_executable_path()
-	if executable.get_extension().to_lower()!="exe":
-		_set_status("开发环境不执行自动替换","gold")
-		return false
-	var target := executable.get_base_dir().path_join("versus.pck")
-	var launcher := executable.get_base_dir().path_join(WINDOWS_LAUNCHER)
-	var resume_target := launcher if FileAccess.file_exists(launcher) else executable
-	var script_path := ProjectSettings.globalize_path("user://updates/apply_update.ps1")
-	var script := (
-		"param([int]$GamePid,[string]$Source,[string]$Target,[string]$GameLauncher)\n"
-		+"$ErrorActionPreference='Stop'\n"
-		+"Wait-Process -Id $GamePid -Timeout 60 -ErrorAction SilentlyContinue\n"
-		+"Copy-Item -LiteralPath $Target -Destination ($Target+'.bak') -Force\n"
-		+"Move-Item -LiteralPath $Source -Destination $Target -Force\n"
-		+"Start-Process -FilePath $GameLauncher -WorkingDirectory (Split-Path $GameLauncher)\n"
-		+"Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue\n"
-	)
-	var file := FileAccess.open(script_path,FileAccess.WRITE)
-	if file==null:
-		return false
-	file.store_string(script)
-	file.close()
-	var pid := OS.create_process("powershell.exe",[
-		"-NoProfile",
-		"-ExecutionPolicy","Bypass",
-		"-WindowStyle","Hidden",
-		"-File",script_path,
-		str(OS.get_process_id()),
-		download_path,
-		target,
-		resume_target,
-	])
-	if pid<=0:
-		return false
-	get_tree().quit()
-	return true
+func check_latest(force:=false):
+	if _disabled or busy:return
+	if not _testing and (NetRoom.phase!=NetRoom.OFF or NetDuel.phase!=NetDuel.OFF):return
+	if not force and checked and Time.get_ticks_msec()-_time<120000:return
+	busy=true
+	checked=false
+	_verified=false
+	required=false
+	update_available=false
+	ready_to_apply=false
+	announcement=""
+	progress=-1
+	_set_status("正在核对对战版本…","gold")
+	var previous:=_saved("last")
+	_index={}
+	for i in origins.size():
+		var raw:=await _fetch_bytes(origins[i],"release.json",2097152)
+		if raw.is_empty():continue
+		var sig:=await _fetch_bytes(origins[i],"release.json.sig",1024)
+		var data:=Policy.verify(raw,sig,pem)
+		if data.is_empty():continue
+		if not previous.is_empty() and (data.sequence<previous.sequence or (data.sequence==previous.sequence and data!=previous)):continue
+		_raw=raw
+		_sig=sig
+		_index=data
+		_origin_index=i
+		break
+	if _index.is_empty():
+		_error("无法验证版本，可离线游玩或重试")
+		return
+	if not _write("last",_envelope()):
+		_error("无法保存版本记录，请检查可用空间")
+		return
+	_time=Time.get_ticks_msec()
+	_clean_cache()
+	var plan:=Policy.plan(_index,platform,_asset_build)
+	_item=plan.item
+	required=plan.required
+	announcement=_index.get("announcement","")
+	_verified=true
+	checked=true
+	busy=false
+	if not plan.error.is_empty():
+		_error(plan.error)
+		return
+	update_available=not _item.is_empty()
+	if not update_available:
+		_set_status("当前版本 v"+current_version()+" · 对战版本一致","ok")
+		return
+	if _item.kind=="reload":
+		ready_to_apply=true
+		_set_status("新版已发布，请刷新游戏","gold")
+		return
+	_file=folder+str(_item.sha256)+str({"apk":".apk","pck":".pck","pack":".zip"}[_item.kind])
+	ready_to_apply=FileAccess.file_exists(_file) and FileAccess.get_sha256(_file)==_item.sha256
+	if required and not ready_to_apply and not _testing:
+		download_update()
+		return
+	_set_status(("更新已就绪 " if ready_to_apply else "发现新版 ")+str(_index.version),"gold")
+
+func _hash(bytes:PackedByteArray)->String:
+	var ctx:=HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(bytes)
+	return ctx.finish().hex_encode()
+
+func download_update():
+	if busy or not update_available or ready_to_apply or not _verified:return
+	busy=true
+	progress=0
+	_set_status("准备更新…","gold")
+	var partial:=_file+".part"
+	var out:=FileAccess.open(partial,FileAccess.WRITE)
+	if not out:
+		_error("无法创建更新文件")
+		return
+	var written:=0
+	for chunk in _item.chunks:
+		var name:String="chunks/"+chunk.sha256
+		var bytes:=PackedByteArray()
+		if FileAccess.file_exists(folder+name) and FileAccess.get_sha256(folder+name)==chunk.sha256:
+			bytes=FileAccess.get_file_as_bytes(folder+name)
+		if bytes.is_empty():
+			for i in origins.size():
+				var block:=await _fetch_bytes(origins[(_origin_index+i)%origins.size()],name,int(chunk.size))
+				if block.size()==chunk.size and _hash(block)==chunk.sha256:
+					bytes=block
+					break
+			if bytes.is_empty() or not _write(name,bytes):
+				out.close()
+				_error("下载中断或校验失败，可继续下载")
+				return
+		if not out.store_buffer(bytes):
+			out.close()
+			_error("空间不足，请清理后重试")
+			return
+		written+=bytes.size()
+		progress=int(100.0*written/_item.size)
+		_set_status("正在更新 %d%%"%progress,"gold")
+		await get_tree().process_frame
+	out.close()
+	if written!=_item.size or FileAccess.get_sha256(partial)!=_item.sha256:
+		_error("整包校验失败，已保留原版")
+		return
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(partial),ProjectSettings.globalize_path(_file))!=OK:
+		_error("无法保存更新文件")
+		return
+	busy=false
+	ready_to_apply=true
+	_set_status("更新已校验，可应用","ok")
+
+func apply_update():
+	if busy or not ready_to_apply or not _verified:return
+	if _item.kind=="reload":
+		if OS.has_feature("web"):JavaScriptBridge.eval("window.location.reload()",true)
+		return
+	if FileAccess.get_sha256(_file)!=_item.sha256:
+		ready_to_apply=false
+		_error("文件已变化，请重新下载")
+		return
+	if _item.kind=="pack":
+		if Media.decode(_file).is_empty() or not _write("pending",_envelope()):
+			_error("素材包不可用，保留原版")
+			return
+		_set_status("素材已就绪，重新启动游戏后生效","gold")
+	elif _item.kind=="apk":
+		_set_status(Android.install(_file),"gold")
+	elif not OS.has_feature("editor") and Windows.launch(ProjectSettings.globalize_path(_file),_item.sha256):
+		busy=true
+		get_tree().quit()
+	else:_error("未能启动更新器，保留当前版本")
+
+func updates_enabled()->bool:
+	return not _disabled
+
+func update_kind()->String:
+	return _item.get("kind","")
+
+# Preserve the active and rollback archives, current download and reusable blocks.
+func _clean_cache():
+	var retain:={}
+	var blocks:={}
+	for name in ["active","previous","pending"]:
+		var data:=_saved(name)
+		if data.has("assets"):retain[data.assets.sha256]=true
+	for artifact in [_index.platforms.get(platform,{}),_index.get("assets",{})]:
+		if not artifact.has("chunks"):continue
+		retain[artifact.sha256]=true
+		for chunk in artifact.chunks:blocks[chunk.sha256]=true
+	for file in DirAccess.get_files_at(folder+"chunks"):
+		if Policy.valid_hash(file) and not blocks.has(file):_remove("chunks/"+file)
+	for file in DirAccess.get_files_at(folder):
+		var digest:=file.get_slice(".",0)
+		if Policy.valid_hash(digest) and not retain.has(digest) and file.get_extension() in ["apk","zip","pck","part"]:
+			_remove(file)

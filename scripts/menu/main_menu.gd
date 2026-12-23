@@ -42,11 +42,16 @@ var _toast_label: Label
 var _toast_tween: Tween
 
 
+var version=VersionClient
+var _update_prompt
 var _touch_back_default:=true
 var _back_until:=-1
 
 func _notification(what:int) -> void:
 	if what!=NOTIFICATION_WM_GO_BACK_REQUEST or not is_inside_tree() or not MobileDisplay.uses_touch():return
+	if _update_prompt and _update_prompt.opened():
+		_update_prompt.dismiss()
+		return
 	if is_instance_valid(_settings_overlay) and _settings_overlay.visible:
 		_settings_overlay.close()
 	elif is_instance_valid(_carousel) and not _carousel.confirming:
@@ -101,6 +106,10 @@ func _ready() -> void:
 	_settings_overlay.preferences = preferences
 	add_child(_settings_overlay)
 	_settings_overlay.closed.connect(_restore_lobby)
+	_update_prompt=preload("res://scripts/update/prompt.gd").new()
+	_update_prompt.client=version
+	add_child(_update_prompt)
+	version.menu_ready()
 
 	_on_mode_changed(_carousel.selected_index)
 	call_deferred(&"_focus_default")
@@ -109,6 +118,11 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(_settings_overlay): return
+	if _update_prompt and _update_prompt.opened():
+		if event.is_action_pressed("ui_cancel"):
+			_update_prompt.dismiss()
+			get_viewport().set_input_as_handled()
+		return
 	if not _settings_overlay.visible:
 		if _carousel.confirming:
 			get_viewport().set_input_as_handled()
@@ -148,7 +162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _focus_default() -> void:
-	if is_inside_tree(): _carousel.grab_focus()
+	if is_inside_tree() and not _update_prompt.opened(): _carousel.grab_focus()
 
 
 func _on_mode_changed(index: int) -> void:
@@ -186,6 +200,9 @@ func _on_mode_activated(index: int) -> void:
 			GameInput.flash = preferences.values.flash_enabled
 			get_tree().change_scene_to_file(GAME_SCENE)
 		"online":
+			if not version.can_connect() and not version.busy and version.checked:
+				_update_prompt.open()
+				return
 			AdventureRun.cancel_battle()
 			GameInput.training = false
 			GameInput.solo = false
@@ -383,6 +400,7 @@ func _build_toast() -> void:
 func _open_settings(kind:String) -> void:
 	_set_background_interactive(false)
 	MenuSounds.play(self, "turn")
+	_update_prompt.hide()
 	_settings_overlay.open(kind)
 
 
@@ -390,6 +408,7 @@ func _restore_lobby() -> void:
 	MenuSounds.play(self, "back")
 	_set_background_interactive(true)
 	_carousel.grab_focus()
+	_update_prompt.show()
 
 
 func _set_background_interactive(enabled: bool) -> void:

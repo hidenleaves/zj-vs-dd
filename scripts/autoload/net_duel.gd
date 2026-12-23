@@ -45,6 +45,9 @@ func connection_text() -> String:
 	return "%d ms" % latency if latency>0 else "UDP"
 
 func open(host:bool,ip:String,number:int):
+	if not VersionClient.can_connect():
+		note=VersionClient.status_text
+		return
 	if phase!=OFF: return
 	if number<1 or number>65535:
 		note="端口应为 1 至 65535"

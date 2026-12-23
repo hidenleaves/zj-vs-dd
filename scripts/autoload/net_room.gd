@@ -96,6 +96,9 @@ func cpu_battle() -> bool:
 	return phase >= LOADING and cpu[1]
 
 func connect_server(host: String, number: int) -> bool:
+	if not VersionClient.can_connect():
+		note=VersionClient.status_text
+		return false
 	if phase != OFF:
 		return true
 	if is_web_client():

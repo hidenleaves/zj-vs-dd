@@ -73,7 +73,7 @@ def package(raw, out):
     if count != 1:
         raise RuntimeError("Unknown progress stream")
     script = "game-" + hashlib.sha256(js.encode()).hexdigest()[:20] + ".js"
-    (out / script).write_text(js, encoding="utf8")
+    (out / script).write_bytes(js.encode("utf8"))
     html = (raw / "index.html").read_text(encoding="utf8")
     assert 'src="index.js"' in html
     (out / "index.html").write_text(html.replace('src="index.js"', 'src="' + script + '"'), encoding="utf8")

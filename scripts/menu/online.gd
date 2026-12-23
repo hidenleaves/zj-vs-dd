@@ -38,6 +38,9 @@ var prev_key:=""
 var copied:=0
 var last_list:=0
 var auto_tried:=false
+var version=VersionClient
+var _update_prompt
+var _pending:Callable
 var _stage:Node2D
 var _local_web:=false
 var _desktop_preview:=false
@@ -180,12 +183,45 @@ func _ready():
 			field.select_all_on_focus=true
 			field.clear_button_enabled=true
 		sip.placeholder_text="服务器地址或 ws:// 链接"
+	_update_prompt=preload("res://scripts/update/prompt.gd").new()
+	_update_prompt.client=version
+	_update_prompt.lobby=true
+	_update_prompt.visible=NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
+	add_child(_update_prompt)
+	version.status_changed.connect(_resume_connection,CONNECT_DEFERRED)
+	_update_prompt.dismissed.connect(_resume_connection,CONNECT_DEFERRED)
+	for field in [ip,port,sip,sport]:
+		field.text_changed.connect(_address_edited)
 	_refresh()
-	VersionClient.check_latest()
-	if not auto_tried and NetDuel.phase==NetDuel.OFF:
+	if not auto_tried and NetDuel.phase==NetDuel.OFF and NetRoom.phase==NetRoom.OFF:
 		auto_tried=true
-		if not NetRoom.auto_connect():
-			_refresh()
+		_request_connection(_auto_connect)
+
+func _address_edited(_new_text:String):
+	# Editing after pressing Connect invalidates the captured destination.
+	_pending=Callable()
+
+func _auto_connect():
+	if NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF and tab=="lobby":
+		NetRoom.auto_connect()
+		_refresh()
+
+func _request_connection(action:Callable):
+	_pending=action
+	if not version.busy and not version.ready_to_apply:version.check_latest()
+	_resume_connection()
+
+func _resume_connection():
+	if not is_inside_tree():return
+	queue_redraw()
+	if not _pending.is_valid() or version.busy:return
+	if _update_prompt.opened() and version.can_connect():return
+	var action:=_pending
+	_pending=Callable()
+	if not version.can_connect():
+		if _update_prompt.visible:_update_prompt.open()
+		return
+	action.call()
 
 func _web_client()->bool:
 	return OS.has_feature("web")
@@ -199,26 +235,35 @@ func _copy_code():
 	copied=Time.get_ticks_msec()+1600
 
 func _enter(host:bool):
+	_request_connection(_open_direct.bind(host,ip.text.strip_edges(),port.text.to_int()))
+
+func _open_direct(host:bool,address:String,number:int):
 	if _web_client():
 		return
 	if NetRoom.phase!=NetRoom.OFF:
 		NetRoom.stop("已切换到直连")
-	NetDuel.open(host,ip.text.strip_edges(),port.text.to_int())
+	NetDuel.open(host,address,number)
 	_refresh()
 
 func _connect_server():
-	NetRoom.connect_server(sip.text.strip_edges(),sport.text.to_int())
+	_request_connection(_open_server.bind(sip.text.strip_edges(),sport.text.to_int()))
+
+func _open_server(address:String,number:int):
+	NetRoom.connect_server(address,number)
 	_refresh()
 
 func _create():
+	if not version.can_connect():return
 	NetRoom.create_room()
 	_refresh()
 
 func _quick():
+	if not version.can_connect():return
 	NetRoom.quick_match()
 	_refresh()
 
 func _cpu():
+	if not version.can_connect():return
 	NetRoom.create_cpu_room()
 	_refresh()
 
@@ -227,6 +272,7 @@ func _join_code():
 	if n.length()!=6 or not n.is_valid_int() or n[0] in ["+","-"]:
 		NetRoom.note="请输入 6 位房间号"
 		return
+	if not version.can_connect():return
 	NetRoom.join_room(n.to_int())
 	_refresh()
 
@@ -239,11 +285,17 @@ func _set_tab(which:String):
 		return
 	if NetDuel.phase!=NetDuel.OFF or NetRoom.phase!=NetRoom.OFF:
 		return
-	if tab != which: MenuSounds.play(self, "tick")
+	if tab != which:
+		_pending=Callable()
+		MenuSounds.play(self, "tick")
 	tab=which
 	_refresh()
 
 func _back():
+	if _update_prompt.opened():
+		_update_prompt.dismiss()
+		return
+	_pending=Callable()
 	MenuSounds.play(self, "back")
 	if tab=="direct":
 		if NetDuel.phase==NetDuel.OFF: get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
@@ -272,6 +324,9 @@ func _notification(what):
 		_mobile_back()
 
 func _mobile_back():
+	if _update_prompt.opened():
+		_update_prompt.dismiss()
+		return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus is LineEdit:
 		focus.release_focus()
@@ -334,6 +389,10 @@ func _refresh():
 	var dp:=NetDuel.phase
 	var rp:=NetRoom.phase
 	var direct:=tab=="direct"
+	_update_prompt.visible=dp==NetDuel.OFF and rp==NetRoom.OFF
+	var blocked:bool=not version.busy and not version.can_connect()
+	for b in [connect_btn,home,join,create_btn,cpu_btn,quick_btn,code_join]:
+		b.disabled=blocked
 	var key:="%s:%d" % [tab,(dp if direct else rp)]
 	# Hiding a Control cancels focus and any mouse press in progress.
 	if key != prev_key:
@@ -399,7 +458,8 @@ func _refresh():
 		selector=null
 	if key!=prev_key:
 		prev_key=key
-		if direct:
+		if _update_prompt.opened():_update_prompt.later.grab_focus()
+		elif direct:
 			if dp==NetDuel.OFF: home.grab_focus()
 			else: back.grab_focus()
 		else:
@@ -437,13 +497,9 @@ func _draw():
 	else:
 		label("01   /   对战大厅",175,50,12,GOLD)
 		_draw_lobby()
-	var version_color := MUTED
-	match VersionClient.status_level:
-		"ok": version_color=Color("78e7ac")
-		"gold": version_color=GOLD
-		"error": version_color=Color("ff8f86")
+	var version_color:=MUTED if version.busy else GOLD if version.can_connect() else CORAL
 	var wire:="大厅 %d"%Protocol.VERSION if _web_client() else "大厅 %d  /  直连 %d"%[Protocol.VERSION,NetDuel.VERSION]
-	label(VersionClient.status_text+"    ·    "+wire,20,313,10,version_color,600)
+	label(version.status_text+"    ·    "+wire,20,313,10,version_color,600)
 	label("直连请填写房主地址和端口" if _touch_ui and tab=="direct" else "双方需连接同一台服务器，使用房间号加入" if _touch_ui else "双方各用自己的 P1 键位     /     Esc 返回或离开",16,334,12,LIGHT,608)
 
 func _draw_direct():
