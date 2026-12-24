@@ -257,12 +257,17 @@ def mirror(root, key, source):
     if source is not None:
         source = directory(source)
         directory(source / "chunks")
+    active = active_version(root, versions, key)
     raw = read_origin(source, "release.json", BLOCK)
-    sig = read_origin(source, "release.json.sig", 1024)
+    # Only an unchanged remote feed can reuse our verified signature. A direct
+    # upload must always supply its own matching pair, even for a recheck.
+    if source is None and active and active[1] == raw:
+        sig = contents(versions / str(active[0]["sequence"]) / "release.json.sig", 1024)
+    else:
+        sig = read_origin(source, "release.json.sig", 1024)
     data = verify(key, raw, sig)
     sequence = data["sequence"]
     apk = data["platforms"]["android"]
-    active = active_version(root, versions, key)
     if active:
         successor(active[0], data, active[1], raw)
     dest = versions / str(sequence)

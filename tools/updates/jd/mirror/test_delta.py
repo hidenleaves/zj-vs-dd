@@ -108,7 +108,35 @@ class TestDelta(unittest.TestCase):
             return mirror.contents(self.source / name, limit)
         with patch.object(mirror, "read_origin", origin):
             mirror.mirror(self.root, self.key, None)
-        self.assertEqual(fetched, ["release.json", "release.json.sig", "chunks/" + damaged.name])
+        self.assertEqual(fetched, ["release.json", "chunks/" + damaged.name])
+
+    def test_remote_reuse_requires_identical_bytes_and_valid_signature(self):
+        self.apk["deltas"] = [self.delta(14)]
+        _, old_signature = self.sign()
+        mirror.mirror(self.root, self.key, self.source)
+        reads = []
+
+        def fetch(folder, name, limit):
+            self.assertIsNone(folder)
+            reads.append(name)
+            return mirror.contents(self.source / name, limit)
+
+        with patch.object(mirror, "read_origin", fetch):
+            mirror.mirror(self.root, self.key, None)
+            self.assertEqual(reads, ["release.json"])
+            self.plan["sequence"] += 1
+            self.sign()
+            (self.source / "release.json.sig").write_bytes(old_signature)
+            with self.assertRaises(mirror.InvalidSignature):
+                mirror.mirror(self.root, self.key, None)
+            self.assertEqual(reads[-2:], ["release.json", "release.json.sig"])
+            self.assertEqual(os.readlink(self.root / "current"), "versions/15")
+            self.sign()
+            mirror.mirror(self.root, self.key, None)
+            self.assertEqual(os.readlink(self.root / "current"), "versions/16")
+            (self.root / "versions/16/release.json.sig").write_bytes(old_signature)
+            with self.assertRaises(mirror.InvalidSignature):
+                mirror.mirror(self.root, self.key, None)
 
     def test_bad_aggregate_hash(self):
         self.apk["deltas"] = [dict(self.delta(14), sha256="0" * 64)]
