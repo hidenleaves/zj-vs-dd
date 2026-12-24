@@ -142,7 +142,7 @@ static func summon_fire(c:CanvasItem,p,reduced:bool) -> void:
 				Draw.facet(c,[throat,mid+width,jet+width*0.36,jet-width*0.36,mid-width],hue,power*0.92)
 	if t<16:
 		Draw.halo(c,at,Vector2.ONE*heat*28,blaze,strength)
-		Draw.sparkle(c,at,heat*10+0.2,HOT,heat)
+		if heat>.08:Draw.sparkle(c,at,heat*10+0.2,HOT,heat)
 	if t>=16 and t<95:
 		var reach := absf(Pixels.fire_scale(p).x)*142
 		var power := strength*(1-smoothstep(87,95,t))
