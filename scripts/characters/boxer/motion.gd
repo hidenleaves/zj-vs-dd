@@ -1,6 +1,7 @@
 extends "res://scripts/characters/xuanling/motion.gd"
 const BOX=preload("res://assets/characters/boxer/Boxer_native.tres")
 const INDEX=[&"idle",&"attack_1",&"attack_2",&"attack_3",&"cast",&"ultimate",&"air_kick",&"ultimate",&"idle",&"attack_3"]
+var _battle_frames: SpriteFrames
 
 func advance(p:Fighter)->void:
 	facing=p.visual_facing
@@ -44,3 +45,9 @@ func advance(p:Fighter)->void:
 
 func texture()->Texture2D:
 	return BOX.get_frame_texture(animation,frame)
+
+# Only the arena needs the HD sheets. Keep texture() and all timing on the native frames.
+func battle_texture() -> Texture2D:
+	if _battle_frames == null:
+		_battle_frames = load("res://assets/characters/boxer/Boxer_hd.tres")
+	return _battle_frames.get_frame_texture(animation, frame)
