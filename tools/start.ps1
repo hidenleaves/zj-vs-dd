@@ -62,7 +62,7 @@ $errors = Select-String -Path (Join-Path $project 'artifacts/import.log') -Patte
 if ($errors) { throw 'Godot import logged errors; see artifacts/import.log.' }
 if ($ImportOnly) { exit 0 }
 if ($LocalDuel) {
-    & $GodotBin --path $project --log-file (Join-Path $project 'artifacts/arena.log') res://scenes/arena.tscn
+    & $GodotBin --path $project --log-file (Join-Path $project 'artifacts/arena.log') --script res://tools/local_duel.gd
 } elseif ($Editor) {
     & $GodotBin --path $project --editor
 } else {

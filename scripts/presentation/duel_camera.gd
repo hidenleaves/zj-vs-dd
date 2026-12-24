@@ -2,6 +2,7 @@ extends RefCounted
 ## Screen-space framing for the versus modes only. The two anchors are the
 ## players' real feet and the extents include an unscaled name tag.
 const Motion=preload("res://scripts/characters/xuanling/motion.gd")
+const BoxerMotion=preload("res://scripts/characters/boxer/motion.gd")
 const TOP:=64.
 const FLOOR:=296.
 const EDGE:=32.
@@ -10,6 +11,8 @@ const CAST_ZOOM:=1.55
 
 static func pose(a,i:int)->float:
 	var p=a.players[i]
+	if p.kind==1 and a.costumes[i]!=null:
+		return float(BoxerMotion.battle_x(p))
 	return float(Motion.pose_x(p) if a.costumes[i]!=null else p.x)
 
 static func _horizontal(a,left:float,right:float,z:float)->Vector2:

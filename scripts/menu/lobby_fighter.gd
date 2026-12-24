@@ -3,6 +3,8 @@ extends Node2D
 const Duel = preload("res://scripts/combat/duel.gd")
 const Weapons = preload("res://scripts/presentation/equipped_weapons.gd")
 const FOX = preload("res://assets/characters/xuanling/hd/idle.png")
+const BOXER_IDLE := [preload("res://assets/characters/boxer/hd/idle.png"),
+		preload("res://assets/characters/boxer/left/hd/idle.png")]
 const BOT = preload("res://assets/arena/robot.webp")
 const Roster = preload("res://scripts/characters/roster.gd")
 # This order is for the lobby rotation only. The lobby uses Chinese aliases.
@@ -47,6 +49,11 @@ func _draw() -> void:
 		var frame:=Duel.Pixels.robot_frame(fighter,tick)
 		draw_set_transform(Vector2.ZERO,0,Vector2(fighter.face,1))
 		draw_texture_rect_region(BOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),Color("7dfff8"))
+	elif fighter.kind == 1:
+		# Use the same two idle sheets as combat without loading the whole move set.
+		var cell := (motion.texture() as AtlasTexture).region
+		draw_texture_rect_region(BOXER_IDLE[int(fighter.face < 0)], Rect2(-40, -58, 80, 64),
+				Rect2(cell.position * 2, cell.size * 2))
 	elif fighter.kind in [4,5]:
 		var art=motion.drawing_pose(fighter)
 		var feet:Vector2=art.visual_offset
