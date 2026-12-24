@@ -45,6 +45,7 @@ func check(ok:bool,msg:String):
 func _initialize():run.call_deferred()
 func shot(id:String):
 	await process_frame
+	if DisplayServer.get_name()=="headless":return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://.godot/prompt-"+id+".png")
 func run():
@@ -68,7 +69,9 @@ func run():
 	check(box.opened(),"required")
 	await shot("required")
 	box.dismiss()
-	main._on_mode_activated(1)
+	var online_slot:int=main._available.find_custom(func(mode):return mode.id=="online")
+	check(online_slot>=0,"online entry available")
+	main._on_mode_activated(online_slot)
 	check(box.opened(),"main online blocked")
 	box.primary.pressed.emit()
 	check(sim.busy and box.primary.disabled and box.bar.value==48,"downloading")
@@ -85,6 +88,11 @@ func run():
 	sim.kind="apk"
 	sim.status_changed.emit()
 	check(box.primary.text=="安装更新","android installation")
+	sim.busy=true
+	sim.progress=-1
+	sim.status_changed.emit()
+	check(not box.bar.visible and box.primary.disabled and box.title.text=="正在准备安装包","APK worker blocks duplicate installation")
+	sim.busy=false
 	box.dismiss()
 	main._on_mode_activated(0)
 	await scene_changed

@@ -1,4 +1,47 @@
 extends RefCounted
+# Read only the currently installed APK, never a path supplied by a manifest.
+static func installed_apk()->String:
+	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+		return ""
+	var activity=Engine.get_singleton("AndroidRuntime").getActivity()
+	if not activity:return ""
+	var path=activity.getPackageCodePath()
+	if path is String and path.is_absolute_path() and path.ends_with(".apk"):
+		return path
+	return ""
+
+# Android may keep base.apk outside Godot's file-access roots. Open only our
+# own package through the platform, and stream it into private app storage.
+# Yield between bounded native transfers to keep the update dialog responsive.
+static func snapshot(tree:SceneTree,output:String,expected:int)->bool:
+	var path:=installed_apk()
+	if path.is_empty() or not output.begins_with("user://updates7/") or ".." in output:return false
+	var files=JavaClassWrapper.wrap("java.io.File")
+	var inputs=JavaClassWrapper.wrap("java.io.FileInputStream")
+	var outputs=JavaClassWrapper.wrap("java.io.FileOutputStream")
+	if not files or not inputs or not outputs:return false
+	var source=files.File(path)
+	if not source or not source.canRead() or source.length()!=expected:return false
+	var dest=files.File(ProjectSettings.globalize_path(output))
+	if not dest or dest.exists():return false
+	var reader=inputs.FileInputStream(source)
+	if not reader:return false
+	var writer=outputs.FileOutputStream(dest)
+	if not writer:
+		reader.close()
+		return false
+	var channel=reader.getChannel()
+	var sink=writer.getChannel()
+	var offset:=0
+	while channel and sink and offset<expected:
+		var moved=channel.transferTo(offset,mini(4194304,expected-offset),sink)
+		if not moved is int or moved<=0:break
+		offset+=moved
+		await tree.process_frame
+	writer.close()
+	reader.close()
+	return offset==expected
+
 # Sideloaded APK only. Android controls installer permission and signing checks.
 static func install(path:String)->String:
 	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):

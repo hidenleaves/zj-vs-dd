@@ -3,6 +3,7 @@ const Protocol = preload("res://scripts/net/protocol.gd")
 const Channel = preload("res://scripts/update/channel.gd")
 const KINDS = {"windows":"pck","android":"apk","web":"reload"}
 const MAX_SIZE = 1073741824
+const MAX_DELTA = 64 * 1024 * 1024
 
 static func positive(n:Variant)->bool:
 	return (n is int or n is float) and n>0 and n<=2147483647 and n==int(n)
@@ -25,6 +26,29 @@ static func artifact(a:Variant,kind:String)->bool:
 		total+=int(chunk.size)
 	return total==a.size
 
+# Optional extension of the signed v1 manifest. Old clients consume the full APK.
+static func valid_deltas(apk:Dictionary)->bool:
+	var entries=apk.get("deltas",[])
+	if not entries is Array or entries.size()>5:return false
+	var builds:={}
+	var digests:={}
+	for delta in entries:
+		if not artifact(delta,"apk_delta") or delta.get("format")!=1:return false
+		if delta.build!=apk.build or delta.size>=apk.size or delta.size>MAX_DELTA:return false
+		if not positive(delta.get("base_build")) or delta.base_build>=apk.build:return false
+		if not positive(delta.get("base_size")) or delta.base_size>MAX_SIZE:return false
+		if not valid_hash(delta.get("base_sha256")) or delta.base_sha256==apk.sha256:return false
+		if builds.has(int(delta.base_build)) or digests.has(delta.base_sha256):return false
+		builds[int(delta.base_build)]=true
+		digests[delta.base_sha256]=true
+	return true
+
+static func delta_for(apk:Dictionary,build:int)->Dictionary:
+	if apk.get("kind")!="apk":return {}
+	for delta in apk.get("deltas",[]):
+		if int(delta.base_build)==build:return delta
+	return {}
+
 static func verify(raw:PackedByteArray,sig:PackedByteArray,pem:String)->Dictionary:
 	if raw.is_empty() or raw.size()>2097152 or sig.size()<256 or sig.size()>1024:return {}
 	var key:=CryptoKey.new()
@@ -43,6 +67,7 @@ static func verify(raw:PackedByteArray,sig:PackedByteArray,pem:String)->Dictiona
 	if not data.get("mandatory") is bool or not data.get("platforms") is Dictionary:return {}
 	for platform in data.platforms:
 		if not KINDS.has(platform) or not artifact(data.platforms[platform],KINDS[platform]):return {}
+		if platform=="android" and not valid_deltas(data.platforms.android):return {}
 	if data.has("assets") and not artifact(data.assets,"pack"):return {}
 	return data
 

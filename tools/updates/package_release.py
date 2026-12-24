@@ -173,9 +173,7 @@ def parse(argv=None):
     parser.add_argument("--mandatory", action="store_true")
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
     parser.add_argument("--toolchain", type=Path, default=ROOT.parent / "toolchain")
-    parser.add_argument(
-        "--previous", type=Path, help="Prior output for verified incremental reuse"
-    )
+    release.history_options(parser)
     for name in ["windows", "web"]:
         group = parser.add_mutually_exclusive_group()
         group.add_argument("--" + name, action="store_true")
@@ -223,18 +221,6 @@ def assemble(args):
         root = Path(tmp)
         stage = root / "release"
         stage.mkdir()
-        if args.previous:
-            prev = args.previous.resolve(strict=True)
-            raw = (prev / "release.json").read_bytes()
-            signer = release.signing_key(key)
-            signer.public_key().verify(
-                (prev / "release.json.sig").read_bytes(),
-                raw,
-                release.padding.PKCS1v15(),
-                release.hashes.SHA256(),
-            )
-            if json.loads(raw)["sequence"] >= args.sequence:
-                raise ValueError("Increase sequence")
         cmd = [
             "--out",
             stage,
@@ -249,6 +235,10 @@ def assemble(args):
             "--announcement",
             args.announcement,
         ]
+        if args.previous:
+            cmd.extend(["--previous", args.previous])
+        for history in args.android_history:
+            cmd.extend(["--android-history", history])
         if args.mandatory:
             cmd.append("--mandatory")
         if args.assets:
@@ -305,7 +295,7 @@ def assemble(args):
             )
             cmd.extend(["--web-build", args.web_build or args.sequence])
         plan = release.parse(list(map(str, cmd)))
-        stats = release.build(plan, previous=args.previous)
+        stats = release.build(plan, history_anchor=out)
         stage.rename(out)
         return stats
 

@@ -5,6 +5,7 @@ const Policy=preload("res://scripts/update/policy.gd")
 const Media=preload("res://scripts/update/media.gd")
 const Windows=preload("res://scripts/update/windows.gd")
 const Android=preload("res://scripts/update/android.gd")
+const ApkDelta=preload("res://scripts/update/apk_delta.gd")
 var status_text:="尚未检查版本"
 var status_level:="muted"
 var update_available:=false
@@ -32,6 +33,27 @@ var _disabled:=false
 var _testing:=false
 var _mounted:=false
 var _origin_index:=0
+var _worker:=Thread.new()
+var _response_code:=0
+var _block_rejected:=false
+var _delta_failed:=""
+var _trial_apk:="" # Local loopback runner only. Never set from release data.
+
+func _exit_tree():
+	if _worker.is_started():_worker.wait_to_finish()
+
+# APK hashing and reconstruction are disk-bound. Never touch the scene tree in a job.
+func _run_job(job:Callable)->String:
+	if _worker.start(job,Thread.PRIORITY_LOW)!=OK:return "无法启动更新任务"
+	while _worker.is_alive():await get_tree().process_frame
+	var result:Variant=_worker.wait_to_finish()
+	return result if result is String else "更新任务异常"
+
+static func _check_file(path:String,expected:Dictionary)->String:
+	var file:=FileAccess.open(path,FileAccess.READ)
+	if not file or file.get_length()!=int(expected.size):return "文件大小不符"
+	file.close()
+	return "" if FileAccess.get_sha256(path)==expected.sha256 else "文件校验失败"
 
 func current_version()->String:
 	return str(ProjectSettings.get_setting("application/config/version","0.0.0"))
@@ -119,6 +141,7 @@ func _error(msg:String):
 	_set_status(msg,"error")
 
 func _fetch_bytes(base:String,path:String,limit:int)->PackedByteArray:
+	_response_code=0
 	if not base.begins_with("https://") and not (_testing and base.begins_with("http://127.0.0.1:")):return PackedByteArray()
 	# A small manifest should fail over quickly. Give an APK block room on slow links.
 	if platform=="android":
@@ -127,6 +150,7 @@ func _fetch_bytes(base:String,path:String,limit:int)->PackedByteArray:
 	_http.body_size_limit=limit
 	if _http.request(base.trim_suffix("/")+"/"+path,PackedStringArray(["Cache-Control: no-cache"]))!=OK:return PackedByteArray()
 	var response:Array=await _http.request_completed
+	_response_code=int(response[1])
 	if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200:return PackedByteArray()
 	return response[3]
 
@@ -172,20 +196,23 @@ func check_latest(force:=false):
 	announcement=_index.get("announcement","")
 	_verified=true
 	checked=true
-	busy=false
 	if not plan.error.is_empty():
 		_error(plan.error)
 		return
 	update_available=not _item.is_empty()
 	if not update_available:
+		busy=false
 		_set_status("当前版本 v"+current_version()+" · 对战版本一致","ok")
 		return
 	if _item.kind=="reload":
+		busy=false
 		ready_to_apply=true
 		_set_status("新版已发布，请刷新游戏","gold")
 		return
 	_file=folder+str(_item.sha256)+str({"apk":".apk","pck":".pck","pack":".zip"}[_item.kind])
-	ready_to_apply=FileAccess.file_exists(_file) and FileAccess.get_sha256(_file)==_item.sha256
+	if FileAccess.file_exists(_file):
+		ready_to_apply=(await _run_job(_check_file.bind(_file,_item))).is_empty() if _item.kind=="apk" else FileAccess.get_sha256(_file)==_item.sha256
+	busy=false
 	if required and not ready_to_apply and not _testing:
 		download_update()
 		return
@@ -198,6 +225,7 @@ func _hash(bytes:PackedByteArray)->String:
 	return ctx.finish().hex_encode()
 
 func _download_block(name:String, chunk:Dictionary)->PackedByteArray:
+	_block_rejected=false
 	# Retry only the selected Android mirror once, then use the independent backup.
 	var extra:=1 if platform=="android" and not _testing else 0
 	for attempt in range(origins.size()+extra):
@@ -211,20 +239,21 @@ func _download_block(name:String, chunk:Dictionary)->PackedByteArray:
 		if data.size()==chunk.size and _hash(data)==chunk.sha256:
 			if extra>0:_origin_index=index
 			return data
+		if _response_code in [404,410] or not data.is_empty():_block_rejected=true
 	return PackedByteArray()
 
-func download_update():
-	if busy or not update_available or ready_to_apply or not _verified:return
-	busy=true
+# Downloaded chunks are retained individually; partial concatenations can always
+# be rebuilt after process death. Only publish the APK after final verification.
+func _receive(artifact:Dictionary,path:String)->String:
+	var is_delta:bool=artifact.kind=="apk_delta"
+	var label:="差分更新" if is_delta else "分块更新"
 	progress=0
-	_set_status("正在下载 %s · 共 %.1f MB" % [_index.version,_item.size/1048576.0] if platform=="android" else "准备更新…","gold")
-	var partial:=_file+".part"
-	var out:=FileAccess.open(partial,FileAccess.WRITE)
-	if not out:
-		_error("无法创建更新文件")
-		return
+	_block_rejected=false
+	_set_status("%s %s · 共 %.2f MiB"%[label,_index.version,artifact.size/1048576.0] if platform=="android" else "准备更新…","gold")
+	var out:=FileAccess.open(path,FileAccess.WRITE)
+	if not out:return "无法创建更新文件"
 	var written:=0
-	for chunk in _item.chunks:
+	for chunk in artifact.chunks:
 		var name:String="chunks/"+chunk.sha256
 		var bytes:=PackedByteArray()
 		if FileAccess.file_exists(folder+name) and FileAccess.get_sha256(folder+name)==chunk.sha256:
@@ -233,31 +262,117 @@ func download_update():
 			bytes=await _download_block(name,chunk)
 			if bytes.is_empty():
 				out.close()
-				_error("下载中断或校验失败，已保留进度，可继续下载")
-				return
+				return "下载中断或校验失败，已保留进度，可继续下载"
 			if not _write(name,bytes):
 				out.close()
-				_error("无法保存分块，请检查剩余空间")
-				return
+				return "无法保存分块，请检查剩余空间"
 		if not out.store_buffer(bytes):
 			out.close()
-			_error("空间不足，请清理后重试")
-			return
+			return "空间不足，请清理后重试"
 		written+=bytes.size()
-		progress=int(100.0*written/_item.size)
+		progress=int(100.0*written/artifact.size)
 		if platform=="android":
-			_set_status("更新 %s · %.1f / %.1f MB" % [_index.version,written/1048576.0,_item.size/1048576.0],"gold")
+			_set_status("%s · %.2f / %.2f MiB" % [label,written/1048576.0,artifact.size/1048576.0],"gold")
 		else:
 			_set_status("正在更新 %d%%"%progress,"gold")
 		await get_tree().process_frame
 	out.close()
-	if written!=_item.size or FileAccess.get_sha256(partial)!=_item.sha256:
-		_error("整包校验失败，已保留原版")
+	if written!=artifact.size:return "文件大小不符，已保留原版"
+	return ""
+
+# Prefer a nearly complete full-package download to a more expensive patch.
+static func _missing_bytes(root:String,artifact:Dictionary)->int:
+	var missing:=0
+	var counted:={}
+	for chunk in artifact.chunks:
+		if counted.has(chunk.sha256):continue
+		counted[chunk.sha256]=true
+		var path:String=root+"chunks/"+chunk.sha256
+		if not FileAccess.file_exists(path) or not _check_file(path,chunk).is_empty():
+			missing+=int(chunk.size)
+	return missing
+
+static func _check_base(base:String,root:String,delta:Dictionary,target:Dictionary)->String:
+	if not _check_file(base,{"size":delta.base_size,"sha256":delta.base_sha256}).is_empty():
+		return "旧包不匹配"
+	if _missing_bytes(root,target)<=_missing_bytes(root,delta):
+		return "继续使用已缓存的分块"
+	return ""
+
+func _prepare_android(partial:String,delta:Dictionary)->String:
+	var base:=_trial_apk if _testing and not OS.has_feature("android") else Android.installed_apk()
+	progress=-1
+	_set_status("正在核对已安装版本…","gold")
+	var snapshot_name:String=delta.base_sha256+".base"
+	var saved:String=folder+delta.base_sha256+".apk"
+	if OS.has_feature("android") and not base.is_empty():
+		if not FileAccess.open(base,FileAccess.READ):
+			if FileAccess.file_exists(saved) and (await _run_job(_check_file.bind(saved,{"size":delta.base_size,"sha256":delta.base_sha256}))).is_empty():
+				base=saved
+			else:
+				_remove(snapshot_name)
+				if await Android.snapshot(get_tree(),folder+snapshot_name,int(delta.base_size)):
+					base=folder+snapshot_name
+				else:
+					_remove(snapshot_name)
+					base=""
+	var reason:="未找到旧包"
+	if not base.is_empty():
+		reason=await _run_job(_check_base.bind(base,folder,delta,_item))
+	if reason.is_empty():
+		var patch_name:String=delta.sha256+".patch"
+		var error:=await _receive(delta,folder+patch_name)
+		if error.is_empty():
+			progress=-1
+			_set_status("差分已下载，正在合成并校验安装包…","gold")
+			reason=await _run_job(ApkDelta.apply.bind(base,folder+patch_name,partial,delta,_item))
+		_remove(patch_name)
+		_remove(snapshot_name)
+		if not error.is_empty():
+			# A transient outage must not turn a small patch into a full download.
+			if not _block_rejected:return error
+			reason="补丁不可用"
+		if reason.is_empty():return ""
+		# Retrying with the much larger full APK cannot repair local write failures.
+		if reason in ["无法创建差分临时文件","写入差分数据失败","复制基包数据失败"]:
+			return "合成写入失败，请检查可用空间后重试"
+	_delta_failed=delta.sha256
+	_remove(snapshot_name)
+	_remove(partial.trim_prefix(folder))
+	_set_status(reason+"，切换至分块更新","gold")
+	await get_tree().process_frame
+	return await _receive_full(partial)
+
+func _receive_full(partial:String)->String:
+	var error:=await _receive(_item,partial)
+	if not error.is_empty():return error
+	if _item.kind=="apk":
+		progress=-1
+		_set_status("正在校验安装包…","gold")
+		return await _run_job(_check_file.bind(partial,_item))
+	if FileAccess.get_sha256(partial)!=_item.sha256:return "整包校验失败，已保留原版"
+	return ""
+
+func download_update():
+	if busy or not update_available or ready_to_apply or not _verified:return
+	busy=true
+	var partial:=_file+".part"
+	_remove(partial.trim_prefix(folder))
+	var delta:=Policy.delta_for(_item,Channel.BUILD.android) if platform=="android" else {}
+	var error:String
+	if not delta.is_empty() and delta.sha256!=_delta_failed:
+		error=await _prepare_android(partial,delta)
+	else:
+		error=await _receive_full(partial)
+	if not error.is_empty():
+		_remove(partial.trim_prefix(folder))
+		_error(error)
 		return
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(partial),ProjectSettings.globalize_path(_file))!=OK:
 		_error("无法保存更新文件")
 		return
 	busy=false
+	progress=100
 	ready_to_apply=true
 	_set_status("更新已校验，可应用","ok")
 
@@ -266,7 +381,15 @@ func apply_update():
 	if _item.kind=="reload":
 		if OS.has_feature("web"):JavaScriptBridge.eval("window.location.reload()",true)
 		return
-	if FileAccess.get_sha256(_file)!=_item.sha256:
+	var changed:=false
+	if _item.kind=="apk":
+		busy=true
+		progress=-1
+		_set_status("正在验证安装包…","gold")
+		changed=not (await _run_job(_check_file.bind(_file,_item))).is_empty()
+		busy=false
+	else:changed=FileAccess.get_sha256(_file)!=_item.sha256
+	if changed:
 		ready_to_apply=false
 		_error("文件已变化，请重新下载")
 		return
@@ -299,9 +422,16 @@ func _clean_cache():
 		if not artifact.has("chunks"):continue
 		retain[artifact.sha256]=true
 		for chunk in artifact.chunks:blocks[chunk.sha256]=true
+		if platform=="android" and artifact.kind=="apk" and int(artifact.build)>Channel.BUILD.android:
+			var delta:=Policy.delta_for(artifact,Channel.BUILD.android)
+			if not delta.is_empty():retain[delta.base_sha256]=true
+			for chunk in delta.get("chunks",[]):blocks[chunk.sha256]=true
 	for file in DirAccess.get_files_at(folder+"chunks"):
 		if Policy.valid_hash(file) and not blocks.has(file):_remove("chunks/"+file)
 	for file in DirAccess.get_files_at(folder):
 		var digest:=file.get_slice(".",0)
-		if Policy.valid_hash(digest) and not retain.has(digest) and file.get_extension() in ["apk","zip","pck","part"]:
+		if Policy.valid_hash(digest) and file.get_extension() in ["patch","part","base"]:
+			_remove(file)
+			continue
+		if Policy.valid_hash(digest) and not retain.has(digest) and file.get_extension() in ["apk","zip","pck"]:
 			_remove(file)

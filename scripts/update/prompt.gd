@@ -134,6 +134,9 @@ func refresh()->void:
 	primary.disabled=busy
 	if busy and primary.has_focus():later.grab_focus()
 	primary.text="已下载 %d%%"%client.progress if busy and client.progress>=0 else "正在处理…" if busy else "应用更新" if ready else "下载更新" if newer else "重新检查"
+	if busy and kind=="apk" and newer and client.progress<0:
+		badge.text="正在处理更新"
+		title.text="正在准备安装包"
 	if not busy and ready and kind=="reload":primary.text="刷新游戏"
 	if not busy and ready and kind=="apk":primary.text="安装更新"
 	later.text="稍后" if busy or ready else "继续离线" if blocked else "暂不更新" if newer else "返回"

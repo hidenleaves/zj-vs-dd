@@ -19,6 +19,11 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from PIL import Image
 
+if __package__:
+    from . import apk_delta
+else:
+    import apk_delta
+
 ROOT = Path(__file__).resolve().parents[2]
 MIB = 1024 * 1024
 BLOCK = 2 * MIB
@@ -227,6 +232,22 @@ def positive(value):
     return n
 
 
+def history_options(parser):
+    parser.add_argument(
+        "--previous",
+        type=Path,
+        help="Previous signed release for chunk reuse and APK deltas",
+    )
+    parser.add_argument(
+        "--android-history",
+        action="append",
+        type=Path,
+        default=[],
+        metavar="DIR",
+        help="Additional signed release directory to consider as a base (repeatable)",
+    )
+
+
 def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True)
@@ -241,6 +262,7 @@ def parse(argv=None):
     p.add_argument("--rules", required=True)
     p.add_argument("--announcement", default="")
     p.add_argument("--mandatory", action="store_true")
+    history_options(p)
     for platform in ("windows", "android", "assets"):
         p.add_argument("--" + platform, type=Path)
         p.add_argument("--" + platform + "-build", type=positive)
@@ -258,6 +280,8 @@ def parse(argv=None):
         )
     if not any((args.windows, args.android, args.assets, args.web_build)):
         p.error("No payload supplied")
+    if args.android_history and not args.android:
+        p.error("--android-history requires an Android APK")
     for name in ("windows", "android", "assets"):
         path = getattr(args, name)
         number = getattr(args, name + "_build")
@@ -278,13 +302,162 @@ def signing_key(path):
     return key
 
 
-def build(args, previous=None):
+def _history_dirs(anchor):
+    """Look only in this channel's numbered layout. The folder number need
+    not match versionCode (e.g. 13/release contains the official build 14).
+    """
+    nested = anchor.name == "release"
+    folder = anchor.parent if nested else anchor
+    if folder.name.isdecimal() and folder.parent.is_dir():
+        for entry in folder.parent.iterdir():
+            if not entry.name.isdecimal() or link(entry) or not entry.is_dir():
+                continue
+            candidate = entry / "release" if nested else entry
+            if candidate != anchor and (candidate / "release.json").is_file():
+                yield candidate
+
+
+def _signed_history(path, key):
+    manifest = path / "release.json"
+    sig = path / "release.json.sig"
+    if (
+        any(link(p) for p in (path, manifest, sig))
+        or manifest.stat().st_size > BLOCK
+        or sig.stat().st_size > 1024
+    ):
+        raise ValueError(f"Unsafe historical release: {path}")
+    raw = manifest.read_bytes()
+    key.verify(sig.read_bytes(), raw, padding.PKCS1v15(), hashes.SHA256())
+    data = json.loads(raw)
+    if data["schema"] != 1 or type(data["sequence"]) is not int or data["sequence"] < 1:
+        raise ValueError(f"Invalid historical release: {path}")
+    return data
+
+
+def _bases(args, key, previous, anchor):
+    paths = [previous] if previous else []
+    if args.android:
+        paths.extend(args.android_history)
+        paths.extend(_history_dirs(anchor))
+        if previous:
+            paths.extend(p for p in _history_dirs(previous) if p != anchor)
+    bases = {}
+    for path in dict.fromkeys(paths):
+        if path == anchor:
+            raise ValueError("Do not use the output as historical input")
+        data = _signed_history(path, key)
+        if data["sequence"] >= args.sequence:
+            raise ValueError(f"Increase sequence beyond {path}")
+        apk = data["platforms"].get("android")
+        if not args.android or not apk:
+            continue
+        build = apk["build"]
+        if (
+            apk["kind"] != "apk"
+            or type(build) is not int
+            or build < 1
+            or type(apk["size"]) is not int
+            or not 0 < apk["size"] <= 1024 * MIB
+            or not re.fullmatch("[0-9a-f]{64}", apk["sha256"])
+        ):
+            raise ValueError(f"Invalid historical APK metadata: {path}")
+        if build == args.android_build:
+            # A new announcement can republish the same signed binary.
+            with args.android.open("rb") as f:
+                if hashlib.file_digest(f, "sha256").hexdigest() == apk["sha256"]:
+                    continue
+        if build >= args.android_build:
+            raise ValueError(f"Increase Android build beyond {path}")
+        if build in bases and bases[build][1]["sha256"] != apk["sha256"]:
+            raise ValueError(f"Conflicting APKs for Android build {build}")
+        bases.setdefault(build, (path, apk, data["version"]))
+    return [bases[n] for n in sorted(bases, reverse=True)[: apk_delta.MAX_BASES]]
+
+
+def _base_apk(folder, apk, version, scratch):
+    """Use local archive only when byte-identical to the signed release."""
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        for local in (
+            folder / "ZJ-VS-DD.apk",
+            folder.parent / f"ZJ-VS-DD-{version}.apk",
+        ):
+            if (
+                local.is_file()
+                and not link(local)
+                and local.stat().st_size == apk["size"]
+            ):
+                with local.open("rb") as f:
+                    if hashlib.file_digest(f, "sha256").hexdigest() == apk["sha256"]:
+                        return local
+    chunks = folder / "chunks"
+    if link(chunks) or not 0 < len(apk["chunks"]) <= 4096:
+        raise ValueError("Invalid base chunk directory or count")
+    digest = hashlib.sha256()
+    with scratch.open("wb") as dest:
+        for block in apk["chunks"]:
+            n, sha = block["size"], block["sha256"]
+            if (
+                not re.fullmatch("[0-9a-f]{64}", sha)
+                or type(n) is not int
+                or not 0 < n <= BLOCK
+                or dest.tell() + n > apk["size"]
+            ):
+                raise ValueError("Invalid base chunk description")
+            source = chunks / sha
+            if link(source) or not source.is_file() or source.stat().st_size != n:
+                raise ValueError(f"Invalid base chunk: {sha}")
+            with source.open("rb") as f:
+                data = f.read(n + 1)
+            if len(data) != n or hashlib.sha256(data).hexdigest() != sha:
+                raise ValueError(f"Corrupt base chunk: {sha}")
+            digest.update(data)
+            dest.write(data)
+        if dest.tell() != apk["size"] or digest.hexdigest() != apk["sha256"]:
+            raise ValueError("Historical APK differs from signed manifest")
+    return scratch
+
+
+def _deltas(target, apk, bases, chunks, stats, previous):
+    target_index = apk_delta.index(target)
+    stats["android_deltas"] = {}
+    seen = {apk["sha256"]}
+    with tempfile.TemporaryDirectory(dir=chunks.parent) as temp:
+        for folder, base, version in bases:
+            if base["sha256"] in seen:
+                raise ValueError("Identical APK digest for different Android builds")
+            seen.add(base["sha256"])
+            path = _base_apk(folder, base, version, Path(temp) / "base.apk")
+            with tempfile.TemporaryFile(dir=temp) as stream:
+                if not apk_delta.create(
+                    path, target, stream, target_index=target_index
+                ):
+                    stats["android_deltas"][base["build"]] = "full"
+                    continue
+                apk_delta.verify(path, stream, apk["size"], apk["sha256"])
+                delta = package(
+                    stream, "apk_delta", apk["build"], chunks, stats, previous
+                )
+                delta.update(
+                    format=1,
+                    base_build=base["build"],
+                    base_sha256=base["sha256"],
+                    base_size=base["size"],
+                )
+                apk.setdefault("deltas", []).append(delta)
+                stats["android_deltas"][base["build"]] = delta["size"]
+
+
+def build(args, previous=None, *, history_anchor=None):
     out = args.out.resolve()
     if args.key.resolve().is_relative_to(out):
         raise ValueError("Private key must be outside output")
     if args.assets and out.is_relative_to(args.assets.resolve()):
         raise ValueError("Output inside assets")
     key = signing_key(args.key)
+    previous = previous or args.previous
+    if previous:
+        previous = previous.absolute()
+    bases = _bases(args, key.public_key(), previous, history_anchor or out)
     lobby, direct = protocols()
     manifest = {
         "schema": 1,
@@ -316,6 +489,10 @@ def build(args, previous=None):
                 manifest["platforms"][name] = package(
                     f, kind, getattr(args, name + "_build"), chunks, stats, previous
                 )
+            if name == "android" and bases:
+                _deltas(
+                    path, manifest["platforms"][name], bases, chunks, stats, previous
+                )
     if args.web_build:
         manifest["platforms"]["web"] = {"kind": "reload", "build": args.web_build}
     if args.assets:
@@ -329,6 +506,8 @@ def build(args, previous=None):
         json.dumps(manifest, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         + "\n"
     ).encode()
+    if len(body) > BLOCK:
+        raise ValueError("Signed release would exceed the client manifest size limit")
     sig = key.sign(body, padding.PKCS1v15(), hashes.SHA256())
     key.public_key().verify(sig, body, padding.PKCS1v15(), hashes.SHA256())
     release = out / "release.json"

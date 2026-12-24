@@ -17,6 +17,12 @@ python -B tools/updates/package_release.py --out "$env:BUILD_OUT/9" --sequence 9
 
 ## 交付内容
 
+安卓推荐按 `<通道>/<序号>/release` 或 `<通道>/<序号>` 归档，正式和测试通道分别保存。使用 `package_release.py` 时自动查找同级数字目录下的历史清单。可用 `--previous 旧目录` 指明上一版，用可重复的 `--android-history 旧目录` 补充非标准布局。保留发布目录的清单、签名及其 chunks，或在对应上一级目录保存原始签名文件 `ZJ-VS-DD-版本号.apk`。每次都应检查统计输出中的 `android_deltas`，数值是单个旧构建直升所需补丁的字节数，`full` 表示该版本走旧分块路径。第一次打包或没有历史包时没有补丁。
+
+打包工具验证旧清单签名和原包摘要，按实际构建号选最近五个基包。每个补丁都独立回放并核对新 APK 大小和摘要。超过 64 MiB 或没有比完整包更小的差分会跳过。上传完整 chunks 目录，补丁和整包共用哈希命名空间。注意 `new_bytes` 统计发布目录的新增字节，不能用它推算单台设备的下载量。具体步骤见[安卓发布说明](../../docs/安卓直连更新.md)。
+
+本机可运行 `python -B tools/updates/delta_trial.py "$env:GODOT_BIN"` 验证签名、断线重试、完整包回退、缓存和版本回退拒绝。镜像验证使用 `python -B -m unittest discover -s tools/updates/jd/mirror -v`。
+
 `release.json`、`release.json.sig` 和 `chunks/<sha256>` 组成升级包。每块最多 2 MiB。增量按固定偏移与内容哈希复用，前段插入可能改变后续大量分块。Web 另交付 `web.zip` 与 `web.zip.sha256`，其摘要用于传输校验，未纳入签名清单。Web 清单仅携带刷新版本，须在可信发布流程中单独验证和部署站点。
 
 底层 `build_release.py` 仅面向已验证的输入和本地测试。它要求明确传入 `--rules`，支持在原目录追加分块，直接替换各个清单文件。正式组包请使用上面的 `package_release.py`，避免两个文件替换之间发生中断。

@@ -1,26 +1,29 @@
+"""Check exactly the Android feed and chunks that the JD mirror will accept."""
 from pathlib import Path
-import hashlib,json,sys
-from cryptography.hazmat.primitives import serialization,hashes
-from cryptography.hazmat.primitives.asymmetric import padding
-base=Path(sys.argv[1])
-key=serialization.load_pem_public_key(Path(sys.argv[2]).read_bytes())
-data=(base/"release.json").read_bytes()
-key.verify((base/"release.json.sig").read_bytes(),data,padding.PKCS1v15(),hashes.SHA256())
-plan=json.loads(data)
-apk=plan['platforms']['android']
-if plan['schema']!=1 or apk['kind']!='apk' or plan['sequence']<=0:
-    raise ValueError("schema")
-check=hashlib.sha256()
-size=0
-for block in apk['chunks']:
-    sha=block['sha256']
-    if len(sha)!=64 or not all(x in '0123456789abcdef' for x in sha):
-        raise ValueError("invalid digest")
-    b=(base/'chunks'/sha).read_bytes()
-    if len(b)!=block['size'] or not 0<len(b)<=2097152 or hashlib.sha256(b).hexdigest()!=sha:
-        raise ValueError(sha)
-    check.update(b)
-    size+=len(b)
-if check.hexdigest()!=apk['sha256'] or size!=apk['size']:
-    raise ValueError("APK")
-print(plan['sequence'],plan['version'],apk['build'],plan['mandatory'],len(apk['chunks']),size,check.hexdigest())
+import sys
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from mirror.mirror import BLOCK, check_artifact, contents, directory, require, verify
+
+
+def check(base, public_key):
+    # A Windows workspace can sit under a redirected Documents folder. Resolve
+    # the parent, still require a real release folder and a real chunks folder.
+    base = base.absolute()
+    base = directory(base.parent.resolve(strict=True) / base.name)
+    cache = directory(base / "chunks")
+    key = serialization.load_pem_public_key(contents(public_key, 16384))
+    require(isinstance(key, rsa.RSAPublicKey) and 2048 <= key.key_size <= 8192, "invalid public key")
+    plan = verify(key, contents(base / "release.json", BLOCK), contents(base / "release.json.sig", 1024))
+    apk = plan["platforms"]["android"]
+    deltas = apk.get("deltas", [])
+    for artifact in (apk, *deltas):
+        check_artifact(cache, artifact)
+    print(plan["sequence"], plan["version"], apk["build"], plan["mandatory"], len(apk["chunks"]),
+          apk["size"], apk["sha256"], f"deltas={len(deltas)}")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]), Path(sys.argv[2]))

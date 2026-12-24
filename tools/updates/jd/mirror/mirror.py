@@ -24,6 +24,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 ORIGIN = "https://raw.githubusercontent.com/hidenleaves/zj-vs-dd/android-updates/"
 BLOCK = 2 * 1024 * 1024
 APK_LIMIT = 1024 ** 3
+DELTA_LIMIT = 64 * 1024 * 1024
+MAX_DELTAS = 5
 SHA = re.compile(r"[0-9a-f]{64}")
 
 
@@ -88,6 +90,18 @@ def positive(value, maximum=2147483647):
     return type(value) is int and 0 < value <= maximum
 
 
+def validate_artifact(artifact, limit, sizes):
+    require(SHA.fullmatch(artifact["sha256"]) and positive(artifact["size"], limit),
+            "invalid artifact digest/size")
+    chunks = artifact["chunks"]
+    require(isinstance(chunks, list) and 0 < len(chunks) <= 4096, "invalid block count")
+    for item in chunks:
+        name, size = item["sha256"], item["size"]
+        require(SHA.fullmatch(name) and positive(size, BLOCK), "invalid block descriptor")
+        require(sizes.setdefault(name, size) == size, "conflicting block sizes")
+    require(sum(item["size"] for item in chunks) == artifact["size"], "invalid total size")
+
+
 def verify(key, raw, sig):
     key.verify(sig, raw, padding.PKCS1v15(), hashes.SHA256())
     data = json.loads(raw.decode("utf-8"))
@@ -101,15 +115,21 @@ def verify(key, raw, sig):
     require(set(data["platforms"]) == {"android"} and "assets" not in data, "expected Android-only feed")
     apk = data["platforms"]["android"]
     require(apk["kind"] == "apk" and positive(apk["build"]), "invalid APK")
-    require(SHA.fullmatch(apk["sha256"]) and positive(apk["size"], APK_LIMIT), "invalid APK digest/size")
-    chunks = apk["chunks"]
-    require(isinstance(chunks, list) and 0 < len(chunks) <= 4096, "invalid block count")
     sizes = {}
-    for item in chunks:
-        name, size = item["sha256"], item["size"]
-        require(SHA.fullmatch(name) and positive(size, BLOCK), "invalid block descriptor")
-        require(sizes.setdefault(name, size) == size, "conflicting block sizes")
-    require(sum(item["size"] for item in chunks) == apk["size"], "invalid total size")
+    validate_artifact(apk, APK_LIMIT, sizes)
+    deltas = apk.get("deltas", [])
+    require(isinstance(deltas, list) and len(deltas) <= MAX_DELTAS, "invalid delta list")
+    builds, hashes_seen = set(), set()
+    for delta in deltas:
+        require(delta["kind"] == "apk_delta" and positive(delta["format"], 1)
+                and positive(delta["build"]) and delta["build"] == apk["build"], "invalid delta target")
+        build, digest = delta["base_build"], delta["base_sha256"]
+        require(positive(build, apk["build"] - 1) and SHA.fullmatch(digest)
+                and digest != apk["sha256"] and positive(delta["base_size"], APK_LIMIT), "invalid delta base")
+        require(build not in builds and digest not in hashes_seen, "duplicate delta base")
+        builds.add(build)
+        hashes_seen.add(digest)
+        validate_artifact(delta, min(DELTA_LIMIT, apk["size"] - 1), sizes)
     return data
 
 
@@ -189,14 +209,22 @@ def valid_apk(path, apk):
     return digest.hexdigest() == apk["sha256"]
 
 
-def assemble(path, cache, apk):
+def check_artifact(cache, artifact, output=None):
+    """Hash the signed byte sequence in order, even if several chunks are identical."""
     digest = hashlib.sha256()
+    for item in artifact["chunks"]:
+        data = contents(cache / item["sha256"], item["size"])
+        require(len(data) == item["size"] and hashlib.sha256(data).hexdigest() == item["sha256"],
+                "bad block " + item["sha256"])
+        digest.update(data)
+        if output is not None:
+            output.write(data)
+    require(digest.hexdigest() == artifact["sha256"], artifact["kind"] + " hash mismatch")
+
+
+def assemble(path, cache, apk):
     with atomic(path) as stream:
-        for item in apk["chunks"]:
-            data = contents(cache / item["sha256"], item["size"])
-            digest.update(data)
-            stream.write(data)
-        require(stream.tell() == apk["size"] and digest.hexdigest() == apk["sha256"], "APK hash mismatch")
+        check_artifact(cache, apk, stream)
 
 
 def switch(root, sequence):
@@ -243,7 +271,8 @@ def mirror(root, key, source):
         directory(dest)
         require(contents(dest / "release.json", BLOCK) == raw and
                 contents(dest / "release.json.sig", 1024) == sig, "version collision")
-    blocks = {item["sha256"]: item["size"] for item in apk["chunks"]}
+    deltas = apk.get("deltas", [])
+    blocks = {item["sha256"]: item["size"] for artifact in (apk, *deltas) for item in artifact["chunks"]}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         jobs = [pool.submit(fetch_block, cache, source, name, size) for name, size in blocks.items()]
         try:
@@ -252,6 +281,10 @@ def mirror(root, key, source):
             for job in jobs:
                 job.cancel()
     sync_dir(cache)
+    # Keep patches in the shared, content-addressed cache. Never mark a release
+    # current if even one of its signed upgrade paths is incomplete.
+    for delta in deltas:
+        check_artifact(cache, delta)
     if not exists:
         staging = Path(tempfile.mkdtemp(prefix=".stage-", dir=versions))
         try:
@@ -271,16 +304,20 @@ def mirror(root, key, source):
         sync_dir(dest)
     if not active or active[0]["sequence"] != sequence:
         switch(root, sequence)
-    print(f"OK sequence={sequence} build={apk['build']} blocks={len(blocks)} "
+    print(f"OK sequence={sequence} build={apk['build']} deltas={len(deltas)} blocks={len(blocks)} "
           f"new={sum(bool(x) for x in sizes)} bytes={sum(sizes)} sha256={apk['sha256']}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--delta-format", action="store_true", help="Report supported APK patch format and exit")
     parser.add_argument("--source-dir", type=Path, help="Offline release folder instead of GitHub")
     parser.add_argument("--root", type=Path, default=Path("/var/lib/zjdd-android"))
     parser.add_argument("--public-key", type=Path, default=Path("/etc/zjdd-android/public.pem"))
     args = parser.parse_args()
+    if args.delta_format:
+        print(1)
+        return
     os.umask(0o022)
     root = directory(args.root, True)
     key = serialization.load_pem_public_key(contents(args.public_key, 16384))
