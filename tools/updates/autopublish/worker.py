@@ -70,7 +70,7 @@ def upload(cfg, previous, target):
     build.run(cfg["pwsh"], "-NoProfile", "-NonInteractive", "-File",
               build.UPDATES/"jd/publish-jd.ps1", "-Release", target,
               "-IdentityFile", cfg["identity"], "-PublicKey", Path(cfg["sign"])/"public.pem",
-              "-Python", sys.executable)
+              "-Python", cfg["python"])
     if not current_jd(target):
         raise ValueError("New JD manifest did not verify")
 

@@ -13,6 +13,23 @@ import source
 import worker
 
 
+class ScheduledRelease(unittest.TestCase):
+    def test_powershell_waits_for_console_packager_and_upload_verifier(self):
+        cfg = dict(pwsh="pwsh.exe", python="venv/python.exe", sign="sign", identity="identity",
+                   toolchain="android", cert="cert")
+        previous = dict(sequence=15, version="0.7.4", rules="trial", platforms={"android": {"build": 15}})
+        with TemporaryDirectory() as tmp, patch("sys.executable", "venv/pythonw.exe"), \
+                patch("build.read_signed", return_value=previous), patch("build.verify_successor"), \
+                patch("worker.current_jd", side_effect=[False, True, True]), patch("build.run") as run:
+            stage = Path(tmp)
+            build.package(cfg, stage, stage/"app.apk", stage/"old", stage/"signed")
+            worker.upload(cfg, stage/"old", stage/"signed/release")
+            self.assertEqual(run.call_count, 2)
+            for call in run.call_args_list:
+                args = call.args
+                self.assertEqual(args[args.index("-Python") + 1], cfg["python"])
+
+
 class Trigger(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()

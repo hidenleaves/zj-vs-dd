@@ -111,9 +111,11 @@ def package(cfg, temp, apk, previous, output):
     plan = read_signed(cfg, previous)
     code, version = next_version(plan)
     output.mkdir()
+    # The scheduler runs pythonw.exe. PowerShell can return before that GUI
+    # process finishes, letting the worker dispose of the signed staging tree.
     run(cfg["pwsh"], "-NoProfile", "-NonInteractive", "-File", HERE/"sign.ps1",
         "-SignDir", cfg["sign"], "-Unsigned", apk, "-Destination", output, "-Previous", previous,
-        "-Python", sys.executable, "-Toolchain", cfg["toolchain"], "-Certificate", cfg["cert"],
+        "-Python", cfg["python"], "-Toolchain", cfg["toolchain"], "-Certificate", cfg["cert"],
         "-Version", version, "-Code", code, "-Rules", plan["rules"],
         "-Packager", temp/"game/tools/updates/package_release.py")
     return verify_successor(cfg, plan, output/"release")
