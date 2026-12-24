@@ -257,6 +257,34 @@ func _ready() -> void:
 			continue
 		films[id]=clip
 		if id=="qingya" or not finale:finale=clip
+	if duel.early_films and Match.Roster.SPIRIT_SLOT in match_config.get("slots",[]) and match_resources.get("res://assets/characters/xuanling/finish/ashuang.webp"):
+		var fox:=preload("res://scripts/presentation/ashuang.gd").new()
+		layer.add_child(fox)
+		if fox.setup_card(match_resources,hud.reduced or not GameInput.flash):
+			films["xuanling"]=fox
+		else:
+			fox.queue_free()
+	if duel.early_films and Match.Roster.IDS.find("xuanyi") in match_config.get("slots",[]) and match_resources.get("res://assets/characters/xuanyi/finish/next.webp"):
+		var fan:=preload("res://scripts/presentation/next_fan.gd").new()
+		layer.add_child(fan)
+		if fan.setup_card(match_resources,hud.reduced or not GameInput.flash):
+			films["xuanyi"]=fan
+		else:
+			fan.queue_free()
+	if duel.early_films and Match.Roster.IDS.find("boxer") in match_config.get("slots",[]) and match_resources.get("res://assets/characters/boxer/finish/landed.webp"):
+		var punch:=preload("res://scripts/presentation/boxer_landed.gd").new()
+		layer.add_child(punch)
+		if punch.setup_card(match_resources,hud.reduced or not GameInput.flash):
+			films["boxer"]=punch
+		else:
+			punch.queue_free()
+	if duel.early_films and Match.Roster.IDS.find("naruto") in match_config.get("slots",[]) and match_resources.get("res://assets/characters/naruto/finish/resolve.webp"):
+		var resolve:=preload("res://scripts/presentation/naruto_resolve.gd").new()
+		layer.add_child(resolve)
+		if resolve.setup_card(match_resources,hud.reduced or not GameInput.flash):
+			films["naruto"]=resolve
+		else:
+			resolve.queue_free()
 	menu.hud = hud
 	layer.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -456,10 +484,13 @@ func _play_ready_film() -> void:
 	if not _pending_film or not _film_contact or not ultimate_voice.spoken():return
 	if _overlay_ticks>0:finale.finish()
 	finale=_pending_film
+	if finale==films.get("xuanyi"):
+		finale.set("reverse_sweep",players[_film_side].face<0)
 	_pending_film=null
 	finale.modulate.a=1.
 	_overlay_ticks=finale.duration_ticks
-	ultimate_voice.reset()
+	# Let longer cast lines finish across the cut.
+	if finale not in [films.get("xuanyi"),films.get("boxer"),films.get("naruto")]:ultimate_voice.reset()
 	_silence_for_film()
 	finale.begin()
 
@@ -526,6 +557,15 @@ func _advance_match(inputs: Array) -> void:
 			and combat_ai != null and combat_ai.has_method("record"):
 		combat_ai.record(duel, cpu_hp_before)
 	cinematic=duel.cinematic
+	# Only a confirmed local KO can play a local card. Never alter the network clock.
+	if duel.early_films and (films.has("xuanling") or films.has("xuanyi") or films.has("boxer") or films.has("naruto")) and duel.pending_result!="" and duel.pending_result!="DRAW":
+		for hit in duel.impacts:
+			var side:int=hit.source
+			if side<0 or side>1:continue
+			var who:=Match.Roster.character_id(players[side].kind,players[side].spirit)
+			if who not in ["xuanling","xuanyi","boxer","naruto"]:continue
+			if hit.move==5 and not hit.blocked and hit.get("actual_damage",0)>0 and players[1-side].health<=0 and players[side].health>0:
+				_queue_finisher(side)
 	if duel.finisher_left>0:
 		_queue_finisher(duel.finisher_side)
 		if not duel.early_films:

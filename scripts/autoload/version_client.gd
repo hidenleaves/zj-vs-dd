@@ -120,6 +120,10 @@ func _error(msg:String):
 
 func _fetch_bytes(base:String,path:String,limit:int)->PackedByteArray:
 	if not base.begins_with("https://") and not (_testing and base.begins_with("http://127.0.0.1:")):return PackedByteArray()
+	# A small manifest should fail over quickly. Give an APK block room on slow links.
+	if platform=="android":
+		_http.timeout=65.0 if path.begins_with("chunks/") else 8.0
+		_http.accept_gzip=false
 	_http.body_size_limit=limit
 	if _http.request(base.trim_suffix("/")+"/"+path,PackedStringArray(["Cache-Control: no-cache"]))!=OK:return PackedByteArray()
 	var response:Array=await _http.request_completed
@@ -142,6 +146,7 @@ func check_latest(force:=false):
 	var previous:=_saved("last")
 	_index={}
 	for i in origins.size():
+		if i>0 and platform=="android":_set_status("正在核对备用更新源…","gold")
 		var raw:=await _fetch_bytes(origins[i],"release.json",2097152)
 		if raw.is_empty():continue
 		var sig:=await _fetch_bytes(origins[i],"release.json.sig",1024)
@@ -192,11 +197,27 @@ func _hash(bytes:PackedByteArray)->String:
 	ctx.update(bytes)
 	return ctx.finish().hex_encode()
 
+func _download_block(name:String, chunk:Dictionary)->PackedByteArray:
+	# Retry only the selected Android mirror once, then use the independent backup.
+	var extra:=1 if platform=="android" and not _testing else 0
+	for attempt in range(origins.size()+extra):
+		var offset:=maxi(0,attempt-extra)
+		if attempt>0 and extra>0:
+			var hint:="重试当前分块" if offset==0 else "正在切换下载源"
+			_set_status("%s · %d%%" % [hint,progress],"gold")
+			await get_tree().create_timer(0.8).timeout
+		var index:=(_origin_index+offset)%origins.size()
+		var data:=await _fetch_bytes(origins[index],name,int(chunk.size))
+		if data.size()==chunk.size and _hash(data)==chunk.sha256:
+			if extra>0:_origin_index=index
+			return data
+	return PackedByteArray()
+
 func download_update():
 	if busy or not update_available or ready_to_apply or not _verified:return
 	busy=true
 	progress=0
-	_set_status("准备更新…","gold")
+	_set_status("正在下载 %s · 共 %.1f MB" % [_index.version,_item.size/1048576.0] if platform=="android" else "准备更新…","gold")
 	var partial:=_file+".part"
 	var out:=FileAccess.open(partial,FileAccess.WRITE)
 	if not out:
@@ -209,14 +230,14 @@ func download_update():
 		if FileAccess.file_exists(folder+name) and FileAccess.get_sha256(folder+name)==chunk.sha256:
 			bytes=FileAccess.get_file_as_bytes(folder+name)
 		if bytes.is_empty():
-			for i in origins.size():
-				var block:=await _fetch_bytes(origins[(_origin_index+i)%origins.size()],name,int(chunk.size))
-				if block.size()==chunk.size and _hash(block)==chunk.sha256:
-					bytes=block
-					break
-			if bytes.is_empty() or not _write(name,bytes):
+			bytes=await _download_block(name,chunk)
+			if bytes.is_empty():
 				out.close()
-				_error("下载中断或校验失败，可继续下载")
+				_error("下载中断或校验失败，已保留进度，可继续下载")
+				return
+			if not _write(name,bytes):
+				out.close()
+				_error("无法保存分块，请检查剩余空间")
 				return
 		if not out.store_buffer(bytes):
 			out.close()
@@ -224,7 +245,10 @@ func download_update():
 			return
 		written+=bytes.size()
 		progress=int(100.0*written/_item.size)
-		_set_status("正在更新 %d%%"%progress,"gold")
+		if platform=="android":
+			_set_status("更新 %s · %.1f / %.1f MB" % [_index.version,written/1048576.0,_item.size/1048576.0],"gold")
+		else:
+			_set_status("正在更新 %d%%"%progress,"gold")
 		await get_tree().process_frame
 	out.close()
 	if written!=_item.size or FileAccess.get_sha256(partial)!=_item.sha256:

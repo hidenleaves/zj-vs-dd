@@ -1,0 +1,12 @@
+[Unit]
+Description=Check signed Android update feed
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=5min
+RandomizedDelaySec=12s
+AccuracySec=10s
+Unit=zjdd-android.service
+
+[Install]
+WantedBy=timers.target

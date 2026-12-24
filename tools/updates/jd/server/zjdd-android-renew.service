@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew JD Android HTTPS short-lived IP certificate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/zjdd-android/certenv/bin/certbot renew --quiet --cert-name zjdd-ip --config-dir /etc/zjdd-acme --work-dir /var/lib/zjdd-certbot --logs-dir /var/log/zjdd-certbot --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"
+TimeoutStartSec=90min

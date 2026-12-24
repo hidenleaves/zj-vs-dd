@@ -1,0 +1,2 @@
+server/* text eol=lf
+mirror/*.py text eol=lf

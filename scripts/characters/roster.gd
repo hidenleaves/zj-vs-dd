@@ -102,6 +102,19 @@ static func resources(slot:int,versus:=true) -> Array:
 	if id in ["xuanyi","qingya"]:
 		for asset in DUELIST:
 			out.append("res://assets/"+asset)
+	if id=="naruto" and versus:
+		out.append("res://assets/characters/naruto/finish/resolve.webp")
+		out.append("res://assets/characters/naruto/finish/underlay.webp")
+		out.append("res://assets/audio/combat/wind.wav")
+	if id=="boxer" and versus:
+		for file in ["landed.webp","words.webp","impact.webp","stunned.webp","punchline.ogg"]:
+			out.append("res://assets/characters/boxer/finish/"+file)
+	if id=="xuanyi" and versus:
+		for file in ["next.webp","fan.webp","next_title.webp","foley.ogg"]:
+			out.append("res://assets/characters/xuanyi/finish/"+file)
+	if id=="xuanling" and versus:
+		for file in ["ashuang.webp","foley.ogg","bamboo.webp"]:
+			out.append("res://assets/characters/xuanling/finish/"+file)
 	if id=="qingya" and versus:
 		for file in FINALE_FILES:
 			out.append(FINALE_ROOT+file)

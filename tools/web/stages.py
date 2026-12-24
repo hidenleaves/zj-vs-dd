@@ -114,13 +114,13 @@ def group(path):
         return "legacy"
     if path.startswith("assets/characters/combat_green_"):
         return "duelists"
-    if path == "assets/vfx/xuanyi_blood_night.png":
+    if path == "assets/vfx/xuanyi_blood_night.png" or path.startswith("assets/characters/xuanyi/finish/"):
         return "night"
     if path.startswith("assets/characters/boxer/"):
         return "boxer"
-    if path.startswith(("assets/characters/naruto/motion", "assets/characters/naruto/combo")):
+    if path.startswith(("assets/characters/naruto/motion", "assets/characters/naruto/combo", "assets/characters/naruto/finish/")):
         return "naruto"
-    if path.startswith(("assets/characters/xuanling/native/", "assets/characters/xuanling/left/native/")):
+    if path.startswith(("assets/characters/xuanling/native/", "assets/characters/xuanling/left/native/", "assets/characters/xuanling/finish/")):
         return "fox"
     if path == "assets/arena/ink.png" or path.startswith("assets/characters/yanqiu/"):
         return "ink"
