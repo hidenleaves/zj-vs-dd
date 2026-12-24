@@ -173,7 +173,9 @@ func _process(delta:float) -> void:
 
 func finish() -> void:
 	if not visible:return
-	if OS.has_feature("web"):print("FINISHER_END ticks=",clock+1," shown=",shown_frames)
+	if OS.has_feature("web"):
+		if movie.stream:print("FINISHER_END ticks=",clock+1," shown=",shown_frames)
+		else:print("FINISHER_CARD_END name=",name," ticks=",clock+1)
 	hide()
 	set_process(false)
 	_pause_media(false)

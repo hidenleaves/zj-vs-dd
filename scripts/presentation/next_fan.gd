@@ -39,7 +39,7 @@ func setup_card(resources:Dictionary,reduced:bool) -> bool:
 	name="NextFan"
 	_reduced=reduced
 	network_clock=false
-	duration_ticks=180
+	duration_ticks=Assets.CARD_TICKS["xuanyi"]
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hide()

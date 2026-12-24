@@ -22,11 +22,13 @@ var ko_slow_clock := 0
 # settings or local playback success from the deterministic simulation.
 const FINISHER_TICKS := 162
 const RIVER_TICKS := 120
+const VOICE_END_TICKS := {"qingya":99,"yanqiu":104}
 # Elapsed simulation callbacks since cast, including hit stop. No device clocks.
 var cast_age:=0
 var finisher_lead:=0
 var river_enabled := false
 var finisher_enabled := false
+var card_finishers := false
 var finisher_left := 0
 var finisher_side := -1
 var impacts: Array = []
@@ -74,13 +76,14 @@ func start_team(pair:Variant) -> bool:
 	return true
 
 
+func card_stop() -> bool:
+	if not card_finishers or finisher_left<=0 or finisher_side<0:return false
+	var caster=players[finisher_side]
+	return Roster.CARD_TICKS.has(Roster.character_id(caster.kind,caster.spirit))
+
 func advance(inputs:Array)->void:
-	# Local clips are one-shot presentation events. Only the existing network
-	# protocol reserves committed frames for the film.
-	if early_films:
-		finisher_left=0
-		finisher_side=-1
-	elif finisher_left>0:
+	# Every versus presentation consumes the same commits, even on a headless host.
+	if finisher_left>0:
 		finisher_left-=1
 		if finisher_left==0:
 			finisher_side=-1
@@ -88,6 +91,7 @@ func advance(inputs:Array)->void:
 	if ultimate_event>0:cast_age=mini(120,cast_age+1)
 	if not relay:
 		_step(inputs)
+		_anticipate_film()
 		return
 	if result!="":return
 	relay.elapsed+=1
@@ -101,6 +105,7 @@ func advance(inputs:Array)->void:
 	var fighting:=pending_result==""
 	_step(inputs)
 	if fighting and tick!=before:relay.observe(self)
+	_anticipate_film()
 	if result!="":relay.settle(self)
 
 func _step(inputs: Array) -> void:
@@ -198,22 +203,22 @@ func _step(inputs: Array) -> void:
 			p.ttl = 0
 		pending_result = "DRAW" if players[0].health == players[1].health else ("P1 WINS" if players[0].health else "P2 WINS")
 		ko_slow_clock = 0
-		if _start_finisher() and not early_films:return
+		if _start_finisher():return
 		_settle_ko()
 		return
 	_update_ultimate_event()
-	if early_films:_anticipate_film()
 
 func lethal_finisher() -> int:
 	if filmed_event==ultimate_event:return -1
-	if not (finisher_enabled or river_enabled) or pending_result=="DRAW":return -1
+	if not (finisher_enabled or river_enabled or card_finishers) or pending_result=="DRAW":return -1
 	# This is the actual damaging hit, before the KO pose/score/relay can
 	# appear. A projected five-hit total is not a promise of five contacts.
 	for impact in impacts:
 		var side:int=impact.source
-		if impact.move!=5 or impact.blocked or impact.get("actual_damage",0)<=0:continue
+		if side not in [0,1] or impact.move!=5 or impact.blocked or impact.get("actual_damage",0)<=0:continue
 		var caster:=Roster.character_id(players[side].kind,players[side].spirit)
-		if not ((caster=="qingya" and finisher_enabled) or (caster=="yanqiu" and river_enabled)):continue
+		if not ((caster=="qingya" and finisher_enabled) or (caster=="yanqiu" and river_enabled)
+				or (card_finishers and Roster.CARD_TICKS.has(caster))):continue
 		if players[1-side].health>0 or players[side].health<=0:continue
 		return side
 	return -1
@@ -221,14 +226,18 @@ func lethal_finisher() -> int:
 func _start_finisher() -> bool:
 	var side:=lethal_finisher()
 	if side<0:return false
-	var river:=Roster.character_id(players[side].kind,players[side].spirit)=="yanqiu"
+	_reserve_film(side)
+	return true
+
+func _reserve_film(side:int) -> void:
+	var id:=Roster.character_id(players[side].kind,players[side].spirit)
+	filmed_event=ultimate_event
 	# Preserve the full KO even when a single hit kills before the last word.
 	finisher_lead=0
-	if not early_films and ultimate_event_player==side:
-		finisher_lead=maxi(0,(104 if river else 99)-cast_age)
+	if ultimate_event_player==side:
+		finisher_lead=maxi(0,int(VOICE_END_TICKS.get(id,0))-cast_age)
 	finisher_side=side
-	finisher_left=finisher_lead+(RIVER_TICKS if river else FINISHER_TICKS)
-	return true
+	finisher_left=finisher_lead+int(Roster.CARD_TICKS.get(id,RIVER_TICKS if id=="yanqiu" else FINISHER_TICKS))
 
 
 func _clock_ready() -> bool:
@@ -311,7 +320,6 @@ func _begin_time_stop() -> void:
 
 # Forecast only while both fighters are committed. Never assume neutral input
 # after the defender gets a playable frame, even if a neutral replay would KO.
-var early_films:=false
 var filmed_event:=-1
 
 # Read-only observer owned by the arena. Never allocate one in simulation
@@ -474,10 +482,14 @@ func confirmed_finisher() -> int:
 	return side if proof_success else -1
 
 func _anticipate_film()->void:
-	if filmed_event==ultimate_event:return
-	var side:=confirmed_finisher()
-	if side<0:return
-	var id:=Roster.character_id(players[side].kind,players[side].spirit)
-	filmed_event=ultimate_event
-	finisher_side=side
-	finisher_left=RIVER_TICKS if id=="yanqiu" else FINISHER_TICKS
+	# The client may preload a predicted clip earlier. Reserve a shared window
+	# only after real contact and a fresh hitbox proof at the spoken cue.
+	if not (finisher_enabled or river_enabled) or filmed_event==ultimate_event:return
+	var side:=ultimate_event_player
+	if side<0 or result!="" or pending_result!="" or finisher_left>0:return
+	var caster:Fighter=players[side]
+	if not caster.confirmed or caster.move!=5 or caster.state!=Fighter.State.ATTACK:return
+	var id:=Roster.character_id(caster.kind,caster.spirit)
+	if cast_age!=VOICE_END_TICKS.get(id,-1):return
+	if not ((id=="qingya" and finisher_enabled) or (id=="yanqiu" and river_enabled)):return
+	if _forced_ko(side):_reserve_film(side)

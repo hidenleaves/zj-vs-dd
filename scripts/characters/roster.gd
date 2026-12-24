@@ -3,6 +3,14 @@ extends RefCounted
 const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya"]
 const KINDS := [0, 1, 0, 2, 3, 4, 5]
 const SPIRIT_SLOT := 2
+# Simulation ticks, shared by the headless room, the direct peers and the cards.
+const CARD_TICKS := {"xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
+const CARD_FILES := {
+	"boxer":["landed.webp","words.webp","impact.webp","stunned.webp","punchline.ogg"],
+	"xuanling":["ashuang.webp","foley.ogg","bamboo.webp"],
+	"xuanyi":["next.webp","fan.webp","next_title.webp","foley.ogg"],
+	"naruto":["resolve.webp","underlay.webp"],
+}
 const COUNT := len(IDS)
 const ORDER := [0, 1, 3, 4, 5, 6, SPIRIT_SLOT]
 const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6]
@@ -94,6 +102,13 @@ const INK_CUES := ["crane","falls_left","falls_right","guard","koi","point","ran
 	"ranged_splash","ranged_stamp","river","seal","silk","step","stroke","sweep","turn","water"]
 
 
+static func card_resources(id:String) -> Array:
+	var paths:=[]
+	for file in CARD_FILES.get(id,[]):
+		paths.append("res://assets/characters/"+id+"/finish/"+file)
+	if id=="naruto":paths.append("res://assets/audio/combat/wind.wav")
+	return paths
+
 static func resources(slot:int,versus:=true) -> Array:
 	if not valid_slot(slot):
 		return []
@@ -104,19 +119,7 @@ static func resources(slot:int,versus:=true) -> Array:
 	if id in ["xuanyi","qingya"]:
 		for asset in DUELIST:
 			out.append("res://assets/"+asset)
-	if id=="naruto" and versus:
-		out.append("res://assets/characters/naruto/finish/resolve.webp")
-		out.append("res://assets/characters/naruto/finish/underlay.webp")
-		out.append("res://assets/audio/combat/wind.wav")
-	if id=="boxer" and versus:
-		for file in ["landed.webp","words.webp","impact.webp","stunned.webp","punchline.ogg"]:
-			out.append("res://assets/characters/boxer/finish/"+file)
-	if id=="xuanyi" and versus:
-		for file in ["next.webp","fan.webp","next_title.webp","foley.ogg"]:
-			out.append("res://assets/characters/xuanyi/finish/"+file)
-	if id=="xuanling" and versus:
-		for file in ["ashuang.webp","foley.ogg","bamboo.webp"]:
-			out.append("res://assets/characters/xuanling/finish/"+file)
+	if versus:out.append_array(card_resources(id))
 	if id=="qingya" and versus:
 		for file in FINALE_FILES:
 			out.append(FINALE_ROOT+file)

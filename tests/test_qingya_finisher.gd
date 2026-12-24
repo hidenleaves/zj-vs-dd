@@ -54,9 +54,12 @@ func trial(label:String,side:int,slot:int,hp:int,guard:bool,ult:bool,relay:bool,
 		if d.finisher_left>0:
 			shown+=1
 			at=frame
-			check(d.finisher_side==side and d.finisher_left==162+d.finisher_lead and last==5 and damage==hp,label+" lethal hit")
-			check(d.result=="" and d.pending_result=="P%d WINS"%(side+1),label+" before score")
-			check(d.players[1-side].health==0 and d.players[1-side].command==0,"actual kill")
+			check(d.finisher_side==side and d.finisher_left==162+d.finisher_lead and last==5,label+" confirmed hit")
+			if d.players[1-side].health>0:
+				check(d.cast_age==99 and d.pending_result=="" and d._forced_ko(side),label+" proven combo on voice cue")
+			else:
+				check(d.result=="" and d.pending_result=="P%d WINS"%(side+1) and damage==hp,label+" lethal hit before score")
+				check(d.players[1-side].command==0,"actual kill")
 			var before:=d.tick
 			var time:int=d.relay.remaining if relay else -1
 			var first:=Protocol.digest(d)
@@ -73,6 +76,7 @@ func trial(label:String,side:int,slot:int,hp:int,guard:bool,ult:bool,relay:bool,
 	check(shown==int(want),label+" trigger count")
 	if guard and not miss:check(blocks>0,"actual guard")
 	if want:
+		check(damage==hp,label+" full lethal damage")
 		if relay:
 			check(d.relay.serial==1 and d.relay.current(side).kills==1 and d.relay.bouts[0].move==5,"one award")
 			check(d.relay.cursor[1-side]==1 and d.players[1-side].health==100,"next fighter")
@@ -90,7 +94,7 @@ func run():
 	trial("blocked",0,q,100,true,true,false,false)
 	trial("whiff",0,q,1,false,true,false,false,true)
 	trial("normal KO",0,q,1,false,false,false,false)
-	trial("other caster",0,5,1,false,true,false,false)
+	trial("caster without a finisher",0,0,1,false,true,false,false)
 	var simultaneous:=match_for(0,q,1,false)
 	simultaneous.players[0].health=0
 	simultaneous.players[1].health=0

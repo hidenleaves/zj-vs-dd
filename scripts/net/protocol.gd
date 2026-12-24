@@ -2,8 +2,9 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-const VERSION := 33 # Optional drop-through action occupies bit 9 on both transports.
-const DIRECT_VERSION := 35
+# A pre-card peer would advance KO/relay while the other peer holds the lethal hit.
+const VERSION := 34
+const DIRECT_VERSION := 36
 const Stages = preload("res://scripts/combat/stage_platforms.gd")
 const MAP_COUNT := len(Stages.MAP_NAMES)
 const LOAD_MS := 60000

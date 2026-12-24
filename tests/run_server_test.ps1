@@ -3,9 +3,13 @@ param(
     [ValidateSet('enet', 'ws')]
     [string]$Transport = 'enet',
     [switch]$Team,
-    [switch]$Finisher
+    [switch]$Finisher,
+    [switch]$Card
 )
 $ErrorActionPreference = 'Stop'
+if (($Finisher -and $Card) -or ($Team -and ($Finisher -or $Card))) {
+    throw 'Run -Card, -Finisher and -Team as separate matches.'
+}
 $project = Split-Path $PSScriptRoot -Parent
 if (-not $GodotBin) {
     $GodotBin = 'C:\全局工具\godot-4.8-stable\app\Godot_v4.8-stable_win64_console.exe'
@@ -51,9 +55,12 @@ try {
         $bArgs += " --team-flow"
     }
     if ($Finisher) {
-        if ($Team) { throw 'Run the finisher scenario in a separate duel.' }
         $aArgs += " --finisher"
         $bArgs += " --finisher"
+    }
+    if ($Card) {
+        $aArgs += " --card"
+        $bArgs += " --card"
     }
     $clientA = Start-Process -FilePath $GodotBin -ArgumentList $aArgs -PassThru -WindowStyle Hidden
     Start-Sleep -Milliseconds 900
@@ -106,6 +113,16 @@ try {
     if (-not $bResult) { $problems.Add('client B has no CLIENT_RESULT') }
     if ($aResult -and $bResult -and $aResult -ne $bResult) {
         $problems.Add("client results differ:`n  A: $aResult`n  B: $bResult")
+    }
+    if ($Card) {
+        $aCard = @($aText -split "\r?\n" | Where-Object { $_ -match '^ROOM_CARD ' })
+        $bCard = @($bText -split "\r?\n" | Where-Object { $_ -match '^ROOM_CARD ' })
+        if ($aCard.Count -ne 1 -or $bCard.Count -ne 1 -or $aCard[0] -ne $bCard[0] -or
+            $aCard[0] -notmatch '^ROOM_CARD frame=[1-9]\d* tick=[1-9]\d* shown=180$') {
+            $problems.Add("boxer card missing or out of sync: A=$aCard B=$bCard")
+        } else {
+            Write-Output "BOTH_CLIENTS $($aCard[0])"
+        }
     }
     if (-not $panelOk) { $problems.Add('panel /status.json check failed') }
     if (-not $panelHtmlOk) { $problems.Add('panel / html check failed') }

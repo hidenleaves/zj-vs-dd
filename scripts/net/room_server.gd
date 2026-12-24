@@ -69,6 +69,9 @@ func _ready() -> void:
 			return
 		bind_ip = ws_bind
 		peer = ws
+		# Rooms route every message through the server. Peer announcements can
+		# target a second closing socket when two browser tabs exit together.
+		(multiplayer as SceneMultiplayer).server_relay = false
 	else:
 		var enet := ENetMultiplayerPeer.new()
 		if bind_ip != "":
@@ -423,7 +426,7 @@ func _return_to_draft(room,note:String) -> void:
 	rooms.reset_match(room)
 	room.changed=Time.get_ticks_msec()
 	for p in room.seats:
-		if p!=null and p.online and p.peer>0:
+		if _can_notify(p):
 			_s_to_lobby.rpc_id(p.peer,note)
 	_broadcast(room)
 
@@ -533,11 +536,20 @@ func _send_joined(id: int, res: Dictionary, nonce:int) -> void:
 func _fail(id: int, message: String) -> void:
 	_s_error.rpc_id(id, 0, message)
 
+func _can_notify(seat) -> bool:
+	if seat==null or not seat.online or seat.peer<=0:return false
+	var ws:=multiplayer.multiplayer_peer as WebSocketMultiplayerPeer
+	if not ws:return true
+	# A seat can remain online until the other disconnect callback runs.
+	if seat.peer not in multiplayer.get_peers():return false
+	var socket:=ws.get_peer(seat.peer)
+	return socket!=null and socket.get_ready_state()==WebSocketPeer.STATE_OPEN
+
 func _broadcast(room) -> void:
 	var state: Dictionary = room.snapshot()
 	for i in 2:
 		var p = room.seats[i]
-		if p != null and p.online and p.peer > 0:
+		if _can_notify(p):
 			_s_room.rpc_id(p.peer, state)
 
 func _other_online(room, id: int) -> int:

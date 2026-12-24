@@ -404,7 +404,7 @@ func step(arena,input:Dictionary):
 	# Sample once, even when ENet momentarily stalls. Retain one-shot keys.
 	var bits := 1
 	var target := frame + local_frames.size() if seat == 0 else sent
-	if target >= COUNT_IN:
+	if target >= COUNT_IN and arena.duel.finisher_left==0:
 		actions.sample(input)
 	else:
 		actions.reset()

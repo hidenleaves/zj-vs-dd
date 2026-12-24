@@ -52,6 +52,7 @@ static func apply(duel, config:Dictionary) -> bool:
 		return false
 	duel.river_enabled = Roster.IDS.find("yanqiu") in config.slots
 	duel.finisher_enabled = Roster.IDS.find("qingya") in config.slots
+	duel.card_finishers = true
 	duel.map_id = config.map_id
 	duel.platforms = Stages.for_map(config.map_id)
 	if config.mode==Relay.TEAM:

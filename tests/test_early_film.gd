@@ -7,7 +7,6 @@ func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,tea
 	var d:=Duel.new()
 	var pair:=[[slot,0,2],[1,0,5]] if team else [[slot],[1]]
 	Match.apply(d,Match.create(3 if team else 1,pair,0,1,0))
-	d.early_films=true
 	d.river_enabled=true
 	var a=d.players[0]
 	var b=d.players[1]
@@ -30,20 +29,24 @@ func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,tea
 	reference.players[1].lock=b.lock
 	var timing:="none"
 	var count:=0
-	for frame in 440:
+	for frame in 700:
 		var before:=d.finisher_left
-		var inputs:=[{attack=true,ultimate=true} if frame==1 else {},{guard=guard or count>0,burst=count>0,jump=count>0}]
+		var inputs:=[{attack=true,ultimate=true} if frame==1 else {},{guard=guard or timing!="none",burst=timing!="none",jump=timing!="none"}]
 		d.advance(inputs)
-		reference.advance(inputs)
+		if before==0:reference.advance(inputs)
 		if d.tick!=reference.tick or d.result!=reference.result or d.players[1].health!=reference.players[1].health or (team and d.relay.remaining!=reference.relay.remaining):
 			failures+=1
 			printerr("FAIL film changed combat timing at ",frame)
 			return
+		if timing=="none" and (d.confirmed_finisher()>=0 or d.finisher_left>0):
+			timing="cast" if b.health==hp else "combo" if b.health>0 else "ko"
 		if before==0 and d.finisher_left>0:
 			count+=1
-			timing="cast" if b.health==hp else "combo" if b.health>0 else "ko"
+			if b.health>0 and (not a.confirmed or d.cast_age!=Duel.VOICE_END_TICKS[Match.Roster.IDS[slot]]):
+				failures+=1
+				printerr("FAIL premature cut ",slot)
 		if d.result!="" or (team and d.relay.serial>0):break
-	if expected!=timing or count>1 or (count>0 and b.health!=0):
+	if expected!=timing or count!=int(expected!="none") or (count>0 and b.health!=0):
 		failures+=1
 		printerr("FAIL ",slot," ",hp," ",lock," expected ",expected," got ",timing," count ",count," hp ",b.health)
 	else:print("PASS ",slot," ",hp," ",lock," ",timing)

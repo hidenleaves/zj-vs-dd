@@ -4,6 +4,7 @@ Requires the loopback viewer and a disposable server log. Drives ordinary game
 keys in independent Edge profiles, and reads only this test's room events.
 """
 import argparse
+import base64
 from contextlib import ExitStack
 from pathlib import Path
 import re
@@ -50,7 +51,7 @@ class Rooms:
     def relay(self):
         self.paired(True)
 
-    def paired(self, relay=False):
+    def enter_draft(self):
         a = self.open_client()
         a.click(288, 315)
         code = self.until(r"ROOM_CREATE code=(\d{6})").group(1)
@@ -62,6 +63,10 @@ class Rooms:
             b.key("Enter")
         self.until("ROOM_JOIN")
         a.wait(850)
+        return a, b
+
+    def paired(self, relay=False):
+        a, b = self.enter_draft()
         if not relay:
             a.key("Tab")
             a.wait(620)
@@ -141,6 +146,74 @@ class Rooms:
         a.guard()
         b.guard()
 
+    @staticmethod
+    def host_health(client):
+        # Read the cyan segment on the 1280 x 720 HUD, without accessing game state.
+        bar = client.page.screenshot(clip={"x": 110, "y": 70, "width": 450, "height": 8})
+        return client.page.evaluate("""async data => {
+            const image = new Image();
+            image.src = "data:image/png;base64," + data;
+            await image.decode();
+            const ctx = new OffscreenCanvas(450, 8).getContext("2d");
+            ctx.drawImage(image, 0, 0);
+            const row = ctx.getImageData(0, 4, 450, 1).data;
+            let cyan = 0;
+            for (let i = 0; i < row.length; i += 4) {
+                if (row[i+1] > 162 && row[i+2] > 150 && row[i+1] - row[i] > 60) cyan++;
+            }
+            return Math.round(100 * cyan / 428);
+        }""", base64.b64encode(bar).decode("ascii"))
+
+    def boxer(self):
+        a, b = self.enter_draft()
+        a.key("Tab")
+        a.wait(820)
+        for _ in range(3):
+            a.key("m")
+            a.wait(670)
+        with a.expect("WEB_ARENA_READY"), b.expect("WEB_ARENA_READY"):
+            b.key("Enter")
+            b.wait(520)
+            a.key("Enter")
+        self.until("ROUND_GO")
+        a.wait(5800)
+        for _ in range(15):
+            if self.host_health(a) > 88:
+                break
+            a.wait(500)
+        assert self.host_health(a) > 88, "no live health bar"
+        for c in (a, b):
+            assert "boxer" in c.mounted, c.mounted
+        b.page.keyboard.down("a")
+        a.page.keyboard.down("d")
+        b.wait(720)
+        a.page.keyboard.up("d")
+        for _ in range(62):
+            b.key("j", delay=82)
+            b.wait(240)
+            if 5 <= self.host_health(b) <= 40:
+                break
+            self.events()
+        b.wait(920)
+        b.page.keyboard.up("a")
+        b.snap("boxer_before", 25)
+        assert 0 < self.host_health(b) <= 42, "not in lethal range"
+        b.page.keyboard.down("k")
+        b.wait(330)
+        b.key("l", delay=120)
+        b.wait(170)
+        b.page.keyboard.up("k")
+        for i in range(7):
+            a.snap(f"boxer_host_{i}", 295)
+            b.snap(f"boxer_guest_{i}", 35)
+        self.until("ROUND_OVER", 15)
+        assert "result=P2 WINS" in self.events()
+        b.snap("boxer_result", 470)
+        for c in (a, b):
+            c.guard()
+            ends = [s for s in c.saw if s.startswith("FINISHER_CARD_END")]
+            assert ends == ["FINISHER_CARD_END name=BoxerLanded ticks=180"], ends
+
     def elevated(self):
         a = self.open_client()
         with a.expect("SELECT_READY"):
@@ -183,7 +256,7 @@ def main():
     ap.add_argument("--screens", type=Path, required=True)
     ap.add_argument("--port", type=int, default=18761)
     ap.add_argument("--server-log", type=Path, required=True)
-    ap.add_argument("modes", choices=["elevated", "paired", "relay"], nargs="+")
+    ap.add_argument("modes", choices=["elevated", "paired", "relay", "boxer"], nargs="+")
     args = ap.parse_args()
     args.screens.mkdir(exist_ok=True, parents=True)
     with ExitStack() as cleanup:

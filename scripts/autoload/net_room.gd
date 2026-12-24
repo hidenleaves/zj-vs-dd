@@ -400,7 +400,10 @@ func _step_cpu(arena, input: Dictionary) -> void:
 	var held := not OS.has_feature("android") and Input.is_action_pressed("p1_attack")
 	input.attack = input.get("attack", false) or (held and not attack_held)
 	attack_held = held
-	actions.sample(input)
+	if arena.duel.finisher_left>0:
+		actions.reset()
+	else:
+		actions.sample(input)
 	if sent - received >= CPU_MAX_IN_FLIGHT:
 		return
 	var a := actions.take()
@@ -431,7 +434,7 @@ func step(arena, input: Dictionary) -> void:
 		_step_cpu(arena, input)
 		return
 	if not ending:
-		if sent >= Protocol.COUNT_IN:
+		if sent >= Protocol.COUNT_IN and arena.duel.finisher_left==0:
 			actions.sample(input)
 		else:
 			actions.reset()

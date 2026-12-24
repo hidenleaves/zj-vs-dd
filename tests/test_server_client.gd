@@ -3,6 +3,7 @@ extends SceneTree
 ## Run two of these against a real server: -- --client a|b --server IP --port PORT
 
 const Protocol = preload("res://scripts/net/protocol.gd")
+const Roster = preload("res://scripts/characters/roster.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 var code_path := "user://test_room_code.txt"
@@ -101,7 +102,10 @@ func run() -> void:
 		return
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
-	var film:bool="--finisher" in OS.get_cmdline_user_args()
+	var card:bool="--card" in OS.get_cmdline_user_args()
+	var film:bool=card or "--finisher" in OS.get_cmdline_user_args()
+	var clip_id:="boxer" if card else "qingya"
+	var duration:=180 if card else 162
 	var relay:bool="--team-flow" in OS.get_cmdline_user_args()
 	if relay:
 		var scenario=preload("res://tests/support/draft_scenario.gd").new()
@@ -122,6 +126,9 @@ func run() -> void:
 
 		check(net.mode==1 and net.revision>1,"format published")
 		var selection:=[6,2] if film else [4,6]
+		if card:
+			var boxer:=Roster.network_id(Roster.IDS.find("boxer"))
+			selection=[boxer,boxer]
 		var pick:int=selection[net.seat]
 		net.choose(pick, false)
 		var deadline:=Time.get_ticks_msec()+8000
@@ -157,6 +164,11 @@ func run() -> void:
 
 	if relay:
 		check(arena.duel.relay!=null and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"ordered full team config reached arena")
+	var clip=arena.films.get(clip_id) if film else null
+	if film and clip==null:
+		fail("room match missing finisher "+clip_id)
+		return
+	var visible_frames:=0
 	var film_at:=-1
 	var playback_at:=-1
 	var image_at:=-1
@@ -198,34 +210,47 @@ func run() -> void:
 		if film:
 			var d=arena.duel
 			if d.ultimate_event>0 and cast_at<0:cast_at=net.frame
-			if arena.finale.visible:
-				check(not arena.finale.poster.visible and arena._overlay_ticks>0,"no still before video")
-			if arena.finale.visible and arena._overlay_ticks>0:
+			if clip.visible:
+				check(arena.finale==clip and arena._overlay_ticks>0,"selected fighter owns overlay")
+				if card:
+					check(clip.poster.is_visible_in_tree() and clip.poster.texture!=null,"visible boxer artwork")
+					# A physics tick without a room commit must hold the same image.
+					check(clip.clock==duration-d.finisher_left and d.players[1].health==0,"card follows committed KO clock")
+					check(clip.clock in [visible_frames-1,visible_frames],"no skipped or reversed card frames")
+					if clip.clock==visible_frames:visible_frames+=1
+				else:
+					check(not clip.poster.visible,"no still before video")
+			if clip.visible and arena._overlay_ticks>0:
 				if image_at<0:
-					image_at=net.frame-arena.finale.clock
-					playback_at=Engine.get_physics_frames()-arena.finale.clock
+					image_at=net.frame-clip.clock
+					playback_at=Engine.get_physics_frames()-clip.clock
 					print("ROOM_IMAGE_BEGIN seat=",net.seat," frame=",image_at," since_cast=",image_at-cast_at)
-					check(cast_at>0 and image_at-cast_at in range(90,119),"image follows the last spoken syllable")
+					if card:
+						check(cast_at>0 and d.finisher_left==duration and d.finisher_lead==0,"card starts on committed KO")
+					else:
+						check(cast_at>0 and image_at-cast_at in range(90,119),"image follows the last spoken syllable")
 				check(d.finisher_left>0 and d.ko_slow_clock==0,"no knockdown behind film")
 				check(not image_done and arena.hud.finisher_pending and not arena.result_sound_played,"one film before KO announcement")
-				check(Engine.get_physics_frames()-playback_at==arena.finale.clock,"local playback independent of commits")
+				if not card:
+					check(Engine.get_physics_frames()-playback_at==clip.clock,"local playback independent of commits")
 			elif image_at>=0 and not image_done:
 				image_done=true
-				check(Engine.get_physics_frames()-playback_at in [162,163,164,165],"complete visible clip")
-				check(not arena.hud.finisher_pending and not arena.finale.sound.playing,"handoff after the last frame")
+				if not card:
+					check(Engine.get_physics_frames()-playback_at in range(duration,duration+4),"complete visible clip")
+				check(not arena.hud.finisher_pending and not clip.sound.playing,"handoff after the last frame")
 			if d.pending_result!="" and not image_done:
 				check(arena.hud.finisher_pending and not arena.result_sound_played,"no early knockout panel")
 			if d.finisher_left>0:
 				if film_at<0:
-					film_at=net.frame-(162+d.finisher_lead-d.finisher_left)
+					film_at=net.frame-(duration+d.finisher_lead-d.finisher_left)
 					frozen_at=d.tick
 					print("ROOM_FILM_BEGIN seat=",net.seat," frame=",film_at," tick=",frozen_at)
 				check(not released and d.result=="" and d.finisher_side==0 and d.tick==frozen_at,"protocol window before KO")
-				check(net.frame-film_at==162+d.finisher_lead-d.finisher_left,"each committed frame advances the server window once")
+				check(net.frame-film_at==duration+d.finisher_lead-d.finisher_left,"each committed frame advances the server window once")
 			elif film_at>=0 and not released:
 				released=true
-				check(net.frame-film_at-d.finisher_lead in [162,163,164,165],"full film after cast tail")
-				print("ROOM_FILM_END seat=",net.seat," frame=",net.frame," shown=",arena.finale.shown_frames)
+				check(net.frame-film_at-d.finisher_lead in range(duration,duration+4),"full film after cast tail")
+				print("ROOM_FILM_END seat=",net.seat," frame=",net.frame," shown=",visible_frames if card else clip.shown_frames)
 			if role=="a":
 				var lead=d.players[0]
 				var target=d.players[1]
@@ -233,7 +258,7 @@ func run() -> void:
 				if target.health!=old_hp:
 					print("ROOM_FILM_HIT frame=",net.frame," hp=",target.health," move=",lead.move," energy=",lead.energy," gap=",target.x-lead.x)
 					old_hp=target.health
-				var strike:bool=target.health<=35 and lead.energy==100
+				var strike:bool=target.health<=(lead.moves[5].damage if card else 35) and lead.energy==100
 				settled=settled+1 if close and strike and (settled>=12 or lead.state==lead.State.FREE) and target.grounded else 0
 				if playing%240==0 and film_at<0:
 					print("ROOM_FILM_APPROACH frame=",net.frame," hp=",target.health," energy=",lead.energy," gap=",target.x-lead.x)
@@ -272,7 +297,10 @@ func run() -> void:
 				Input.action_release("p1_left")
 	if film:
 		check(film_at>0 and released,"lethal cast triggered and completed")
-		check(image_at>0 and image_done and not arena.finale.visible and arena.result_sound_played,"film yielded to result")
+		check(image_at>0 and image_done and not clip.visible and arena.result_sound_played,"film yielded to result")
+		if card:
+			check(image_at==film_at and visible_frames==duration,"one full 180-frame boxer card")
+			print("ROOM_CARD frame=%d tick=%d shown=%d" % [film_at,frozen_at,visible_frames])
 	for action in ["p1_right","p1_left","p1_attack","p1_jump","p1_guard","p1_skill"]:
 		Input.action_release(action)
 
@@ -305,7 +333,7 @@ func run() -> void:
 		return
 	await process_frame
 	arena = current_scene
-	if film:check(arena.duel.finisher_left==0 and not arena.finale.visible,"fresh match has no film")
+	if film:check(arena.duel.finisher_left==0 and arena.films.has(clip_id) and not arena.films[clip_id].visible,"fresh match has no film")
 	check(net.round_id == (3 if relay else 2), "next round increments")
 	if relay:
 		check(arena.duel.relay.cursor==[0,0] and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"fresh ordered relay in rematch")

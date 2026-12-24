@@ -7,6 +7,12 @@ const Match = preload("res://scripts/combat/match_config.gd")
 var match_config:Dictionary={}
 var match_resources:Dictionary={}
 const Finisher=preload("res://scripts/presentation/qingya_finisher.gd")
+const CARDS = {
+	"xuanling":preload("res://scripts/presentation/ashuang.gd"),
+	"xuanyi":preload("res://scripts/presentation/next_fan.gd"),
+	"boxer":preload("res://scripts/presentation/boxer_landed.gd"),
+	"naruto":preload("res://scripts/presentation/naruto_resolve.gd"),
+}
 var finale:Finisher
 var films:Dictionary={}
 const Controls = preload("res://scripts/combat/controls.gd")
@@ -249,7 +255,6 @@ func _ready() -> void:
 	for id in ["qingya","yanqiu"]:
 		if not (duel.river_enabled if id=="yanqiu" else duel.finisher_enabled):continue
 		var clip:=Finisher.new()
-		clip.network_clock=not duel.early_films
 		layer.add_child(clip)
 		if not clip.prepare(match_resources,hud.reduced or not GameInput.flash,id=="yanqiu"):
 			clip.queue_free()
@@ -257,34 +262,20 @@ func _ready() -> void:
 			continue
 		films[id]=clip
 		if id=="qingya" or not finale:finale=clip
-	if duel.early_films and Match.Roster.SPIRIT_SLOT in match_config.get("slots",[]) and match_resources.get("res://assets/characters/xuanling/finish/ashuang.webp"):
-		var fox:=preload("res://scripts/presentation/ashuang.gd").new()
-		layer.add_child(fox)
-		if fox.setup_card(match_resources,hud.reduced or not GameInput.flash):
-			films["xuanling"]=fox
-		else:
-			fox.queue_free()
-	if duel.early_films and Match.Roster.IDS.find("xuanyi") in match_config.get("slots",[]) and match_resources.get("res://assets/characters/xuanyi/finish/next.webp"):
-		var fan:=preload("res://scripts/presentation/next_fan.gd").new()
-		layer.add_child(fan)
-		if fan.setup_card(match_resources,hud.reduced or not GameInput.flash):
-			films["xuanyi"]=fan
-		else:
-			fan.queue_free()
-	if duel.early_films and Match.Roster.IDS.find("boxer") in match_config.get("slots",[]) and match_resources.get("res://assets/characters/boxer/finish/landed.webp"):
-		var punch:=preload("res://scripts/presentation/boxer_landed.gd").new()
-		layer.add_child(punch)
-		if punch.setup_card(match_resources,hud.reduced or not GameInput.flash):
-			films["boxer"]=punch
-		else:
-			punch.queue_free()
-	if duel.early_films and Match.Roster.IDS.find("naruto") in match_config.get("slots",[]) and match_resources.get("res://assets/characters/naruto/finish/resolve.webp"):
-		var resolve:=preload("res://scripts/presentation/naruto_resolve.gd").new()
-		layer.add_child(resolve)
-		if resolve.setup_card(match_resources,hud.reduced or not GameInput.flash):
-			films["naruto"]=resolve
-		else:
-			resolve.queue_free()
+	if duel.card_finishers:
+		for slot in match_config.slots:
+			var id:String=Match.Roster.IDS[slot]
+			if not CARDS.has(id):continue
+			if not Match.Roster.card_resources(id).all(func(path):return match_resources.get(path)!=null):
+				push_warning("终结卡资源不全 "+id)
+				continue
+			var card=CARDS[id].new()
+			layer.add_child(card)
+			if card.setup_card(match_resources,hud.reduced or not GameInput.flash):
+				films[id]=card
+			else:
+				card.queue_free()
+				push_warning("终结卡资源缺失 "+id)
 	menu.hud = hud
 	layer.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -417,7 +408,7 @@ func _physics_process(_dt: float) -> void:
 	if intro_active:
 		battle_intro.tick()
 		return
-	if _local_stop() or (not duel.early_films and duel.finisher_left>0):
+	if duel.finisher_left>0:
 		_advance_match([{},{}])
 		return
 	var opponent := {}
@@ -433,7 +424,6 @@ var _pending_film:Finisher
 var _overlay_ticks:=0
 var _film_event:=-1
 var _film_side:=-1
-var _film_contact:=false
 
 func _online_clock() -> bool:
 	return NetRoom.phase in [NetRoom.PLAY,NetRoom.OVER] or NetDuel.phase in [NetDuel.PLAY,NetDuel.OVER]
@@ -441,47 +431,37 @@ func _online_clock() -> bool:
 func _queue_finisher(side:int) -> void:
 	if side<0 or _film_event==duel.ultimate_event:return
 	var caster=players[side]
-	var clip:Finisher=films.get(Match.Roster.character_id(caster.kind,caster.spirit))
+	var id:=Match.Roster.character_id(caster.kind,caster.spirit)
+	# A forecast cannot trigger a card. Only the actual lethal contact owns it.
+	if CARDS.has(id) and (not duel.card_stop() or side!=duel.finisher_side):return
+	var clip:Finisher=films.get(id)
 	if not clip:return
 	_film_event=duel.ultimate_event
 	_film_side=side
-	_film_contact=false
 	_pending_film=clip
 	hud.finisher_pending=true
 	hud.queue_redraw()
-	_reveal_on_contact()
-
-func _reveal_on_contact() -> void:
-	if not _pending_film or _film_contact:return
-	# A forced line can be known at cast time. Let the first actual contact land.
-	for hit in duel.impacts:
-		if hit.source != _film_side or hit.move != 5 or hit.blocked:continue
-		if hit.get("actual_damage",0)<=0:continue
-		_film_contact=true
-		_play_ready_film()
-		return
 
 func _advance_overlay() -> void:
 	ultimate_voice.advance_line()
-	if _overlay_ticks>0:
-		_overlay_ticks-=1
-		finale.sync(_overlay_ticks)
-		if _overlay_ticks==0:
-			hud.finisher_pending=false
-			hud.queue_redraw()
-			_resume_bed()
+	if duel.card_stop():return
+	if _overlay_ticks>0:_sync_overlay(_overlay_ticks-1)
 	_play_ready_film()
 
-func _local_stop() -> bool:
-	return duel.early_films and (_overlay_ticks>0 or (_pending_film!=null and _film_contact and duel.pending_result!=""))
+func _sync_overlay(left:int) -> void:
+	_overlay_ticks=left
+	finale.sync(left)
+	if left==0:
+		hud.finisher_pending=false
+		hud.queue_redraw()
+		_resume_bed()
 
 func _waiting_for_film() -> bool:
-	return not duel.early_films and duel.finisher_left==1 and hud.finisher_pending
+	return duel.finisher_left==1 and not duel.card_stop() and hud.finisher_pending
 
 func _play_ready_film() -> void:
-	# Network peers enter the same authoritative stop on the lethal contact.
-	if not duel.early_films and duel.finisher_left<=0:return
-	if not _pending_film or not _film_contact or not ultimate_voice.spoken():return
+	if not _pending_film or duel.finisher_left<=0 or duel.finisher_side!=_film_side:return
+	if not duel.card_stop() and not ultimate_voice.spoken():return
 	if _overlay_ticks>0:finale.finish()
 	finale=_pending_film
 	if finale==films.get("xuanyi"):
@@ -495,11 +475,16 @@ func _play_ready_film() -> void:
 	finale.begin()
 
 func _advance_match(inputs: Array) -> void:
+	if duel.card_stop():
+		# A missing packet or a slow display must not spend a KO or card frame.
+		if not _online_clock():ultimate_voice.advance_line()
+		duel.advance([{},{}])
+		if _overlay_ticks>0:_sync_overlay(duel.finisher_left)
+		return
 	if not _online_clock():
-		var was_stopped:=_local_stop()
 		_advance_overlay()
-		if was_stopped or _local_stop() or _waiting_for_film():return
-	if not duel.early_films and duel.finisher_left>0:
+		if _waiting_for_film():return
+	if duel.finisher_left>0:
 		# Only the shared stop counter advances. Do not buffer combat input.
 		duel.advance([{},{}])
 		return
@@ -557,31 +542,19 @@ func _advance_match(inputs: Array) -> void:
 			and combat_ai != null and combat_ai.has_method("record"):
 		combat_ai.record(duel, cpu_hp_before)
 	cinematic=duel.cinematic
-	# Only a confirmed local KO can play a local card. Never alter the network clock.
-	if duel.early_films and (films.has("xuanling") or films.has("xuanyi") or films.has("boxer") or films.has("naruto")) and duel.pending_result!="" and duel.pending_result!="DRAW":
-		for hit in duel.impacts:
-			var side:int=hit.source
-			if side<0 or side>1:continue
-			var who:=Match.Roster.character_id(players[side].kind,players[side].spirit)
-			if who not in ["xuanling","xuanyi","boxer","naruto"]:continue
-			if hit.move==5 and not hit.blocked and hit.get("actual_damage",0)>0 and players[1-side].health<=0 and players[side].health>0:
-				_queue_finisher(side)
 	if duel.finisher_left>0:
 		_queue_finisher(duel.finisher_side)
-		if not duel.early_films:
-			if _pending_film:_reveal_on_contact()
-			_play_ready_film()
-			kill_forecast.update(duel,_film_event)
+		_play_ready_film()
+		kill_forecast.update(duel,_film_event)
+		if before!=duel.tick:
 			for hit in duel.impacts:hud.register_hit(hit)
-			return
-	elif not duel.early_films and not films.is_empty() and before!=duel.tick and _film_event!=duel.ultimate_event:
-		var lethal:=duel.lethal_finisher()
-		_queue_finisher(lethal if lethal>=0 else duel.confirmed_finisher())
+		return
+	if not films.is_empty() and before!=duel.tick and _film_event!=duel.ultimate_event:
+		_queue_finisher(duel.confirmed_finisher())
 	if before!=duel.tick and (duel.ultimate_event!=last_ultimate_event or kill_forecast.event>=0):
 		kill_forecast.update(duel,_film_event)
 		if kill_forecast.status==Duel.KillForecast.Status.GUARANTEED and not duel.impacts.is_empty():
 			_queue_finisher(kill_forecast.side)
-	if _pending_film and before!=duel.tick:_reveal_on_contact()
 	hud.advance_portraits(duel.ultimate_event!=last_ultimate_event)
 	if debug_suppress_combat_fx:
 		for i in 2:
@@ -999,7 +972,6 @@ func configure() -> bool:
 		if not Match.apply(duel,match_config):
 			_abort_start()
 			return false
-		duel.early_films=not online_match
 	var adventure_stage: Dictionary = AdventureRun.current_stage() if adventure_battle else {}
 	for i in 2:
 		if adventure_battle:

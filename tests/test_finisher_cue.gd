@@ -115,7 +115,8 @@ func check_forecasts() -> void:
 
 func arena_for(config: Dictionary, slot: int):
 	var resources := {}
-	for path in Roster.resources(slot): resources[path] = load(path)
+	for member in config.slots:
+		for path in Roster.resources(member): resources[path] = load(path)
 	check(root.get_node("GameInput").submit_match(config, resources, false), "ticket")
 	var arena = load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
@@ -138,10 +139,6 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 	var d = a.duel
 	var reference := Duel.new()
 	check(Match.apply(reference,config), "reference")
-	if online:
-		d.early_films = false
-		a.finale.network_clock = true
-	reference.early_films = d.early_films
 	reference.river_enabled = d.river_enabled
 	prepare(d, side, hp)
 	prepare(reference, side, hp)
@@ -170,11 +167,8 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 			a._physics_process(1.0 / 60)
 			room.phase = previous
 		else:
-			var was_playing:bool=a._overlay_ticks>0
-			var waiting:bool=not online and d.pending_result!="" and a.hud.finisher_pending
 			a._advance_match(inputs)
-			if online or not (waiting or was_playing or (a._overlay_ticks>0 and cue>=0 and frame==expected)):
-				reference.advance(inputs)
+			reference.advance(inputs)
 		if reference_ok and Protocol.digest(d) != Protocol.digest(reference):
 			reference_ok = false
 			check(false, "arena changed committed frame %d" % frame)
@@ -208,7 +202,7 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 			shown += 1
 			if start < 0:
 				start = frame
-				check(start == maxi(ko if online else cue, expected), "first frame after spoken line")
+				check(start == maxi(cue, expected), "first frame after spoken line")
 				check(a.finale.river == (slot == 4), "original speaker")
 				a._open_menu("main")
 				a._physics_process(1.0/60)
@@ -244,8 +238,6 @@ func guard_release(online: bool) -> void:
 		case_name = "guard %d strikes online=%s" % [blocks, online]
 		if blocks > 3: a._restart()
 		var d = a.duel
-		d.early_films = not online
-		a.finale.network_clock = online
 		prepare(d, 0, 8)
 		var last_word := 0
 		var lethal := -1
