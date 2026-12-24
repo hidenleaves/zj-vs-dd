@@ -49,7 +49,7 @@ static func draw(canvas: Node2D) -> void:
 		if i==0 and canvas.get("chapter_lead")!=null:
 			canvas.chapter_lead.battle(canvas,p,tick)
 			continue
-		var screen_x := XuanlingMotion.pose_x(p) if motion != null else p.x
+		var screen_x := int(Frame.pose(canvas, i))
 		var chapter=canvas.get("chapter_lead")
 		var skip_height: int = motion.skip_height() if p.kind == 3 and motion != null else 0
 		if canvas.get("chapter_duel") or canvas.get("adventure_battle"):
@@ -130,10 +130,9 @@ static func draw(canvas: Node2D) -> void:
 					)
 				if p.kind in [4, 5] and p.state in [State.GUARD, State.BLOCK] and not canvas.debug_suppress_combat_fx:
 					FX.duelist_guard(canvas, p, motion, draw_feet, canvas.hud.reduced or not GameInput.flash)
-			elif p.kind==1 and p.state==State.ATTACK and p.move==9:
-				var angle:=p.face*TAU*minf(1,(p.age-1)/12.0)
-				canvas.draw_set_transform(feet-Vector2(0,30),angle)
-				canvas.draw_texture(motion.texture(),Vector2(-40,-28),tint)
+			elif p.kind==1:
+				var origin := feet - XuanlingMotion.PIVOT
+				canvas.draw_texture_rect(motion.battle_texture(),Rect2(origin,Vector2(80,64)),false,tint)
 			else:
 				var pivot := Vector2(motion.pivot()) if p.kind==3 else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
 				if p.kind == 3 and not canvas.debug_suppress_combat_fx:

@@ -17,10 +17,12 @@ const UPPER = preload("res://assets/vfx/pixelfx/upper.png")
 const MAGIC = preload("res://assets/vfx/pixelfx/magic.png")
 const SPARK = preload("res://assets/vfx/pixelfx/spark.png")
 const Motion = preload("res://scripts/characters/xuanling/motion.gd")
+const BoxerMotion = preload("res://scripts/characters/boxer/motion.gd")
 const ICE := Color("71f5ff")
 const HOT := Color("ffb443")
 const WHITE := Color("fffbe7")
 const WOLF_ATLAS = Wolf.WOLF_ATLAS
+const FLURRY_HEIGHT := [33.5, 28.0, 36.0, 31.0, 32.5]
 
 
 static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
@@ -70,14 +72,14 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
 			c.draw_texture_rect(Pixels.WAVE,dst,false)
 		return
 	if p.kind==1 and p.move in [4,9]:
-		var center:=Vector2(p.x+13*p.face,250+p.y)
+		var center:=Vector2(BoxerMotion.battle_x(p),250+p.y)
 		if p.move==4:
 			for j in 4:
 				var q:=center+Vector2(0,j*6-9)
 				Draw.streak(c,q-Vector2(44*p.face,0),q,1.5,Color(HOT,.72))
 		elif p.age<=14:
 			for j in 3:
-				var a:float=j*TAU/3+p.age*.46*p.face
+				var a:float=j*TAU/3-p.age*.46*p.face
 				c.draw_arc(center,32+j*2,a,a+1.6,18,WHITE if j==0 else HOT,2)
 		return
 	if t < -3 or t>spec.active+5:
@@ -85,25 +87,17 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
 	var root:=Vector2(p.x,280+p.y)
 	var face:=float(p.face)
 	if p.kind==1 and p.move in [1,2,3,7]:
-		var feet:=Vector2(Motion.pose_x(p),280+p.y)
+		var feet:=Vector2(BoxerMotion.battle_x(p),280+p.y)
 		if p.move==7:
-			for j in (1 if reduced else 3):
-				var local:=t-j*2
-				if local<0 or local>=20: continue
-				var offset:=Vector2(face*(18-j*6),-31+((local/4*7+j*11)%19)-9)
-				Draw.cell(c,JAB,local%4+2,Vector2(196,76),Vector2(34,42),feet+offset,Vector2(face*0.68,0.9),0.83-j*0.22)
-				var fist:=feet+offset+Vector2(face*(13+local%4*3),0)
-				c.draw_set_transform(fist,0,Vector2(face,1))
-				var tint:=Color(1,.89,.65,.83-j*.19)
-				c.draw_rect(Rect2(-7,-3,11,7),Color(.18,.1,.2,tint.a))
-				c.draw_rect(Rect2(-6,-2,9,5),tint)
-				c.draw_rect(Rect2(-3,-3,6,2),tint)
-				c.draw_line(Vector2(-4,1),Vector2(2,0),Color(.55,.29,.23,tint.a))
-				c.draw_set_transform(Vector2.ZERO)
+			# One short painted trail per extension. The hands are already in the cels.
+			if t < 0 or t >= spec.active or t % spec.interval > 1: return
+			var height: float = FLURRY_HEIGHT[mini(t / spec.interval, FLURRY_HEIGHT.size() - 1)]
+			var at := feet + Vector2(face * 9, -height)
+			Draw.cell(c,JAB,3+t%spec.interval,Vector2(196,76),Vector2(34,42),at,Vector2(face*.46,.53),.34 if reduced else .57)
 		elif p.move==1:
-			Draw.cell(c,JAB,clampi(t+3,0,11),Vector2(196,76),Vector2(34,42),feet+Vector2(0,-35),Vector2(face*.8,1),.72)
+			Draw.cell(c,JAB,clampi(t+3,0,11),Vector2(196,76),Vector2(34,42),feet+Vector2(7*face,-35),Vector2(face*.55,.7),.60)
 		else:
-			Draw.cell(c,UPPER,clampi(t+3,0,11),Vector2(132,128),Vector2(48,110),feet,Vector2(face,1),.75)
+			Draw.cell(c,UPPER,clampi(t+3,0,11),Vector2(132,128),Vector2(48,110),feet+Vector2(9*face,-6),Vector2(face*.68,.8),.62)
 		return
 	if p.spirit and p.move in [1,2,7]:
 		Fox.fox_fist(c,Vector2(Motion.pose_x(p),280+p.y),face,p.move,t,reduced)
@@ -154,6 +148,19 @@ static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> voi
 	var opacity:float=(.72 if reduced else 1.0)*(1.0-smoothstep(8,14,age))
 	var frame:=clampi(age/3,0,3)
 	var span:=46.0 if multi else 76.0 if heavy else 56.0
+	if kind == 1 and event.move in [1, 2, 3] and not event.blocked:
+		if age >= 8: return
+		opacity *= 1.0 - smoothstep(3.0, 8.0, age)
+		frame = mini(age / 2, 3)
+		span = 42.0 if event.move == 3 else 36.0
+	if kind == 1 and event.move == 7 and not perfect:
+		if age >= 5: return
+		opacity *= 1.0 - smoothstep(1.0, 5.0, age)
+		frame = mini(age, 3)
+		span = 30.0
+		if event.blocked:
+			Paint.pose(c,CONTACT,Vector2i(4,4),4+frame,at,Vector2(30,34),opacity,side)
+			return
 	if event.blocked:
 		if perfect:
 			var breakback:bool=event.get("guard_breakback",false)

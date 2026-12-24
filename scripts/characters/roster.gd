@@ -75,7 +75,9 @@ const DUELIST := ["characters/combat_green_atlas.png","characters/combat_green_c
 	"characters/combat_green_fx_atlas.png","characters/equipped_weapons.png"]
 const BATTLE_ASSETS := {
 	"zj":["arena/robot.webp","arena/duel/gauntlet.png","arena/duel/ion.png"],
-	"boxer":["characters/boxer/Boxer_native.tres","vfx/pixelfx/jab.png","vfx/pixelfx/upper.png"],
+	"boxer":["characters/boxer/Boxer_native.tres","characters/boxer/Boxer_hd.tres",
+			"characters/boxer/hd/flow.png","characters/boxer/left/hd/flow.png",
+			"vfx/pixelfx/jab.png","vfx/pixelfx/upper.png"],
 	"xuanling":["characters/xuanling/XuanlingNative.tres","characters/xuanling/pounce.png",
 			"vfx/pixelfx/breath.png","vfx/pixelfx/rune.png"],
 	"naruto":["characters/naruto/motion.png","characters/naruto/motion_left.png",
