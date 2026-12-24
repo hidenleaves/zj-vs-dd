@@ -146,6 +146,24 @@ class TestDelta(unittest.TestCase):
             mirror.mirror(self.root, self.key, self.source)
         self.assertFalse((self.root / "current").exists())
 
+    def test_metadata_timeout_switches_host_but_chunks_keep_raw_origin(self):
+        for name in ("release.json", "release.json.sig", "chunks/" + "a" * 64):
+            with self.subTest(name=name), patch.object(mirror.time, "sleep"), \
+                    patch.object(mirror.urllib.request, "build_opener") as factory:
+                op = factory.return_value.open
+                response = factory.return_value
+                response.__enter__.return_value.status = 200
+                response.__enter__.return_value.read.return_value = b"payload"
+                op.side_effect = [TimeoutError(), response]
+                self.assertEqual(mirror.read_origin(None, name, 128), b"payload")
+                first, retry = (call.args[0] for call in op.call_args_list)
+                self.assertEqual(first.full_url, mirror.ORIGIN + name)
+                if name.startswith("chunks/"):
+                    self.assertEqual(retry.full_url, first.full_url)
+                else:
+                    self.assertEqual(retry.full_url, mirror.METADATA_API + name + "?ref=android-updates")
+                    self.assertEqual(retry.get_header("Accept"), "application/vnd.github.raw+json")
+
     def test_descriptor_limits(self):
         delta = self.delta(14)
         self.apk["deltas"] = [self.delta(i) for i in range(10, 15)]

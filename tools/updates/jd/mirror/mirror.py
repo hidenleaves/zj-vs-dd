@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 ORIGIN = "https://raw.githubusercontent.com/hidenleaves/zj-vs-dd/android-updates/"
+METADATA_API = "https://api.github.com/repos/hidenleaves/zj-vs-dd/contents/"
 BLOCK = 2 * 1024 * 1024
 APK_LIMIT = 1024 ** 3
 DELTA_LIMIT = 64 * 1024 * 1024
@@ -66,14 +67,23 @@ def read_origin(source, name, limit):
     # The only paths used here are literals and previously validated lowercase SHA256s.
     if source is not None:
         return contents(source / name, limit)
-    request = urllib.request.Request(ORIGIN + name, headers={
+    headers = {
         "Cache-Control": "no-cache", "Accept-Encoding": "identity",
         "User-Agent": "zjdd-android-mirror/1",
-    })
+    }
+    metadata = name in ("release.json", "release.json.sig")
+    direct = urllib.request.Request(ORIGIN + name, headers=headers)
     opener = urllib.request.build_opener(NoRedirect)
     for attempt in range(4):
+        # Keep the API fallback for small signed metadata only. Using it for
+        # every APK block would exhaust the anonymous API quota.
+        request = direct
+        if metadata and attempt % 2:
+            request = urllib.request.Request(
+                METADATA_API + name + "?ref=android-updates",
+                headers={**headers, "Accept": "application/vnd.github.raw+json"})
         try:
-            with opener.open(request, timeout=35) as response:
+            with opener.open(request, timeout=7 if metadata else 35) as response:
                 require(response.status == 200, "invalid HTTP status")
                 data = response.read(limit + 1)
             require(0 < len(data) <= limit, f"unexpected response size for {name}")
