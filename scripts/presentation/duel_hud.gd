@@ -79,6 +79,9 @@ var outcome_owner:=false
 var finisher_pending := false
 const SUFFIX=["left","right","jump","dash","attack","guard","skill","ranged"]
 var last_hit := [-100,-100]
+var chain_damage := [0,0]
+var last_parry := [-100,-100]
+var last_step := [-100,-100]
 
 func clear_hits() -> void:
 	end_slot=Rect2()
@@ -91,31 +94,72 @@ func clear_hits() -> void:
 	blocks=[0,0]
 	perfect=[0,0]
 	last_hit = [-100,-100]
+	chain_damage = [0,0]
+	last_parry = [-100,-100]
+	last_step = [-100,-100]
+
+func register_guard_step(side:int) -> void:
+	if not adventure_mode and not inn_encounter and side in [0,1]:
+		last_step[side]=duel.tick
 
 func register_hit(event: Dictionary) -> void:
 	var i: int = event.source
 	if event.blocked:
 		counts[i] = 0
+		chain_damage[i] = 0
 		blocks[1-i]+=1
-		if event.get("perfect",false):perfect[1-i]+=1
+		if event.get("perfect",false):
+			perfect[1-i]+=1
+			last_parry[1-i]=duel.tick
 		return
 	counts[i] = counts[i]+1 if event.continued else 1
+	chain_damage[i]=(chain_damage[i] if event.continued else 0)+int(event.get("actual_damage",0))
 	best[i]=maxi(best[i],counts[i])
 	last_hit[i] = duel.tick
 
+func _impact_readout(i:int,hue:Color) -> void:
+	if duel.result or duel.pending_result or finisher_pending or (duel.relay and duel.relay.ready>0):return
+	if touch_play and training:return
+	var defense:int=maxi(last_parry[i],last_step[i])
+	var parry:bool=defense>last_hit[i]
+	var age:int=duel.tick-(defense if parry else last_hit[i])
+	var duration:=32 if parry else 47
+	if age<0 or age>=duration or (not parry and counts[i]<2):return
+	# Reserve the two fighters' silhouettes, touch pause and the relay bench.
+	var y:=91. if duel.relay or round_mark!="" or (touch_play and MobileDisplay.options.show_fps) else 68.
+	var x:float=69. if touch_play else 10.
+	for side in 2:
+		if portrait_ticks[side]>0 and int(portrait_right[side])==i and not portrait_bottom[side]:return
+	if panel_clearance(i,x+110.,y+38.,y)<.88:
+		x=149.
+		for at in projected:
+			var px:float=at.x if i==0 else 640.-at.x
+			if px>=x-40 and px<=x+145 and at.y-projected_height<y+42:return
+	var opacity:=smoothstep(0.,10.,duration-age)
+	var punch:=0. if reduced else 1.-smoothstep(0.,6.,age)
+	x-=punch*5.
+	if i==1:x=640.-x-106.
+	var center:=Vector2(x+53.,y+16.)
+	draw_set_transform(center,(-.04 if i==0 else .04),Vector2.ONE*(1.+.06*punch))
+	draw_texture_rect(SCROLL,Rect2(-63,-31,126,56),false,Color(1,1,1,opacity))
+	if parry:
+		_brushed("借势闪身" if last_step[i]==defense else "完美防御",-48,6,96,17,Color(BRASS,opacity))
+	else:
+		Print.text(self,str(counts[i]),-47,9,25,Color(BRASS if counts[i]>=5 else hue,opacity),39,1,900)
+		label("连击",-6,0,13,Color(PAPER,opacity),43)
+		label("%d 伤害"%chain_damage[i],-9,11,9,Color(BRASS,opacity),50)
+	draw_set_transform(Vector2.ZERO)
+
 func _draw_chain(i: int,hue: Color) -> void:
+	if not adventure_mode and not inn_encounter:
+		_impact_readout(i,hue)
+		return
 	var age: int = duel.tick-last_hit[i]
 	if counts[i]<2 or age>=42 or duel.result:
 		return
 	var a:=clampf((42-age)/10.0,0,1)
 	var shift:=0 if reduced else maxi(0,6-age)
 	var x:float=24-shift if i==0 else 535+shift
-	if not adventure_mode and not inn_encounter and panel_clearance(i,113.,104.)<.98:
-		x=132. if i==0 else 424.
-		for foot in projected:
-			if foot.x>=x-33. and foot.x<=x+119. and foot.y-projected_height<117.:
-				x=179. if i==0 else 377.
-				break
 	if touch_play:
 		# Keep the pause button and relay roster clear. Training already
 		# displays the live chain in its own strip.
@@ -275,6 +319,7 @@ func _fighter_title(i:int,p) -> String:
 		2: return "鸣人"
 		3: return "砚秋"
 		4: return "玄一"
+		6: return "燕迟"
 		_: return "青崖剑使"
 
 # The original portraits are opaque squares. Build a soft, irregular outline once,
@@ -398,52 +443,62 @@ func _round_face(i:int,p):
 	else:
 		var slot:=Panels.slot(p)
 		Panels._paint(self,slot,rim,center,40./Panels.SCALE[slot],1.)
-	draw_arc(center,20.5,0.,TAU,48,BRASS,1.2,true)
-	draw_arc(center,23.,.55,TAU-.55,48,BRASS,1.,true)
+	draw_arc(center,20.5,0.,TAU,48,BRASS,1.,true)
+	draw_arc(center,22.6,.48,TAU-.48,48,COLORS[i],1.6,true)
+
+func _side_name(i:int) -> String:
+	if training:return "陪练" if i==1 else "我方"
+	if NetRoom.phase>=NetRoom.LOADING:
+		if NetRoom.cpu_battle() and i==1:return "电脑"
+		return "我方" if NetRoom.seat==i else "对手"
+	if NetDuel.phase>=NetDuel.LOADING:return "我方" if NetDuel.seat==i else "对手"
+	if GameInput.solo:return "我方" if i==0 else "电脑"
+	return "P%d"%(i+1)
 
 func _ink_gauge(i:int,p):
 	# Both sides paint from the portrait inwards. The transform only mirrors art.
-	var hp:=clampf(float(p.health),0.,100.)
-	var critical:=hp<=25. and hp>0.
-	var color:Color=Color("ff5153") if critical else TEAM_TINT[i]
+	var maximum:=maxf(1.,float(p.max_health))
+	var hp:=clampf(float(p.health),0.,maximum)
+	var critical:=hp<=maximum*.25 and hp>0.
+	var color:Color=TEAM_TINT[i]
 	draw_texture_rect(SCROLL,Rect2(-9,-17,310,110),false)
 	if p.kind==3:
 		draw_texture_rect(SCROLL,Rect2(143,4,100,34),false)
-	bar(68,15,28,13,-4,Color("ae3424"))
-	bar(66,16,32,10,-5,Color("b83323a8"))
+	bar(64,14,31,13,-4,color)
 	# Gilded outline, buffered damage, then the actual health and its bright tip.
 	var border:=PackedVector2Array([Vector2(62,31),Vector2(279,31),Vector2(284,38),
 		Vector2(277,45),Vector2(60,45),Vector2(56,38),Vector2(62,31)])
 	draw_colored_polygon(border.slice(0,6),Color("212635"))
 	draw_polyline(border,BRASS,1.,true)
 	for x in [56,284]:_diamond(x,38,1.9,BRASS)
-	var width:=2.15*hp
-	if not duel.result:
-		bar(63,32.5,2.15*clampf(trail[i],hp,100.),11,-3,Color("ffcf8c"))
+	var width:=215.*hp/maximum
+	if not duel.result and hp>0.:
+		bar(63,32.5,215.*clampf(trail[i],hp,maximum)/maximum,11,-3,Color("ffcf8c"))
 	bar(63,32.5,width,11,-3,color)
-	bar(63,32.5,width,2,-.55,Color("ffffff63"))
-	bar(60.55,41.5,width,2,-.55,Color("0d182838"))
+	bar(63,32.5,width,1.5,-.4,Color("ffffff89"))
+	bar(61.1,39.5,width,4,-1.1,Color("091a373d"))
+	bar(60.4,42,width,1.5,-.4,Color("0715264a"))
 	if hp>0.:bar(63+width-1.4,32.5,1.4,11,-3,PAPER)
-	bar(169,32,1,12,0,Color("795639a8"))
-	_diamond(169.5,31,2.5,BRASS)
-	_diamond(169.5,45,2.5,BRASS)
+	for pos in [115.25,169.,222.75]:
+		var mid:bool=pos==169.
+		_diamond(pos,31,1.9 if mid else 1.3,BRASS)
+		_diamond(pos,45,1.9 if mid else 1.3,BRASS)
+	# The gold damage trail carries the hit. Keep the side colour at low HP.
+	if critical:
+		var glow:=.9 if reduced or not GameInput.flash else .65+.25*cos(duel.tick*.13)
+		draw_polyline(border,Color("ff855a",glow),1.4,true)
 	if not (p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result):
 		for j in 2:
 			var fill:=clampf((p.energy-j*50)/50.,0.,1.)
-			bar(60+j*76,48,74,7,-3,BRASS)
+			bar(60+j*76,48,74,7,-3,BRASS if fill==1. else Color("84684c"))
 			bar(61+j*76,49,72,5,-2,Color("322f36"))
-			bar(61+j*76,49,72*fill,5,-2,Color("edb451"))
-			bar(61+j*76,49,72*fill,2,-.8,Print.GOLD)
+			bar(61+j*76,49,72*fill,5,-2,Color("edb451") if fill==1. else Color("ac7848"))
+			bar(61+j*76,49,72*fill,1.5,-.6,PAPER if fill==1. else BRASS)
 	_round_face(i,p)
 	draw_set_transform(Vector2.ZERO)
-	var player:="P1" if i==0 else ("陪练" if training else "CPU" if GameInput.solo or NetRoom.cpu_battle() else "P2")
-	if touch_play:
-		var seat:=NetRoom.seat if NetRoom.phase>=NetRoom.LOADING else NetDuel.seat if NetDuel.phase>=NetDuel.LOADING else 0
-		player="我方" if i==seat else "陪练" if training else "电脑" if NetRoom.cpu_battle() or (GameInput.solo and NetRoom.phase<NetRoom.LOADING and NetDuel.phase<NetDuel.LOADING) else "对手"
-		bar(212 if i==0 else 364,46,64,12,-3,Color(INK,.84))
-	label(player,65 if i==0 else 545,25,11,PAPER,30)
+	Print.text(self,_side_name(i),62 if i==0 else 548,24,10,INK,30,1,900)
 	_brushed(_fighter_title(i,p),98 if i==0 else 478,26,64,16,PAPER)
-	label(str(int(hp)),232 if i==0 else 360,28,21,Color("ff897a") if critical else Print.GOLD,48)
+	Print.text(self,str(int(hp)),230 if i==0 else 359,27,20,Color("ff907d") if critical else PAPER,51,1,900)
 
 const SCROLL=preload("res://assets/ui/duel_scroll.png")
 const BRUSH=preload("res://assets/fonts/DuelBrush.ttf")
@@ -456,26 +511,30 @@ func _brushed(text:String,x:int,y:int,w:int,px:int,tint:Color):
 	draw_string(BRUSH,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_CENTER,w,px,tint)
 
 func _seal():
-	draw_set_transform(Vector2(320,32),-.23)
-	draw_rect(Rect2(-20,-20,40,40),Color("9d241c"))
-	draw_rect(Rect2(-18,-18,36,36),Color("ffd9a9"),false,1.)
-	_brushed("训练" if training else "战",-18,7 if training else 10,36,16 if training else 27,PAPER)
-	draw_set_transform(Vector2.ZERO)
+	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(278,1,84,64))
+	if duel.relay:
+		var seconds:=ceili(duel.relay.remaining/60.)
+		var warning:=seconds<=10
+		Print.text(self,"%02d"%seconds,295,40,24,Print.CORAL if warning else BRASS,50,1,900)
+	else:
+		_brushed("训练" if training else "战",296,38 if training else 42,48,16 if training else 26,BRASS)
 
 func _stage_title(online:bool):
 	var y:=318 if online else 336
+	var fade:=1.-smoothstep(136.,165.,duel.tick)
+	var accent:=Color(BRASS,fade)
 	draw_set_transform(Vector2(320,y))
-	draw_texture_rect(SCROLL,Rect2(-82,-26,164,54),false,Color(1,1,1,.8))
+	draw_texture_rect(SCROLL,Rect2(-82,-26,164,54),false,Color(1,1,1,.8*fade))
 	for i in 2:
 		draw_set_transform(Vector2(320,y),0.,Vector2(1-2*i,1))
-		draw_line(Vector2(41,5),Vector2(63,-6),BRASS,.8,true)
+		draw_line(Vector2(41,5),Vector2(63,-6),accent,.8,true)
 		for j in 3:
 			var stem:=Vector2(45+j*5,3-j*2.5)
 			var tip:=stem+Vector2(5,-8) if j!=1 else stem+Vector2(10,1)
 			var dir:=(tip-stem).orthogonal().normalized()*1.6
-			draw_colored_polygon(PackedVector2Array([stem,stem.lerp(tip,.5)+dir,tip,stem.lerp(tip,.6)-dir]),BRASS)
+			draw_colored_polygon(PackedVector2Array([stem,stem.lerp(tip,.5)+dir,tip,stem.lerp(tip,.6)-dir]),accent)
 	draw_set_transform(Vector2.ZERO)
-	_brushed(GameInput.map_name() if round_status=="" else "六境连战",273,y+6,94,16,Print.GOLD)
+	_brushed(GameInput.map_name() if round_status=="" else "六境连战",273,y+6,94,16,Color(Print.GOLD,fade))
 
 func _action_label(p,j:int)->String:
 	var action: String = ACTIONS[j]
@@ -485,6 +544,8 @@ func _action_label(p,j:int)->String:
 	elif j==6 and p.kind==3: action="泼墨"
 	elif j==6 and p.kind==4: action="扇阵"
 	elif j==7 and p.kind==4: action="血步"
+	elif j==6 and p.kind==6: action="坠雪"
+	elif j==7 and p.kind==6: action="化龙"
 	elif j==6 and p.kind==5: action="风斩"
 	elif j==7 and p.kind==5: action="云突"
 	return action
@@ -492,6 +553,12 @@ func _action_label(p,j:int)->String:
 func _draw() -> void:
 	if intro_shutters:return
 	var versus:=not adventure_mode and not inn_encounter
+	if versus and duel.result and not adventure_result and not outcome_owner and not finisher_pending:
+		if duel.relay:_team_result()
+		else:_result_panel()
+		return
+	if versus and not reduced and not finisher_pending and GameInput.flash and MobileDisplay.options.particles:
+		Finish.edge_ink(self)
 	for slot in 2: _portrait(slot)
 	for i in 2:
 		var p = duel.players[i]
@@ -529,6 +596,9 @@ func _draw() -> void:
 			elif p.kind==5:
 				draw_set_transform(Vector2.ZERO)
 				qingya_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
+			elif p.kind==6:
+				draw_set_transform(Vector2.ZERO)
+				_roster_card(7,16 if i==0 else 586,16,38,36,hue)
 			elif xuanling[i]:
 				draw_set_transform(Vector2.ZERO)
 				draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
@@ -553,6 +623,12 @@ func _draw() -> void:
 		_draw_chain(i,hue)
 		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
 			_draw_breath(i,p)
+		elif versus and p.kind==4 and not p.fan.is_empty() and not duel.result:
+			var fan_hint:String="回扇" if p.fan.back>=0 else "离手"
+			if p.fan.lost>0:fan_hint="失扇 %.1f"%(ceilf(float(p.fan.lost)/6.)*.1)
+			label(fan_hint,213 if i==0 else 369,55,10 if touch_play else 9,Color("ffb393"),57)
+		elif versus and p.kind==3 and not p.ink.is_empty() and not p.ink.swapped and not duel.result:
+			label("可换位",213 if i==0 else 369,55,10 if touch_play else 9,Color("81ffe2"),57)
 		elif p.spirit and p.energy==100 and not duel.result:
 			label("焚息可用",214 if i==0 else 367,55,11 if touch_play else 9,Color("ffcf7c"),58)
 		elif p.energy>=50 and p.kind != 5 and not duel.result:
@@ -574,7 +650,7 @@ func _draw() -> void:
 		label(round_mark,263,74,11,Print.GOLD,116)
 	for i in 2:
 		if training and i == 1: continue
-		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5]
+		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5,6]
 		if duel.players[i].kind == 3:
 			var painter = duel.players[i]
 			var icon_x := (174 if i==0 else 466) if versus else (169 if i==0 else 471)
@@ -588,18 +664,8 @@ func _draw() -> void:
 				bar(163 if i==0 else 477-width,28,width,1.5,0,COLORS[i])
 			else:
 				bar(201+i*405,347,width,2,0,COLORS[i])
-		if touch_play:continue
+		if touch_play or versus:continue
 		var net=NetDuel.phase>=NetDuel.LOADING or NetRoom.phase>=NetRoom.LOADING
-		var seat=NetDuel.seat if NetDuel.phase>=NetDuel.LOADING else NetRoom.seat
-		if not inn_encounter and not adventure_mode and ((net and i!=seat) or (not net and GameInput.solo and i==1)):
-			var pos=415 if i==1 else 9
-			bar(pos,312,215,36,-4,WASH)
-			var name_line="对手  /  P%d"%(i+1) if net else "电脑  /  "+GameInput.ai_level_name()
-			if NetRoom.cpu_battle():name_line="电脑  /  "+GameInput.ai_level_name(NetRoom.ai_level)
-			label(round_status if round_status!="" else name_line,pos,327,11,COLORS[i],215)
-			label("最高连击  %d      防御  %d      完防  %d"%[best[i],blocks[i],perfect[i]],pos,342,10,PAPER,215)
-			continue
-		if versus:continue
 		for j in (8 if ranged else 7):
 			var x := 10+i*(405 if ranged else 431)+j*26+(9 if j>=4 else 0)
 			var key := String(keys[i][j]).trim_prefix("手柄 ").trim_prefix("左摇杆")
@@ -669,10 +735,17 @@ func _draw() -> void:
 		if dummy.idle_ticks > 0:
 			bar(238,348,391.0*dummy.idle_ticks/dummy.REFILL_TICKS,2,0,COLORS[1])
 	elif versus:
-		if not (duel.relay and duel.result!=""):_stage_title(hint!="")
-		if hint!="" and not (duel.relay and duel.result!=""):
-			bar(231,330,178,16,-3,WASH)
-			label(hint,233,342,12 if touch_play else 10,PAPER,174)
+		var opening:bool=duel.tick<165 and not duel.result and not duel.pending_result
+		if round_status!="":hint=round_status
+		elif opening and hint=="" and GameInput.solo:hint="电脑   ·   "+GameInput.ai_level_name()
+		elif not opening and hint!="":
+			var network=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel
+			hint=network.connection_text()
+		if opening:_stage_title(hint!="")
+		if hint!="" and not duel.result:
+			var span:=218 if round_status!="" or opening else 94
+			draw_texture_rect(SCROLL,Rect2(320-span*.5,319,span,40),false,Color(1,1,1,.9))
+			label(hint,332-span*.5,343,12 if touch_play else 11,PAPER,span-24)
 	else:
 		if not inn_encounter:
 			label(GameInput.map_name() if round_status=="" else "六境连战",233,323,11,Print.GOLD,174)
@@ -682,7 +755,7 @@ func _draw() -> void:
 	if duel.pending_result!="" and not inn_encounter and not adventure_mode and not training:
 		Finish.mark(self)
 	if duel.result and outcome_owner:return
-	if duel.result and not inn_encounter and not adventure_result:
+	if duel.result and not inn_encounter and not adventure_result and not versus:
 		if duel.relay:_team_result()
 		else:_result_panel()
 		return
@@ -728,30 +801,35 @@ func _head(slot:int)->Texture2D:
 		team_heads[slot]=load("res://assets/ui/headshots/%s.png"%TeamRoster.IDS[slot])
 	return team_heads[slot]
 
+func _roster_card(slot:int,x:float,y:float,w:float,h:float,frame:Color,dim:bool=false):
+	var tex:=_head(slot)
+	var ratio:=w/h
+	var span:=Vector2(minf(tex.get_width(),tex.get_height()*ratio),minf(tex.get_height(),tex.get_width()/ratio))
+	var src:=Rect2((tex.get_size()-span)*TeamRoster.HEADSHOT_ANCHORS[slot],span)
+	var q:=PackedVector2Array([Vector2(x+3,y),Vector2(x+w,y),Vector2(x+w-3,y+h),Vector2(x,y+h)])
+	var uv:=PackedVector2Array()
+	for p in q:uv.append((src.position+(p-Vector2(x,y))*span/Vector2(w,h))/tex.get_size())
+	draw_colored_polygon(q,INK)
+	draw_colored_polygon(q,Color("63657b") if dim else Color.WHITE,uv,tex)
+	q.append(q[0])
+	draw_polyline(q,frame,1.,true)
+
 func _team_status():
 	var match_state=duel.relay
 	var names:=TeamRoster.display_names()
 	for i in 2:
 		var active:int=match_state.cursor[i]
-		Paint.stamp(self,BANNERS,Vector2i(1,3),1,Rect2(-1 if i==0 else 414,54,227,34))
+		var offset:=68 if i==0 and touch_play and MobileDisplay.options.show_fps else 0
+		draw_texture_rect(SCROLL,Rect2(offset-5 if i==0 else 416,46,229,50),false,Color(1,1,1,.86))
 		for j in 3:
-			var x:=12+29*j if i==0 else 602-29*j
-			var tint:Color=Color("595668") if j<active else COLORS[i] if j==active else PAPER
-			bar(x,62,26,18,-3,tint)
+			var x:=offset+15+31*j if i==0 else 595-31*j
+			var tint:Color=Color("595668") if j<active else COLORS[i] if j==active else BRASS
 			var slot:int=match_state.teams[i][j]
-			var tex:=_head(slot)
-			var span:=Vector2(minf(tex.get_width(),tex.get_height()*1.5),minf(tex.get_height(),tex.get_width()/1.5))
-			var src:=Rect2((tex.get_size()-span)*TeamRoster.HEADSHOT_ANCHORS[slot],span)
-			draw_texture_rect_region(tex,Rect2(x+1,63,24,16),src,Color("555568") if j<active else Color.WHITE)
-			if j<active:draw_line(Vector2(x,78),Vector2(x+24,63),Color("ff5944"),2)
-			if j==active:bar(x,80,24,2,-2,COLORS[i])
-		var text:String="%d人  "%(3-active)+("下一位 "+names[match_state.teams[i][active+1]] if active<2 else "背水一战")
-		if touch_play:
-			text="接力 · "+names[match_state.teams[i][active+1]] if active<2 else "背水一战"
-		label(text,102 if i==0 else 423,75,12 if touch_play else 10,PAPER,115)
-	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(286,54,68,28))
-	var seconds:=ceili(match_state.remaining/60.)
-	label(str(seconds),298,74 if touch_play else 72,16 if touch_play else 12,Print.CORAL if touch_play and seconds<=10 else BRASS,44)
+			_roster_card(slot,x,61,30,18,tint,j<active)
+			if j<active:draw_line(Vector2(x,79),Vector2(x+30,61),Print.CORAL,1.6,true)
+			if j==active:bar(x,79,27,2,-2,COLORS[i])
+		var text:String="接力   "+names[match_state.teams[i][active+1]] if active<2 else "背水一战"
+		label(text,offset+110 if i==0 else 430,75,12 if touch_play else 11,PAPER if active<2 else BRASS,100)
 	if match_state.ready>0 and not finisher_pending:
 		var t:int=match_state.ready
 		var id:=Banner.BREAK
@@ -759,10 +837,11 @@ func _team_status():
 		elif match_state.timed:id=Banner.TIME
 		elif match_state.ended=="DRAW":id=Banner.DOUBLE
 		elif not match_state.bouts.is_empty() and match_state.bouts.back().move==5:id=Banner.FINISH
-		var lift:=roundi(110*smoothstep(56,66,t))
+		var lift:=0 if reduced else roundi(110*smoothstep(56,66,t))
 		Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(121-lift,94,398,109))
 		_headline(id,Vector2(320-lift,137))
-		label(names[match_state.current(0).slot]+"    对    "+names[match_state.current(1).slot],175-lift,171,14,PAPER,290)
+		for i in 2:_brushed(names[match_state.current(i).slot],196+137*i-lift,171,111,17,COLORS[i])
+		label("对",305-lift,171,13,BRASS,30)
 
 
 func _team_result():
@@ -772,7 +851,8 @@ func _team_result():
 	var star:=""
 	var sweep:=false
 	var timed:bool=m.bouts.any(func(b):return b.reason in ["time","time_draw"])
-	Paint.stamp(self,BANNERS,Vector2i(1,3),2,Rect2(18,38,604,288))
+	draw_rect(Rect2(0,0,640,360),Color("080d2160"))
+	Paint.stamp(self,BANNERS,Vector2i(1,3),2,Rect2(18,23,604,294))
 	var id:=Banner.DRAW if duel.result=="DRAW" else Banner.CYAN if duel.result=="P1 WINS" else Banner.RED
 	_headline(id,Vector2(320,79))
 	label("出战角色",71,109,11,BRASS,102)
@@ -789,7 +869,7 @@ func _team_result():
 				sweep=r.kills==3
 				star=("青队 " if i==0 else "赤队 ")+names[r.slot]
 			bar(66,y,504,20,-4,Color(COLORS[i],.12 if played else .05))
-			draw_texture_rect(_head(r.slot),Rect2(70,y+1,32,18),false,Color.WHITE if played else Color("828899"))
+			_roster_card(r.slot,70,y+1,32,18,COLORS[i] if played else Print.DIM,not played)
 			label(names[r.slot],108,y+14,11,COLORS[i],80)
 			if not played:
 				label("未登场",182,y+14,10,Print.DIM,48)
@@ -803,7 +883,7 @@ func _team_result():
 			label(str(attack)+" "+str(r.skills[top]) if top else "—",468,y+15,10,PAPER,94)
 	var last:String=m.bouts.back().reason if not m.bouts.is_empty() else ""
 	var ending:String={"time":"时间判胜","time_draw":"同血出局","double_ko":"双双击倒"}.get(last,"")
-	label("最佳  "+star+("   一穿三" if sweep else "")+"     "+ending+"     用时 %d 秒"%(m.elapsed/60),78,268,11,Print.GOLD,480)
+	label("最佳  "+star+("   一穿三" if sweep else "")+"     "+ending+"     用时 %d 秒"%(m.elapsed/60),78,259,11,Print.GOLD,480)
 	var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
 	var hint:="R  再战     C  更换阵容     Esc  主菜单"
 	if net!=null:
@@ -819,7 +899,7 @@ func _result_panel():
 	var hue=PAPER if winner<0 else COLORS[winner]
 	var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
 	var caption="平局" if winner<0 else _fighter_title(winner,duel.players[winner])+"  胜"
-	var tag="DRAW" if winner<0 else "P%d   /   WIN"%(winner+1)
+	var tag="势均力敌" if winner<0 else "P%d   获胜"%(winner+1)
 	if winner>=0 and (net or GameInput.solo):
 		var me=net.seat if net else 0
 		tag="本局胜利" if winner==me else "本局惜败"

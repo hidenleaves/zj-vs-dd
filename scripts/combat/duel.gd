@@ -39,6 +39,8 @@ var cinematic := {}
 var ultimate_event := 0
 var ultimate_event_player := -1
 var guard_held := [false,false]
+var guard_steps_enabled := false
+var guard_step_side := -1 # Presentation event for this playable tick only.
 var platforms: Array = []
 var map_id := 0:
 	set(value):
@@ -119,6 +121,8 @@ func _step(inputs: Array) -> void:
 	# Buffer once per physical input. Only playable ticks consume guard edges and TTL.
 	for i in 2:
 		players[i].buffer(inputs[i])
+		if guard_steps_enabled and pending_result == "" and inputs[i].get("burst",false):
+			players[i].buffer_guard_step(inputs[i], tick)
 	if not _clock_ready():
 		return
 	var prepared:Array=[]
@@ -131,6 +135,7 @@ func _step(inputs: Array) -> void:
 		prepared.append(prepared_input)
 	inputs=prepared
 	tick += 1
+	guard_step_side = -1
 	impacts.clear()
 	if matrix_audit:
 		matrix_pre.clear()
@@ -153,7 +158,10 @@ func _step(inputs: Array) -> void:
 		var fighter: Fighter = players[i]
 		fighter.raised_casts = not platforms.is_empty() and (map_id > 0 or platforms[0].get("kind","") == "skywalk")
 		var during_block := fighter.state == Fighter.State.BLOCK
+		var stepping := guard_steps_enabled and during_block and fighter.consume_guard_step(inputs[i], tick)
 		fighter.advance(inputs[i],side if i == 0 else -side,platforms)
+		if stepping and fighter.state == Fighter.State.DASH:
+			guard_step_side = i
 		if fighter.parry_until >= 0:
 			if tick > fighter.parry_until or not fighter.grounded or fighter.state == Fighter.State.DASH:
 				fighter.clear_parry()
@@ -178,6 +186,8 @@ func _step(inputs: Array) -> void:
 		right.x = left.x+40
 	for i in 2:
 		var caster: Fighter = players[i]
+		if caster.kind == 6 and caster.state == Fighter.State.ATTACK:
+			Fighter.Moves.RULES.yanchi.choreograph(caster,players[1-i])
 		if caster.kind == 4 and caster.state == Fighter.State.ATTACK and caster.move == 4:
 			Fighter.Moves.RULES.xuanyi.track_fan(caster,players[1-i],platforms)
 		if players[i].spirit or players[i].kind!=0:

@@ -108,7 +108,7 @@ static func _resolve_contacts(duel) -> void:
 		elif not event.get("echo",false) and a.hits < spec.get("hits",1):
 			spec = spec.duplicate()
 			spec.push = 0
-			if (a.kind==3 and event.move==5) or (a.kind in [4,5] and event.move==5) \
+			if (a.kind==3 and event.move==5) or (a.kind in [4,5,6] and event.move==5) \
 					or (a.spirit and event.move==5) or (a.kind==1 and event.move==7):
 				spec.knockdown = false
 		elif a.spirit and event.move==5:

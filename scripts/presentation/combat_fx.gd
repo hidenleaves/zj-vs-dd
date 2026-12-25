@@ -135,10 +135,18 @@ static func swing(c: CanvasItem,p,hue: Color,reduced: bool,motion=null) -> void:
 const Paint = preload("res://scripts/presentation/fx/painted.gd")
 const CONTACT := preload("res://assets/vfx/painted/contact.png")
 const GOLD_IMPACT := preload("res://assets/vfx/painted/burst.png")
+const DuelContact = preload("res://scripts/presentation/duel_contact.gd")
 
 static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> void:
 	var perfect:bool=event.get("perfect",false)
 	if event.get("weapon_guard",false) and not perfect:return
+	# Keep authored projectile and ink trails. The dry brush is reserved
+	# for physical contacts and the defender's parry, under the HUD.
+	var accent:bool=event.get("versus",false) and not reduced and (
+		event.blocked or (not event.get("shuriken",false) and event.move in [1,2,3,6,7]))
+	if accent and age<7:
+		DuelContact.strike(c,event,age)
+		if age<3:return
 	var at:=Vector2(event.pos)+Vector2(0,280)
 	var side:=float(event.side)
 	var kind:=int(event.get("source_kind",-1))
@@ -146,6 +154,7 @@ static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> voi
 	var heavy:=int(spec.get("damage",6))>=12 or bool(spec.get("knockdown",false))
 	var multi:=int(spec.get("hits",1))>1 and int(event.move)!=5
 	var opacity:float=(.72 if reduced else 1.0)*(1.0-smoothstep(8,14,age))
+	if accent:opacity*=smoothstep(2.,6.,age)*.8
 	var frame:=clampi(age/3,0,3)
 	var span:=46.0 if multi else 76.0 if heavy else 56.0
 	if kind == 1 and event.move in [1, 2, 3] and not event.blocked:
@@ -167,7 +176,8 @@ static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> voi
 			Paint.pose(c,CONTACT,Vector2i(4,4),8+frame,at,Vector2.ONE*(76 if breakback else 58),opacity,side)
 			if breakback and not reduced:
 				Paint.pose(c,GOLD_IMPACT,Vector2i(3,2),mini(5,1+age/2),at,Vector2(108,95),opacity,-side)
-			c.draw_string(ThemeDB.fallback_font,at+Vector2(-20,-23-age*.3),"完美防御",0,-1,10,Color(WHITE,opacity))
+			if not event.get("versus",false):
+				c.draw_string(ThemeDB.fallback_font,at+Vector2(-20,-23-age*.3),"完美防御",0,-1,10,Color(WHITE,opacity))
 		else:
 			Paint.pose(c,CONTACT,Vector2i(4,4),4+frame,at,Vector2(46,52),opacity,side)
 		return

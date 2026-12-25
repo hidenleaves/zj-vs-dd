@@ -43,7 +43,7 @@ const ROW_START := Vector2(84,172)
 const ROW_GAP := 46.0
 const WHEEL_ROW_WIDTH := 473.0
 const WHEEL_STEP := 68.0
-const WHEEL_CENTER_INDEX := Roster.COUNT / 2
+const WHEEL_CENTER_INDEX := 3 # Seven visible cells, additional fighters scroll in.
 const WHEEL_VERTICAL_PADDING := 2.0
 
 var HEADSHOTS:Array[Texture2D]
@@ -872,19 +872,24 @@ func _cancel(side:int,leave:bool) -> void:
 		_after_pick(side)
 
 
+func shift_lineup(side:int,shift:int) -> void:
+	if not stage_board.showdown or _starting_fight or _seat()>=0:return
+	var changed_order:=state.swap_reserves(side) if shift==0 else state.rotate_lineup(side,shift)
+	if changed_order:
+		stage_board.slide(side,shift)
+		MenuSounds.play(self,"turn")
+		_changed(side,false)
+
+
 func _operate(op:int,side:int) -> void:
 	if stage_board.showdown and op in [Commands.Op.PREVIOUS,Commands.Op.NEXT,Commands.Op.ABOVE,Commands.Op.BELOW,Commands.Op.SWAP]:
-		if _seat()>=0:return
-		if state.cpu[1]:side=0
+		if _seat()>=0:side=_seat()
+		elif state.cpu[1]:side=0
 		var shift:=0
 		if op in [Commands.Op.PREVIOUS,Commands.Op.NEXT]:
 			var direction:=1 if op==Commands.Op.NEXT else -1
 			shift=direction if side==1 else -direction
-		var changed_order:=state.swap_reserves(side) if shift==0 else state.rotate_lineup(side,shift)
-		if changed_order:
-			stage_board.slide(side,shift)
-			MenuSounds.play(self,"turn")
-			_changed(side,false)
+		shift_lineup(side,shift)
 		return
 	match op:
 		Commands.Op.PREVIOUS,Commands.Op.NEXT:

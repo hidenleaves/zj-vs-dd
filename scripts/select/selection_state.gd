@@ -223,10 +223,21 @@ func _can_reorder(side:int) -> bool:
 	return session==0 and mode==Relay.TEAM and side in [0,1] and not cpu[side] and can_start()
 
 
+# Pure candidate for local and network selection. Only the local editor can
+# commit it here. A network client must send the entire row to its authority.
+func ordered_team(side:int,shift:int)->Array:
+	if mode!=Relay.TEAM or side not in [0,1] or shift not in [-1,0,1] or not Relay.valid(teams[side]):
+		return []
+	var row:Array=teams[side].duplicate()
+	if shift==0:return [row[0],row[2],row[1]]
+	if shift>0:row.push_front(row.pop_back())
+	else:row.push_back(row.pop_front())
+	return row
+
+
 func swap_reserves(side:int) -> bool:
 	if not _can_reorder(side):return false
-	var row:Array=teams[side]
-	teams[side]=[row[0],row[2],row[1]]
+	teams[side]=ordered_team(side,0)
 	_changed(side)
 	return true
 
@@ -234,8 +245,6 @@ func swap_reserves(side:int) -> bool:
 func rotate_lineup(side:int,shift:int) -> bool:
 	if not _can_reorder(side) or absi(shift)!=1:
 		return false
-	var row:Array=teams[side]
-	if shift>0:row.push_front(row.pop_back())
-	else:row.push_back(row.pop_front())
+	teams[side]=ordered_team(side,shift)
 	_changed(side)
 	return true

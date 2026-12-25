@@ -1,32 +1,35 @@
 extends RefCounted
 ## Persistent identifiers and selection order. Slots are not network kind IDs.
-const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya"]
-const KINDS := [0, 1, 0, 2, 3, 4, 5]
+const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi"]
+const KINDS := [0, 1, 0, 2, 3, 4, 5, 6]
 const SPIRIT_SLOT := 2
 # Simulation ticks, shared by the headless room, the direct peers and the cards.
-const CARD_TICKS := {"xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
+const CARD_TICKS := {"yanchi":180, "xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
 const CARD_FILES := {
+	"yanchi":["pass.png","bell.wav"],
 	"boxer":["landed.webp","words.webp","impact.webp","stunned.webp","punchline.ogg"],
 	"xuanling":["ashuang.webp","foley.ogg","bamboo.webp"],
 	"xuanyi":["next.webp","fan.webp","next_title.webp","foley.ogg"],
 	"naruto":["resolve.webp","underlay.webp"],
 }
 const COUNT := len(IDS)
-const ORDER := [0, 1, 3, 4, 5, 6, SPIRIT_SLOT]
-const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6]
+const ORDER := [0, 1, 3, 4, 5, 6, 7, SPIRIT_SLOT]
+const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6,7]
 const HEADSHOT_ANCHORS := [
 	Vector2(.40,.45),Vector2(.65,.44),Vector2(.72,.46),Vector2(.62,.32),
-	Vector2(.66,.41),Vector2(.62,.37),Vector2(.69,.43),
+	Vector2(.66,.41),Vector2(.62,.37),Vector2(.69,.43),Vector2(.70,.40),
 ]
 const FINALE_PACK := "solitude"
 const RIVER_ROOT := "res://assets/characters/yanqiu/finish/"
 const FINALE_ROOT := "res://assets/characters/qingya/finish/"
 const FINALE_FILES := ["opening.webp","solitude.ogv","foley.ogg","solitude.ttf"]
 const PACKS := {
+	"yanchi": [],
 	"zj": [], "boxer": ["boxer"], "xuanling": ["fox"], "naruto": ["naruto"],
 	"yanqiu": ["ink"], "xuanyi": ["duelists","night"], "qingya": ["duelists",FINALE_PACK],
 }
 const CHARACTER_NAMES := {
+	"yanchi": "燕迟",
 	"zj": "ZJ",
 	"xuanling": "玄铃",
 	"boxer": "拳术师",
@@ -82,11 +85,12 @@ static func portraits() -> Array[Texture2D]:
 const DUELIST := ["characters/combat_green_atlas.png","characters/combat_green_contact.png",
 	"characters/combat_green_fx_atlas.png","characters/equipped_weapons.png"]
 const BATTLE_ASSETS := {
+	"yanchi":["characters/yanchi/spear.png","characters/yanchi/frost.png","characters/yanchi/swallow.png"],
 	"zj":["arena/robot.webp","arena/duel/gauntlet.png","arena/duel/ion.png"],
 	"boxer":["characters/boxer/Boxer_native.tres","characters/boxer/Boxer_hd.tres",
 			"characters/boxer/hd/flow.png","characters/boxer/left/hd/flow.png",
 			"vfx/pixelfx/jab.png","vfx/pixelfx/upper.png"],
-	"xuanling":["characters/xuanling/XuanlingNative.tres","characters/xuanling/pounce.png",
+	"xuanling":["characters/xuanling/XuanlingNative.tres","characters/xuanling/Xuanling.tres","characters/xuanling/pounce.png",
 			"vfx/pixelfx/breath.png","vfx/pixelfx/rune.png"],
 	"naruto":["characters/naruto/motion.png","characters/naruto/motion_left.png",
 			"characters/naruto/combo.png","characters/naruto/combo_left.png","characters/naruto/wave.png"],

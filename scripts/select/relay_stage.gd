@@ -94,7 +94,7 @@ func reveal(i:int):
 	queue_redraw()
 
 func tile(j:int)->Rect2:
-	return Rect2(90+j*66,267,64,55)
+	return Rect2(88+j*58,267,56,55)
 
 func hit(pos:Vector2)->int:
 	for j in ORDER.size():
@@ -102,8 +102,19 @@ func hit(pos:Vector2)->int:
 	return -1
 
 func pointer(event:InputEvent)->bool:
-	if showdown or not visible or not event is InputEventMouse:return false
+	if not visible or not event is InputEventMouse:return false
 	var pos:Vector2=event.position
+	if showdown:
+		if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:return false
+		var side:=int(pos.x>=320.)
+		if phase[side]<1.:return false
+		for j in 3:
+			var size:=Vector2([105,89,76][j],[212,180,153][j])
+			if Rect2(slot_center(side,j)-size*.5,size).has_point(pos):
+				# Tap a reserve to promote it, or the starter to swap reserves.
+				ui.shift_lineup(side,[0,-1,1][j])
+				return true
+		return false
 	var id:=hit(pos)
 	if id!=hovering:
 		hovering=id
@@ -144,16 +155,16 @@ func _draw():
 		var tex:Texture2D=ui.HEADSHOTS[id]
 		var src:Rect2=ui._crop_region(tex,1.55,Roster.HEADSHOT_ANCHORS[id])
 		plaque(r,Color.WHITE if hovering==id else GOLD)
-		draw_texture_rect_region(tex,Rect2(r.position+Vector2(2,2),Vector2(60,38)),src)
-		Print.text(self,"机甲" if id==0 else ui.NAMES[id],r.position.x,r.end.y-4,11,Print.PAPER,64,1,840)
+		draw_texture_rect_region(tex,Rect2(r.position+Vector2(2,2),Vector2(52,38)),src)
+		Print.text(self,"机甲" if id==0 else ui.NAMES[id],r.position.x,r.end.y-4,11,Print.PAPER,56,1,840)
 		for i in 2:
 			if blank[i] or ui.selected(i)!=id:continue
 			var edge:=r.grow(1-i*2)
 			draw_rect(edge,TINT[i],false,2)
-			var x:=r.position.x+i*32
-			draw_rect(Rect2(x,249,32,16),DARK)
-			draw_rect(Rect2(x+1,250,30,14),TINT[i])
-			Print.text(self,"P%d"%(i+1),x,261,10,DARK,32,1,920)
+			var x:=r.position.x+i*28
+			draw_rect(Rect2(x,249,28,16),DARK)
+			draw_rect(Rect2(x+1,250,26,14),TINT[i])
+			Print.text(self,"P%d"%(i+1),x,261,10,DARK,28,1,920)
 			draw_colored_polygon(PackedVector2Array([Vector2(x+11,264),Vector2(x+21,264),Vector2(x+16,270)]),TINT[i])
 
 var showdown:=false

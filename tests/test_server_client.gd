@@ -15,6 +15,9 @@ var port := 32477
 var checks := 0
 var failures := 0
 var arena = null
+var parry_tick := -1
+var step_tick := -1
+var crossed := false
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -103,6 +106,7 @@ func run() -> void:
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
 	var card:bool="--card" in OS.get_cmdline_user_args()
+	var guard_step:bool="--guard-step" in OS.get_cmdline_user_args()
 	var film:bool=card or "--finisher" in OS.get_cmdline_user_args()
 	var clip_id:="boxer" if card else "qingya"
 	var duration:=180 if card else 162
@@ -126,6 +130,10 @@ func run() -> void:
 
 		check(net.mode==1 and net.revision>1,"format published")
 		var selection:=[6,2] if film else [4,6]
+		if "--yanchi" in OS.get_cmdline_user_args():selection=[7,6]
+		if guard_step:
+			var zj:=Roster.network_id(Roster.IDS.find("zj"))
+			selection=[zj,zj]
 		if card:
 			var boxer:=Roster.network_id(Roster.IDS.find("boxer"))
 			selection=[boxer,boxer]
@@ -187,6 +195,8 @@ func run() -> void:
 	while net.phase == net.PLAY and ticks < (5300 if relay else 2400):
 		await physics_frame
 		ticks += 1
+		if guard_step:
+			drive_guard_step()
 		if net.countdown > 0:
 			saw_intro_frames = true
 			if not arena.intro_active or arena.battle_intro.frame != Protocol.COUNT_IN - net.countdown:
@@ -197,6 +207,7 @@ func run() -> void:
 		playing += 1
 		if arena.players[0].grounded and arena.players[0].y == -94:
 			saw_ridge = true
+		if guard_step: continue
 		# A knockback can push either fighter off the ridge. Follow via a real drop input.
 		var own = arena.players[net.seat]
 		var other = arena.players[1 - net.seat]
@@ -301,13 +312,16 @@ func run() -> void:
 		if card:
 			check(image_at==film_at and visible_frames==duration,"one full 180-frame boxer card")
 			print("ROOM_CARD frame=%d tick=%d shown=%d" % [film_at,frozen_at,visible_frames])
-	for action in ["p1_right","p1_left","p1_attack","p1_jump","p1_guard","p1_skill"]:
+	if guard_step:
+		check(parry_tick>0 and step_tick==parry_tick+1, "perfect guard into first actionable dash")
+		check(crossed, "guest crossed through host before the follow-up")
+	for action in ["p1_right","p1_left","p1_attack","p1_jump","p1_guard","p1_skill","p1_dash"]:
 		Input.action_release(action)
 
 	check(saw_intro_frames and intro_sync_ok, "room intro follows committed countdown")
 	check(countdown_seen == ["3", "2", "1"], "room intro emits three, two, one once each")
 	check(unlocked_cleanly and not arena.intro_active, "room intro unlocks before gameplay")
-	if film:check(not saw_ridge,"finisher scenario stays on the same floor as the target")
+	if film or guard_step:check(not saw_ridge,"grounded scenario stays on the same floor as the target")
 	else:check(saw_ridge, "room online jump lands on the moon ridge")
 	if net.phase != net.OVER:
 		fail("match did not finish phase=%d note=%s" % [net.phase, net.note])
@@ -358,6 +372,35 @@ func run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(code_path))
 	print("SERVER_CLIENT_OK role=%s checks=%d failures=%d" % [role, checks, failures])
 	quit(failures)
+
+func drive_guard_step() -> void:
+	# Schedule by outgoing sequence even while the countdown drains. A stalled
+	# packet must not turn a single guard or dash press into repeated inputs.
+	var n:int=net.sent-Protocol.COUNT_IN
+	var host:bool=net.seat==0
+	var approach:=n>=0 and n<46
+	# After the guest crosses, walk back into reach between combos.
+	var commands:={"p1_right":(host and approach) or (not host and n>=72),
+		"p1_left":(not host and (approach or n==50)) or (host and n>=72),
+		"p1_attack":host and (n==46 or (n>=72 and n%6==0)),
+		"p1_guard":not host and n>=46 and n<=51,
+		"p1_dash":not host and n==50}
+	for action in commands:
+		if not commands[action]: Input.action_release(action)
+		elif not Input.is_action_pressed(action): Input.action_press(action)
+
+	var d=arena.duel
+	var guest=d.players[1]
+	if parry_tick<0 and not d.impacts.is_empty() and d.impacts[0].get("close_parry",false):
+		parry_tick=d.tick
+		check(d.impacts[0].source==0 and guest.health==100 and d.freeze>0, "guest perfect block")
+	if d.guard_step_side>=0 and d.tick!=step_tick:
+		check(step_tick<0 and guest.state==guest.State.DASH and guest.parry_until<0, "one guard cancel")
+		step_tick=d.tick
+		print("ROOM_GUARD_STEP parry=%d frame=%d tick=%d side=%d direction=%d digest=%d" % [
+			parry_tick,net.frame,step_tick,d.guard_step_side,guest.direction,Protocol.digest(d)])
+	if step_tick>0 and guest.state==guest.State.DASH and guest.x<d.players[0].x:
+		crossed=true
 
 func wait_code(timeout: int) -> int:
 	var end := Time.get_ticks_msec() + timeout

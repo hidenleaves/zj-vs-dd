@@ -7,7 +7,10 @@ const TEAM := 3
 # Persistent V3 wire format. Changing roster order must never renumber existing teams.
 const BASE := 7
 const OFFSET := 1000
-const END := OFFSET + BASE * BASE * BASE
+## Reserve a disjoint, fixed radix for teams including the eighth fighter.
+const EXTRA := 2000
+const EXT_BASE := 8
+const END := EXTRA + EXT_BASE * EXT_BASE * EXT_BASE
 const READY := 66
 const LIMIT := 60 * 99
 const RECOVERY := 0.15
@@ -36,7 +39,7 @@ static func valid_draft(ids:Variant) -> bool:
 		return false
 	var seen := {}
 	for id in ids:
-		if not R.valid_slot(id) or id>=BASE or seen.has(id):
+		if not R.valid_slot(id) or seen.has(id):
 			return false
 		seen[id]=true
 	return true
@@ -45,12 +48,19 @@ static func valid_draft(ids:Variant) -> bool:
 static func encode(ids:Variant) -> int:
 	if not valid(ids):
 		return -1
+	if ids.max() >= BASE:
+		return EXTRA + (ids[0]*EXT_BASE+ids[1])*EXT_BASE+ids[2]
 	return OFFSET + (ids[0] * BASE + ids[1]) * BASE + ids[2]
 
 
 static func decode(code:Variant) -> Array:
 	if typeof(code)!=TYPE_INT or code<OFFSET or code>=END:
 		return []
+	if code>=EXTRA:
+		var ext:int=code-EXTRA
+		var team:=[ext/(EXT_BASE*EXT_BASE),ext/EXT_BASE%EXT_BASE,ext%EXT_BASE]
+		return team if valid(team) and team.max()>=BASE else []
+	if code>=OFFSET+BASE*BASE*BASE:return []
 	var v:int = code-OFFSET
 	var ids := [v/(BASE*BASE), (v/BASE)%BASE, v%BASE]
 	return ids if valid(ids) else []
@@ -169,6 +179,7 @@ func settle(d) -> void:
 	d.ultimate_event_player=-1
 	d.freeze=0
 	d.guard_held=[false,false]
+	d.guard_step_side=-1
 	d.wolves=[{},{}]
 	d.impacts.clear()
 	d.matrix_pre.clear()

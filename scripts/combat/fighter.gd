@@ -11,11 +11,14 @@ var juggled := false
 
 var spirit := false
 var confirmed := false
+var spear_counter := false
 var aim_x := 0
 var aim_y := 0
 var wave_parried := false
 var flying_sword := false
 const GUARD_RANGED := 12
+const GUARD_STEP_LEFT := 13
+const GUARD_STEP_RIGHT := 14
 const SWORD_CHORD_FRAMES := 3
 const SWORD_BUFFER_FRAMES := 7
 var sword_mark := Vector2i.ZERO
@@ -97,7 +100,7 @@ var cast_intent := 0
 
 func can_ranged() -> bool:
 	return spirit \
-		or (kind in [2, 4, 5] and rush_cooldown == 0 and fan.is_empty()) \
+		or (kind in [2, 4, 5, 6] and rush_cooldown == 0 and fan.is_empty()) \
 		or (kind == 3 and (ink_cooldown == 0 or (not ink.is_empty() and not ink.swapped)))
 
 func ink_box() -> Rect2i:
@@ -119,7 +122,7 @@ func buffer(input: Dictionary) -> void:
 				ttl = maxi(ttl,int(moves[move].end)-age+3)
 			else:
 				ttl = maxi(ttl,window-age+1)
-	elif kind == 5 and input.get("ranged",false) and (input.get("guard",false) or state == State.GUARD) and rush_cooldown < SWORD_BUFFER_FRAMES:
+	elif kind in [5,6] and input.get("ranged",false) and (input.get("guard",false) or state == State.GUARD) and rush_cooldown < SWORD_BUFFER_FRAMES:
 		# A release on the ranged press still belongs to the guard stance.
 		command = GUARD_RANGED
 		ttl = SWORD_BUFFER_FRAMES
@@ -140,6 +143,44 @@ func buffer(input: Dictionary) -> void:
 func clear_parry() -> void:
 	parry_until = -1
 	re_guard_until = -1
+
+
+func can_guard_step(now: int) -> bool:
+	# Only the first close perfect block leaves a live parry streak.
+	# Motion.step decrements the ordinary dash cooldown before checking it.
+	return state == State.BLOCK and lock > 0 and parry_until >= now \
+		and grounded and health > 0 and dash == 0 and cooldown <= 1
+
+
+func buffer_guard_step(input: Dictionary, now: int) -> void:
+	if command != 0 or not can_guard_step(now):
+		return
+	# Hit stop retains both the tap and the direction, including a released stick.
+	var axis := int(input.get("axis", 0))
+	if not axis:
+		axis = face
+	command = GUARD_STEP_LEFT if axis < 0 else GUARD_STEP_RIGHT
+	ttl = 1
+
+
+func consume_guard_step(input: Dictionary, now: int) -> bool:
+	if command != GUARD_STEP_LEFT and command != GUARD_STEP_RIGHT:
+		return false
+	var axis := -1 if command == GUARD_STEP_LEFT else 1
+	command = 0
+	ttl = 0
+	if not can_guard_step(now):
+		return false
+	# Trade the second-parry interrupt for positioning. Normal dash rules
+	# still apply, including vulnerability to melee and platform edges.
+	clear_parry()
+	lock = 0
+	state = State.FREE
+	input.axis = axis
+	input.burst = true
+	input.jump = false
+	input.guard = false
+	return true
 
 
 func interrupt_basic() -> void:
@@ -182,7 +223,7 @@ func begin(id: int) -> void:
 		energy -= 100
 	if id == 4:
 		energy -= 50
-	if kind in [2, 4, 5] and id == 8:
+	if kind in [2, 4, 5, 6] and id == 8:
 		rush_cooldown = int(moves[8].cooldown)
 
 func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
@@ -307,6 +348,8 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 		command = 0
 
 func hurt() -> Rect2i:
+	if kind==6 and state==State.ATTACK and move==8 and spear_counter and age in range(2,8):
+		return Rect2i()
 	if state in [State.KO,State.DOWN,State.RISE] or (juggled and not grounded):
 		return Rect2i()
 	return Rect2i(x-17, y-56, 34, 56)

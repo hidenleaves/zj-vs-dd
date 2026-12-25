@@ -14,7 +14,7 @@ const GOLD=Print.GOLD
 const PANEL=Color("121b31f4")
 const ROW=Color("1c2d47")
 const BORDER=Color("3f5470")
-const CHARACTER_ORDER := ["xuanling", "zj", "boxer", "naruto", "yanqiu", "xuanyi", "qingya"]
+const CHARACTER_ORDER := ["xuanling", "zj", "boxer", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi"]
 
 var _player_picker:OptionButton
 var _mode_picker:OptionButton

@@ -76,6 +76,8 @@ def prepare_web(stage, godot):
 			{key} = load({expr}
 		return {key}''')
     for file, key, kind in [
+            ("characters/yanchi/motion.gd", "ATLAS", "Texture2D"),
+            ("characters/yanchi/motion.gd", "FX", "Texture2D"),
             ("characters/boxer/motion.gd", "BOX", "SpriteFrames"),
             ("characters/yanqiu/motion.gd", "INK", "SpriteFrames"),
             ("characters/xuanling/motion.gd", "FRAMES", "SpriteFrames"),
@@ -110,8 +112,10 @@ def group(path):
         return "map" + str(1 + names.index(Path(path).stem.split("_")[0]))
     if path.startswith(("assets/audio/select/", "assets/ui/headshots/", "assets/ui/map_thumbs/", "assets/ui/select_fx/")):
         return "select"
-    if "/xuanling/" in path and "/hd/" in path and not path.endswith("/idle.png"):
-        return "legacy"
+    if path == "assets/characters/xuanling/Xuanling.tres" or (
+        "/xuanling/" in path and "/hd/" in path and not path.endswith("/idle.png")
+    ):
+        return "fox"
     if path.startswith("assets/characters/combat_green_"):
         return "duelists"
     if path == "assets/vfx/xuanyi_blood_night.png" or path.startswith("assets/characters/xuanyi/finish/"):

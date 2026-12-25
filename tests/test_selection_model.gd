@@ -47,14 +47,14 @@ func codecs() -> void:
 		for b in Roster.COUNT:
 			for c in Roster.COUNT:
 				var ids:=[a,b,c]
-				var code:=1000+49*a+7*b+c
+				var code:=2000+64*a+8*b+c if 7 in ids else 1000+49*a+7*b+c
 				if a==b or a==c or b==c:
 					check(Relay.encode(ids)==-1 and Relay.decode(code).is_empty(),"duplicates")
 				else:
 					unique[code]=true
-					check(Relay.encode(ids)==code and Relay.decode(code)==ids,"base seven round trip")
+					check(Relay.encode(ids)==code and Relay.decode(code)==ids,"stable team round trip")
 					check(Relay.lead(code)==Roster.network_id(a),"lead voice ID")
-	check(unique.size()==210,"all legal triples")
+	check(unique.size()==336,"all legal triples")
 	# Exhaust the entire 16-bit wire domain, then check larger and non-integer inputs.
 	for code in range(-32768,65536):
 		var single:=code>=0 and code<Roster.COUNT
@@ -62,7 +62,7 @@ func codecs() -> void:
 		check(not Relay.decode(code).is_empty()==unique.has(code),"complete domain")
 	for bad in [-9223372036854775807-1,9223372036854775807,4294967295,true,1001.0,0.0,null,"1055",[],{}]:
 		check(not Relay.legal(bad) and Relay.lead(bad)==-1 and Relay.decode(bad).is_empty(),"malformed ID")
-	for row in [[],[0],[0,1],[0,1,2,3],[0,1,7],[0,1,-1],[0,1,true],[0,1,2.0],{"x":1},null]:
+	for row in [[],[0],[0,1],[0,1,2,3],[0,1,8],[0,1,-1],[0,1,true],[0,1,2.0],{"x":1},null]:
 		check(not Relay.valid(row) and Relay.encode(row)==-1,"illegal lineup")
 	var valid:=Relay.encode([0,3,5])
 	for pair in [[],[1],[1,1,2],[valid,1],[1,valid],[valid,-1],[-1,valid],[valid,1343],[0,1.0],null]:
@@ -71,7 +71,7 @@ func codecs() -> void:
 	check(Relay.lineup([0,2],Relay.SINGLE)==[[Roster.SPIRIT_SLOT],[1]],"legacy 1v1 codes")
 	check(Relay.lineup([0,1],Relay.TEAM).is_empty() and Relay.lineup([valid,valid],Relay.SINGLE).is_empty(),"wrong format")
 	check(Relay.lineup([0,1],9).is_empty(),"unknown format")
-	print("CODEC legal=",unique.size()," rejected_inside_base7=",343-unique.size()," checked_domain=-32768..65535 + int64 boundaries")
+	print("CODEC legal=",unique.size()," legacy_valid=",210," checked_domain=-32768..65535 + int64 boundaries")
 
 
 func local() -> void:
@@ -144,7 +144,7 @@ func room() -> void:
 	var first:=host.packet()
 	check(first.team_rows==[[],[]] and first.choices==[-1,-1] and not host.state.can_start(),"open room is empty")
 	check(guest.propose(1,Draft.Action.VOTE,1).is_empty(),"no vote on an empty plan")
-	for bad in [[0,0],[0,1,2],[3,4,5,6],[-1],[7],[true],[1.0],null,"1"]:
+	for bad in [[0,0],[0,1,2],[3,4,5,6],[-1],[8],[true],[1.0],null,"1"]:
 		check(guest.propose(1,Draft.Action.ROW,bad).is_empty(),"bad partial")
 	var one:=guest.propose(1,Draft.Action.ROW,[1])
 	var two:=guest.propose(1,Draft.Action.ROW,[1,4])

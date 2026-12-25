@@ -8,6 +8,7 @@ var match_config:Dictionary={}
 var match_resources:Dictionary={}
 const Finisher=preload("res://scripts/presentation/qingya_finisher.gd")
 const CARDS = {
+	"yanchi":preload("res://scripts/characters/yanchi/finish.gd"),
 	"xuanling":preload("res://scripts/presentation/ashuang.gd"),
 	"xuanyi":preload("res://scripts/presentation/next_fan.gd"),
 	"boxer":preload("res://scripts/presentation/boxer_landed.gd"),
@@ -18,6 +19,7 @@ var films:Dictionary={}
 const Controls = preload("res://scripts/combat/controls.gd")
 const Venues = preload("res://scripts/presentation/venues.gd")
 const DuelCamera = preload("res://scripts/presentation/duel_camera.gd")
+var impact_art := preload("res://scripts/presentation/duel_contact.gd").new()
 const VenueEdges = preload("res://scripts/presentation/venue_edges.gd")
 var venue: Venues
 var painted_bays: Array[Node2D] = []
@@ -514,6 +516,7 @@ func _advance_match(inputs: Array) -> void:
 			voice.stop()
 		cinematic={}
 		sparks.clear()
+		impact_art.reset()
 		hud.clear_hits()
 		hud.portrait_ticks=[0,0]
 		if venue:venue.reset()
@@ -562,7 +565,9 @@ func _advance_match(inputs: Array) -> void:
 	if duel.ultimate_event!=last_ultimate_event:
 		last_ultimate_event=duel.ultimate_event
 		var source_index: int = duel.ultimate_event_player
-		var duration := 0.0 if chapter_lead!=null and (source_index==0 or chapter_lead.encounter=="shade") else ultimate_voice.start_line(players[source_index] if source_index >= 0 else null)
+		var duration := 0.0
+		if chapter_lead==null or (source_index!=0 and chapter_lead.encounter!="shade"):
+			duration=ultimate_voice.start_line(players[source_index] if source_index>=0 else null,venue!=null)
 		if source_index < 0:
 			# A simultaneous cast has no cut-in. Keep both identities without talking over one another.
 			for side in 2:
@@ -596,6 +601,13 @@ func _advance_match(inputs: Array) -> void:
 			else:
 				ActionAudio.advance(action_voices[releasing],released,released.grounded)
 	var advanced := before != duel.tick
+	if venue:
+		impact_art.advance(self,advanced,grounded_before,previous_x,GameInput.shake)
+		if advanced and duel.guard_step_side>=0:
+			hud.register_guard_step(duel.guard_step_side)
+			if training and duel.guard_step_side==0:
+				players[1].report="借势闪身成功"
+				players[1].report_for=56
 	if advanced:
 		if venue:venue.step(duel,grounded_before,hud.reduced or not GameInput.flash)
 		_update_debug_hit_boxes()
@@ -634,7 +646,7 @@ func _advance_match(inputs: Array) -> void:
 			if training:
 				var target=players[1]
 				if target.drill==TrainingDummy.Drill.PULSE and contact.source==1:
-					target.report="完美防御" if contact.get("perfect",false) else ("普通防御" if contact.blocked else "被击中")
+					target.report="完防 · 可冲刺" if contact.get("close_parry",false) else ("完美防御" if contact.get("perfect",false) else ("普通防御" if contact.blocked else "被击中"))
 					target.report_for=48
 				elif target.drill==TrainingDummy.Drill.GAP and contact.blocked:
 					target.report="有空隙 · 已挡住"
@@ -642,7 +654,16 @@ func _advance_match(inputs: Array) -> void:
 			var source: Duel.Fighter = players[contact.source]
 			if contact.blocked or players[contact.source].kind != 2 or contact.move not in [4,5]:
 				var spark_event: Dictionary = contact.duplicate()
+				if venue:spark_event["versus"]=true
 				spark_event["source_kind"] = int(source.kind)
+				if source.kind==6 and not contact.blocked:
+					# The first overlapping pixel can be a hair tip. Anchor the visual
+					# to the weapon lane, keeping the committed contact intact.
+					var victim=players[1-int(contact.source)]
+					var lane:=20 if contact.move==4 else 24 if contact.move==2 else 30
+					var hit_x:=clampi(int(contact.pos.x),victim.x-12,victim.x+12)
+					spark_event["spear_at"]=Vector2(hit_x,victim.y-lane+280)
+					spark_event["strike_index"]=source.hits
 				if source.kind in [4,5] and contact.move == 5:
 					spark_event["strike_index"] = source.hits
 				if contact.blocked and players[1 - int(contact.source)].kind in [4, 5]:
@@ -886,6 +907,7 @@ func _restart() -> void:
 	hud.trail = [100.0,100.0]
 	hud.clear_hits()
 	sparks.clear()
+	impact_art.reset()
 	_close_menu()
 	_start_round()
 
@@ -960,6 +982,7 @@ func configure() -> bool:
 		players[1] = TrainingDummy.new(width/2+27)
 		for fighter in players:fighter.right_wall=width-32
 		players[0].operator=true
+		duel.guard_steps_enabled=true
 		players[1].drill=drill
 		players[1].face=-1
 	if adventure_battle:
@@ -1276,6 +1299,13 @@ func _update_camera() -> void:
 		var speed := 24.0 if not cinematic.is_empty() else 16.0
 		camera_x = move_toward(camera_x,target_x,speed)
 		camera_y = move_toward(camera_y,target_y,speed)
+	if not adventure_battle:
+		var steady:bool=hud.reduced or not GameInput.shake or not cinematic.is_empty()
+		DuelCamera.frame(self,Vector2.ZERO if steady else impact_art.recoil(),0. if steady else impact_art.zoom)
+		for bay in painted_bays:
+			bay.follow_vertical(position.y,scale.y)
+			bay.set_battle_light(duel.tick,hud.reduced or not GameInput.flash)
+		return
 	var shake := duel.freeze > 0 and cinematic.is_empty() and GameInput.shake and not hud.reduced
 	var shake_scale := 1.0
 	if shake and not sparks.is_empty():
@@ -1291,11 +1321,6 @@ func _update_camera() -> void:
 				shake_scale = 0.9
 	var shake_x := 2.0*shake_scale*(1 if duel.freeze%2 else -1) if shake else 0.0
 	var shake_y := 1.0*shake_scale*(1 if duel.freeze%3 else -1) if shake else 0.0
-	if not adventure_battle:
-		DuelCamera.frame(self,Vector2(shake_x,shake_y))
-		for bay in painted_bays:
-			bay.follow_vertical(position.y,scale.y)
-		return
 	position = Vector2(roundi(camera_x+shake_x),roundi(camera_y+shake_y))
 	scale = Vector2.ONE*camera_zoom
 
@@ -1306,4 +1331,8 @@ func play_hit(blocked: bool, damage: int, perfect := false, fighter := 0, ultima
 	hit_sound.stream = hit_bank.pick(fighter,heavy,blocked,perfect)
 	hit_sound.pitch_scale = randf_range(0.98,1.02)
 	hit_sound.volume_db = -5.0 if perfect or heavy else -8.0
+	if venue:
+		# Distinct attacks, with headroom when multiple contacts share a frame.
+		hit_sound.pitch_scale = 1.07 if perfect else .93 if heavy else .98 if blocked else 1.+.013*(next_voice%4)
+		hit_sound.volume_db -= (2.5 if blocked and not perfect else 0.) + (3. if duel.impacts.size()>1 else 0.)
 	hit_sound.play()

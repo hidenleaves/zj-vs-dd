@@ -198,7 +198,21 @@ func _draft_signature() -> Array:
 
 func lineup_ready() -> bool:
 	var config:=state.config()
-	return not config.is_empty() and net.draft.matches(config.ticket)
+	# Keep the cards visible while an order edit or vote is in flight.
+	# fight() still requires acknowledgement of the exact ticket.
+	return not config.is_empty() and not net.draft.needs_sync and not net.draft.state.config().is_empty()
+
+
+func shift_lineup(side:int,shift:int) -> void:
+	if not stage_board.showdown or _starting_fight:return
+	if side!=net.seat or not editable(side) or not _connected() or votes_locked():return
+	var row:=state.ordered_team(side,shift)
+	if row.is_empty() or not net.choose_team(row):return
+	net.assets.invalidate()
+	_message=""
+	sync_room()
+	stage_board.slide(side,shift)
+	MenuSounds.play(self,"turn")
 
 
 func _update_action() -> void:

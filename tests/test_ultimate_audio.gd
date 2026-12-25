@@ -187,6 +187,8 @@ func run() -> void:
 		arena._advance_match([{}, {skill=true,ultimate=true}])
 		check(stream_name(arena.ultimate_voice)==item[2]+".wav","right side voice "+item[2])
 		check(arena.ultimate_voice.bus==&"SFX" and arena.ultimate_voice.playing,"voice routing")
+		var first_mix:=AudioServer.get_bus_index(arena.ultimate_voice.effects_bus)
+		check(first_mix>=0 and AudioServer.get_bus_volume_db(first_mix)<-3,"first spoken syllable has mix headroom")
 		await create_timer(0.09).timeout
 		var fx := AudioServer.get_bus_index(arena.ultimate_voice.effects_bus)
 		check(fx>=0 and AudioServer.get_bus_volume_db(fx)<-3,"effects dip under speech")

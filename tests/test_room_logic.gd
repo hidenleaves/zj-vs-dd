@@ -29,8 +29,8 @@ func run() -> void:
 	quit(failures)
 
 func protocol() -> void:
-	check(Protocol.VERSION == 34 and Protocol.MAP_COUNT == 6, "room version for committed card holds")
-	check(nd.VERSION == 36, "direct version for committed card holds")
+	check(Protocol.VERSION == 35 and Protocol.MAP_COUNT == 6, "room version for guard steps")
+	check(nd.VERSION == 37, "direct version for guard steps")
 	check(Protocol.COUNT_IN == 245 and Protocol.COUNT_IN == nd.COUNT_IN, "online countdown matches intro length")
 	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
 	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")

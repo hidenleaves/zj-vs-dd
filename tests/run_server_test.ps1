@@ -4,11 +4,13 @@ param(
     [string]$Transport = 'enet',
     [switch]$Team,
     [switch]$Finisher,
-    [switch]$Card
+    [switch]$Card,
+    [switch]$Yanchi,
+    [switch]$GuardStep
 )
 $ErrorActionPreference = 'Stop'
-if (($Finisher -and $Card) -or ($Team -and ($Finisher -or $Card))) {
-    throw 'Run -Card, -Finisher and -Team as separate matches.'
+if (@($Finisher, $Card, $Team, $GuardStep, $Yanchi | Where-Object { $_ }).Count -gt 1) {
+    throw 'Run -Yanchi, -Card, -Finisher, -Team and -GuardStep as separate matches.'
 }
 $project = Split-Path $PSScriptRoot -Parent
 if (-not $GodotBin) {
@@ -19,6 +21,10 @@ if (-not (Test-Path -LiteralPath $GodotBin)) {
 }
 $art = Join-Path $project 'artifacts'
 New-Item -ItemType Directory -Force -Path $art | Out-Null
+if ($Yanchi) {
+    $art = Join-Path $art ('yanchi-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $art | Out-Null
+}
 $serverLog = Join-Path $art 'server.log'
 $clientALog = Join-Path $art 'server_client_a.log'
 $clientBLog = Join-Path $art 'server_client_b.log'
@@ -61,6 +67,14 @@ try {
     if ($Card) {
         $aArgs += " --card"
         $bArgs += " --card"
+    }
+    if ($Yanchi) {
+        $aArgs += " --yanchi"
+        $bArgs += " --yanchi"
+    }
+    if ($GuardStep) {
+        $aArgs += " --guard-step"
+        $bArgs += " --guard-step"
     }
     $clientA = Start-Process -FilePath $GodotBin -ArgumentList $aArgs -PassThru -WindowStyle Hidden
     Start-Sleep -Milliseconds 900
@@ -122,6 +136,16 @@ try {
             $problems.Add("boxer card missing or out of sync: A=$aCard B=$bCard")
         } else {
             Write-Output "BOTH_CLIENTS $($aCard[0])"
+        }
+    }
+    if ($GuardStep) {
+        $aStep = @($aText -split "\r?\n" | Where-Object { $_ -match '^ROOM_GUARD_STEP ' })
+        $bStep = @($bText -split "\r?\n" | Where-Object { $_ -match '^ROOM_GUARD_STEP ' })
+        if ($aStep.Count -ne 1 -or $bStep.Count -ne 1 -or $aStep[0] -ne $bStep[0] -or
+            $aStep[0] -notmatch '^ROOM_GUARD_STEP parry=[1-9]\d* frame=[1-9]\d* tick=[1-9]\d* side=1 direction=-1 digest=-?\d+$') {
+            $problems.Add("guard step missing or out of sync: A=$aStep B=$bStep")
+        } else {
+            Write-Output "BOTH_CLIENTS $($aStep[0])"
         }
     }
     if (-not $panelOk) { $problems.Add('panel /status.json check failed') }

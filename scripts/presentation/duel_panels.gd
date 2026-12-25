@@ -1,15 +1,16 @@
 extends RefCounted
-## The six illustrated roster portraits also appear at HUD size and during
+## The illustrated roster portraits also appear at HUD size and during
 ## casts. Their focus and orientation are chosen in the original image space.
 const Roster=preload("res://scripts/characters/roster.gd")
 const Print=preload("res://scripts/presentation/manga.gd")
 const TEX=[
 	preload("res://assets/ui/headshots/zj.png"),preload("res://assets/ui/headshots/boxer.png"),
 	preload("res://assets/ui/headshots/xuanling.png"),null,preload("res://assets/ui/headshots/yanqiu.png"),
-	preload("res://assets/ui/headshots/xuanyi.png"),preload("res://assets/ui/headshots/qingya.png")]
+	preload("res://assets/ui/headshots/xuanyi.png"),preload("res://assets/ui/headshots/qingya.png"),
+	preload("res://assets/ui/headshots/yanchi.png")]
 const CROP=[Vector2(.43,.5),Vector2(.60,.5),Vector2(.645,.5),Vector2.ZERO,
-		Vector2(.61,.48),Vector2(.58,.47),Vector2(.63,.48)]
-const SCALE=[.91,.91,.90,0.,.88,.89,.89]
+		Vector2(.61,.48),Vector2(.58,.47),Vector2(.63,.48),Vector2(.70,.43)]
+const SCALE=[.91,.91,.90,0.,.88,.89,.89,.90]
 const TITLES=preload("res://scripts/presentation/move_labels.gd").ULTIMATES
 
 static func slot(p)->int:return Roster.slot_for(p.kind,p.spirit)

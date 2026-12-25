@@ -55,7 +55,7 @@ static func _baseline(a,z:float)->float:
 	var lift:=23.*smoothstep(0.,43.,float(a.duel.tick))*(1.-smoothstep(0.,72.,height))
 	return minf(34.+maxf(0.,ground),ground-lift+maxf(0.,height*z-24.)*smoothstep(24.,72.,height))
 
-static func frame(a,shake:Vector2):
+static func frame(a,shake:Vector2,accent:=0.):
 	var cast:bool=not a.cinematic.is_empty() and not a.hud.reduced
 	var x0:=pose(a,0)
 	var x1:=pose(a,1)
@@ -72,7 +72,7 @@ static func frame(a,shake:Vector2):
 	var target:=1.
 	if not a.hud.reduced and a.record_mode_override!="tutorial":
 		var closeness:=1.-smoothstep(112.,462.,right-left)
-		target+=(MAX_ZOOM-1.)*closeness*smoothstep(0.,43.,float(a.duel.tick))
+		target+=(MAX_ZOOM-1.+accent)*closeness*smoothstep(0.,43.,float(a.duel.tick))
 	var z:=float(a.camera_zoom)
 	var requested:=minf(target,safe)
 	if cast:

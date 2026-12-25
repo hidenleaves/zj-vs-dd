@@ -34,7 +34,7 @@ static func cast_accent(p) -> AudioStream:
 		2: return WIND
 		3: return load("res://assets/characters/yanqiu/audio/river.wav")
 		4: return FAN_EDGE
-		5: return BLADE
+		5,6: return BLADE
 	return BURST
 
 static func technique(p) -> AudioStream:
@@ -86,7 +86,9 @@ static func advance(voice: AudioStreamPlayer, p, was_grounded: bool) -> void:
 		var start := int(p.moves[p.move].start)
 		if p.move == 8:
 			level = -9.0
-			if p.kind == 5 and p.age == start - 5:
+			if p.kind==6 and p.age==start-2:
+				clip=BLADE if p.spear_counter else load("res://assets/audio/combat/voices/yanchi.wav")
+			elif p.kind == 5 and p.age == start - 5:
 				clip = SWORD
 			elif p.kind == 4 and p.age == start:
 				clip = FAN
@@ -102,7 +104,7 @@ static func advance(voice: AudioStreamPlayer, p, was_grounded: bool) -> void:
 			level = -11.0
 		elif p.move in [1,2,3,6,7,9] and p.age == maxi(1,start-2):
 			clip = SWING
-			if p.kind == 5:
+			if p.kind in [5,6]:
 				clip = BLADE
 			elif p.kind == 4 and p.move != 2:
 				clip = FAN_EDGE

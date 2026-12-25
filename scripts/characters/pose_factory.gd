@@ -8,6 +8,7 @@ const Boxer=preload("res://scripts/characters/boxer/motion.gd")
 const Xuanling = preload("res://scripts/characters/xuanling/motion.gd")
 const Roster = preload("res://scripts/characters/roster.gd")
 const SAMPLERS := {
+	"yanchi": preload("res://scripts/characters/yanchi/motion.gd"),
 	"naruto": Naruto,
 	"yanqiu": Yanqiu,
 	"boxer": Boxer,

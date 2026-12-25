@@ -4,6 +4,17 @@ extends RefCounted
 const Print=preload("res://scripts/presentation/manga.gd")
 const Panels=preload("res://scripts/presentation/duel_panels.gd")
 const INK=preload("res://assets/ui/duel/knockout.webp")
+const EDGES=preload("res://assets/vfx/painted/closing_ink.png")
+
+static func edge_ink(h):
+	# Ink recedes into the corners during the existing knockdown. No
+	# unscaled wall clock, no extra hit stop and no new input locks.
+	var age:int=h.duel.ko_slow_clock
+	if h.duel.pending_result=="" or age>37:return
+	var t:=smoothstep(0.,35.,float(age))
+	var stretch:=1.+.17*t
+	var size:=Vector2(640,360)*stretch
+	h.draw_texture_rect(EDGES,Rect2(Vector2(320,180)-size*.5,size),false,Color(1.,1.,1.,.93*(1.-t)))
 
 static func dock(feet:Array,height:float,marked:bool)->Rect2:
 	# Prefer the centre above the action. For an airborne finish, use the
@@ -36,15 +47,10 @@ static func mark(h):
 	if not r.has_area():r=dock(h.projected,h.projected_height,h.round_mark!="")
 	var middle:=r.get_center()
 	var t:=1. if quiet else smoothstep(-1.,5.,float(age))
-	if not quiet and age<26:
-		var fade:=t*(1.-smoothstep(5.,26.,age))
-		var d:=Vector2(1.,-.097)
-		for i in 2:
-			var s:=1.-2.*i
-			for j in 4:
-				var lead:=middle+Vector2(0,11.*j-16.)+d*s*(r.size.x*(.16+.07*j)+age*1.25)
-				var length:=(24.+fposmod(13*j,41.))*fade
-				h.draw_line(lead,lead+d*s*length,Color(Print.GOLD if j==1 else Print.PAPER,fade*.73),2. if j==1 else 1.)
+	if not quiet and age<12:
+		var punch:=1.-smoothstep(0.,12.,age)
+		var span:=r.size*Vector2(1.+.1*punch,1.-.18*punch)
+		r=Rect2(middle-span*.5,span)
 	if h.duel.pending_result=="DRAW":
 		var w:=minf(r.size.x,132.)
 		h.bar(middle.x-w*.5+6,middle.y-22,w,44,-12,Color(Print.INK,t))
@@ -55,28 +61,26 @@ static func mark(h):
 static func plaque(h,winner:int,hue:Color,caption:String,tag:String,hint:String):
 	h.draw_rect(Rect2(0,0,640,360),Color("080d218f"))
 	var id:=Panels.slot(h.duel.players[winner]) if winner>=0 else -1
-	var portrait:=id>=0 and Panels.TEX[id]!=null
-	var cx:=409. if portrait else 320.
-	var w:=458. if portrait else 372.
-	var left:=320.-w*.5+16.
-	h.bar(left+4,83,w,142,-32,hue)
-	h.bar(left,77,w,142,-32,Print.INK)
-	h.bar(left-8,77,4,142,-32,hue)
-	h.bar(left+w+11,125,2,96,-22,Color(hue,.55))
-	Print.tone(h,Vector2(left+w-53,88),6,7,Color(hue,.22),5)
-	if portrait:
-		var q:=PackedVector2Array([Vector2(left+3,80),Vector2(left+180,80),
-			Vector2(left+149,216),Vector2(left-28,216)])
-		h.draw_colored_polygon(q,Color(hue,.33))
-		Print.tone(h,Vector2(left+7,128),21,12,Color(hue,.24),6)
-		Panels._paint(h,id,q,Vector2(left+81,143),196. if id in [2,4,5,6] else 179.,1.)
-		h.draw_line(q[1],q[2],hue,3.)
-		h.draw_line(q[1]+Vector2(5,0),q[2]+Vector2(5,0),Print.PAPER,1.)
-	else:
-		Print.tone(h,Vector2(left+12,93),7,9,Color(hue,.20),5)
-	h.bar(cx-65,66,140,27,-9,hue)
-	h.label(tag,cx-70,85,13,Print.INK,140)
-	h.label(caption,cx-120,134,31,Print.PAPER,240)
-	h.label("用时  %d:%02d   /   最高连击  %d  ·  %d"%[h.duel.tick/3600,h.duel.tick/60%60,h.best[0],h.best[1]],cx-126,161,11,Print.DIM,244)
-	h.bar(cx-110,174,210,1,-1,Color(hue,.6))
-	h.label(hint,cx-132,199,12,hue,242)
+	var cx:=423 if id>=0 else 320
+	var width:=574 if id>=0 else 355
+	h.Paint.stamp(h,h.BANNERS,Vector2i(1,3),2,Rect2(320-width*.5,37,width,248))
+	if id>=0:
+		if Panels.TEX[id]:
+			var q:=PackedVector2Array([Vector2(97,91),Vector2(288,91),Vector2(258,232),Vector2(67,232)])
+			Panels._paint(h,id,q,Vector2(178,160),192.,1.)
+			h.draw_line(q[1],q[2],hue,2.,true)
+			h.draw_line(q[1]+Vector2(5,0),q[2]+Vector2(5,0),Print.GOLD,1.,true)
+		else:h._roster_card(id,79,92,195,139,hue)
+	h.label(tag+"     ·     %02d:%02d"%[h.duel.tick/3600,h.duel.tick/60%60],cx-110,106,13,hue,220)
+	h._brushed(caption,cx-124,142,248,30,Print.PAPER)
+	h.bar(cx-113,152,226,1,-1,Color(Print.GOLD,.55))
+	for column in 3:
+		var x:=cx-62+61*column
+		h.label(["最高连击","防御","完防"][column],x,171,11,Print.GOLD,60)
+		var values:Array=[h.best,h.blocks,h.perfect][column]
+		for side in 2:
+			Print.text(h,str(values[side]),x,195+23*side,16,Print.PAPER,60,1,900)
+	for side in 2:h.label(h._side_name(side),cx-113,194+23*side,13,h.COLORS[side],48)
+	if hint!="":
+		h.Paint.stamp(h,h.BANNERS,Vector2i(1,3),1,Rect2(123,268,394,57))
+		h.label(hint,153,301,12,Print.PAPER,334)

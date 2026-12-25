@@ -90,8 +90,8 @@ class Rooms:
             with a.expect("MATCH_ASSETS_READY"):
                 a.key("Enter")
             a.snap("32a_host_vote", 640)
-            b.key("w")
-            b.wait(320)
+            # One swap on the final lineup keeps the starter and exchanges
+            # only the two reserves. A second swap would undo this edit.
             b.key("u")
             b.snap("32b_new_bench", 950)
             a.snap("32c_vote_cleared", 650)

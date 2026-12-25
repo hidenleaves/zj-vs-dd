@@ -2,12 +2,12 @@ extends SceneTree
 
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
-const NAMES := ["ZJ", "拳术师", "玄铃", "鸣人", "砚秋", "玄一", "青崖剑使"]
+const NAMES := ["ZJ", "拳术师", "玄铃", "鸣人", "砚秋", "玄一", "青崖剑使", "燕迟"]
 const MAP_FILES := [
 	"rooftop.png", "liuhunjie_640x360.png", "zoulang_640x360.png",
 	"louding_640x360.png", "pubu_640x360.png", "shuangji_640x360.png",
 ]
-const CYCLE_ORDER := [0, 1, 3, 4, 5, 6, 2]
+const CYCLE_ORDER := [0, 1, 3, 4, 5, 6, 7, 2]
 
 var checks: int = 0
 var failures: PackedStringArray = []
@@ -99,12 +99,12 @@ func _run() -> void:
 
 		for i in 2:
 			_check(ui._roster_rows[i] is Control and ui._roster_rows[i].clip_contents, "roster %d uses a clipped scrolling viewport" % (i + 1))
-			_check(ui.portraits[i].size() == 7, "roster %d keeps seven fighters" % (i + 1))
+			_check(ui.portraits[i].size() == 8, "roster %d keeps eight fighters" % (i + 1))
 			var used_slots: Array[int] = []
-			for id in 7:
+			for id in 8:
 				var slot: Button = ui.portraits[i][id]
 				_check(slot.get_parent() == ui._roster_rows[i], "slot %d/%d lives in its fixed row" % [i + 1, id + 1])
-				var visual_index: int = posmod(CYCLE_ORDER.find(id) - CYCLE_ORDER.find(ui.selected(i)) + 3, 7)
+				var visual_index: int = posmod(CYCLE_ORDER.find(id) - CYCLE_ORDER.find(ui.selected(i)) + 4, 8)-1
 				_check(is_equal_approx(slot.position.x, float(visual_index) * 68.0), "slot %d/%d follows the wheel order" % [i + 1, id + 1])
 				_check(not visual_index in used_slots, "slot %d/%d occupies a unique wheel position" % [i + 1, id + 1])
 				used_slots.append(visual_index)
@@ -179,9 +179,9 @@ func _run() -> void:
 				if previous != id:
 					_check(wheel_tween!=null and wheel_tween.is_valid(), "roster %d starts a scroll Tween" % (side + 1))
 				await create_timer(0.24).timeout
-				for k in 7:
+				for k in 8:
 					var slot: Button = ui.portraits[side][k]
-					var expected_index: int = posmod(CYCLE_ORDER.find(k)-CYCLE_ORDER.find(id)+3, 7)
+					var expected_index: int = posmod(CYCLE_ORDER.find(k)-CYCLE_ORDER.find(id)+4, 8)-1
 					_check(is_equal_approx(slot.position.x, float(expected_index) * 68.0), "wheel %d settles fighter %d in a cyclic slot" % [side + 1, k + 1])
 					_check(bool(slot.get("active")) == (k == id), "slot highlight follows fighter %d/%d" % [side + 1, k + 1])
 				_check(is_equal_approx((ui.portraits[side][id] as Button).position.x, 204.0), "selected fighter %d stays centered after scrolling" % (side + 1))

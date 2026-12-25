@@ -65,7 +65,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 		Weapons.draw_front(self,fighter,art,feet,0,face,k,Color.WHITE)
 	else:
-		var pivot:=Vector2(motion.pivot()) if fighter.kind==3 else Vector2(40,58)
+		var pivot:=Vector2(72,89) if fighter.kind==6 else Vector2(motion.pivot()) if fighter.kind==3 else Vector2(40,58)
 		if fighter.kind==2 and motion.using_sheet: pivot=Vector2(120,96)
 		draw_texture(motion.texture(),-pivot)
 		if fighter.kind == 3:

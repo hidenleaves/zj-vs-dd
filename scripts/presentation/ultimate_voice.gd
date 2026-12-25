@@ -1,7 +1,7 @@
 extends AudioStreamPlayer
 ## The cast track is the warning. Keep it independent of hit and release effects.
 const Roster = preload("res://scripts/characters/roster.gd")
-const CAST := ["xuanling", "yanqiu", "zj", "naruto", "xuanyi", "qingya", "boxer"]
+const CAST := ["xuanling", "yanqiu", "zj", "naruto", "xuanyi", "qingya", "boxer", "yanchi"]
 var clips := {}
 var effects_bus: StringName
 var gain: Tween
@@ -31,7 +31,7 @@ func prepare(players: Array) -> void:
 		if id in CAST and not clips.has(id):
 			clips[id] = load("res://assets/audio/combat/voices/" + id + ".wav")
 
-func start_line(fighter) -> float:
+func start_line(fighter, versus:=false) -> float:
 	reset()
 	if fighter == null: return 0.0
 	var id := Roster.character_id(fighter.kind, fighter.spirit)
@@ -40,6 +40,9 @@ func start_line(fighter) -> float:
 	if id in SPOKEN_END:
 		_cut_time = minf(SPOKEN_END[id], stream.get_length()) + AudioServer.get_output_latency()
 	volume_db = -2.0
+	# The audio mixer can start the line before the first rendered frame
+	# after a relay or restart. Leave room for the first consonant now.
+	if versus:_set_gain(-3.5)
 	play()
 	_fade_effects(-4.5, 0.045)
 	return stream.get_length()

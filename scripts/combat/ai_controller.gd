@@ -183,6 +183,8 @@ func fight_input(duel) -> Dictionary:
 				return {"guard":true}
 		if actor.kind==3 and not actor.ink.is_empty() and not actor.ink.swapped and actor.ink.age>actor.ink.strike and (int(seen.opponent.x)-actor.x)*(int(seen.opponent.x)-int(actor.ink.x))<0:
 			return {"ranged":true}
+		if actor.kind==6 and raw.get("ranged",false) and distance<65:
+			return {"guard":true,"ranged":true}
 		if actor.kind==5 and raw.get("ranged",false) and distance>260 and absi(actor.y-int(seen.opponent.y))<25:
 			return {"guard":true,"ranged":true}
 		if duel.relay and actor.health<28+5*int(duel.relay.cursor[seat]>duel.relay.cursor[1-seat]) and actor.energy==100 and distance<110 and raw.get("skill",false):
@@ -1111,6 +1113,8 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 		if bool(me["can_ranged"]) and gap >= 38.0 and gap <= 168.0:
 			return 0.74
 		return 0.0
+	if int(me["kind"]) == 6:
+		return 0.78 if bool(me["can_ranged"]) and gap>=44 and gap<=124 else 0.0
 	if int(me["kind"]) == 5:
 		if bool(me["can_ranged"]) and gap >= 32.0:
 			return 0.76
@@ -1159,7 +1163,7 @@ func _chain_input(snapshot: Dictionary) -> Dictionary:
 		return {"attack": true}
 	if bool(me["spirit"]) and move in [1, 2, 3]:
 		return {"attack": true}
-	if int(me["kind"]) == 2 and move in [1, 2, 3]:
+	if int(me["kind"]) in [2,6] and move in [1, 2, 3]:
 		return {"attack": true}
 	if int(me["kind"]) == 3 and move in [1, 2]:
 		return {"attack": true}

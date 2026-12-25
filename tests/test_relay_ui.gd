@@ -45,6 +45,22 @@ func run():
 			s.draft_buttons[1][3].pressed.emit()
 			check(s.Relay.valid(s.squads[1]),"random")
 			check(s.stage_board.showdown and not s.fight_button.disabled,"both teams ready")
+			var board=s.stage_board
+			var press:=InputEventMouseButton.new()
+			press.button_index=MOUSE_BUTTON_LEFT
+			press.pressed=true
+			press.position=board.slot_center(0,1)
+			check(board.pointer(press) and s.squads[0]==[0,5,6],"tap reserve promotes it")
+			check(not board.pointer(press),"ignore a second tap on moving cards")
+			s.shift_lineup(0,1)
+			check(s.squads[0]==[6,0,5],"reverse slide")
+			var permutations:={}
+			for cycle in 2:
+				for n in 3:
+					permutations[s.Relay.encode(s.squads[0])]=true
+					s.shift_lineup(0,-1)
+				s.shift_lineup(0,0)
+			check(permutations.size()==6 and s.squads[0]==[6,0,5],"all six orders reachable")
 		var pair=s.state.pair()
 		check(s.selected(0)==pair[0][0] and s.selected(1)==pair[1][0],"actual starters shown")
 		if s.fight_button.disabled:
