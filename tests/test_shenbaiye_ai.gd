@@ -79,7 +79,7 @@ func policy_cases(slot: int) -> bool:
 	me.units=Rules.CAP
 	me.can_finish=true
 	me.ticks=42
-	me.ultimate_reach=154
+	me.ultimate_reach=d.players[0].right_wall+32
 	check(brain._choose_action(observation, d.tick)==&"ultimate","draw before night expires")
 	me.can_finish=false
 	check(brain._choose_action(observation, d.tick)==&"attack","continue attacking after the only draw")

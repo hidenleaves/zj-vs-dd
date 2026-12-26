@@ -80,6 +80,22 @@ func run() -> void:
 	check(menu.get("sip").visible and menu.get("connect_btn").visible, "server address field ready")
 	check(inside(menu.get("tab_lobby")) and inside(menu.get("connect_btn")), "idle lobby controls inside 640x360")
 
+	check(net.fixed_port(net.CROSS_MAIN)==8443 and net.fixed_port(net.CROSS_ALT)==80,"JD presets")
+	for origin in [net.CROSS_MAIN,net.CROSS_ALT]:
+		for requested in [net.CROSS_MAIN,net.CROSS_ALT]:
+			check(net.web_endpoint(origin,requested)==requested,"same registry")
+		check(net.web_endpoint(origin,"ws://rooms.invalid/ws")==origin,"reject web custom target")
+	for other in ["wss://zjdd.payours.me/ws","ws://127.0.0.1:18761/ws","ws://117.72.147.114.invalid/ws"]:
+		check(net.web_endpoint(other,net.CROSS_MAIN)==other,"preserve local and secure origin")
+	for pick in [menu.route_main,menu.route_alt,menu.route_custom]:
+		check(inside(pick) and pick.visible and not pick.get_global_rect().intersects(menu.tab_direct.get_global_rect()),"route geometry")
+		await click_control(pick)
+		check(menu.route=={menu.route_main:net.CROSS_MAIN,menu.route_alt:net.CROSS_ALT,menu.route_custom:""}[pick],"choose route")
+		check(menu.sip.visible==(pick==menu.route_custom) and menu.sport.visible==menu.sip.visible,"editable only for custom")
+	check(menu.sip.text=="10.0.0.5" and menu.sport.text=="24760","custom survives switching")
+	net.legacy_jd=true
+	check(net.default_route()==net.CROSS_MAIN,"old JD user prompted for shared lobby")
+	net.legacy_jd=false
 	await click_control(menu.sip)
 	check(menu.sip.has_focus(), "server address stays focused across frames")
 	await click_control(menu.sport)
@@ -90,6 +106,7 @@ func run() -> void:
 	net.phase = net.CONNECTING
 	menu.call("_refresh")
 	check(menu.get("back").text == "取消", "connecting back cancels")
+	check(not menu.route_main.visible and not menu.route_custom.visible and not menu.route_alt.visible,"no switching in progress")
 	check(not menu.get("sip").visible and not menu.get("create_btn").visible, "fields hidden while connecting")
 
 	net.phase = net.LOBBY
@@ -133,7 +150,7 @@ func run() -> void:
 		check(field.virtual_keyboard_type==LineEdit.KEYBOARD_TYPE_NUMBER,"number keypad")
 	check(not ui._undo_pick.visible,"no undo on empty team")
 	check("回车" not in ui.get_node("SelectionKeys").text,"touch instructions")
-	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==7 and ui.portraits[1].size()==7,"shared two-player roster")
+	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==ui.Roster.COUNT and ui.portraits[1].size()==ui.Roster.COUNT,"shared two-player roster")
 	check("UDP" in ui.get_node("SelectSubtitle").text and "0 ms" not in ui.get_node("SelectSubtitle").text,"selector uses the transport in the absence of a measurement")
 	check(ui.selected(0)==2 and ui.selected(1)==1,"network spirit and boxer map to local slots")
 	check(not ui.map_button.disabled and inside(ui.map_button),"host can edit map")
@@ -152,7 +169,7 @@ func run() -> void:
 	for slot in ui.Roster.COUNT:
 		net.draft.state.choose(0,slot)
 		menu._refresh()
-		check(ui.selected(0)==slot and ui.Roster.network_id(slot)==[1,2,0,3,4,5,6][slot],"network slot round trip")
+		check(ui.selected(0)==slot and ui.Roster.network_slot(ui.Roster.network_id(slot))==slot and ui.Roster.network_id(slot)==([1,2,0][slot] if slot<3 else slot),"network slot round trip")
 	net.draft.state.set_mode(3)
 	net.draft.state.choose(0,4)
 	net.draft.state.choose(0,0)

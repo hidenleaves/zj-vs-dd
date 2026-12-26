@@ -7,6 +7,7 @@ const Match = preload("res://scripts/combat/match_config.gd")
 var match_config:Dictionary={}
 var match_resources:Dictionary={}
 const Finisher=preload("res://scripts/presentation/qingya_finisher.gd")
+const MobileFrame=preload("res://scripts/mobile/finisher_frame.gd")
 const CARDS = {
 	"shenbaiye":preload("res://scripts/presentation/shenbaiye_finisher.gd"),
 	"yanchi":preload("res://scripts/presentation/yanchi_finisher.gd"),
@@ -242,6 +243,13 @@ func _ready() -> void:
 	hud.touch_play=touch_play
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Only the cinematic art can extend beyond the playfield. The pause menu
+	# and network exit confirmation must remain above it during playback.
+	var film_layer := layer
+	if not MobileDisplay.wings.is_empty() and (duel.card_finishers or duel.finisher_enabled or duel.river_enabled):
+		film_layer = CanvasLayer.new()
+		film_layer.layer = MobileDisplay.WING_LAYER + 1
+		add_child(film_layer)
 	if touch_play:
 		touch_pad=preload("res://scripts/mobile/touch_pad.gd").new()
 		layer.add_child(touch_pad)
@@ -250,7 +258,7 @@ func _ready() -> void:
 		get_tree().quit_on_go_back=false
 		touch_actions=preload("res://scripts/mobile/match_buttons.gd").new()
 		var action_layer:=CanvasLayer.new()
-		action_layer.layer=21
+		action_layer.layer=MobileDisplay.WING_LAYER + 2 if film_layer != layer else 21
 		add_child(action_layer)
 		action_layer.add_child(touch_actions)
 		var net=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel if NetDuel.phase>=NetDuel.LOADING else null
@@ -258,7 +266,7 @@ func _ready() -> void:
 	for id in ["qingya","yanqiu"]:
 		if not (duel.river_enabled if id=="yanqiu" else duel.finisher_enabled):continue
 		var clip:=Finisher.new()
-		layer.add_child(clip)
+		film_layer.add_child(clip)
 		if not clip.prepare(match_resources,hud.reduced or not GameInput.flash,id=="yanqiu"):
 			clip.queue_free()
 			push_warning("终结短片未能打开 "+id)
@@ -273,14 +281,17 @@ func _ready() -> void:
 				push_warning("终结卡资源不全 "+id)
 				continue
 			var card=CARDS[id].new()
-			layer.add_child(card)
+			film_layer.add_child(card)
 			if card.setup_card(match_resources,hud.reduced or not GameInput.flash):
 				films[id]=card
 			else:
 				card.queue_free()
 				push_warning("终结卡资源缺失 "+id)
+	if film_layer != layer:
+		for id in films:
+			MobileFrame.new().attach(films[id],id)
 	menu.hud = hud
-	layer.add_child(menu)
+	film_layer.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
 	if touch_pad:menu.attach_pad(touch_pad)

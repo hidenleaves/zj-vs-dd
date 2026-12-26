@@ -17,11 +17,11 @@ func check(ok:bool,label:String):
 		if failures<30:printerr("FAIL ",label)
 		failures+=1
 
-func setup(side:=0,slot:=0,night:=false,gap:=44) -> Duel:
+func setup(side:=0,slot:=0,night:=false,gap:=44,stage:=0) -> Duel:
 	var pair:=[[8],[slot]]
 	if side:pair.reverse()
 	var d:=Duel.new()
-	check(M.apply(d,M.create(1,pair,0,1)),"config")
+	check(M.apply(d,M.create(1,pair,stage,1)),"config")
 	d.players[0].x=200
 	d.players[1].x=200+gap
 	# Damage fixtures require a passive defender, with no separate counterattacks.
@@ -53,6 +53,8 @@ func run():
 			for response in ["block","miss","corner"]:
 				check(dance(side,0,night,response)==true,"dance "+response)
 		check(terminal(side)==true,"night ending")
+		check(cut_through(side)==true,"night cut and guard")
+		check(puppet_cut(side)==true,"only crossing a fighter")
 	check(sync()==true,"net scenario")
 	for mode in [1,3]:
 		for side in 2:check(played_cycle(mode,side)==true,"input-only loop "+str([mode,side]))
@@ -292,8 +294,8 @@ func terminal(side:int)->bool:
 				check(p.state==F.State.ATTACK and p.move==5 and p.umbrella.finish_damage==20,"one draw")
 			if p.state==F.State.ATTACK and p.confirmed and p.age==p.last_hit+1:
 				crossed=(p.x-b.x)*initial_face>0 and p.face==initial_face
-		check(crossed==(gap==48),"cross only on hit")
-		check(b.health==(80 if gap==48 else 100),"finisher damage "+str([side,gap,b.health]))
+		check(crossed,"close and long-range crossing")
+		check(b.health==80,"finisher damage "+str([side,gap,b.health]))
 		check(d.ultimate_event==1 and not R.can_start(p,5),"no second draw on hit or miss")
 		check(p.umbrella.ticks==720-(d.tick-start_tick) and p.umbrella.units==R.CAP,"no early return")
 		check(R.can_start(p,1) and R.can_start(p,4) and p.can_ranged(),"basic, shadow and moon still available")
@@ -313,6 +315,59 @@ func terminal(side:int)->bool:
 		if t==0:check(not p.can_ranged(),"moon keeps cooldown")
 	check(d.players[1-side].health==92 and p.umbrella.units==R.CAP and p.can_ranged(),"moon hit and recovery")
 	return true
+
+func cut_through(side:int)->bool:
+	for stage in [0,5]:
+		for response in ["hit","block","perfect","jump"]:
+			for corner in [false,true]:
+				var a:=setup(side,0,true,44,stage)
+				var b:=setup(side,0,true,44,stage)
+				var p:F=a.players[side]
+				var foe:F=a.players[1-side]
+				var dir:=p.face
+				var label:=str([side,stage,response,corner])
+				var contacts:=0
+				var crossed:=false
+				for duel in [a,b]:
+					duel.players[0].x=32 if corner else 89
+					duel.players[1].x=p.right_wall-(0 if corner else 89)
+				var origin:=p.x
+				for frame in 112:
+					var guard:bool=response=="block" or (response=="perfect" and p.age>=7)
+					var inputs:=[{skill=frame==0,ultimate=frame==0},{guard=guard,jump=response=="jump" and frame==0}]
+					if side:inputs.reverse()
+					var tick:=a.tick
+					a.advance(inputs)
+					b.advance(Net.unpack_pair(Net.pack_pair(Net.pack_input(inputs[0]),Net.pack_input(inputs[1]))))
+					if Net.digest(a)!=Net.digest(b):
+						check(false,"night cut sync "+str([label,frame]))
+						return false
+					if a.tick==tick:continue
+					for e in a.impacts:
+						contacts+=1
+						check(e.source==side and e.move==5 and e.blocked==guard and e.perfect==(response=="perfect"),"guard before cross "+label)
+						check(p.strike().position.x==0 and p.strike().end.x==p.right_wall+32,"stage-wide line "+label)
+					if p.state==F.State.ATTACK and p.contact and p.age==p.last_hit+1:
+						crossed=(p.x-foe.x)*dir>=40 and p.face==dir
+						check(p.confirmed==(response=="hit"),"guard does not confirm damage "+label)
+						check(mini(p.x,foe.x)>=32 and maxi(p.x,foe.x)<=p.right_wall,"wall "+label)
+				check(contacts==int(response!="jump") and crossed==(response!="jump"),"contact and crossing "+label)
+				check(foe.health=={"hit":80,"block":98,"perfect":100,"jump":100}[response],"damage "+label)
+				check(p.x==origin if response=="jump" else (p.x-foe.x)*dir>=40,"final order "+label)
+				check(a.ultimate_event==1 and not R.can_start(p,5),"one draw "+label)
+	return true
+
+func puppet_cut(side:int)->bool:
+	var d:=setup(side,M.Roster.IDS.find("moqianji"),true,300,5)
+	var p:F=d.players[side]
+	var b:F=d.players[1-side]
+	b.works.passive=false
+	var origin:=p.x
+	for frame in 82:
+		var inputs:=[{skill=frame==0,ultimate=frame==0},{jump=frame==0}]
+		if side:inputs.reverse()
+		d.advance(inputs)
+	return p.contact and not p.umbrella.cut_hit and p.x==origin and b.health==b.max_health and b.works.health==b.works.max_health-R.FINISH_DAMAGE
 
 func blocked_volley()->bool:
 	# First sword lands on playable tick nine, the last perfect-guard tick.

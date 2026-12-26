@@ -1,7 +1,9 @@
 extends Node
 ## The root keeps the same logical arena on every device. OS chrome and
 ## fractional scaling are isolated from the PC, Web and server defaults.
+signal layout_changed
 const ARENA := Vector2i(640, 360)
+const WING_LAYER := 120
 const PREVIEW_FLAG := "--mobile-preview"
 var preview := false
 var native := false
@@ -80,7 +82,7 @@ static func safe_arena(screen:Vector2i, safe:Rect2i) -> Rect2i:
 
 func _make_wings() -> void:
 	var layer:=CanvasLayer.new()
-	layer.layer=120
+	layer.layer=WING_LAYER
 	add_child(layer)
 	var mat:=ShaderMaterial.new()
 	mat.shader=load("res://scripts/platform/wings.gdshader")
@@ -105,8 +107,14 @@ func _fit() -> void:
 	var window:=get_window()
 	var screen:=window.size
 	if screen.x<=0 or screen.y<=0:return
-	last_safe=DisplayServer.get_display_safe_area() if native else Rect2i(Vector2i.ZERO,screen)
+	_apply_layout(screen,DisplayServer.get_display_safe_area() if native else Rect2i(Vector2i.ZERO,screen))
+
+func _apply_layout(screen:Vector2i,safe:Rect2i) -> void:
+	var window:=get_window()
+	last_safe=safe
 	fitted=safe_arena(screen,last_safe)
+	if not fitted.has_area():fitted=arena_rect(screen)
+	if not fitted.has_area():return
 	var frac:=Vector2(fitted.size)/Vector2(screen)
 	var origin:=Vector2(fitted.position)/Vector2(screen)
 	window.global_canvas_transform=Transform2D(Vector2(frac.x,0),Vector2(0,frac.y),origin*Vector2(ARENA))
@@ -121,6 +129,7 @@ func _fit() -> void:
 		if wings[i].visible:
 			wings[i].position=r.position
 			wings[i].size=r.size
+	layout_changed.emit()
 
 # Only scenery is sampled. Never reflect a fighter, a projectile or a HUD.
 var source_texture:Texture2D

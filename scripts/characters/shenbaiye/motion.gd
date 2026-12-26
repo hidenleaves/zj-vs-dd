@@ -290,6 +290,40 @@ func draw_awakening(c:CanvasItem,feet:Vector2,clock:Dictionary,behind:bool)->voi
 func cast(c:CanvasItem,feet:Vector2,age:int,fade:float)->void:
 	_trail(c,2,_socket(feet,Vector2(3,-32)),.48-age*.045,Vector2(115,66),.72*fade)
 
+# Stretch the painted white needle along the strike, keeping the crimson
+# butterflies local to the blade. Never stretch an entire ring across the map.
+func _night_cut(c:CanvasItem,p,feet:Vector2,behind:bool,low:bool,d:int)->void:
+	if d < -2 or d>17:return
+	var fade:float=(.65 if low else 1.)*(1.-smoothstep(2.,15.,d))
+	var axis:=feet+Vector2(0,Rules.CUT_Y)
+	if behind:
+		var span:float=p.right_wall+32.
+		var root:=Vector2(0. if facing>0 else span,axis.y)
+		var open:=smoothstep(-2.,1.,d)
+		var hot:=1.-smoothstep(1.,6.,d)
+		var height:=lerpf(1.,float(Rules.CUT_HEIGHT),open)*(.23+.55*hot)
+		var src:=Rect2(31,45,152,81)
+		c.draw_set_transform(root,0.,Vector2(facing,1))
+		c.draw_texture_rect_region(silk.atlas,Rect2(0,-height*.5,span,height),src,Color(1.,.24,.34,fade*(.22+.54*open)))
+		if d>=0:
+			c.draw_texture_rect_region(silk.atlas,Rect2(0,-1.25,span,2.5),Rect2(65,77,76,17),Color(1.,.75,.64,fade*hot))
+		c.draw_set_transform(Vector2.ZERO)
+		if p.umbrella.cut_hit and not low:
+			var dt:int=p.age-p.last_hit
+			var at:=Vector2(p.aim_x,axis.y)
+			# Two painted wings peel away from the cut as the swordswoman exits.
+			for wing in [-1,1]:
+				var side:=float(wing)
+				var drift:=smoothstep(0.,13.,dt)
+				var pos:=at+Vector2((8.+25.*drift)*facing*side,side*(3.+15.*drift))
+				c.draw_set_transform(pos,(.3+drift)*side,Vector2(facing,side))
+				var w:=8.+8.*sin(PI*drift)
+				c.draw_texture_rect_region(blossom,Rect2(-w,-w*.68,w*2.,w*1.36),Rect2(256,256,256,256),Color(1.,1.,1.,.78*fade))
+			c.draw_set_transform(Vector2.ZERO)
+	elif d>=0 and d<=5 and not low:
+		var tip:=_socket(feet,_grip()+Vector2.UP.rotated(sword.direction)*SwordPose.BLADE)
+		_trail(c,2,tip,sword.direction-PI*.5,Vector2(64,18),.86*(1.-smoothstep(1.,6.,d)))
+
 func effects(c:CanvasItem,p,feet:Vector2,behind:bool,low:bool)->void:
 	var t:int=p.age
 	var mid:=feet+Vector2(0,-32)*DRAW_SCALE
@@ -335,11 +369,8 @@ func effects(c:CanvasItem,p,feet:Vector2,behind:bool,low:bool)->void:
 		var display:=c.get_node_or_null(^"/root/MobileDisplay")
 		silk.attack(c,p,feet,canopy,behind,low or (display!=null and not display.options.particles))
 		return
-	if p.move==5 and d>=0 and p.confirmed:
-		if d>22:return
-		var center:=feet+Vector2(p.aim_x-p.x,p.aim_y-p.y-30)
-		if behind:_trail(c,2,center,-.10,Vector2(174,39),fade*(1.-smoothstep(2.,19.,d)))
-		elif d>=3:_trail(c,2,center,.91,Vector2(94,35),fade*(1.-smoothstep(5.,21.,d)))
+	if p.move==5:
+		_night_cut(c,p,feet,behind,low,d)
 		return
 	if p.move==4 and night and p.confirmed and t<55:
 		if behind and not low:

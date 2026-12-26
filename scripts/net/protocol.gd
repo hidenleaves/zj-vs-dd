@@ -2,9 +2,9 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-# An older peer clears the movement axis while refitting and would diverge.
-const VERSION := 40
-const DIRECT_VERSION := 42
+# Old peers miss Yelan's long-range cut and stay in front after a block.
+const VERSION := 41
+const DIRECT_VERSION := 43
 const Stages = preload("res://scripts/combat/stage_platforms.gd")
 const MAP_COUNT := len(Stages.MAP_NAMES)
 const LOAD_MS := 60000

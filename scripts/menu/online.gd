@@ -26,6 +26,11 @@ var selector
 var addresses:=PackedStringArray()
 var tab_lobby:Button
 var tab_direct:Button
+var route_main:Button
+var route_alt:Button
+var route_custom:Button
+var route:=""
+var route_picker:=false
 var connect_btn:Button
 var create_btn:Button
 var quick_btn:Button
@@ -152,14 +157,22 @@ func _ready():
 	sip.placeholder_text="服务器 IP 或主机名"
 	_local_web=NetRoom.local_web_preview()
 	_desktop_preview=ProjectSettings.get_setting("application/config/duel_preview",false) and not _web_client()
-	sip.text="127.0.0.1" if _desktop_preview and NetRoom.address.is_empty() else NetRoom.address
+	var saved_fixed:=NetRoom.fixed_port(NetRoom.address)>0
+	sip.text="" if saved_fixed else NetRoom.address
+	if _desktop_preview and sip.text.is_empty():sip.text="127.0.0.1"
 	sip.max_length=64
 	place(sip,89,139,322,33)
-	sport.text=str(NetRoom.port)
+	sport.text=str(Protocol.PORT if saved_fixed else NetRoom.port)
 	sport.max_length=5
 	place(sport,426,139,124,33)
 	for field in [sip, sport]:
 		field.text_submitted.connect(func(_value: String): _connect_server())
+	route=NetRoom.default_route()
+	route_picker=not _web_client() or NetRoom.fixed_port(route)>0
+	if _desktop_preview and NetRoom.address.is_empty():route=""
+	route_main=button("互通主线",266,84,95,_choose_route.bind(NetRoom.CROSS_MAIN))
+	route_alt=button("互通备线",365,84,95,_choose_route.bind(NetRoom.CROSS_ALT))
+	route_custom=button("自定义",464,84,86,_choose_route.bind(""))
 	connect_btn=button("连接服务器",89,193,223,_connect_server)
 	create_btn=button("创建房间",89,142,108,_create)
 	quick_btn=button("随机匹配",201,142,108,_quick)
@@ -245,8 +258,19 @@ func _open_direct(host:bool,address:String,number:int):
 	NetDuel.open(host,address,number)
 	_refresh()
 
+func _choose_route(url:String):
+	if tab!="lobby" or NetRoom.phase!=NetRoom.OFF or NetDuel.phase!=NetDuel.OFF:return
+	if not route_picker or (_web_client() and url.is_empty()):return
+	_pending=Callable()
+	if _touch_ui and _editing:_end_edit()
+	route=url
+	_refresh()
+
 func _connect_server():
-	_request_connection(_open_server.bind(sip.text.strip_edges(),sport.text.to_int()))
+	if route_picker and NetRoom.fixed_port(route):
+		_request_connection(_open_server.bind(route,NetRoom.fixed_port(route)))
+	else:
+		_request_connection(_open_server.bind(sip.text.strip_edges(),sport.text.to_int()))
 
 func _open_server(address:String,number:int):
 	NetRoom.connect_server(address,number)
@@ -393,10 +417,10 @@ func _refresh():
 	var blocked:bool=not version.busy and not version.can_connect()
 	for b in [connect_btn,home,join,create_btn,cpu_btn,quick_btn,code_join]:
 		b.disabled=blocked
-	var key:="%s:%d" % [tab,(dp if direct else rp)]
+	var key:="%s:%d:%s" % [tab,(dp if direct else rp),route]
 	# Hiding a Control cancels focus and any mouse press in progress.
 	if key != prev_key:
-		for c in [ip,port,home,join,share,sip,sport,connect_btn,create_btn,quick_btn,cpu_btn,cut_btn,code_in,code_join,copy_btn]:
+		for c in [ip,port,home,join,share,sip,sport,route_main,route_alt,route_custom,connect_btn,create_btn,quick_btn,cpu_btn,cut_btn,code_in,code_join,copy_btn]:
 			c.visible=false
 
 
@@ -419,13 +443,23 @@ func _refresh():
 		if rp==NetRoom.OFF:
 			back.text="返回"
 			connect_btn.visible=true
-			if not _web_client():
+			if route_picker:
+				route_main.visible=true
+				route_alt.visible=true
+				route_custom.visible=not _web_client()
+				if key!=prev_key:
+					var port_id:=NetRoom.fixed_port(route)
+					for item in [[route_main,8443],[route_alt,80],[route_custom,0]]:
+						Print.button(item[0],Print.CYAN if item[1]==port_id else Print.NAVY,Print.GOLD,13)
+					connect_btn.text="进入互通大厅" if port_id else "连接服务器"
+			if not _web_client() and route.is_empty():
 				sip.visible=true
 				sport.visible=true
 		elif rp==NetRoom.CONNECTING:
 			back.text="取消"
 		elif rp==NetRoom.LOBBY:
 			back.text="断开"
+			cut_btn.text="切换线路" if route_picker else "断开服务器"
 			for c in [create_btn,quick_btn,cpu_btn,cut_btn,code_in,code_join]: c.visible=true
 		elif rp==NetRoom.WAITING:
 			back.text="离开房间"
@@ -522,9 +556,12 @@ func _draw_lobby():
 		label("房间已创建   /   等待对手",0,116,19,GOLD,640)
 		label("房间号",0,152,12,MUTED,640)
 		label(Protocol.code_text(NetRoom.code),0,202,36,GOLD,640)
-		label("让对手打开同一网址并进入大厅，输入房间号" if _web_client() else "服务器 %s    ·    让对手在大厅输入房间号"%NetRoom.address,63,226,12,MUTED,515)
+		var hint:=NetRoom.lobby_title()+"  ·  输入房间号加入"
+		if NetRoom.fixed_port(NetRoom.address):hint="手机网页互通  ·  主线和备线均可加入"
+		elif _web_client():hint="让对手打开同一网址并进入大厅，输入房间号"
+		label(hint,63,226,12,MUTED,515)
 	elif rp==NetRoom.LOBBY:
-		label("网页版房间服务器" if _web_client() else "服务器  %s:%d" % [NetRoom.address,NetRoom.port],90,112,13,LIGHT,458,0)
+		label(NetRoom.lobby_title(),90,112,13,LIGHT,458,0)
 		label("在线 %d 人   ·   开放房间 %d" % [NetRoom.online_players,NetRoom.open_rooms],90,131,12,MUTED)
 		label("房间码",90,211,13,GOLD)
 		label("人机难度   /   %s    ·    可在主菜单调整" % GameInput.ai_level_name(),90,243,11,MUTED)
@@ -532,17 +569,27 @@ func _draw_lobby():
 	elif rp==NetRoom.CONNECTING:
 		label("正在连接服务器…",60,168,18,GOLD,520)
 		label(NetRoom.note,55,198,12,MUTED,530)
-		label("WebSocket" if _web_client() else "UDP "+str(NetRoom.port),55,228,11,MUTED,530)
+		label(NetRoom.connection_text(),55,228,11,MUTED,530)
 	elif rp==NetRoom.LOADING:
 		label("双方就绪，正在载入…",60,188,18,GOLD,520)
 	else:
-		if _web_client():
+		var fixed:=NetRoom.fixed_port(route) if route_picker else 0
+		if fixed:
+			label("京东云  ·  手机网页互通",90,145,17,LIGHT)
+			label(route,90,169,12,Print.CYAN,450,0)
+		elif _web_client():
 			label("网页版自动连接房间服务器",90,132,14)
 			if _local_web:label("本机试玩请先在桌面包里启动「房间服-网页」，再点连接。",90,163,12,Print.GOLD,460,0)
 		else:
 			label("服务器地址",90,134,12)
 			label("端口",427,134,12,GOLD)
 			if _desktop_preview and not _touch_ui and sip.text=="127.0.0.1":label("本机试玩先启动「房间服-桌面」",90,186,10,Print.GOLD)
-		label("连接后可创建房间、匹配",338,207,12,Print.CYAN,217,0)
-		label("或使用六位房间号加入对战",338,224,11,MUTED,221,0)
-		label(NetRoom.note,55,263,13,MUTED,530)
+		label("主线、备线共用房间号" if fixed else "连接后可创建房间、匹配",338,207,12,Print.CYAN,217,0)
+		label("连接慢时可切换线路" if fixed else "或使用六位房间号加入对战",338,224,11,MUTED,221,0)
+		var note:=NetRoom.note
+		var welcome:=note.begins_with("输入服务器") or note=="已断开服务器"
+		if fixed and welcome:
+			note="与网页玩家对战，请双方进入互通大厅"
+		elif welcome and not fixed and not _web_client() and sip.text.strip_edges()==NetRoom.JD_HOST:
+			note="只填 IP 会进入客户端大厅，与网页对战请选互通主线"
+		label(note,55,263,13,MUTED,530)

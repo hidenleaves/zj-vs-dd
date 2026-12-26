@@ -12,6 +12,35 @@ const CONFIG_PATH := "user://server.cfg"
 ## Browser builds cannot open UDP sockets; they reach the room server over a
 ## WebSocket on the same origin as the web page (`wss://<host>/ws`).
 const WEB_WS_PATH := "/ws"
+# Both JD HTTP listeners forward /ws to one room registry. The ENet listener
+# at the same IP is a separate lobby with a different set of room codes.
+const JD_HOST := "117.72.147.114"
+const CROSS_MAIN := "ws://" + JD_HOST + ":8443" + WEB_WS_PATH
+const CROSS_ALT := "ws://" + JD_HOST + WEB_WS_PATH
+var legacy_jd := false
+
+static func fixed_port(url:String)->int:
+	if url==CROSS_MAIN:return 8443
+	if url==CROSS_ALT or url=="ws://"+JD_HOST+":80"+WEB_WS_PATH:return 80
+	return 0
+
+static func web_endpoint(origin:String,requested:String)->String:
+	# Never send a local preview, HTTPS page or third-party deployment to JD.
+	if fixed_port(origin) and fixed_port(requested):return requested
+	return origin
+
+func default_route()->String:
+	if is_web_client():return web_endpoint(_web_socket_url(),address)
+	if legacy_jd or address.is_empty():return CROSS_MAIN
+	return address if fixed_port(address) else ""
+
+func lobby_title()->String:
+	var number:=fixed_port(address)
+	if number:return "手机网页互通  ·  京东云  ·  "+("主线" if number==8443 else "备线")
+	if is_web_client():return "本站网页大厅"
+	if address.begins_with("ws://") or address.begins_with("wss://"):
+		return "自定义  ·  "+address
+	return "客户端专用  ·  UDP  %s:%d"%[address,port]
 
 enum { OFF, CONNECTING, LOBBY, WAITING, ROOM, LOADING, PLAY, OVER }
 
@@ -101,21 +130,18 @@ func connect_server(host: String, number: int) -> bool:
 		return false
 	if phase != OFF:
 		return true
-	if is_web_client():
-		block_auto = false
-		address = "web"
-		port = number
-		rejoin_pending = false
-		retries = 0
-		_open_peer()
-		return true
-	var text := host.strip_edges()
+	var text := web_endpoint(_web_socket_url(),host) if is_web_client() else host.strip_edges()
 	if text.is_empty():
 		note = "请输入服务器地址"
 		return false
+	var fixed:=fixed_port(text)
+	if fixed:number=fixed
 	if number < 1 or number > 65535:
 		note = "端口应为 1 至 65535"
 		return false
+	# A new manual connection owns a new ticket. Rejoin uses _open_peer
+	# directly and keeps its original ticket and destination.
+	token = ""
 	block_auto = false
 	address = text
 	port = number
@@ -128,8 +154,9 @@ func auto_connect() -> bool:
 	if block_auto or phase != OFF:
 		return false
 	if is_web_client():
-		return connect_server("web", port)
-	if address.strip_edges().is_empty():
+		return connect_server(default_route(),port)
+	# Let players with an old JD UDP address choose explicitly once.
+	if legacy_jd or address.strip_edges().is_empty():
 		return false
 	return connect_server(address, port)
 
@@ -140,19 +167,11 @@ func _open_peer() -> void:
 	phase = CONNECTING
 	deadline = Time.get_ticks_msec() + 8000
 	var peer: MultiplayerPeer
-	if is_web_client():
-		note = "正在连接服务器…"
-		var ws := WebSocketMultiplayerPeer.new()
-		var err := ws.create_client(_web_socket_url())
-		if err != OK:
-			_failed()
-			return
-		peer = ws
-	elif address.begins_with("ws://") or address.begins_with("wss://"):
-		var url := address
-		if not _url_has_port(url):
+	if is_web_client() or address.begins_with("ws://") or address.begins_with("wss://"):
+		var url := web_endpoint(_web_socket_url(),address) if is_web_client() else address
+		if not is_web_client() and not _url_has_port(url):
 			url = "%s:%d" % [url, port]
-		note = "正在连接 %s…" % url
+		note = "正在连接 %s…" % (lobby_title() if fixed_port(url) else url)
 		var ws := WebSocketMultiplayerPeer.new()
 		var err := ws.create_client(url)
 		if err != OK:
@@ -529,6 +548,7 @@ func _on_welcome(version: int, count: int) -> void:
 		_give_up("服务器版本不一致，请使用相同的游戏包")
 		return
 	online_players = count
+	legacy_jd = false
 	_save_config()
 	if rejoin_pending:
 		join_nonce+=1
@@ -776,6 +796,7 @@ func _load_config() -> void:
 	var value := int(cfg.get_value("server", "port", port))
 	if value >= 1 and value <= 65535:
 		port = value
+	legacy_jd = address==JD_HOST and port==Protocol.PORT and not cfg.has_section_key("server","route_chosen")
 
 func _save_config() -> void:
 	# CI peers must not replace the last interactive server with a loopback port.
@@ -786,4 +807,5 @@ func _save_config() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("server", "address", address)
 	cfg.set_value("server", "port", port)
+	cfg.set_value("server", "route_chosen",true)
 	cfg.save(CONFIG_PATH)

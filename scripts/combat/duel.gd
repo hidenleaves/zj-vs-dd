@@ -179,7 +179,7 @@ func _step(inputs: Array) -> void:
 				fighter.re_guard_until = tick + fighter.perfect_guard_frames() - 1
 	# Exchanges can cross the opponent without a dash.
 	for p in players:
-		if p.kind==7 and p.state==Fighter.State.ATTACK and p.move in [5,7] and p.umbrella.phase==2:
+		if p.kind==7 and p.state==Fighter.State.ATTACK and p.move==7 and p.umbrella.phase==2:
 			side = 1 if players[0].x <= players[1].x else -1
 			break
 		if p.kind == 3 and p.state == Fighter.State.ATTACK and p.move == 8 and p.age == 1 and not p.ink.is_empty() and p.ink.swapped:
@@ -197,7 +197,7 @@ func _step(inputs: Array) -> void:
 	# Sample both poses only after all umbrella lifts and side changes.
 	for i in 2:
 		var owner: Fighter = players[i]
-		if owner.kind==7 and owner.state==Fighter.State.ATTACK and owner.move==4:
+		if owner.kind==7 and owner.state==Fighter.State.ATTACK and owner.move in [4,5]:
 			Fighter.Moves.RULES.shenbaiye.choreograph(owner,players[1-i])
 	for i in 2:
 		var caster: Fighter = players[i]

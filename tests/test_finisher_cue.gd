@@ -81,6 +81,14 @@ func check_forecasts() -> void:
 			var f := Duel.KillForecast.new()
 			var hero = d.players[side]
 			hero.select(Roster.KINDS[slot],slot==Roster.SPIRIT_SLOT)
+			if hero.kind==7:
+				# Energy alone does not permit Bailu to use Yelan's sword.
+				const Rules=Duel.Fighter.Moves.RULES.shenbaiye
+				Rules._set_units(hero,Rules.CAP)
+				for frame in 100:
+					d.advance([{},{}])
+					if hero.umbrella.phase==Rules.Phase.YELAN:break
+				check(Rules.can_start(hero,5),"night draw available")
 			var spec: Dictionary = hero.moves[5]
 			var cap: int = spec.damage*spec.get("hits",1)
 			prepare(d,side,cap+1)

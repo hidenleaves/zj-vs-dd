@@ -6,6 +6,9 @@ const POINT := 10
 const CAP := 20 * POINT
 const FLOWER_COST := 10 * POINT
 const FINISH_DAMAGE := 20
+const CUT_Y := -31
+const CUT_HEIGHT := 16
+const CROSS_GAP := 42
 const HIT_GAIN := 6
 const BLOCKED_GAIN := 4
 const RECEIVE_GAIN := 5
@@ -25,7 +28,7 @@ static func configure(data: Dictionary) -> void:
 	_profile(data, false)
 
 
-static func _profile(data: Dictionary, night: bool) -> void:
+static func _profile(data: Dictionary, night: bool, width:=640) -> void:
 	var starts := [4,4,4,4,5,6] if night else [6,6,7,8,9,10]
 	var gaps := [8,9,10,8,12] if night else [12,14,22,24,28]
 	var stun := [14,15,17,16,22,23] if night else [16,18,14,12,14,18]
@@ -47,12 +50,12 @@ static func _profile(data: Dictionary, night: bool) -> void:
 	else:
 		data[4]={start=8,active=57,end=85,damage=1,stun=15,push=105,reach=62,hits=7,interval=9,link=0,pause=3}
 	# Always expose metadata for controls and AI. Only Yelan may start these.
-	data[5]={start=13,active=4,end=43,damage=FINISH_DAMAGE,stun=28,push=48,reach=154,link=0,pause=8,knockdown=true,cinematic=true}
+	data[5]={start=13,active=4,end=43,damage=FINISH_DAMAGE,stun=28,push=48,reach=width,link=0,pause=8,knockdown=true,cinematic=true}
 	data[8]={start=10,active=23,end=39,damage=8,stun=16,push=9,reach=286,link=0,pause=4,cooldown=55}
 
 
 static func reset(p) -> void:
-	p.umbrella = {phase=Phase.BAILU,units=0,ticks=0,shift=0,walk=0,target_x=0,target_y=0,base_y=0,finish_damage=0}
+	p.umbrella = {phase=Phase.BAILU,units=0,ticks=0,shift=0,walk=0,target_x=0,target_y=0,base_y=0,finish_damage=0,cut_hit=false}
 	p.energy = 0
 
 
@@ -68,6 +71,9 @@ static func gain(p, amount:int) -> void:
 
 
 static func on_contact(p, blocked:bool) -> void:
+	# Works can consume a strike on the puppet alone. Only a fighter's
+	# contact (including perfect guard) permits the sword to cross.
+	if p.move==5:p.umbrella.cut_hit=true
 	gain(p, BLOCKED_GAIN if blocked else HIT_GAIN)
 
 
@@ -101,9 +107,10 @@ static func tick(p) -> void:
 			u.shift=0
 			u.walk=0
 			u.finish_damage=0
+			u.cut_hit=false
 			p.rush_cooldown=0
 			_set_units(p,CAP if night else 0)
-			_profile(p.moves,night)
+			_profile(p.moves,night,p.right_wall+32)
 
 
 # A held guard cannot defer a full gauge. Wait through hitstun and the last
@@ -204,8 +211,7 @@ static func _cross(p) -> void:
 	var to: int = p.aim_x+p.face*42
 	if to<32 or to>p.right_wall:return
 	p.x=to
-	# Turn back for the next cut. The finisher alone sheathes facing away.
-	if p.move!=5:p.face=-p.face
+	p.face=-p.face
 
 
 static func on_attack(p,spec:Dictionary) -> void:
@@ -222,8 +228,6 @@ static func on_attack(p,spec:Dictionary) -> void:
 		var distance:int=(p.aim_x-p.x)*p.face
 		if distance>0 and distance<=spec.reach and absi(p.aim_y-p.y)<42:
 			_cross(p)
-	elif p.move==5 and p.confirmed and p.age==p.last_hit+1:
-		_cross(p)
 
 
 static func combo_hit(p, spec: Dictionary) -> Dictionary:
@@ -243,7 +247,24 @@ static func combo_hit(p, spec: Dictionary) -> Dictionary:
 	return hit
 
 
+# Resolve guard from the incoming side. Cross only once, after hit stop,
+# using the defender's live position (including this tick's recoil).
+static func _night_cut(p,b) -> void:
+	if not p.contact:
+		if p.age>=p.moves[5].start and p.x!=b.x:
+			p.face=signi(b.x-p.x)
+		return
+	if not p.umbrella.cut_hit or p.age!=p.last_hit+1:return
+	p.x=clampi(b.x+p.face*CROSS_GAP,32,p.right_wall)
+	# At a wall, exchange the corner with the target instead of stacking bodies.
+	if (p.x-b.x)*p.face<40:
+		b.x=p.x-p.face*40
+
+
 static func choreograph(p,b) -> void:
+	if p.move==5:
+		_night_cut(p,b)
+		return
 	if p.move!=4:return
 	var u:Dictionary=p.umbrella
 	u.target_x=b.x
@@ -272,6 +293,8 @@ static func choreograph(p,b) -> void:
 
 
 static func strike(p,spec:Dictionary) -> Rect2i:
+	if p.move==5:
+		return Rect2i(0,p.y+CUT_Y-CUT_HEIGHT/2,p.right_wall+32,CUT_HEIGHT)
 	if p.move==8:
 		return Rect2i(p.x+p.face*(30+(p.age-spec.start)*11)-14,p.y-51,28,42)
 	if p.move==4:

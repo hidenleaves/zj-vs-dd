@@ -189,6 +189,8 @@ func run() -> void:
 	var night_seen:=false
 	var draw_seen:=false
 	var night_bout:=-1
+	var cut_blocked:=false
+	var cut_crossed:=false
 	var clip=arena.films.get(clip_id) if film else null
 	if film and clip==null:
 		fail("room match missing finisher "+clip_id)
@@ -234,7 +236,19 @@ func run() -> void:
 				night_bout=bout
 				night_seen=true
 				print("ROOM_YELAN seat=",net.seat," bout=",bout," frame=",net.frame," tick=",arena.duel.tick)
-			drive_umbrella(night_bout==bout)
+			if not relay and night_seen and not cut_crossed:
+				var caster=arena.players[0]
+				var foe=arena.players[1]
+				if caster.move==5 and caster.contact:
+					if not cut_blocked:
+						check(absi(caster.x-foe.x)>154 and not caster.confirmed and foe.health==98,"guarded long cut")
+						cut_blocked=true
+					if (caster.x-foe.x)*caster.face>=40:
+						cut_crossed=true
+						print("ROOM_YELAN_CROSS x=",caster.x,",",foe.x," hp=",foe.health)
+				drive_cut(cut_crossed)
+			else:
+				drive_umbrella(night_bout==bout)
 			continue
 		if arena.players[0].grounded and arena.players[0].y == -94:
 			saw_ridge = true
@@ -394,6 +408,7 @@ func run() -> void:
 	var result := String(arena.duel.result)
 	check(result == "P1 WINS", "P1 wins")
 	if umbrella:check(draw_seen and night_seen,"day to night cut-in and transition in network play")
+	if umbrella and not relay:check(cut_blocked and cut_crossed,"blocked cut swaps sides in a live room")
 	print("CLIENT_RESULT role=%s result=%s round=%d frame=%d digest=%d tick=%d" % [
 		role, result, net.round_id, net.frame, Protocol.digest(arena.duel), arena.duel.tick])
 
@@ -441,6 +456,20 @@ func run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(code_path))
 	print("SERVER_CLIENT_OK role=%s checks=%d failures=%d" % [role, checks, failures])
 	quit(failures)
+
+# After the seventh parry both players back away. Hold guard before the
+# draw so this tests a normal block, not a perfect defense or a clean hit.
+func drive_cut(done:bool)->void:
+	var hero=arena.players[0]
+	var gap:int=arena.players[1].x-hero.x
+	var retreat:bool=not done and hero.umbrella.finish_damage==0 and absi(gap)<235
+	var axis:=signi(gap)*(-1 if net.seat==0 else 1) if retreat else 0
+	var ready:bool=not done and not retreat
+	var commands:={"p1_left":axis<0,"p1_right":axis>0,"p1_attack":false,"p1_guard":ready,
+		"p1_skill":ready and net.seat==0 and hero.umbrella.finish_damage==0 and net.sent%15==0}
+	for action in commands:
+		if not commands[action]:Input.action_release(action)
+		elif not Input.is_action_pressed(action):Input.action_press(action)
 
 func drive_umbrella(awakened:bool) -> void:
 	# Only real input earns the form. Synchronize the guard and attack buttons
