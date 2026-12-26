@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 UPDATES = HERE.parent
 sys.path.insert(0, str(UPDATES))
 import configure_channel
-from jd.mirror.mirror import verify, check_artifact
+from jd.mirror.mirror import verify, check_artifact, check_media
 from cryptography.hazmat.primitives import serialization
 
 JD = "https://117.72.147.114:18443/android"
@@ -32,6 +32,8 @@ def read_signed(cfg, folder, full=False):
         apk = plan["platforms"]["android"]
         for entry in [apk, *apk.get("deltas", [])]:
             check_artifact(folder / "chunks", entry)
+        if "assets" in plan:
+            check_media(folder/"chunks", plan["assets"])
     return plan
 
 
@@ -46,6 +48,14 @@ def verify_successor(cfg, previous, folder):
     code, version = next_version(previous)
     apk = plan["platforms"]["android"]
     old = previous["platforms"]["android"]
+    if "assets" in plan:
+        pack = plan["assets"]
+        if (plan["sequence"] != code or pack["build"] != code or pack["base_build"] != old["build"]
+                or apk != old or not plan["mandatory"]
+                or any(plan[k] != previous[k] for k in ("version", "lobby", "direct", "rules"))):
+            raise ValueError("Media update does not match the active APK")
+        print("Verified media", code, "base APK", old["build"], pack["size"], "bytes", flush=True)
+        return plan
     if ((code, code, version, True) != (plan["sequence"], apk["build"], plan["version"], plan["mandatory"])
             or any(plan[k] != previous[k] for k in ("lobby", "direct", "rules"))):
         raise ValueError("Version, protocol or update policy mismatch")
@@ -54,6 +64,24 @@ def verify_successor(cfg, previous, folder):
             print("Verified delta", old["build"], "->", code, delta["size"], "bytes", flush=True)
             return plan
     raise ValueError("Missing direct delta from live build; refusing full-only release")
+
+
+def package_media(cfg, temp, media, previous, output):
+    plan = read_signed(cfg, previous)
+    code, _ = next_version(plan)
+    directory = temp/"overlay"
+    directory.mkdir()
+    for path, data in media.items():
+        target = directory/path.removeprefix("assets/")
+        if not path.startswith("assets/") or not target.resolve().is_relative_to(directory.resolve()):
+            raise ValueError("Invalid overlay path")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb") as stream:
+            stream.write(data)
+    run(cfg["pwsh"], "-NoProfile", "-NonInteractive", "-File", HERE/"sign.ps1",
+        "-SignDir", cfg["sign"], "-Destination", output, "-Previous", previous,
+        "-Python", cfg["python"], "-Code", code, "-MediaDirectory", directory)
+    return verify_successor(cfg, plan, output/"release")
 
 
 def run(*args, **kwargs):

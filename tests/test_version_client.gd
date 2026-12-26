@@ -4,6 +4,87 @@ const Policy=preload("res://scripts/update/policy.gd")
 var failures:=0
 var count:=0
 
+const HERO:="res://assets/characters/qingya/avatar.png"
+const ART:="res://assets/characters/xuanyi/finish/next.webp"
+const AUDIO:="res://assets/characters/xuanyi/finish/foley.ogg"
+const SWORD:="res://assets/audio/combat/blade.wav"
+const BUILD:=Policy.Channel.BUILD.android
+
+func mobile_client(pem:String,folder:String):
+	var client=load("res://scripts/autoload/version_client.gd").new()
+	root.add_child(client)
+	client.platform="android"
+	client._testing=true
+	client._disabled=false
+	client.folder=folder
+	client.pem=pem
+	client._boot()
+	return client
+
+func fetch(client,url:String,route:String):
+	client.origins.assign([url+"/"+route])
+	await client.check_latest(true)
+	await process_frame
+	await process_frame
+
+func android_hot(url:String,pem:String):
+	var path:="user://trial-mobile-%d/"%OS.get_process_id()
+	var client=mobile_client(pem,path)
+	var original:Texture2D=load(HERO)
+	var color:=original.get_image().get_pixel(0,0)
+	await fetch(client,url,"hot")
+	check(client._waiting_for_menu and client._asset_build==0,"no swap outside menus")
+	check(load(HERO)==original and not client.ready_to_apply,"battle retains original, no installer")
+	var menu=load("res://scenes/main_menu.tscn").instantiate()
+	menu.version=client
+	root.add_child(menu)
+	current_scene=menu
+	await process_frame
+	await process_frame
+	check(client._asset_build==BUILD+1 and client.can_connect(),"deferred media commits in menu")
+	check(not menu._update_prompt.opened() and not client.ready_to_apply,"media needs no installer action")
+	check(load(HERO).get_image().get_pixel(0,0).is_equal_approx(Color("329687")),"PNG overrides same path")
+	check(client._active.get(ART) is ImageTexture and client._active.get(AUDIO) is AudioStreamOggVorbis and client._active.get(SWORD) is AudioStreamWAV,"WebP Ogg and WAV decoded")
+	check(client._saved("active").get("sequence")==BUILD+1,"overlay persisted")
+	await fetch(client,url,"hot")
+	check(not client.update_available and client.can_connect(),"same overlay not downloaded twice")
+	var room=root.get_node("NetRoom")
+	room.phase=room.ROOM
+	await fetch(client,url,"hot2")
+	check(client._waiting_for_menu and client._asset_build==BUILD+1,"room cannot swap")
+	room.phase=room.OFF
+	client._resume_media()
+	await process_frame
+	await process_frame
+	check(client._asset_build==BUILD+2 and client._active.size()==1,"complete overlay replaces previous set")
+	check(load(HERO).get_image().get_pixel(0,0).is_equal_approx(Color("ff4455")),"second hot image active")
+	check(load(ART) is CompressedTexture2D,"removed override restores imported texture")
+	await fetch(client,url,"badmedia")
+	check(client.status_level=="error" and client._asset_build==BUILD+2 and not FileAccess.file_exists(path+"pending"),"forbidden file preserves active set")
+	await fetch(client,url,"reset")
+	check(client._active.is_empty() and client._asset_build==BUILD+4 and load(HERO).get_image().get_pixel(0,0).is_equal_approx(color),"empty overlay restores base APK")
+	check(client.can_connect() and not client.update_available and not client.ready_to_apply,"empty overlay confirms media revision")
+	await fetch(client,url,"newapk")
+	check(client.update_kind()=="apk" and client.required and client._asset_build==BUILD+4,"newer APK has priority")
+	client._write("pending",client._envelope())
+	check(not client._mount("pending"),"foreign APK must not mount")
+	client._remove("pending")
+	await fetch(client,url,"wrongbase")
+	check(not client.update_available and client._asset_build==BUILD+4,"old APK cannot override installed APK")
+	await fetch(client,url,"mismatch")
+	check(not client._verified,"inconsistent manifest rejected")
+	var restart=mobile_client(pem,path)
+	check(restart._asset_build==BUILD+4 and restart._active.is_empty(),"empty overlay survives restart")
+	restart.queue_free()
+	client._write("pending",FileAccess.get_file_as_bytes(path+"previous"))
+	client._write("trying","1".to_utf8_buffer())
+	var retry=mobile_client(pem,path)
+	check(retry._asset_build==BUILD+4 and retry._saved("rejected").get("sequence")==BUILD+2,"interrupted mount rolls back")
+	retry.queue_free()
+	unload_current_scene()
+	client.queue_free()
+	await process_frame
+
 func _initialize():
 	call_deferred("run")
 
@@ -90,5 +171,6 @@ func run():
 		retry._boot()
 		check(retry._asset_build==11 and not FileAccess.file_exists(v.folder+"pending"),"recovery after interrupted start")
 		retry.queue_free()
+		await android_hot(url,v.pem)
 	print("VERSION_CLIENT checks=",count," failures=",failures)
 	quit(int(failures>0))

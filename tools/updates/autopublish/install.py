@@ -50,7 +50,8 @@ def install(args):
         "apk_delta.py", "build_release.py", "package_release.py", "configure_channel.py",
         "jd/publish-jd.ps1", "jd/verify-release.py", "jd/mirror/mirror.py",
         "autopublish/backup.py", "autopublish/build.py", "autopublish/sign.ps1",
-        "autopublish/source.py", "autopublish/worker.py")]
+        "autopublish/source.py", "autopublish/worker.py",
+        "autopublish/hot_media.py", "autopublish/media_release.py")]
     files += ["android/build-unsigned.ps1", "android/check-release.ps1"]
     home.mkdir(parents=True)
     for file in files:

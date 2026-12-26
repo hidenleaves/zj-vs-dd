@@ -128,6 +128,20 @@ func refresh()->void:
 	bar.visible=busy and client.progress>=0
 	bar.value=maxi(0,client.progress)
 	var note:="应用后请重新启动游戏，载入新资源。" if ready and kind=="pack" else "刷新后将载入新版本。" if ready and kind=="reload" else "应用更新并重新启动后生效。" if ready else "更新前仍可离线游玩。" if blocked else "本次更新可稍后安装。" if newer else ""
+	if kind=="pack" and client.get("platform")=="android":
+		note="素材在主菜单自动生效，无需安装。" if client.status_level!="error" else "已保留原有素材，可重试下载。"
+		if busy:
+			title.text="正在更新素材"
+			badge.text="更新素材 %d%%"%client.progress if client.progress>=0 else "更新素材中"
+		elif not newer and client.status_level=="gold":
+			# A download finished during a match. The title screen's menu_ready
+			# callback will activate it without stopping on an installer dialog.
+			key=""
+			title.text="正在应用素材"
+			badge.text="正在应用素材"
+		elif client.status_level=="ok" and not newer:
+			title.text="素材已更新"
+			badge.text="素材已更新"
 	if not enabled:note="此版本未启用在线更新。"
 	details.text=(note+"\n"+str(client.announcement)).strip_edges()
 	primary.visible=enabled
@@ -139,6 +153,7 @@ func refresh()->void:
 		title.text="正在准备安装包"
 	if not busy and ready and kind=="reload":primary.text="刷新游戏"
 	if not busy and ready and kind=="apk":primary.text="安装更新"
+	if not busy and kind=="pack" and newer and client.get("status_level")=="error":primary.text="重试素材更新"
 	later.text="稍后" if busy or ready else "继续离线" if blocked else "暂不更新" if newer else "返回"
 	if key.is_empty():
 		if not busy:client.set_meta("prompt_seen","")

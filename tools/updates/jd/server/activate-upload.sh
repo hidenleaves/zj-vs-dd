@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-if [[ $# == 1 && $1 == --delta-format ]]; then
-    exec runuser -u zjdd-android -- /usr/bin/python3 /opt/zjdd-android/mirror.py --delta-format
+if [[ $# == 1 && ( $1 == --delta-format || $1 == --assets-format ) ]]; then
+    exec runuser -u zjdd-android -- /usr/bin/python3 /opt/zjdd-android/mirror.py "$1"
 fi
 [[ $# == 3 && $1 =~ ^[1-9][0-9]{0,9}$ && $2 =~ ^[0-9a-f]{32}$ && $3 =~ ^[0-9a-f]{64}$ ]] || exit 2
 cd /opt/zjdd-android
@@ -12,8 +12,8 @@ from pathlib import Path
 import hashlib, re, shutil, subprocess, sys, tarfile, tempfile, os, stat, json
 sequence, suffix, expected = sys.argv[1:]
 incoming=Path('upload-'+sequence+'-'+suffix+'.tar')
-# 1 GiB APK + up to five 64 MiB patches, manifests and tar headers.
-if not stat.S_ISREG(incoming.lstat().st_mode) or incoming.stat().st_size > 1400*1024*1024:
+# 1 GiB APK + up to five 64 MiB patches + one 65 MiB media ZIP, manifests and tar headers.
+if not stat.S_ISREG(incoming.lstat().st_mode) or incoming.stat().st_size > 1450*1024*1024:
     raise ValueError("Invalid archive")
 with incoming.open("rb") as f:
     if hashlib.file_digest(f,"sha256").hexdigest()!=expected:

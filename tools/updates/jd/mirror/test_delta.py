@@ -2,6 +2,9 @@
 from contextlib import ExitStack
 import copy
 import hashlib
+import io
+import wave
+import zipfile
 import json
 import os
 from pathlib import Path
@@ -182,3 +185,138 @@ class TestDelta(unittest.TestCase):
             with self.subTest(case=i), self.assertRaises(ValueError):
                 self.apk["deltas"] = value
                 mirror.verify(self.key, *self.sign())
+
+    def pack(self, sequence, entries=None):
+        if entries is None:
+            audio = io.BytesIO()
+            with wave.open(audio, 'wb') as f:
+                f.setparams((1, 1, 8000, 0, 'NONE', 'not compressed'))
+                f.writeframes(bytes(range(128)))
+            entries = [("assets/audio/strike.wav", audio.getvalue())]
+        body = io.BytesIO()
+        with zipfile.ZipFile(body, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, payload in entries:
+                z.writestr(name, payload)
+        data = body.getvalue()
+        media = self.artifact("pack", [data[:9], data[9:]])
+        media.update(base_build=self.apk["build"], build=sequence)
+        self.plan.update(sequence=sequence, assets=media)
+        return media
+
+    def test_hotfix_keeps_apk_and_patches_then_empty_pack_and_new_apk(self):
+        self.apk["deltas"] = [self.delta(13), self.delta(14)]
+        self.sign()
+        mirror.mirror(self.root, self.key, self.source)
+        old = self.root / "versions/15/app.apk"
+        media = self.pack(16)
+        self.sign()
+        self.assertEqual(self.preflight().returncode, 0)
+        # JD only receives new chunks. Existing Android artifacts stay available.
+        for art in (self.apk, *self.apk["deltas"]):
+            for chunk in art["chunks"]:
+                (self.cache / chunk["sha256"]).unlink(missing_ok=True)
+        with patch.object(mirror.os, "link", wraps=os.link) as link:
+            mirror.mirror(self.root, self.key, self.source)
+        link.assert_called_once()
+        new = self.root / "versions/16/app.apk"
+        self.assertTrue(mirror.valid_apk(new, self.apk))
+        if os.name != "nt":  # Windows CI sandboxes can deny hard links.
+            self.assertTrue(old.samefile(new))
+        self.assertEqual(os.readlink(self.root / "current"), "versions/16")
+        for item in mirror.artifacts(self.plan):
+            mirror.check_artifact(self.root / "chunks", item)
+
+        self.pack(17, [])
+        self.sign()
+        with patch.object(mirror.os, "link", side_effect=OSError("simulated fallback")):
+            mirror.mirror(self.root, self.key, self.source)
+        self.assertEqual(os.readlink(self.root / "current"), "versions/17")
+        self.assertTrue(mirror.valid_apk(self.root / "versions/17/app.apk", self.apk))
+        # Older releases can still access their cached overlay.
+        mirror.check_media(self.root / "chunks", media)
+
+        self.plan.pop("assets")
+        self.plan["sequence"] = 18
+        self.apk = dict(self.artifact("apk", [b"new binary" * 10]), build=16)
+        self.plan["platforms"]["android"] = self.apk
+        self.sign()
+        mirror.mirror(self.root, self.key, self.source)
+        self.assertEqual(os.readlink(self.root / "current"), "versions/18")
+        self.assertTrue(mirror.valid_apk(self.root / "versions/18/app.apk", self.apk))
+
+    def test_reject_wrong_hotfix_target_protocol_or_rollback(self):
+        media = self.pack(16)
+        for bad in (None, dict(media, build=15), dict(media, base_build=14),
+                    dict(media, base_build=True), dict(media, build=17),
+                    dict(media, kind="apk"), dict(media, size=mirror.PACK_LIMIT + 1)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.plan["assets"] = bad
+                mirror.verify(self.key, *self.sign())
+        self.plan["assets"] = media
+        self.sign()
+        mirror.mirror(self.root, self.key, self.source)
+        self.pack(17)
+        for field, value in [("rules", "other"), ("lobby", 34), ("direct", 36)]:
+            saved = self.plan[field]
+            self.plan[field] = value
+            self.sign()
+            with self.assertRaisesRegex(ValueError, "compatibility"):
+                mirror.mirror(self.root, self.key, self.source)
+            self.plan[field] = saved
+        self.plan.pop("assets")
+        self.sign()
+        with self.assertRaisesRegex(ValueError, "empty media zip"):
+            mirror.mirror(self.root, self.key, self.source)
+        self.plan["platforms"]["android"] = self.artifact("apk", [b"replacement"])
+        self.sign()
+        with self.assertRaisesRegex(ValueError, "without build bump"):
+            mirror.mirror(self.root, self.key, self.source)
+        self.assertEqual(os.readlink(self.root / "current"), "versions/16")
+
+    def test_bad_media_chunk_digest_crc_and_unsafe_assets_do_not_activate(self):
+        self.sign()
+        mirror.mirror(self.root, self.key, self.source)
+        media = self.pack(16)
+        self.sign()
+        bad = self.cache / media["chunks"][-1]["sha256"]
+        original = bad.read_bytes()
+        bad.write_bytes(b"?" * len(original))
+        self.assertNotEqual(self.preflight().returncode, 0)
+        with self.assertRaisesRegex(ValueError, "bad block"):
+            mirror.mirror(self.root, self.key, self.source)
+        bad.write_bytes(original)
+        media["sha256"] = "0" * 64
+        self.sign()
+        with self.assertRaisesRegex(ValueError, "pack hash mismatch"):
+            mirror.mirror(self.root, self.key, self.source)
+        broken = bytearray((self.cache / media["chunks"][0]["sha256"]).read_bytes() + original)
+        broken[broken.index(b"PK\x01\x02") + 16] ^= 1  # central-directory CRC
+        self.plan["assets"] = dict(self.artifact("pack", [broken]), build=16, base_build=15)
+        self.sign()
+        with self.assertRaisesRegex(ValueError, "invalid media archive"):
+            mirror.mirror(self.root, self.key, self.source)
+        png = b"\x89PNG\r\n\x1a\n"
+        for entries in [[("assets/../bad.png", png)], [("assets/file.gd", png)],
+                        [("assets/a.png", png), ("assets/A.png", png)],
+                        [("assets/a.png", b"not a PNG")], [("outside/item.png", png)]]:
+            self.pack(16, entries)
+            self.sign()
+            with self.subTest(entries=entries), self.assertRaises(ValueError):
+                mirror.mirror(self.root, self.key, self.source)
+        self.assertEqual(os.readlink(self.root / "current"), "versions/15")
+        self.assertFalse((self.root / "versions/16").exists())
+
+    def test_signed_media_repair_from_github(self):
+        pack = self.pack(16)
+        self.sign()
+        mirror.mirror(self.root, self.key, self.source)
+        name = "chunks/" + pack["chunks"][1]["sha256"]
+        (self.root / name).write_bytes(b"corrupt cache")
+        fetched = []
+        def origin(folder, path, limit):
+            fetched.append(path)
+            return mirror.contents(self.source / path, limit)
+        with patch.object(mirror, "read_origin", origin):
+            mirror.mirror(self.root, self.key, None)
+        self.assertEqual(fetched, ["release.json", name])
+        mirror.check_media(self.root / "chunks", pack)

@@ -78,6 +78,39 @@ def upload(cfg, previous, target):
         raise ValueError("New JD manifest did not verify")
 
 
+def route_update(cfg, state, old, files, temp):
+    """Compare against the installed APK, NOT the last published overlay."""
+    if "assets" in old:
+        sha = state.get("apk_source")
+        fingerprint = state.get("apk_fingerprint")
+        if state.get("apk_build") != old["platforms"]["android"]["build"]:
+            return None, "missing APK build provenance"
+    else:
+        sha, fingerprint = state.get("source"), state["fingerprint"]
+    if not sha or not fingerprint:
+        return None, "initial APK baseline"
+    base_dir = temp/"baseline"
+    base_dir.mkdir()
+    before = source.compose(cfg, sha, base_dir)
+    if source.fingerprint(before) != fingerprint:
+        raise ValueError("APK source fingerprint does not match published revision")
+
+    def read(blob):
+        return blob if isinstance(blob, bytes) else source.git(cfg, "cat-file", "blob", blob).stdout
+
+    def read_many(mapping):
+        with tempfile.TemporaryDirectory(dir=temp) as batch:
+            dest = Path(batch)/"source"
+            source.export(cfg, mapping, dest)
+            return {name:(dest/name).read_bytes() for name in mapping}
+
+    policy = before.get("scripts/update/policy.gd")
+    if policy is None or b"const MEDIA_FORMAT := 1" not in read(policy).splitlines():
+        return None, "client requires the media-aware APK"
+    import hot_media
+    return hot_media.classify(before, files, read, read_many)
+
+
 def process(home, cfg, state):
     statefile = home/"state.json"
     archive = Path(cfg["channel"])
@@ -109,15 +142,28 @@ def process(home, cfg, state):
             code, version = build.next_version(old)
             if (archive/str(code)).exists():
                 raise FileExistsError("Refusing to overwrite an existing Android archive")
-            print("EXPORT", version, code, flush=True)
+            media, reason = route_update(cfg, state, old, files, temp)
+            kind = "apk" if media is None else "media"
+            if media is not None:
+                version = old["version"]
+            print("ROUTE", kind, "sequence", code, "version", version, reason, flush=True)
             try:
-                unsigned = build.prepare(cfg, files, temp, old)
                 with tempfile.TemporaryDirectory(dir=archive, prefix=".stage-") as stage:
                     output = Path(stage)/"signed"
-                    build.package(cfg, temp, unsigned, previous, output)
+                    if media is None:
+                        unsigned = build.prepare(cfg, files, temp, old)
+                        build.package(cfg, temp, unsigned, previous, output)
+                        apk_source, apk_fingerprint, apk_build = sha, digest, code
+                    else:
+                        build.package_media(cfg, temp, media, previous, output)
+                        apk_source = state["apk_source"] if "assets" in old else state["source"]
+                        apk_fingerprint = state["apk_fingerprint"] if "assets" in old else state["fingerprint"]
+                        apk_build = old["platforms"]["android"]["build"]
                     source.confirm(cfg, branch, sha)
                     pending = dict(code=code, version=version, sha=sha, branch=branch,
-                                   seen=events, fingerprint=digest)
+                                   seen=events, fingerprint=digest, kind=kind,
+                                   apk_source=apk_source, apk_fingerprint=apk_fingerprint,
+                                   apk_build=apk_build)
                     # Save the job in both places to recover either side of an interruption.
                     save(output/"autopush.json", pending)
                     state.update(pending=pending, status="staged")
@@ -153,7 +199,11 @@ def process(home, cfg, state):
         head = backup.publish(repo, new, pending["sha"], cfg["git"])
     state.update(status="published", source=pending["sha"], seen=pending["seen"],
                  fingerprint=pending["fingerprint"], live=pending["code"],
-                 version=pending["version"], backup=head)
+                 version=pending["version"], backup=head,
+                 kind=pending.get("kind", "apk"),
+                 apk_source=pending.get("apk_source", pending["sha"]),
+                 apk_fingerprint=pending.get("apk_fingerprint", pending["fingerprint"]),
+                 apk_build=pending.get("apk_build", pending["code"]))
     state.pop("pending")
     save(statefile, state)
     print("PUBLISHED", pending["version"], head)

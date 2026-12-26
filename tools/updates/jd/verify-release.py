@@ -5,7 +5,7 @@ import sys
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from mirror.mirror import BLOCK, check_artifact, contents, directory, require, verify
+from mirror.mirror import BLOCK, check_artifact, check_media, contents, directory, require, verify
 
 
 def check(base, public_key):
@@ -21,6 +21,8 @@ def check(base, public_key):
     deltas = apk.get("deltas", [])
     for artifact in (apk, *deltas):
         check_artifact(cache, artifact)
+    if "assets" in plan:
+        check_media(cache, plan["assets"])
     print(plan["sequence"], plan["version"], apk["build"], plan["mandatory"], len(apk["chunks"]),
           apk["size"], apk["sha256"], f"deltas={len(deltas)}")
 

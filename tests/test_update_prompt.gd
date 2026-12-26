@@ -7,6 +7,8 @@ class Sim extends RefCounted:
 	var update_available:=false
 	var ready_to_apply:=false
 	var status_text:="正在检查客户端版本"
+	var platform:="windows"
+	var status_level:="muted"
 	var announcement:="客户端更新与资源包\n安装前请先结束当前对局。"
 	var progress:=-1
 	var calls:=[]
@@ -57,8 +59,20 @@ func run():
 	root.add_child(main)
 	await shot("main")
 	check(sim.calls==["ready"],"loaded")
-	sim.finish(false,true)
 	var box=main._update_prompt
+	sim.platform="android"
+	sim.busy=true
+	sim.update_available=true
+	sim.progress=12
+	sim.status_changed.emit()
+	check(not box.opened() and "更新素材" in box.badge.text,"background media update")
+	sim.status_level="ok"
+	sim.busy=false
+	sim.finish(false)
+	check(not box.opened() and "素材已更新"==box.badge.text and "安装" not in box.primary.text,"auto-applied Android overlay")
+	sim.platform="windows"
+	sim.status_level="muted"
+	sim.finish(false,true)
 	check(box.opened(),"optional")
 	await shot("optional")
 	box.later.pressed.emit()

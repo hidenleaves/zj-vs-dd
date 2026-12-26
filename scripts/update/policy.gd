@@ -1,6 +1,7 @@
 extends RefCounted
 const Protocol = preload("res://scripts/net/protocol.gd")
 const Channel = preload("res://scripts/update/channel.gd")
+const MEDIA_FORMAT := 1
 const KINDS = {"windows":"pck","android":"apk","web":"reload"}
 const MAX_SIZE = 1073741824
 const MAX_DELTA = 64 * 1024 * 1024
@@ -68,15 +69,29 @@ static func verify(raw:PackedByteArray,sig:PackedByteArray,pem:String)->Dictiona
 	for platform in data.platforms:
 		if not KINDS.has(platform) or not artifact(data.platforms[platform],KINDS[platform]):return {}
 		if platform=="android" and not valid_deltas(data.platforms.android):return {}
-	if data.has("assets") and not artifact(data.assets,"pack"):return {}
+	if data.has("assets"):
+		if not artifact(data.assets,"pack"):return {}
+		if data.assets.has("base_build"):
+			if not data.platforms.has("android") or not positive(data.assets.base_build):return {}
+			if data.assets.base_build!=data.platforms.android.build or data.assets.build!=data.sequence:return {}
+			if data.assets.build<=data.assets.base_build or data.assets.size>65*1024*1024:return {}
 	return data
+
+# Patches are complete overlays, pinned to one APK and one ruleset. A signed
+# pack for another APK must never override the files in an upgraded binary.
+static func applicable(data:Dictionary,platform:String)->bool:
+	if not data.has("assets") or data.rules!=Channel.RULES or platform=="web":return false
+	if data.lobby!=Protocol.VERSION or data.direct!=Protocol.DIRECT_VERSION:return false
+	if data.assets.has("base_build"):
+		return platform=="android" and int(data.assets.base_build)==Channel.BUILD.android
+	return platform=="windows"
 
 static func plan(data:Dictionary,platform:String,asset_build:int)->Dictionary:
 	var binary:Dictionary=data.platforms.get(platform,{})
 	var mismatch:bool=data.lobby!=Protocol.VERSION or data.direct!=Protocol.DIRECT_VERSION or data.rules!=Channel.RULES
 	var newer:bool=int(binary.get("build",0))>Channel.BUILD[platform]
 	var assets:Dictionary=data.get("assets",{})
-	var art:bool=int(assets.get("build",0))>asset_build
+	var art:bool=applicable(data,platform) and int(assets.get("build",0))>asset_build
 	if mismatch and not newer:
 		return {"required":true,"item":{},"error":"对战规则不兼容，等待此平台发布新版"}
 	var item:Dictionary=binary if newer else (assets if art and platform!="web" else {})

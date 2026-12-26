@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import unicodedata
+import zipfile
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -27,6 +29,8 @@ BLOCK = 2 * 1024 * 1024
 APK_LIMIT = 1024 ** 3
 DELTA_LIMIT = 64 * 1024 * 1024
 MAX_DELTAS = 5
+MEDIA_LIMIT = 64 * 1024 * 1024
+PACK_LIMIT = MEDIA_LIMIT + 1024 * 1024  # Include ZIP headers and deflate overhead.
 SHA = re.compile(r"[0-9a-f]{64}")
 
 
@@ -122,7 +126,7 @@ def verify(key, raw, sig):
         require(isinstance(data[field], str) and 0 < len(data[field]) <= 96, "invalid " + field)
     note = data.get("announcement", "")
     require(isinstance(note, str) and len(note) <= 1024, "invalid announcement")
-    require(set(data["platforms"]) == {"android"} and "assets" not in data, "expected Android-only feed")
+    require(set(data["platforms"]) == {"android"}, "expected Android-only feed")
     apk = data["platforms"]["android"]
     require(apk["kind"] == "apk" and positive(apk["build"]), "invalid APK")
     sizes = {}
@@ -140,7 +144,22 @@ def verify(key, raw, sig):
         builds.add(build)
         hashes_seen.add(digest)
         validate_artifact(delta, min(DELTA_LIMIT, apk["size"] - 1), sizes)
+    if "assets" in data:
+        pack = data["assets"]
+        require(isinstance(pack, dict) and pack.get("kind") == "pack"
+                and positive(pack.get("base_build")) and pack["base_build"] == apk["build"]
+                and positive(pack.get("build")) and pack["build"] == data["sequence"] > apk["build"],
+                "invalid media target")
+        validate_artifact(pack, PACK_LIMIT, sizes)
     return data
+
+
+def artifacts(plan):
+    apk = plan["platforms"]["android"]
+    yield apk
+    yield from apk.get("deltas", [])
+    if "assets" in plan:
+        yield plan["assets"]
 
 
 def successor(old, new, old_raw, raw):
@@ -152,6 +171,10 @@ def successor(old, new, old_raw, raw):
     require(target["build"] >= prior["build"], "APK build downgrade")
     if target["build"] == prior["build"]:
         require(prior["sha256"] == target["sha256"], "changed APK without build bump")
+        if "assets" in old or "assets" in new:
+            require("assets" in new, "send an empty media zip to revert a hotfix")
+            require(all(old[k] == new[k] for k in ("rules", "lobby", "direct")),
+                    "hotfix changed APK compatibility")
 
 
 @contextlib.contextmanager
@@ -232,6 +255,59 @@ def check_artifact(cache, artifact, output=None):
     require(digest.hexdigest() == artifact["sha256"], artifact["kind"] + " hash mismatch")
 
 
+def check_media(cache, artifact):
+    """Check the exact signed ZIP in bounded memory, never extract into the public root."""
+    with tempfile.TemporaryFile() as f:
+        check_artifact(cache, artifact, f)
+        f.seek(0)
+        require(f.read(4) in (b"PK\x03\x04", b"PK\x05\x06"), "invalid media archive")
+        try:
+            with zipfile.ZipFile(f) as z:
+                files = z.infolist()
+                require(len(files) <= 256 and sum(i.file_size for i in files) <= MEDIA_LIMIT,
+                        "oversized media pack")
+                seen = set()
+                for item in files:
+                    path = item.filename
+                    parts = path.split("/")
+                    name = unicodedata.normalize("NFC", path).casefold()
+                    require(path == item.orig_filename and len(path.encode("utf-8")) <= 240 and
+                            parts[0] == "assets" and len(parts) > 1 and name not in seen and
+                            all(p and not p.startswith(".") and not p.endswith((" ", ".")) for p in parts) and
+                            not re.search(r'[\\:*?"<>|\x00-\x1f]', path) and
+                            stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG) and
+                            item.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) and
+                            not item.flag_bits & 1 and 0 < item.file_size <= 16 * 1024 * 1024,
+                            "invalid media path or entry")
+                    seen.add(name)
+                    with z.open(item) as stream:
+                        head = stream.read(36)
+                        ext = Path(path).suffix
+                        require((ext == ".png" and head.startswith(b"\x89PNG\r\n\x1a\n")) or
+                                (ext == ".webp" and head[:4] == b"RIFF" and head[8:12] == b"WEBP") or
+                                (ext == ".wav" and head[:4] == b"RIFF" and head[8:12] == b"WAVE") or
+                                (ext == ".ogg" and head[:5] == b"OggS\x00" and head[28:35] == b"\x01vorbis"),
+                                "unsupported media payload")
+                        # Force ZIP CRC verification without allocating every resource.
+                        while stream.read(65536):
+                            pass
+        except zipfile.BadZipFile as exc:
+            raise ValueError("invalid media archive") from exc
+
+
+def stage_apk(path, cache, apk, prior):
+    # Hotfixes retain the APK. Reuse its inode only after verifying both
+    # the source bytes and the new manifest's ordered list of chunks.
+    if prior is not None and valid_apk(prior, apk):
+        check_artifact(cache, apk)
+        try:
+            os.link(prior, path)
+            return
+        except OSError:
+            pass  # e.g. a filesystem without hard links
+    assemble(path, cache, apk)
+
+
 def assemble(path, cache, apk):
     with atomic(path) as stream:
         check_artifact(cache, apk, stream)
@@ -287,7 +363,7 @@ def mirror(root, key, source):
         require(contents(dest / "release.json", BLOCK) == raw and
                 contents(dest / "release.json.sig", 1024) == sig, "version collision")
     deltas = apk.get("deltas", [])
-    blocks = {item["sha256"]: item["size"] for artifact in (apk, *deltas) for item in artifact["chunks"]}
+    blocks = {item["sha256"]: item["size"] for artifact in artifacts(data) for item in artifact["chunks"]}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         jobs = [pool.submit(fetch_block, cache, source, name, size) for name, size in blocks.items()]
         try:
@@ -300,10 +376,15 @@ def mirror(root, key, source):
     # current if even one of its signed upgrade paths is incomplete.
     for delta in deltas:
         check_artifact(cache, delta)
+    if "assets" in data:
+        check_media(cache, data["assets"])
     if not exists:
         staging = Path(tempfile.mkdtemp(prefix=".stage-", dir=versions))
         try:
-            assemble(staging / "app.apk", cache, apk)
+            prior = None
+            if active and active[0]["platforms"]["android"]["build"] == apk["build"]:
+                prior = versions / str(active[0]["sequence"]) / "app.apk"
+            stage_apk(staging / "app.apk", cache, apk, prior)
             for name, body in (("release.json", raw), ("release.json.sig", sig)):
                 with atomic(staging / name) as stream:
                     stream.write(body)
@@ -326,11 +407,12 @@ def mirror(root, key, source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--delta-format", action="store_true", help="Report supported APK patch format and exit")
+    parser.add_argument("--assets-format", action="store_true", help="Report signed media pack support")
     parser.add_argument("--source-dir", type=Path, help="Offline release folder instead of GitHub")
     parser.add_argument("--root", type=Path, default=Path("/var/lib/zjdd-android"))
     parser.add_argument("--public-key", type=Path, default=Path("/etc/zjdd-android/public.pem"))
     args = parser.parse_args()
-    if args.delta_format:
+    if args.delta_format or args.assets_format:
         print(1)
         return
     os.umask(0o022)

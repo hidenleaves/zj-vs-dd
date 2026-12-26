@@ -141,6 +141,17 @@ class BackupTest(unittest.TestCase):
                 self.publish()
         self.assertEqual(self.git("rev-parse", "android-updates", remote=True).decode().strip(), self.base)
 
+    def test_assets_follow_same_binary_without_copying_old_release(self):
+        self.plan["sequence"] = 3
+        self.plan["assets"] = dict(artifact(b"art"), kind="pack", base_build=2, build=3)
+        with self.assertRaises(FileNotFoundError):
+            self.publish()
+        self.assertEqual(self.show("release.json"), self.previous)
+        (self.release / chunk(b"art")).write_bytes(b"art")
+        self.publish()
+        self.assertEqual(self.show(chunk(b"art")), b"art")
+        self.assertEqual(json.loads(self.show("release.json")), self.plan)
+
     def test_reject_bad_delta_before_any_push(self):
         (self.release / chunk(b"cc")).write_bytes(b"XX")
         with self.assertRaisesRegex(ValueError, "Invalid Android chunk"):

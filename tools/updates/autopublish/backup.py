@@ -103,7 +103,10 @@ def publish(repo: Path, release: Path, source: str, git: str = "git", proxy: str
             parent = commit
 
         chunks = {}
-        for artifact in (apk, *apk.get("deltas", [])):
+        artifacts = [apk, *apk.get("deltas", [])]
+        if "assets" in manifest:
+            artifacts.append(manifest["assets"])
+        for artifact in artifacts:
             for item in artifact["chunks"]:
                 name, size = item["sha256"], item["size"]
                 if not re.fullmatch(r"[0-9a-f]{64}", name) or not 0 < size <= 2 * 1024 * 1024:

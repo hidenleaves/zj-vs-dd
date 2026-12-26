@@ -4,12 +4,18 @@ param(
     [string]$SignDir, [string]$Unsigned, [string]$Destination,
     [string]$Previous, [string]$Python, [string]$Toolchain,
     [string]$Certificate, [string]$Version, [int]$Code, [string]$Rules,
-    [string]$Packager
+    [string]$Packager, [string]$MediaDirectory
 )
 $ErrorActionPreference='Stop'
 $secure=ConvertTo-SecureString ((Get-Content -Raw -LiteralPath "$SignDir/pass.dpapi").Trim())
 try {
     $env:ZJDD_SIGN_PASSWORD=[Net.NetworkCredential]::new('', $secure).Password
+    if ($MediaDirectory) {
+        # Only the pinned local signer may sign a media overlay. No APK re-sign.
+        & $Python -B "$PSScriptRoot/media_release.py" "$SignDir/update.pem" $Previous $Destination $MediaDirectory $Code
+        if ($LASTEXITCODE) {throw "Media signature or integrity check failed"}
+        return
+    }
     $apk=Join-Path $Destination "ZJ-VS-DD-$Version.apk"
     & "$Toolchain/jdk/bin/java.exe" -jar "$Toolchain/sdk/build-tools/36.1.0/lib/apksigner.jar" sign --ks "$SignDir/android.p12" --ks-pass env:ZJDD_SIGN_PASSWORD --key-pass env:ZJDD_SIGN_PASSWORD --out $apk $Unsigned
     if ($LASTEXITCODE) {throw "APK signing failed"}

@@ -32,6 +32,8 @@ var _time:=0
 var _disabled:=false
 var _testing:=false
 var _mounted:=false
+var _waiting_for_menu:=false
+var _restored:=false
 var _origin_index:=0
 var _worker:=Thread.new()
 var _response_code:=0
@@ -77,12 +79,18 @@ func _boot():
 	_http.timeout=15
 	_http.max_redirects=0
 	add_child(_http)
+	if platform=="android":
+		get_tree().scene_changed.connect(_resume_media)
 	if FileAccess.file_exists(folder+"trying"):
+		# Never automatically re-mount a patch which crashed on startup.
+		if FileAccess.file_exists(folder+"pending"):
+			_write("rejected",FileAccess.get_file_as_bytes(folder+"pending"))
 		_remove("pending")
 		_remove("trying")
 	elif FileAccess.file_exists(folder+"pending"):
 		if _mount("pending"):return
 		_remove("pending")
+		_remove("trying")
 	if not _mount("active"):_mount("previous")
 
 func _remove(name:String):
@@ -106,25 +114,64 @@ func _envelope()->PackedByteArray:
 
 func _mount(name:String)->bool:
 	var data:=_saved(name)
-	if not data.has("assets") or data.rules!=Channel.RULES:return false
+	if not Policy.applicable(data,platform):return false
 	var path:=folder+str(data.assets.sha256)+".zip"
-	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=data.assets.sha256:return false
+	if not _check_file(path,data.assets).is_empty():return false
 	if name=="pending" and not _write("trying","1".to_utf8_buffer()):return false
-	_active=Media.decode(path)
-	if _active.is_empty():return false
-	for key in _active:_active[key].take_over_path(key)
+	var decoded:=Media.decode(path)
+	if decoded.is_empty() and not Media.empty_pack(path):return false
+	if not Media.replace(_active,decoded):return false
+	_active=decoded
 	_asset_build=int(data.assets.build)
 	_mounted=name=="pending"
+	if not _mounted:_restored=name=="previous"
 	return true
 
 func menu_ready():
 	if OS.has_feature("windows") and not OS.has_feature("editor"):Windows.acknowledge()
+	if _waiting_for_menu:_resume_media.call_deferred()
 	if not _mounted:return
-	if FileAccess.file_exists(folder+"active") and not _write("previous",FileAccess.get_file_as_bytes(folder+"active")):return
+	if not _restored and FileAccess.file_exists(folder+"active") and not _write("previous",FileAccess.get_file_as_bytes(folder+"active")):return
 	if _write("active",FileAccess.get_file_as_bytes(folder+"pending")):
 		_remove("pending")
 		_remove("trying")
+		_remove("rejected")
 		_mounted=false
+		_restored=false
+
+func _resume_media()->void:
+	if not _waiting_for_menu or platform!="android":return
+	var scene:=get_tree().current_scene
+	if not scene or scene.scene_file_path not in ["res://scenes/main_menu.tscn","res://scenes/online.tscn"]:return
+	if NetRoom.phase!=NetRoom.OFF or NetDuel.phase!=NetDuel.OFF:return
+	_waiting_for_menu=false
+	if not _mount("pending"):
+		_remove("trying")
+		_remove("pending")
+		update_available=true
+		_error("素材更新失败，已保留原版，可重试")
+		return
+	# The active scene stays visible. Future selections load the replacement
+	# media via the normal ResourceLoader cache, with no APK installation.
+	required=false
+	update_available=false
+	ready_to_apply=false
+	busy=false
+	progress=100
+	_set_status("素材已更新 · 第 %d 版"%_asset_build,"ok")
+	await get_tree().process_frame
+	if _mounted:menu_ready()
+
+func _stage_media()->void:
+	if not _write("pending",_envelope()):
+		_error("无法保存素材更新，请检查剩余空间")
+		return
+	_waiting_for_menu=true
+	ready_to_apply=false
+	update_available=false
+	busy=false
+	_resume_media()
+	if _waiting_for_menu:_set_status("素材已下载，返回主菜单后自动更新","gold")
 
 func can_connect()->bool:
 	return _disabled or (checked and not busy and _verified and not required)
@@ -156,6 +203,9 @@ func _fetch_bytes(base:String,path:String,limit:int)->PackedByteArray:
 
 func check_latest(force:=false):
 	if _disabled or busy:return
+	if _waiting_for_menu:
+		_resume_media()
+		return
 	if not _testing and (NetRoom.phase!=NetRoom.OFF or NetDuel.phase!=NetDuel.OFF):return
 	if not force and checked and Time.get_ticks_msec()-_time<120000:return
 	busy=true
@@ -165,6 +215,7 @@ func check_latest(force:=false):
 	update_available=false
 	ready_to_apply=false
 	announcement=""
+	_item={}
 	progress=-1
 	_set_status("正在核对对战版本…","gold")
 	var previous:=_saved("last")
@@ -202,7 +253,8 @@ func check_latest(force:=false):
 	update_available=not _item.is_empty()
 	if not update_available:
 		busy=false
-		_set_status("当前版本 v"+current_version()+" · 对战版本一致","ok")
+		var label:=" · 素材 %d"%_asset_build if _asset_build else ""
+		_set_status("当前版本 v"+current_version()+label+" · 对战版本一致","ok")
 		return
 	if _item.kind=="reload":
 		busy=false
@@ -213,6 +265,13 @@ func check_latest(force:=false):
 	if FileAccess.file_exists(_file):
 		ready_to_apply=(await _run_job(_check_file.bind(_file,_item))).is_empty() if _item.kind=="apk" else FileAccess.get_sha256(_file)==_item.sha256
 	busy=false
+	if platform=="android" and _item.kind=="pack":
+		if _saved("rejected").get("sequence")==_index.sequence:
+			ready_to_apply=false
+			_error("上次素材启动异常，已回退，可手动重试")
+		elif ready_to_apply:_stage_media()
+		else:await download_update()
+		return
 	if required and not ready_to_apply and not _testing:
 		download_update()
 		return
@@ -246,7 +305,7 @@ func _download_block(name:String, chunk:Dictionary)->PackedByteArray:
 # be rebuilt after process death. Only publish the APK after final verification.
 func _receive(artifact:Dictionary,path:String)->String:
 	var is_delta:bool=artifact.kind=="apk_delta"
-	var label:="差分更新" if is_delta else "分块更新"
+	var label:="素材更新" if artifact.kind=="pack" else "差分更新" if is_delta else "分块更新"
 	progress=0
 	_block_rejected=false
 	_set_status("%s %s · 共 %.2f MiB"%[label,_index.version,artifact.size/1048576.0] if platform=="android" else "准备更新…","gold")
@@ -371,6 +430,9 @@ func download_update():
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(partial),ProjectSettings.globalize_path(_file))!=OK:
 		_error("无法保存更新文件")
 		return
+	if platform=="android" and _item.kind=="pack":
+		_stage_media()
+		return
 	busy=false
 	progress=100
 	ready_to_apply=true
@@ -394,6 +456,9 @@ func apply_update():
 		_error("文件已变化，请重新下载")
 		return
 	if _item.kind=="pack":
+		if platform=="android":
+			_stage_media()
+			return
 		if Media.decode(_file).is_empty() or not _write("pending",_envelope()):
 			_error("素材包不可用，保留原版")
 			return
@@ -417,7 +482,7 @@ func _clean_cache():
 	var blocks:={}
 	for name in ["active","previous","pending"]:
 		var data:=_saved(name)
-		if data.has("assets"):retain[data.assets.sha256]=true
+		if Policy.applicable(data,platform):retain[data.assets.sha256]=true
 	for artifact in [_index.platforms.get(platform,{}),_index.get("assets",{})]:
 		if not artifact.has("chunks"):continue
 		retain[artifact.sha256]=true

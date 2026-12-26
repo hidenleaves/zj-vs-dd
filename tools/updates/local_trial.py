@@ -1,12 +1,51 @@
 """Run only on loopback with an ephemeral release key and isolated user profile."""
 
 from pathlib import Path
-import json, os, re, tempfile, threading, subprocess, sys, shutil
+import io, json, os, re, tempfile, threading, subprocess, sys, shutil, zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from cryptography.hazmat.primitives import serialization, hashes
 from PIL import Image
 import build_release as b
+
+
+def hot_fixture(root, folder, key, rules, build):
+    """A real, temporary signed Android feed. No signing or production settings required."""
+    hero = "assets/characters/qingya/avatar.png"
+    art = "assets/characters/xuanyi/finish/next.webp"
+    audio = "assets/characters/xuanyi/finish/foley.ogg"
+    sword = "assets/audio/combat/blade.wav"
+    lobby, direct = b.protocols()
+    for step, route in enumerate(["hot", "hot2", "badmedia", "reset", "newapk", "wrongbase", "mismatch"], 1):
+        dest = folder / route
+        chunks = dest / "chunks"
+        chunks.mkdir(parents=True)
+        seq = build + step
+        apk = build + 1 if route == "newapk" else build - 1 if route == "wrongbase" else build
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            if route=="badmedia":
+                archive.writestr("assets/unsafe.gd", b"not a supported media file")
+            elif route!="reset":
+                color = "#329687" if route != "hot2" else "#FF4455"
+                with Image.open(root / hero) as original:
+                    image = Image.new("RGB", original.size, color)
+                png = io.BytesIO()
+                image.save(png, "PNG")
+                archive.writestr(hero, png.getvalue())
+                if route == "hot":
+                    for name in [art, audio, sword]:
+                        archive.write(root / name, name)
+        data.seek(0)
+        stats = {"new": 0, "new_bytes": 0, "reused": 0}
+        binary = b.package(io.BytesIO(b"dummy"), "apk", apk, chunks, stats)
+        patch = b.package(data, "pack", seq, chunks, stats)
+        patch["base_build"] = build + 3 if route == "mismatch" else apk
+        manifest = dict(schema=1, sequence=seq, lobby=lobby, direct=direct, rules=rules,
+                        version="1.2.3", mandatory=True, platforms={"android": binary}, assets=patch)
+        body = json.dumps(manifest).encode()
+        (dest / "release.json").write_bytes(body)
+        (dest / "release.json.sig").write_bytes(key.sign(body, padding.PKCS1v15(), hashes.SHA256()))
 
 
 def test(godot):
@@ -32,6 +71,8 @@ def test(godot):
             )
         )
         serverroot = base / "http"
+        android = int(re.search(r'"android"\s*:\s*(\d+)', channel)[1])
+        hot_fixture(root, serverroot, key, rules, android)
         (base / "test.pck").write_bytes(b"A" * b.BLOCK + b"B" * 9521)
         (base / "test.apk").write_bytes(b"dummy")
         (base / "assets/ui").mkdir(parents=True)
@@ -117,6 +158,7 @@ def test(godot):
                     "--",
                     f"http://127.0.0.1:{server.server_port}",
                     str(pub),
+                    "--mobile-preview",
                 ],
                 env=env,
                 timeout=70,

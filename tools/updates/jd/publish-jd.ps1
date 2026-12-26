@@ -19,6 +19,10 @@ if ($seq -le 0 -or $plan.sequence -ne $seq){throw "Invalid sequence"}
 $dest="root@117.72.147.114"
 $opts=@("-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=10","-i",$IdentityFile)
 $apk=$plan.platforms.android
+if ($plan.assets) {
+    $format= & ssh @opts -p 443 $dest "/opt/zjdd-android/activate-upload.sh --assets-format"
+    if ($LASTEXITCODE -or "$format" -ne "1"){throw "Install the media-aware mirror.py and activate-upload.sh before publishing"}
+}
 if ($apk.deltas) {
     $format= & ssh @opts -p 443 $dest "/opt/zjdd-android/activate-upload.sh --delta-format"
     if ($LASTEXITCODE -or "$format" -ne "1"){throw "Install the delta-aware mirror.py and activate-upload.sh before publishing"}
@@ -28,7 +32,7 @@ if ($LASTEXITCODE){throw "No connection to mirror"}
 $paths=@('release.json','release.json.sig')
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($digest in $existing){$null=$seen.Add($digest)}
-foreach ($artifact in @($apk)+@($apk.deltas)){
+foreach ($artifact in @($apk)+@($apk.deltas)+@($plan.assets)){
     if ($null -eq $artifact){continue}
     foreach ($digest in $artifact.chunks.sha256){
         if ($digest -cnotmatch '^[0-9a-f]{64}$'){throw "Unexpected block name"}
