@@ -377,11 +377,11 @@ func _set_vector(value:Vector2,index:int,now:int) -> void:
 	_stick_redraw()
 
 const SkinArt = preload("res://scripts/mobile/pad_skin.gd")
-var _available := {"ranged":true,"skill":true,"ultimate":true}
+var _available := {"ranged":true,"skill":true,"ultimate":true,"attack":true,"guard":true,"burst":true}
 
-func set_availability(ranged:bool, skill:bool, ultimate:bool) -> void:
-	if ranged==_available.ranged and skill==_available.skill and ultimate==_available.ultimate:return
-	_available = {"ranged":ranged,"skill":skill,"ultimate":ultimate}
+func set_availability(ranged:bool, skill:bool, ultimate:bool, repairing:=false) -> void:
+	if ranged==_available.ranged and skill==_available.skill and ultimate==_available.ultimate and _available.attack==(not repairing):return
+	_available = {"ranged":ranged,"skill":skill,"ultimate":ultimate,"attack":not repairing,"guard":not repairing,"burst":not repairing}
 	queue_redraw()
 
 var _coverage:Dictionary = {}

@@ -47,7 +47,7 @@ func cue(tick:int)->String:
 func _enter_ko()->void:
 	health=1
 
-func receive(spec:Dictionary,side:int,blocked:bool,perfect_block:=false)->void:
+func receive(spec:Dictionary,side:int,blocked:bool,perfect_block:=false,_ultimate:=false)->void:
 	if state in [State.KO,State.DOWN,State.RISE]:return
 	idle_ticks=0
 	var before:=health
@@ -60,6 +60,7 @@ func receive(spec:Dictionary,side:int,blocked:bool,perfect_block:=false)->void:
 		chain_hits+=1
 		best_damage=maxi(best_damage,chain_damage)
 		waiting_for_gap=true
+	# Always route a lethal practice hit through the dummy's one-HP floor.
 	super.receive(spec,side,blocked,perfect_block)
 	if blocked and not operator:
 		last_damage=maxi(0,before-health)

@@ -1,9 +1,12 @@
 extends Control
-## Fixed arcade board. Both cursors refer to the same seven roster IDs.
+## Fixed arcade board. Both cursors use the same roster order.
 const Print=preload("res://scripts/presentation/manga.gd")
 const Card=preload("res://scripts/select/scroll_card.gd")
 const Roster=preload("res://scripts/characters/roster.gd")
 const ORDER=Roster.ORDER
+const TILE_STEP:=mini(58,464/Roster.COUNT)
+const TILE_WIDTH:=TILE_STEP-2
+const PORTRAIT_CENTERS:={"zj":.49,"boxer":.51,"xuanling":.54,"naruto":.60,"yanqiu":.47,"qingya":.49}
 const EMBLEM=preload("res://assets/ui/select_fx/versus.png")
 const TINT=[Color("50fff1"),Color("ff856d")]
 const GOLD=Color("ffcf80")
@@ -94,7 +97,7 @@ func reveal(i:int):
 	queue_redraw()
 
 func tile(j:int)->Rect2:
-	return Rect2(88+j*58,267,56,55)
+	return Rect2(floori((640-ORDER.size()*TILE_STEP)*.5)+j*TILE_STEP,267,TILE_WIDTH,55)
 
 func hit(pos:Vector2)->int:
 	for j in ORDER.size():
@@ -153,19 +156,21 @@ func _draw():
 		var id:int=ORDER[j]
 		var r:=tile(j)
 		var tex:Texture2D=ui.HEADSHOTS[id]
-		var src:Rect2=ui._crop_region(tex,1.55,Roster.HEADSHOT_ANCHORS[id])
+		var src:Rect2=ui._crop_region(tex,(TILE_WIDTH-4)/38.,Roster.HEADSHOT_ANCHORS[id])
 		plaque(r,Color.WHITE if hovering==id else GOLD)
-		draw_texture_rect_region(tex,Rect2(r.position+Vector2(2,2),Vector2(52,38)),src)
-		Print.text(self,"机甲" if id==0 else ui.NAMES[id],r.position.x,r.end.y-4,11,Print.PAPER,56,1,840)
+		draw_texture_rect_region(tex,Rect2(r.position+Vector2(2,2),Vector2(TILE_WIDTH-4,38)),src)
+		Print.text(self,"机甲" if id==0 else ui.NAMES[id],r.position.x,r.end.y-4,11,Print.PAPER,TILE_WIDTH,1,840)
 		for i in 2:
 			if blank[i] or ui.selected(i)!=id:continue
 			var edge:=r.grow(1-i*2)
 			draw_rect(edge,TINT[i],false,2)
-			var x:=r.position.x+i*28
-			draw_rect(Rect2(x,249,28,16),DARK)
-			draw_rect(Rect2(x+1,250,26,14),TINT[i])
-			Print.text(self,"P%d"%(i+1),x,261,10,DARK,28,1,920)
-			draw_colored_polygon(PackedVector2Array([Vector2(x+11,264),Vector2(x+21,264),Vector2(x+16,270)]),TINT[i])
+			var w:=TILE_WIDTH*.5
+			var x:=r.position.x+i*w
+			draw_rect(Rect2(x,249,w,16),DARK)
+			draw_rect(Rect2(x+1,250,w-2,14),TINT[i])
+			Print.text(self,"P%d"%(i+1),x,261,10,DARK,w,1,920)
+			var mid:=x+w*.5
+			draw_colored_polygon(PackedVector2Array([Vector2(mid-5,264),Vector2(mid+5,264),Vector2(mid,270)]),TINT[i])
 
 var showdown:=false
 var lineup_art:={}
@@ -193,7 +198,7 @@ func label(s,x,y,w,px,col):
 func portrait(i,r,zoom,right):
 	var t=lineup_art[i]
 	var flip=right!=(i in [0,1,6])
-	var u=[.49,.51,.54,.60,.47,.50,.49][i]
+	var u:float=PORTRAIT_CENTERS.get(Roster.IDS[i],.5)
 	var src_w=1./zoom
 	var src_h=src_w*t.get_size().aspect()*r.size.y/r.size.x
 	if src_h>1.:

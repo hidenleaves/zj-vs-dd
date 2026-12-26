@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "moqianji",
+  "title": "墨千机 · 四象天工",
+  "references": [
+    "用户提供的 墨千机·四象天工/mo-qianji.png 和角色设定文档"
+  ],
+  "art": "依据用户提供的设计，用 OpenAI 图像工具生成角色与机关素材。战斗图集沿用墨千机独立样机的原创帧，选角头像及卡面由本轮新立绘导出。",
+  "atlases": [
+    "arm",
+    "movement",
+    "gesture",
+    "wuqiao",
+    "kite",
+    "feather",
+    "guard",
+    "cannon",
+    "parts",
+    "energy",
+    "eyes"
+  ],
+  "portraits": [
+    "assets/ui/headshots/moqianji.png",
+    "assets/ui/select_fx/cards/moqianji.webp"
+  ],
+  "audio": "选角反馈 moqianji.wav 混合自项目已有 select/lock.wav、combat/steel.wav、combat/charged.wav。战斗按帧调用本项目原音效，未新增配音。",
+  "rights": "角色参考由用户提供并授权用于本项目。项目原有素材沿用其原许可，未新增外部下载素材。"
+}

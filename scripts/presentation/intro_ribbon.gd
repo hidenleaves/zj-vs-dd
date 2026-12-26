@@ -59,7 +59,7 @@ func _draw():
 		if hud.touch_play:
 			sign="我方" if (seat==i if direct or room else i==0) else "电脑" if NetRoom.cpu_battle() or not (direct or room) else "对手"
 		draw_set_transform(Vector2(i*640,-shift),0,Vector2(facing,1))
-		if id>=0 and Panels.TEX[id]!=null:
+		if id>=0 and Panels.art(id)!=null:
 			var q:=PackedVector2Array([Vector2(0,7),Vector2(127,7),Vector2(113,48),Vector2(0,48)])
 			Panels._paint(self,id,q,Vector2(58,28),111.,1.)
 		draw_set_transform(Vector2(0,-shift))

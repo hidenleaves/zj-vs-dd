@@ -105,6 +105,10 @@ def group(path):
         return "index"
     if path.startswith("assets/characters/qingya/finish/"):
         return "solitude"
+    if path.startswith("assets/characters/moqianji/"):
+        return "workshop"
+    if path.startswith("assets/characters/shenbaiye/"):
+        return "select" if Path(path).name in ("face.png", "portrait.webp") else "umbrella"
     if path.startswith("assets/ui/main_menu_background.ogv"):
         return "video"
     if path.startswith("assets/arena/adventure/backgrounds/"):

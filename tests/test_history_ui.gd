@@ -93,6 +93,18 @@ func _run() -> void:
 			history.call("_on_filter_changed", solo_index)
 			_check((summary["matches"] as Label).text == "1" and rows.get_child_count() == 1,
 				"mode filter restricts summary and history")
+			var all:={}
+			var roster=preload("res://scripts/characters/roster.gd")
+			for id in roster.IDS:
+				all[id]={name=roster.CHARACTER_NAMES[id],matches=1,wins=1,damage_total=100}
+			history.call("_rebuild_characters",{characters=all})
+			await process_frame
+			await process_frame
+			var list:=characters.get_parent() as ScrollContainer
+			_check(characters.get_child_count()==roster.COUNT and screen.encloses(list.get_global_rect()),"all fighters fit in history panel")
+			list.ensure_control_visible(characters.get_child(-1))
+			await process_frame
+			_check(list.get_global_rect().encloses(characters.get_child(-1).get_global_rect()),"last fighter is reachable")
 		viewport.queue_free()
 		await process_frame
 

@@ -6,7 +6,8 @@ const Match = Loader.Match
 const Duel = preload("res://scripts/combat/duel.gd")
 const Protocol = preload("res://scripts/net/protocol.gd")
 const Teardown = preload("res://tests/support/arena_teardown.gd")
-const DURATIONS := {"boxer": 180, "xuanling": 300, "naruto": 180, "xuanyi": 180, "qingya":162, "yanqiu":120}
+const Umbrella = preload("res://scripts/characters/shenbaiye/rules.gd")
+const DURATIONS := {"boxer": 180, "xuanling": 300, "naruto": 180, "xuanyi": 180, "qingya":162, "yanqiu":120, "yanchi":180, "shenbaiye":180}
 const MOVIES := {"qingya":99, "yanqiu":104}
 
 var failures := 0
@@ -33,19 +34,22 @@ func run() -> void:
 	game = root.get_node("GameInput")
 	game.training = false
 	game.solo = false
-	for scenario in ["survive", "basic_ko", "ultimate_ko", "relay", "qingya", "yanqiu"]:
+	for scenario in ["survive", "basic_ko", "ultimate_ko", "relay", "qingya", "yanqiu", "yanchi", "yanchi_relay", "shenbaiye", "shenbaiye_relay"]:
 		var local := await play(scenario, false)
 		var online := await play(scenario, true)
 		check(not local.is_empty() and local == online, "%s timing local=%s room=%s" % [scenario, local, online])
-		print("CARD_PARITY ", scenario, " [KO, first image, duration, result/swap, ready] ", online)
+		print("CARD_PARITY ", scenario, " [zero HP, first image, duration, fall, result/swap, ready, optional cast] ", online)
 	print("CARD_PARITY failures=", failures)
 	quit(int(failures > 0))
 
 
 func play(scenario: String, online: bool) -> Array:
-	var team := scenario == "relay"
+	var team := scenario == "relay" or scenario.ends_with("_relay")
 	var teams := [[1, 2, 6], [1, 3, 5]] if team else [[0], [1]]
-	if MOVIES.has(scenario):teams[1][0]=Match.Roster.IDS.find(scenario)
+	var hero := scenario.trim_suffix("_relay")
+	if DURATIONS.has(hero):
+		if team:teams[0][1]=Match.Roster.IDS.find(hero)
+		else:teams[1][0]=Match.Roster.IDS.find(hero)
 	var config := Match.create(teams[0].size(), teams, 0, 1, 42 if online else 0)
 	var loader := Loader.new()
 	if not await loader.prepare(self, config) or not game.submit_match(config, loader.resources, online):
@@ -79,7 +83,7 @@ func play(scenario: String, online: bool) -> Array:
 	# Mirror openers, then bench fighters and a final KO by the previous winner.
 	var sides := [0, 1, 0, 1, 1] if team else [1]
 	var expected := ["boxer", "naruto", "xuanling", "xuanyi", "xuanyi"] if team else ["boxer"]
-	if MOVIES.has(scenario):expected[0]=scenario
+	if DURATIONS.has(hero):expected[2 if team else 0]=hero
 	for index in sides.size():
 		var label := "%s online=%s bout=%d" % [scenario, online, index]
 		var caster = arena.duel.players[sides[index]]
@@ -109,29 +113,50 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 	var duel = arena.duel
 	var card = arena.films[id]
 	var movie := MOVIES.has(id)
+	var umbrella := id == "shenbaiye"
+	var caster = duel.players[side]
 	var victim = duel.players[1 - side]
 	var serial: int = duel.relay.serial if duel.relay else 0
 	var duration: int = 0 if scenario in ["survive", "basic_ko"] else DURATIONS[id]
 	var target_hp := 1
 	if movie:target_hp=40 if id=="qingya" else 32
+	if id == "yanchi":target_hp=12 if scenario=="yanchi_relay" else 32
+	if umbrella:target_hp=20
 	if id == "boxer" and scenario != "basic_ko":
 		target_hp = duel.players[side].moves[5].damage + int(scenario == "survive")
 	for sim in [duel, server]:
 		if sim == null:
 			continue
 		sim.players[0].x = 275
-		sim.players[1].x = 328
-		sim.players[side].energy = 100
+		sim.players[1].x = 315 if umbrella else 328
+		if umbrella:
+			var u:Dictionary=sim.players[side].umbrella
+			check(u.phase==Umbrella.Phase.BAILU and u.units==0, label+" did not start in Bailu")
+		else:
+			sim.players[side].energy = 100
 		sim.players[1 - side].health = target_hp
 	var ko := -1
+	var fall := -1
 	var image := -1
 	var shown := 0
 	var settled := -1
 	var ready := -1
 	var frozen := []
-	for frame in 720:
+	var strike_ages: Array[int] = []
+	var cast_frame := -1
+	for frame in (1080 if umbrella else 720):
 		var inputs := [{}, {}]
-		if frame == 0:
+		if umbrella and cast_frame < 0:
+			# Build the meter through committed inputs, including the shift itself.
+			# The opponent and caster swap seats between single and relay matches.
+			if caster.umbrella.phase == Umbrella.Phase.YELAN:
+				check(caster.umbrella.units==Umbrella.CAP and victim.health==target_hp,label+" invalid pre-cast state")
+				cast_frame=frame
+				inputs[side]={skill=true,ultimate=true}
+			else:
+				inputs[side]={guard=frame%42<12}
+				inputs[1-side]={attack=frame%42==0}
+		elif frame == 0:
 			inputs[side] = {attack=true} if scenario == "basic_ko" else {skill=true, ultimate=true}
 		var pair := Protocol.pack_pair(Protocol.pack_input(inputs[0]), Protocol.pack_input(inputs[1]))
 		if server:
@@ -157,8 +182,22 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 				var art:AtlasTexture=duel.poses[side].battle_texture()
 				check(art.region.size==Vector2(160,128) and "/hd/" in art.atlas.resource_path, label+" wrong boxer model")
 				check(duel.poses[side].texture().get_size()==Vector2(80,64), label+" changed contact mask")
+		if umbrella and frame==cast_frame:
+			check(caster.move==5 and caster.umbrella.units==Umbrella.CAP and caster.umbrella.finish_damage==target_hp,label+" missing Yelan cast")
+		if id == "yanchi" and fall < 0 and duel.players[side].hits > strike_ages.size():
+			var attacker = duel.players[side]
+			check(attacker.move == 5 and attacker.hits == strike_ages.size()+1, label+" skipped spear hit")
+			check(victim.health == maxi(0,target_hp - 4*attacker.hits), label+" unexpected spear damage")
+			if not strike_ages.is_empty():
+				check(attacker.last_hit - strike_ages.back() == 14, label+" wrong spear interval")
+			strike_ages.append(attacker.last_hit)
 		if victim.health == 0 and ko < 0:
 			ko = frame
+			if id == "yanchi":check(strike_ages.size()*4==target_hp, label+" wrong lethal spear hit")
+		if fall < 0 and victim.state == Duel.Fighter.State.KO:
+			fall = frame
+			if id == "yanchi":check(strike_ages.size()==8, label+" premature spear fall")
+			if duration>0:check(duel.players[side].state != Duel.Fighter.State.ATTACK and fall>ko, label+" interrupted cast")
 		if card.is_visible_in_tree():
 			if image < 0:
 				image = frame
@@ -182,12 +221,17 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 		if scenario == "survive" and frame == 350:
 			break
 	check(shown == duration, "%s shown=%d expected=%d" % [label, shown, duration])
+	if umbrella:
+		check(cast_frame>0 and ko>cast_frame,label+" missing charged lethal contact")
+		print("UMBRELLA_CARD ",label," cast=",cast_frame," image=",image," shown=",shown," fall=",fall)
 	if scenario == "survive":
 		check(ko < 0 and settled < 0 and victim.health == 1, label + " expected 1 HP")
 	else:
-		check(ko >= 0 and ready >= settled and settled > ko and settled > image + duration, label + " missing KO or handoff")
+		check(ko >= 0 and fall >= ko and ready >= settled and settled > fall and fall >= image + duration, label + " missing KO or handoff")
 		if movie:
 			check(image == MOVIES[id], label+" missed spoken cue")
 		elif duration > 0:
 			check(image == ko, label + " expected first image on lethal contact")
-	return [ko, image, shown, settled, ready]
+	var timeline := [ko, image, shown, fall, settled, ready]
+	if umbrella:timeline.append(cast_frame)
+	return timeline

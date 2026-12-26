@@ -167,12 +167,15 @@ func run() -> void:
 
 	check(tutorial.stage_index == 7, "skill advances to ultimate lesson")
 	check(arena.players[0].energy == 100, "ultimate lesson starts at full energy")
+	var lesson_duel = arena.duel
+	lesson_duel.players[1].health = 1
 	tutorial.advance_frame({"guard": true, "skill": true, "ultimate": true})
 	check(wait_for_success(200), "guard plus skill releases flame breath and hits")
 	check(arena.players[0].energy == 0, "ultimate spends full energy")
 	check(tutorial.progress == [true, true], "ultimate checks input and first flame hit")
 	check(logbook.get_records().is_empty() and not arena.capture.match_capture_active,"lessons write no partial match")
 	finish_success_step()
+	check(lesson_duel.result=="P1 WINS" and lesson_duel.players[0].hits==8, "lethal tutorial breath completes before practice")
 
 	check(tutorial.phase == "practice", "final lesson advances to simple bot practice")
 	check(tutorial.ai.difficulty == 0 and tutorial.ai.profile().name == "简单", "practice uses built-in simple AI profile")

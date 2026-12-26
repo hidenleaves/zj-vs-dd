@@ -2,12 +2,12 @@ extends SceneTree
 
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
-const NAMES := ["ZJ", "拳术师", "玄铃", "鸣人", "砚秋", "玄一", "青崖剑使", "燕迟"]
+const NAMES := ["ZJ", "拳术师", "玄铃", "鸣人", "砚秋", "玄一", "青崖剑使", "燕迟", "沈白夜", "墨千机"]
 const MAP_FILES := [
 	"rooftop.png", "liuhunjie_640x360.png", "zoulang_640x360.png",
 	"louding_640x360.png", "pubu_640x360.png", "shuangji_640x360.png",
 ]
-const CYCLE_ORDER := [0, 1, 3, 4, 5, 6, 7, 2]
+const CYCLE_ORDER := [0, 1, 3, 4, 5, 6, 7, 8, 9, 2]
 
 var checks: int = 0
 var failures: PackedStringArray = []
@@ -99,18 +99,18 @@ func _run() -> void:
 
 		for i in 2:
 			_check(ui._roster_rows[i] is Control and ui._roster_rows[i].clip_contents, "roster %d uses a clipped scrolling viewport" % (i + 1))
-			_check(ui.portraits[i].size() == 8, "roster %d keeps eight fighters" % (i + 1))
+			_check(ui.portraits[i].size() == NAMES.size(), "roster %d keeps every fighter" % (i + 1))
 			var used_slots: Array[int] = []
-			for id in 8:
+			for id in NAMES.size():
 				var slot: Button = ui.portraits[i][id]
 				_check(slot.get_parent() == ui._roster_rows[i], "slot %d/%d lives in its fixed row" % [i + 1, id + 1])
-				var visual_index: int = posmod(CYCLE_ORDER.find(id) - CYCLE_ORDER.find(ui.selected(i)) + 4, 8)-1
+				var visual_index: int = posmod(CYCLE_ORDER.find(id) - CYCLE_ORDER.find(ui.selected(i)) + 5, NAMES.size())-2
 				_check(is_equal_approx(slot.position.x, float(visual_index) * 68.0), "slot %d/%d follows the wheel order" % [i + 1, id + 1])
 				_check(not visual_index in used_slots, "slot %d/%d occupies a unique wheel position" % [i + 1, id + 1])
 				used_slots.append(visual_index)
 				_check(slot.get("avatar") is TextureRect, "slot %d/%d uses a separate avatar node" % [i + 1, id + 1])
 				_check(
-					(slot.get("avatar") as TextureRect).flip_h == (id == 0),
+					(slot.get("avatar") as TextureRect).flip_h == (id in [0,9]),
 					"slot %d/%d keeps its avatar facing the roster direction" % [i + 1, id + 1]
 				)
 				_check(slot.get("name_label") is Label, "slot %d/%d uses a separate name label" % [i + 1, id + 1])
@@ -162,13 +162,13 @@ func _run() -> void:
 			_check(ui.selection_map()==expected_map and prefs.map_id==0, "map advances to fight setup %d" % expected_map)
 
 		for side in 2:
-			for id in [1, 0, 3, 4, 6, 5, 2]:
+			for id in [1, 0, 3, 4, 6, 5, 7, 8, 9, 2]:
 				var previous: int = ui.selected(side)
 				await _click_at(ui.portraits[side][id].get_global_rect().get_center())
 				_check(ui.selected(side) == id, "side %d selects fighter %d" % [side + 1, id + 1])
 				var hero: Control = ui.hero_cards[side]
 				_check(int(hero.get("character_id")) == id, "hero %d updates to fighter %d" % [side + 1, id + 1])
-				var expected_flip := (side == 0) if id == 0 else (side == 1)
+				var expected_flip := (side == 0) if id in [0,9] else (side == 1)
 				_check((hero.get("portrait") as TextureRect).flip_h == expected_flip, "hero %d faces the correct opponent direction" % (side + 1))
 				_check((hero.get("name_label") as Label).text == NAMES[id], "hero %d updates the name" % (side + 1))
 				_check((hero.get("frame_overlay") as Control).get_child_count() == 1, "hero %d adds no badge, role or lock text" % (side + 1))
@@ -179,9 +179,11 @@ func _run() -> void:
 				if previous != id:
 					_check(wheel_tween!=null and wheel_tween.is_valid(), "roster %d starts a scroll Tween" % (side + 1))
 				await create_timer(0.24).timeout
-				for k in 8:
+				if id==8:
+					_check(hero.portrait.texture.atlas.resource_path.ends_with("/shenbaiye/portrait.webp"),"Bailu hero art")
+				for k in NAMES.size():
 					var slot: Button = ui.portraits[side][k]
-					var expected_index: int = posmod(CYCLE_ORDER.find(k)-CYCLE_ORDER.find(id)+4, 8)-1
+					var expected_index: int = posmod(CYCLE_ORDER.find(k)-CYCLE_ORDER.find(id)+5, NAMES.size())-2
 					_check(is_equal_approx(slot.position.x, float(expected_index) * 68.0), "wheel %d settles fighter %d in a cyclic slot" % [side + 1, k + 1])
 					_check(bool(slot.get("active")) == (k == id), "slot highlight follows fighter %d/%d" % [side + 1, k + 1])
 				_check(is_equal_approx((ui.portraits[side][id] as Button).position.x, 204.0), "selected fighter %d stays centered after scrolling" % (side + 1))

@@ -116,7 +116,7 @@ func run():
 			await create_timer(.2).timeout
 			check(ui.selected(side)==Roster.next(prior,1),"adjacent key")
 			consistent(side,true)
-	print("SEVEN_ROSTER_OK both rows and wrap")
+	print("ROSTER_OK count=",Roster.COUNT," both rows and wrap")
 	var last:Array=ui.state.preview.duplicate()
 	for n in 92:
 		var side:=n%2

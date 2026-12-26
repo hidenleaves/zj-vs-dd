@@ -2,6 +2,8 @@ extends RefCounted
 
 const Roster = preload("res://scripts/characters/roster.gd")
 const RULES := {
+	"moqianji": preload("res://scripts/characters/moqianji/rules.gd"),
+	"shenbaiye": preload("res://scripts/characters/shenbaiye/rules.gd"),
 	"yanchi": preload("res://scripts/characters/yanchi/rules.gd"),
 	"zj": preload("res://scripts/characters/zj/rules.gd"),
 	"boxer": preload("res://scripts/characters/boxer/rules.gd"),
@@ -19,6 +21,8 @@ static func rules_for(kind: int, spirit: bool):
 
 # Ground chain in link order, then aerial. Multi-hit values are per contact.
 const NORMALS := {
+	"moqianji": [3,4,4,5,6,7],
+	"shenbaiye": RULES.shenbaiye.DAY_DAMAGE,
 	"yanchi": [4,5,5,8,7],
 	"zj": [5, 7, 10, 8],
 	"boxer": [4, 5, 7, 2, 9],

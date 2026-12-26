@@ -139,6 +139,37 @@ func pair_test(reduced:bool):
 	hud.track_actors(arena)
 	check(Panels.strip_rect(hud,1).size.x==184.,"interrupted panel keeps width through fade")
 
+func draw_test(side:int,altitude:int):
+	reset(0,[7,6] if side==0 else [6,7],[false,false])
+	for i in 2:place(arena.players[i],282+76*i,0)
+	for step in 60:arena._advance_match([{},{}])
+	var actor=arena.players[side]
+	var opponent=arena.players[1-side]
+	var rules=actor.Moves.RULES.shenbaiye
+	rules._set_units(actor,rules.CAP)
+	var held:=0
+	var previous:=[]
+	for step in 72:
+		var input:=[{},{}]
+		if altitude and step==0:input[1-side]={jump=true}
+		arena._advance_match(input)
+		if arena.duel.awakening_mask()==0:continue
+		for i in 2:
+			var feet:Vector2=hud.projected[i]
+			check(feet.y<=315. and feet.y-65.*arena.camera_zoom>=65.,"draw clears HUD and floor")
+			check(feet.x>=31. and feet.x<=609.,"draw includes both players")
+		if arena.cinematic.phase==&"stop":
+			if altitude:check(opponent.y< -80,"airborne target")
+			var pose:=[arena.duel.tick,opponent.y,actor.umbrella.shift,arena.costumes[side].time]
+			if held==0:
+				previous=pose
+				check(hud.portrait_ticks[side]>0 and hud.portrait_ticks[1-side]==0,"night portrait")
+				check(arena.accent.stream==arena.ActionAudio.STEEL,"blade accent")
+			check(previous==pose,"hold without client-side animation drift")
+			held+=1
+		shots+=1
+	check(held==18 and hud.portrait_ticks[side]==0 and actor.umbrella.phase==rules.Phase.YELAN,"redraw releases both fighters")
+
 func run():
 	g=root.get_node("GameInput")
 	g.solo=false
@@ -149,6 +180,8 @@ func run():
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	ground_composition()
+	for side in 2:
+		for air in 2:draw_test(side,air)
 	bounds()
 	pair_test(false)
 	pair_test(true)

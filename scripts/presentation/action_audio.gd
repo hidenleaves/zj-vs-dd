@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Spear = preload("res://scripts/characters/yanchi/sound.gd")
 const FAN = preload("res://assets/audio/combat/fan_cast.wav")
 const SWORD = preload("res://assets/audio/combat/sky_blade.wav")
 const THUNDER = preload("res://assets/audio/combat/fox_thunder.wav")
@@ -34,7 +35,9 @@ static func cast_accent(p) -> AudioStream:
 		2: return WIND
 		3: return load("res://assets/characters/yanqiu/audio/river.wav")
 		4: return FAN_EDGE
-		5,6: return BLADE
+		5: return BLADE
+		6: return load(Spear.ROOT + "thrust.wav")
+		7: return STEEL
 	return BURST
 
 static func technique(p) -> AudioStream:
@@ -82,13 +85,31 @@ static func advance(voice: AudioStreamPlayer, p, was_grounded: bool) -> void:
 		return
 	var clip: AudioStream
 	var level := -13.0
-	if p.state == p.State.ATTACK:
+	if p.kind==7 and p.umbrella.phase in [1,3]:
+		var closing:bool=p.umbrella.phase==1
+		if p.umbrella.shift==3:clip=FAN_EDGE if closing else STEEL
+		elif p.umbrella.shift==19:clip=BLADE if closing else FAN
+	elif p.state == p.State.ATTACK:
+		if p.kind==8 and p.move in [4,5,8,11]:return # committed mechanism cues
+		if p.kind == 6:
+			Spear.advance(voice, p)
+			return
 		var start := int(p.moves[p.move].start)
-		if p.move == 8:
+		if p.kind==7:
+			var night:bool=p.umbrella.phase==2
+			if p.age==maxi(1,start-2):
+				clip=BLADE if night else FAN_EDGE
+				if p.move==8:clip=SWORD
+				elif p.move==4:clip=FLURRY if night else FAN
+				elif p.move==5:clip=TEMPEST
+				level=-10. if p.move in [4,5,8] else -15.
+			elif p.move==4 and p.confirmed:
+				if night and p.age in [18,30,42]:clip=KNIFE
+				elif not night and p.age in [20,44,68]:clip=WIND if p.age<68 else CATCH_FAN
+			elif p.move==5 and p.age==32:clip=STEEL
+		elif p.move == 8:
 			level = -9.0
-			if p.kind==6 and p.age==start-2:
-				clip=BLADE if p.spear_counter else load("res://assets/audio/combat/voices/yanchi.wav")
-			elif p.kind == 5 and p.age == start - 5:
+			if p.kind == 5 and p.age == start - 5:
 				clip = SWORD
 			elif p.kind == 4 and p.age == start:
 				clip = FAN
@@ -104,7 +125,7 @@ static func advance(voice: AudioStreamPlayer, p, was_grounded: bool) -> void:
 			level = -11.0
 		elif p.move in [1,2,3,6,7,9] and p.age == maxi(1,start-2):
 			clip = SWING
-			if p.kind in [5,6]:
+			if p.kind == 5:
 				clip = BLADE
 			elif p.kind == 4 and p.move != 2:
 				clip = FAN_EDGE

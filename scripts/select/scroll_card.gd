@@ -29,7 +29,7 @@ func _draw():
 	draw_rect(Rect2(1,4,216,138),Color("100a20a0"))
 	draw_set_transform(Vector2(216 if right else 0,0),0,Vector2(-1 if right else 1,1))
 	draw_texture_rect(SILK,Rect2(Vector2.ZERO,size),false)
-	var left_facing:=slot in [1,4,6]
+	var left_facing:=slot in [1,4,6,9]
 	var rect:=Rect2(40,4,169,130)
 	var source:=Vector2(art.get_width(),art.get_width()*rect.size.y/rect.size.x)
 	if slot==3:

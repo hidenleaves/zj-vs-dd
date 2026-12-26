@@ -23,8 +23,8 @@ func _initialize() -> void:
 func run() -> void:
 	var Capture = load("res://scripts/recording/match_capture.gd")
 	var Select = load("res://scripts/select.gd")
-	var ids := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya"]
-	var kinds := [0, 1, 0, 2, 3, 4, 5]
+	var ids := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi","shenbaiye"]
+	var kinds := [0, 1, 0, 2, 3, 4, 5, 6, 7]
 	var controller := AI.new()
 	verify(Select.NAMES.size() == Roster.IDS.size(), "selection has every fighter")
 	var portraits:=Roster.portraits()
@@ -34,7 +34,8 @@ func run() -> void:
 		fighter.select(kinds[i], i == 2)
 		verify(Roster.slot_for(fighter.kind, fighter.spirit) == i, "slot %d" % i)
 		verify(Capture.character_id(fighter) == ids[i], "history id %d" % i)
-		verify(portraits[i]!=null and portraits[i].resource_path=="res://assets/ui/headshots/%s.png"%ids[i],"headshot id %d"%i)
+		var expected:= "res://assets/characters/shenbaiye/face.png" if i==8 else "res://assets/ui/headshots/%s.png"%ids[i]
+		verify(portraits[i]!=null and portraits[i].resource_path==expected,"headshot id %d"%i)
 		verify(Select.NAMES[i] == Roster.CHARACTER_NAMES[ids[i]], "name %d" % i)
 		var snapshot := controller._fighter_snapshot(fighter)
 		verify(controller._role_strategy(snapshot).id == ids[i], "AI role %d" % i)

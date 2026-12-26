@@ -82,7 +82,9 @@ func run():
 		ui.cycle_map()
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
-	var wanted:=[[4,2,0],[5,1,6]]
+	var umbrella:bool="--shenbaiye" in OS.get_cmdline_user_args()
+	var mechanic:bool="--moqianji" in OS.get_cmdline_user_args()
+	var wanted:=[[9,2,8],[9,1,6]] if mechanic else [[4,2,0],[8,7,6]] if umbrella else [[4,2,0],[5,1,6]]
 	for j in 3:
 		ui.pick(net.seat,wanted[net.seat][j])
 		check(ui.squads[net.seat]==wanted[net.seat].slice(0,j+1),"direct incremental selection")
@@ -121,6 +123,8 @@ func run():
 	check(a.duel.relay!=null,"team enabled")
 	if a.duel.relay==null:quit(1);return
 	check(a.duel.relay.teams==wanted and a.match_config.teams==wanted,"both full rows reach arena")
+	if umbrella:
+		check(a.players[1].kind==7 and a.players[1].umbrella.phase==0,"guest starts in Bailu form")
 	print("TEAMS ",a.duel.relay.teams)
 	var n:=0
 	while net.phase==net.PLAY and n<8500:

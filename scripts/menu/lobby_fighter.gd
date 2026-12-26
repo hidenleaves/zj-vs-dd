@@ -8,7 +8,7 @@ const BOXER_IDLE := [preload("res://assets/characters/boxer/hd/idle.png"),
 const BOT = preload("res://assets/arena/robot.webp")
 const Roster = preload("res://scripts/characters/roster.gd")
 # This order is for the lobby rotation only. The lobby uses Chinese aliases.
-const ORDER := [2, 5, 6, 4, 1, 0, 3]
+const ORDER := Roster.LOBBY_ORDER
 const ALIASES := {"zj":"机甲"}
 
 
@@ -54,6 +54,14 @@ func _draw() -> void:
 		var cell := (motion.texture() as AtlasTexture).region
 		draw_texture_rect_region(BOXER_IDLE[int(fighter.face < 0)], Rect2(-40, -58, 80, 64),
 				Rect2(cell.position * 2, cell.size * 2))
+	elif fighter.kind==8:
+		draw_set_transform(motion.visual_offset,0,Vector2(fighter.face,1)*motion.pose_scale)
+		draw_texture(motion.texture(),-motion.anchor)
+	elif fighter.kind==7:
+		motion.draw_weapon(self,Vector2.ZERO,fighter,true)
+		draw_set_transform(Vector2.ZERO)
+		draw_texture_rect(motion.texture(),motion.body_rect(Vector2.ZERO),false)
+		motion.draw_weapon(self,Vector2.ZERO,fighter,false)
 	elif fighter.kind in [4,5]:
 		var art=motion.drawing_pose(fighter)
 		var feet:Vector2=art.visual_offset

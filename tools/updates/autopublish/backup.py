@@ -67,6 +67,7 @@ def publish(repo: Path, release: Path, source: str, git: str = "git", proxy: str
                 return subprocess.run(
                     [git, "-c", "credential.interactive=false", "-c", "core.askPass=", *args],
                     cwd=repo, env=env, input=data, capture_output=True, check=True, timeout=300,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 ).stdout
             except subprocess.SubprocessError:
                 # Never forward Git's diagnostics, which can contain credential or proxy URLs.

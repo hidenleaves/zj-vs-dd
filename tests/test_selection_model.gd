@@ -7,6 +7,7 @@ const Relay = Match.Relay
 const Roster = Edit.Roster
 const Loader = preload("res://scripts/select/match_loader.gd")
 const Duel = preload("res://scripts/combat/duel.gd")
+const Protocol = preload("res://scripts/net/protocol.gd")
 var checks:=0
 var failures:=0
 
@@ -33,6 +34,7 @@ func run() -> void:
 	codecs()
 	local()
 	room()
+	umbrella_sync()
 	outcomes()
 	await assets()
 	print("SELECTION_MODEL checks=",checks," failures=",failures)
@@ -47,14 +49,14 @@ func codecs() -> void:
 		for b in Roster.COUNT:
 			for c in Roster.COUNT:
 				var ids:=[a,b,c]
-				var code:=2000+64*a+8*b+c if 7 in ids else 1000+49*a+7*b+c
+				var code:=4000+100*a+10*b+c if 9 in ids else 3000+81*a+9*b+c if 8 in ids else 2000+64*a+8*b+c if 7 in ids else 1000+49*a+7*b+c
 				if a==b or a==c or b==c:
 					check(Relay.encode(ids)==-1 and Relay.decode(code).is_empty(),"duplicates")
 				else:
 					unique[code]=true
 					check(Relay.encode(ids)==code and Relay.decode(code)==ids,"stable team round trip")
 					check(Relay.lead(code)==Roster.network_id(a),"lead voice ID")
-	check(unique.size()==336,"all legal triples")
+	check(unique.size()==720,"all legal triples")
 	# Exhaust the entire 16-bit wire domain, then check larger and non-integer inputs.
 	for code in range(-32768,65536):
 		var single:=code>=0 and code<Roster.COUNT
@@ -62,7 +64,7 @@ func codecs() -> void:
 		check(not Relay.decode(code).is_empty()==unique.has(code),"complete domain")
 	for bad in [-9223372036854775807-1,9223372036854775807,4294967295,true,1001.0,0.0,null,"1055",[],{}]:
 		check(not Relay.legal(bad) and Relay.lead(bad)==-1 and Relay.decode(bad).is_empty(),"malformed ID")
-	for row in [[],[0],[0,1],[0,1,2,3],[0,1,8],[0,1,-1],[0,1,true],[0,1,2.0],{"x":1},null]:
+	for row in [[],[0],[0,1],[0,1,2,3],[0,1,Roster.COUNT],[0,1,-1],[0,1,true],[0,1,2.0],{"x":1},null]:
 		check(not Relay.valid(row) and Relay.encode(row)==-1,"illegal lineup")
 	var valid:=Relay.encode([0,3,5])
 	for pair in [[],[1],[1,1,2],[valid,1],[1,valid],[valid,-1],[-1,valid],[valid,1343],[0,1.0],null]:
@@ -144,7 +146,7 @@ func room() -> void:
 	var first:=host.packet()
 	check(first.team_rows==[[],[]] and first.choices==[-1,-1] and not host.state.can_start(),"open room is empty")
 	check(guest.propose(1,Draft.Action.VOTE,1).is_empty(),"no vote on an empty plan")
-	for bad in [[0,0],[0,1,2],[3,4,5,6],[-1],[8],[true],[1.0],null,"1"]:
+	for bad in [[0,0],[0,1,2],[3,4,5,6],[-1],[Roster.COUNT],[true],[1.0],null,"1"]:
 		check(guest.propose(1,Draft.Action.ROW,bad).is_empty(),"bad partial")
 	var one:=guest.propose(1,Draft.Action.ROW,[1])
 	var two:=guest.propose(1,Draft.Action.ROW,[1,4])
@@ -165,7 +167,7 @@ func room() -> void:
 	check(host.accept(0,host.propose(0,Draft.Action.PICK,Relay.encode([2,4,0]))),"host filled")
 	guest.install(host.packet())
 	var early:=guest.propose(1,Draft.Action.PICK,Relay.encode([1,4,6]))
-	var late:=guest.propose(1,Draft.Action.PICK,Relay.encode([1,4,5]))
+	var late:=guest.propose(1,Draft.Action.PICK,Relay.encode([1,4,8]))
 	check(guest.waiting() and guest.propose(1,Draft.Action.VOTE,1).is_empty(),"no unacknowledged ready")
 	host.accept(1,early)
 	var old:=host.packet()
@@ -175,7 +177,7 @@ func room() -> void:
 	var latest:=host.packet()
 	check(not host.accept(1,late) and not host.accept(1,early),"duplicates and older commands")
 	guest.install(latest)
-	check(not guest.waiting() and guest.choices()==host.choices() and guest.state.teams[1]==[1,4,5],"full team ACK")
+	check(not guest.waiting() and guest.choices()==host.choices() and guest.state.teams[1]==[1,4,8],"full team ACK")
 	check(guest.install(old)==Draft.Result.OLD and guest.install(first)==Draft.Result.OLD,"old snapshots")
 	check(guest.install(latest)==Draft.Result.SAME,"duplicate room")
 	var wrong:=latest.duplicate(true)
@@ -223,6 +225,20 @@ func room() -> void:
 	guest.install(host.packet(),true)
 	check(guest.install(previous)==Draft.Result.OLD and guest.state.locks==[false,true],"stale room on re-entry")
 	print("ROOM_SYNC versions, stale non-lead, mode races, vote rejection, rejoin, CPU")
+
+
+func umbrella_sync() -> void:
+	var host:=Duel.new()
+	var peer:=Duel.new()
+	var slot:=Roster.IDS.find("shenbaiye")
+	for d in [host,peer]:
+		d.players[0].select(Roster.KINDS[slot])
+	check(Protocol.digest(host)==Protocol.digest(peer),"umbrella initial parity")
+	for key in host.players[0].umbrella:
+		host.players[0].umbrella[key]+=1
+		check(Protocol.digest(host)!=Protocol.digest(peer),"umbrella digest tracks "+key)
+		peer.players[0].umbrella[key]+=1
+		check(Protocol.digest(host)==Protocol.digest(peer),"umbrella digest restores "+key)
 
 
 func outcomes() -> void:
@@ -290,6 +306,17 @@ func assets() -> void:
 			check(loader.resources.has(path),"asset "+path)
 	check(await loader.prepare(self,reserve) and not loader.ready_for(stage),"map change invalidates proof")
 	check(await loader.prepare(self,stage) and not loader.ready_for(six),"proof replaced")
+	var ninth:=Match.create(3,[[1,2,8],[8,7,6]],1,12)
+	check(Match.from_ticket(ninth.ticket)==ninth,"ninth fighter as lead and reserve")
+	check(Loader.pack_ids(ninth.slots,1).count("umbrella")==1,"one umbrella pack for two teams")
+	check(not loader.ready_for(ninth) and await loader.prepare(self,ninth),"new roster band primed")
+	for path in Roster.resources(8):
+		check(loader.resources.has(path),"umbrella resource "+path)
+	var tenth:=Match.create(3,[[9,2,8],[6,7,9]],1,13)
+	check(Match.from_ticket(tenth.ticket)==tenth,"mechanic as lead and reserve")
+	check(Loader.pack_ids(tenth.slots,1).count("workshop")==1,"shared workshop pack")
+	check(not loader.ready_for(tenth) and await loader.prepare(self,tenth),"new mechanical roster primed")
+	for path in Roster.resources(9):check(loader.resources.has(path),"mechanism resource "+path)
 	var same:=Match.create(3,[[1,2,3],[3,2,1]],3,1)
 	check(same.slots==[1,2,3],"duplicate fighters loaded once")
 	check(Loader.paths(same).size()<Loader.paths(six).size(),"smaller plan")

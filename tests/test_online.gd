@@ -84,11 +84,13 @@ func run():
 		await create_timer(0.2).timeout
 		check(net.map_id==5,"guest cannot overwrite host map")
 	check(net.mode==1 and not ui.team_mode,"explicit 1v1 received")
-	ui.pick(net.seat,4 if host else 5)
+	var mechanic:bool="--moqianji" in OS.get_cmdline_user_args()
+	var guest_slot:=9 if mechanic else 5
+	ui.pick(net.seat,4 if host else guest_slot)
 
 	# Wait for both complete, acknowledged teams, not a timer. A peer may
 	# still be editing after the first participant has already loaded.
-	var wanted:=[[4],[5]]
+	var wanted:=[[4],[guest_slot]]
 	var end:=Time.get_ticks_msec()+8000
 	while (net.draft.waiting() or net.draft.state.pair()!=wanted or not ui._can_lock(net.seat)) and Time.get_ticks_msec()<end:
 		await process_frame
@@ -101,8 +103,9 @@ func run():
 	print("DRAFT_READY seat=",net.seat," ticket=",ui.state.config().ticket," teams=",wanted)
 	ui.fight_button.pressed.emit()
 	if not await until_phase(net.PLAY): return
-	check(net.choices==[4,5],"selection includes new character")
+	check(net.choices==[4,guest_slot],"selection includes new character")
 	var a=current_scene
+	if mechanic:check(a.players[1].works!=null,"guest mechanisms loaded")
 	check(net.map_id==5 and root.get_node("GameInput").map_id==5,"selected map applied to both peers")
 	check(a.duel.platforms==StagePlatforms.for_map(5),"online terminal installs its deck surfaces")
 	check(a.duel.platforms.size()==3,"online terminal has two upper decks and one middle deck")

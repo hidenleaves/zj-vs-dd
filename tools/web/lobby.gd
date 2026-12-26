@@ -1,6 +1,6 @@
 extends Node2D
 const Roster = preload("res://scripts/characters/roster.gd")
-const ORDER := [2,5,6,4,1,0,3]
+const ORDER := Roster.LOBBY_ORDER
 const ALIASES := {"zj":"机甲","xuanling":"玄玲"}
 const SHEET := preload("res://assets/ui/web_lobby.png")
 var slot := 0

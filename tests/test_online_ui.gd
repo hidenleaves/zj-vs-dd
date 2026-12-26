@@ -128,7 +128,7 @@ func run() -> void:
 	menu.call("_refresh")
 	await process_frame
 	var ui = menu.selector
-	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==7 and ui.portraits[1].size()==7,"shared two-player roster")
+	check(ui.hero_cards.size()==2 and ui.portraits[0].size()==ui.Roster.COUNT and ui.portraits[1].size()==ui.Roster.COUNT,"shared two-player roster")
 	check("UDP" in ui.get_node("SelectSubtitle").text and "0 ms" not in ui.get_node("SelectSubtitle").text,"selector uses the transport in the absence of a measurement")
 	check(ui.selected(0)==2 and ui.selected(1)==1,"network spirit and boxer map to local slots")
 	check(not ui.map_button.disabled and inside(ui.map_button),"host can edit map")
@@ -145,7 +145,8 @@ func run() -> void:
 	for slot in ui.Roster.COUNT:
 		net.draft.state.choose(0,slot)
 		menu._refresh()
-		check(ui.selected(0)==slot and ui.Roster.network_id(slot)==[1,2,0,3,4,5,6][slot],"network slot round trip")
+		var network_id:int=ui.Roster.network_id(slot)
+		check(ui.selected(0)==slot and network_id=={0:1,1:2,2:0}.get(slot,slot) and ui.Roster.network_slot(network_id)==slot,"network slot round trip")
 	net.draft.state.set_mode(3)
 	net.draft.state.choose(0,4)
 	net.draft.state.choose(0,0)

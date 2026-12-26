@@ -59,6 +59,7 @@ def verify_successor(cfg, previous, folder):
 def run(*args, **kwargs):
     if sys.stdout and "stdout" not in kwargs:
         kwargs.update(stdout=sys.stdout, stderr=sp.STDOUT)
+    kwargs.setdefault("creationflags", getattr(sp, "CREATE_NO_WINDOW", 0))
     sp.run(list(map(str, args)), check=True, timeout=1200, **kwargs)
 
 
@@ -94,7 +95,8 @@ def prepare(cfg, files, temp, previous):
     run(cfg["pwsh"], "-NoProfile", "-NonInteractive", "-File", root/"tools/android/build-unsigned.ps1",
         "-GodotBin", cfg["godot"], "-Toolchain", tool, "-OutDir", output)
     apk = output/"zj-vs-dd-unsigned.apk"
-    perms = sp.check_output([sdk/"aapt.exe", "dump", "permissions", apk], timeout=20)
+    perms = sp.check_output([sdk/"aapt.exe", "dump", "permissions", apk], timeout=20,
+                            creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
     if b"android.permission.REQUEST_INSTALL_PACKAGES" not in perms:
         raise RuntimeError("Missing Android install permission")
     with zipfile.ZipFile(apk) as z:

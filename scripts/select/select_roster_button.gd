@@ -62,7 +62,7 @@ func configure(
 	avatar.stretch_mode = TextureRect.STRETCH_SCALE
 	avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# ZJ's source faces left while the other six supplied portraits face right.
-	avatar.flip_h = id == 0
+	avatar.flip_h = id in [0,9]
 	avatar.position = Vector2(5, 2)
 	avatar.size = Vector2(BASE_SIZE.x - 10.0, 27)
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -9,6 +9,7 @@ const Habits = preload("res://scripts/combat/ai/opponent_habits.gd")
 const PROFILE := Profiles.PROFILE
 const Pursuit = preload("res://scripts/combat/ai/ledge_pursuit.gd")
 const Spacing = preload("res://scripts/combat/ai/spacing.gd")
+const Umbrella = preload("res://scripts/combat/ai/shenbaiye.gd")
 var ledge_pursuit := Pursuit.new()
 var spacing := Spacing.new()
 
@@ -183,11 +184,20 @@ func fight_input(duel) -> Dictionary:
 				return {"guard":true}
 		if actor.kind==3 and not actor.ink.is_empty() and not actor.ink.swapped and actor.ink.age>actor.ink.strike and (int(seen.opponent.x)-actor.x)*(int(seen.opponent.x)-int(actor.ink.x))<0:
 			return {"ranged":true}
+		if actor.kind==8:
+			if actor.works.repairing():return {"axis":raw.get("axis",0)}
+			if actor.works.bird.state==actor.works.Bird.BROKEN and raw.get("ranged",false) and distance<290:
+				return {}
+		if actor.kind==8 and actor.works.operational() and not raw.get("skill",false):
+			if actor.works.cool>60 and actor.works.wind_cd==0 and distance>190:
+				return {"guard":true,"attack":true}
+			if actor.works.recall_cd==0 and absi(actor.works.x-actor.x)>145 and distance<80:
+				return {"guard":true,"ranged":true}
 		if actor.kind==6 and raw.get("ranged",false) and distance<65:
 			return {"guard":true,"ranged":true}
 		if actor.kind==5 and raw.get("ranged",false) and distance>260 and absi(actor.y-int(seen.opponent.y))<25:
 			return {"guard":true,"ranged":true}
-		if duel.relay and actor.health<28+5*int(duel.relay.cursor[seat]>duel.relay.cursor[1-seat]) and actor.energy==100 and distance<110 and raw.get("skill",false):
+		if actor.kind!=Umbrella.KIND and duel.relay and actor.health<28+5*int(duel.relay.cursor[seat]>duel.relay.cursor[1-seat]) and actor.energy==100 and distance<110 and raw.get("skill",false):
 			return {"skill":true,"ultimate":true}
 	var adjusted := ledge_pursuit.steer(duel, seat, difficulty, raw)
 	var navigating := ledge_pursuit.active or adjusted != raw
@@ -253,7 +263,10 @@ func think(duel) -> Dictionary:
 					"intent_until": _intent_until,
 				}
 			return _current_input(now, false, observed)
-	var chain := _chain_input(observed)
+	# A parry can change the whole move set inside the observation delay.
+	# Re-read only our own stance and hit confirms, never the live opponent.
+	var decision_observed := _decision_snapshot(observed, duel) if duel.players[seat].kind==Umbrella.KIND else observed
+	var chain := _chain_input(decision_observed)
 	if not chain.is_empty():
 		if collect_telemetry:
 			last_reaction = {
@@ -267,7 +280,8 @@ func think(duel) -> Dictionary:
 	# Reaction delay applies to the opponent's public state. The AI still knows
 	# its own current state immediately, so guard/attack transitions are not
 	# delayed by a stale copy of itself.
-	var decision_observed := _decision_snapshot(observed, duel)
+	if duel.players[seat].kind!=Umbrella.KIND:
+		decision_observed = _decision_snapshot(observed, duel)
 	if now < _next_decision_tick:
 		if collect_telemetry:
 			last_reaction = {
@@ -286,6 +300,10 @@ func think(duel) -> Dictionary:
 	trace_counts[trace_reason] = int(trace_counts.get(trace_reason, 0)) + 1
 	_last_action = action
 	_intent_until = now + _intent_duration(action)
+	if action == &"guard" and decision_observed.self.kind == Umbrella.KIND and decision_observed.self.phase == Umbrella.BAILU:
+		# Short umbrella taps on the normal decision cadence. The open
+		# frame before a new decision also makes these reads punishable.
+		_intent_until = mini(_intent_until, _next_decision_tick - 2)
 	if collect_telemetry:
 		last_reaction = {
 			"phase": "decided",
@@ -445,7 +463,7 @@ func _opponent_role_id(snapshot: Dictionary) -> String:
 	if bool(opponent.get("spirit", false)):
 		return "xuanling"
 	var id := Roster.character_id(int(opponent.get("kind", -1)), false)
-	return "default" if id == "unknown" else id
+	return "default" if id in ["unknown","moqianji"] else id
 
 
 func _opponent_attack_type(snapshot: Dictionary) -> String:
@@ -520,7 +538,7 @@ func _decision_interval(snapshot: Dictionary) -> int:
 
 func _fighter_snapshot(p: Fighter) -> Dictionary:
 	var current: Dictionary = p.moves.get(p.move, {})
-	return {
+	var snapshot := {
 		"kind": p.kind,
 		"spirit": p.spirit,
 		"x": p.x,
@@ -546,6 +564,7 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 		"ink": p.ink.duplicate(true),
 		"sword_intent": p.sword_intent,
 		"can_ranged": p.can_ranged(),
+		"bird_broken": p.works != null and p.works.bird.state == p.works.Bird.BROKEN,
 		"attack_reach": int(p.moves.get(1, {}).get("reach", 50)),
 		"attack_start": int(p.moves.get(1, {}).get("start", 4)),
 		"skill_reach": _skill_distance(p),
@@ -556,6 +575,13 @@ func _fighter_snapshot(p: Fighter) -> Dictionary:
 		"ranged_start": int(p.moves.get(8, {}).get("start", 7)),
 		"current": current.duplicate(true),
 	}
+	if p.kind == Umbrella.KIND:
+		var stance: Dictionary = p.umbrella
+		snapshot.phase = stance.phase
+		snapshot.units = stance.units
+		snapshot.ticks = stance.ticks
+		snapshot.can_finish = Umbrella.Rules.can_start(p, 5)
+	return snapshot
 
 
 func _learn(snapshot: Dictionary) -> void:
@@ -579,6 +605,10 @@ func _skill_distance(p) -> int:
 func _choose_action(snapshot: Dictionary, now_tick: int) -> StringName:
 	var me: Dictionary = snapshot["self"]
 	var opponent: Dictionary = snapshot["opponent"]
+	if me.kind == Umbrella.KIND:
+		var choice := Umbrella.choose(snapshot, profile(), rng)
+		last_trace = {"action": choice, "reason": "umbrella", "phase": me.phase, "units": me.units}
+		return choice
 	if int(me["state"]) != Fighter.State.FREE:
 		last_trace = {"action": &"wait", "reason": "not_free"}
 		return &"wait"
@@ -1113,6 +1143,12 @@ func _ranged_score(snapshot: Dictionary, gap: float) -> float:
 		if bool(me["can_ranged"]) and gap >= 38.0 and gap <= 168.0:
 			return 0.74
 		return 0.0
+	if int(me["kind"])==8:
+		if not me.can_ranged:return 0.0
+		if me.get("bird_broken",false):
+			# A three-second refit needs space. Never choose it as a melee punish.
+			return .63 if gap>=290 and int(snapshot.opponent.state)!=Fighter.State.ATTACK else 0.0
+		return .79 if gap>=80 else 0.0
 	if int(me["kind"]) == 6:
 		return 0.78 if bool(me["can_ranged"]) and gap>=44 and gap<=124 else 0.0
 	if int(me["kind"]) == 5:
@@ -1138,6 +1174,17 @@ func _chain_input(snapshot: Dictionary) -> Dictionary:
 	var spec: Dictionary = me["current"]
 	if int(spec.get("link", 0)) == 0:
 		return {}
+	if me.kind == Umbrella.KIND:
+		if me.phase == Umbrella.YELAN and me.ticks <= 0:
+			return {}
+		var link_start := int(spec.link_start)
+		if me.age < link_start-3 or me.age >= spec.link_end:
+			return {}
+		var link_key := "umbrella:%d:%d:%d" % [me.phase, move, _last_tick - int(me.age)]
+		if _chain_key != link_key:
+			_chain_key = link_key
+			_chain_allowed = rng.randf() < Umbrella.link_chance(me,profile().combo)
+		return Umbrella.followup(me) if _chain_allowed else {}
 	var key := "%d:%d:%d" % [move, int(me["hits"]), int(me["age"]) / 3]
 	if key != _chain_key:
 		_chain_key = key
@@ -1151,6 +1198,7 @@ func _chain_input(snapshot: Dictionary) -> Dictionary:
 		_chain_allowed = rng.randf() < combo_chance
 	if not _chain_allowed:
 		return {}
+	if int(me["kind"])==8 and move in [1,2,3,7]:return {"attack":true}
 	if int(me["kind"]) == 0 and not me["spirit"] and move in [1,2]:
 		return {"attack": true}
 	if int(me["kind"]) == 1 and move == 1 and int(me["energy"]) >= 50:

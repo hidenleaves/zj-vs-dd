@@ -12,6 +12,10 @@ var juggled := false
 var spirit := false
 var confirmed := false
 var spear_counter := false
+var umbrella := {}
+const Mechanisms=preload("res://scripts/characters/moqianji/works.gd")
+var works:Mechanisms
+var rig:Dictionary={}
 var aim_x := 0
 var aim_y := 0
 var wave_parried := false
@@ -45,6 +49,10 @@ func select(id: int, use_spirit := false) -> void:
 	kind = id
 	spirit = use_spirit and id == 0
 	moves = Moves.profile(id,spirit)
+	umbrella.clear()
+	rig.clear()
+	works=Mechanisms.new() if kind==8 else null
+	if kind == 7: Moves.RULES.shenbaiye.reset(self)
 
 var state := State.FREE
 var face := 1:
@@ -55,6 +63,8 @@ var visual_facing := 1
 const BASE_HEALTH := 100
 var max_health := BASE_HEALTH
 var health := max_health
+# At zero HP the victim stays in hit/block reaction until the lethal cast recovers.
+var ko_held := false
 var energy := 50
 var move := 0
 var age := 0
@@ -99,6 +109,8 @@ var intent_ttl := 0
 var cast_intent := 0
 
 func can_ranged() -> bool:
+	if works: return not works.passive and works.bird.can_order()
+	if kind == 7: return Moves.RULES.shenbaiye.can_start(self,8)
 	return spirit \
 		or (kind in [2, 4, 5, 6] and rush_cooldown == 0 and fan.is_empty()) \
 		or (kind == 3 and (ink_cooldown == 0 or (not ink.is_empty() and not ink.swapped)))
@@ -110,15 +122,31 @@ func ink_box() -> Rect2i:
 const PERFECT_GUARD_FRAMES := 6
 const KO_FALL_FRAMES := 30
 
+func perfect_guard_frames() -> int:
+	return PERFECT_GUARD_FRAMES * 3 / 2 if kind==7 and umbrella.phase==0 else PERFECT_GUARD_FRAMES
+
+func _stride(axis: int) -> int:
+	if kind!=7 or umbrella.phase!=2 or (not dash and not axis): return super._stride(axis)
+	# 3.75 px walk and 12.5 px dash, deterministic on a whole-pixel grid.
+	umbrella.walk=(umbrella.walk+1)%4
+	if dash: return direction * (12+int(umbrella.walk%2))
+	return axis * (3+int(umbrella.walk!=0))
+
 func buffer(input: Dictionary) -> void:
+	if works and works.buffer(input):
+		command=0
+		ttl=0
+		return
+	if kind==7 and Moves.RULES.shenbaiye.changing(self):return
 	if input.get("skill", false) or (input.get("attack", false) and (fan.is_empty() or input.get("ultimate", false))):
 		command = 5 if input.get("ultimate",false) else 4 if input.get("skill", false) else 1
 		ttl = 7
 		if command==1 and state==State.ATTACK and moves[move].link:
 			var window: int = moves[move].start + moves[move].active
+			if kind==7:window=moves[move].link_start
 			if spirit and move in [2,3]:
 				window = 14 if move==2 else 17
-			if kind==2:
+			if kind in [2,8]:
 				ttl = maxi(ttl,int(moves[move].end)-age+3)
 			else:
 				ttl = maxi(ttl,window-age+1)
@@ -146,6 +174,7 @@ func clear_parry() -> void:
 
 
 func can_guard_step(now: int) -> bool:
+	if kind==7 and Moves.RULES.shenbaiye.changing(self):return false
 	# Only the first close perfect block leaves a live parry streak.
 	# Motion.step decrements the ordinary dash cooldown before checking it.
 	return state == State.BLOCK and lock > 0 and parry_until >= now \
@@ -197,6 +226,16 @@ func interrupt_basic() -> void:
 
 
 func begin(id: int) -> void:
+	# Repair is not an attack. Damage may change the fighter state without resetting the bird.
+	if id==8 and works and works.bird.state==Mechanisms.Bird.BROKEN:
+		clear_parry()
+		command=0
+		ttl=0
+		guard_window=0
+		works.order=0
+		works.bird.refit()
+		return
+	if kind==7 and not Moves.RULES.shenbaiye.can_start(self,id):return
 	if not fan.is_empty() and id in [1, 2, 3, 6]:
 		return
 	clear_parry()
@@ -217,13 +256,14 @@ func begin(id: int) -> void:
 	command = 0
 	if id == 6:
 		air_used = true
+	if kind == 7:return
 	if id == 5:
 		if kind == 4:
 			fan.clear()
 		energy -= 100
 	if id == 4:
 		energy -= 50
-	if kind in [2, 4, 5, 6] and id == 8:
+	if kind in [2, 4, 5, 6, 8] and id == 8:
 		rush_cooldown = int(moves[8].cooldown)
 
 func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
@@ -247,7 +287,8 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 			ink.clear()
 			if command == 8: command = 0
 	var was_guard := state==State.GUARD
-	if health==0 and state not in [State.KO,State.DOWN]:
+	if kind==7 and health>0:Moves.RULES.shenbaiye.tick(self)
+	if health==0 and not ko_held and state not in [State.KO,State.DOWN]:
 		_enter_ko()
 	if grounded:
 		air_used = false
@@ -297,14 +338,16 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 				and age <= int(spec.get("link_end",spec.start+7)):
 			if command == 1:
 				begin(spec.link)
-			elif confirmed and command == 4 and energy >= 50 and (kind != 3 or move == 2):
+			elif confirmed and command == 4 and (kind == 7 or energy >= 50) and (kind != 3 or move == 2):
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
 		var shift := clampi(recoil,-recoil_speed,recoil_speed)
 		x = clampi(x+shift,32,right_wall)
 		recoil -= shift
 		lock -= 1
-		if lock <= 0 and (not fallen or grounded):
+		if ko_held:
+			lock = maxi(1, lock)
+		elif lock <= 0 and (not fallen or grounded):
 			state = State.DOWN if fallen else State.FREE
 			lock = 8 if kind == 2 else 18
 			fallen = false
@@ -314,7 +357,11 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 			guard_window = 0
 	elif state == State.DASH and not dash:
 		state = State.FREE
-	if state == State.FREE:
+	if kind==7 and state in [State.FREE, State.GUARD] and Moves.RULES.shenbaiye.hold_shift(self):
+		step(0,false,false,face,platforms)
+		return
+	var repairing := works != null and works.repairing()
+	if state == State.FREE and not repairing:
 		face = toward
 		if grounded:
 			if command == GUARD_RANGED and can_ranged():
@@ -322,18 +369,23 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 				begin(8)
 			elif input.get("guard",false) and fan.is_empty():
 				if not was_guard and input.get("guard_pressed",false):
-					guard_window=PERFECT_GUARD_FRAMES
+					guard_window=perfect_guard_frames()
 				state = State.GUARD
+			elif kind==7 and command in [1,4,5,8]:
+				begin(command)
 			elif command == 5 and energy == 100:
 				begin(5)
 			elif (command == 8 and can_ranged()) or command == 1 or (command == 4 and energy >= 50):
 				begin(command)
 		elif command == 1 and not air_used:
 			begin(6)
-	var free := state == State.FREE
+	# A refit starts in begin(8) above. Allow the axis on that same tick,
+	# but keep jump, dash and platform drop gated until the bird is ready.
+	var can_walk := state == State.FREE
+	var free := can_walk and not (works and works.repairing())
 	rush_cooldown = maxi(0, rush_cooldown - 1)
 	var before_step_x := x
-	step(input.get("axis",0) if free else 0, free and input.get("jump",false),
+	step(input.get("axis",0) if can_walk else 0, free and input.get("jump",false),
 		free and input.get("burst",false), face, platforms, free and dropping)
 	if dash:
 		state = State.DASH
@@ -363,7 +415,7 @@ func strike() -> Rect2i:
 		return Rect2i()
 	return Moves.rules_for(kind, spirit).strike(self, spec)
 
-func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false) -> void:
+func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false, ultimate := false) -> void:
 	if state in [State.KO,State.DOWN,State.RISE]:
 		return
 	clear_parry()
@@ -372,14 +424,15 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 		if kind == 5:
 			sword_intent = 0
 			intent_ttl = 0
-	if not spec.get("pull",false) and not spec.get("wave",false) and kind==2 and state==State.ATTACK and move in [1,2,3] \
+	# A fatal ultimate must break startup armor so its target cannot attack at zero HP.
+	if not (ultimate and health <= spec.damage) and not spec.get("silk",false) and not spec.get("pull",false) and not spec.get("wave",false) and kind==2 and state==State.ATTACK and move in [1,2,3] \
 			and moves[move].get("armor",false) and move == 3 and age < moves[move].start:
 		dash=0
 		moving=false
 		recoil=0
 		if not blocked:
 			health=maxi(0,health-spec.damage)
-			energy=mini(100,energy+5)
+			energy=mini(100,energy+int(spec.get("victim_meter",5)))
 			if health==0:
 				_enter_ko()
 		return
@@ -418,17 +471,23 @@ func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false)
 			vy = spec.launch
 			grounded = false
 		fallen = spec.get("knockdown",false) or spec.has("launch") or juggled
-		health = maxi(0,health-spec.damage)
-		energy = mini(100,energy+5)
-		if health == 0:
-			_enter_ko()
+		if health > 0:
+			health = maxi(0,health-spec.damage)
+			if kind!=7:energy = mini(100,energy+int(spec.get("victim_meter",5)))
 	elif not perfect_block:
 		var guarded_damage:=maxi(1,ceili(float(spec.damage)*0.1))
 		health=maxi(0,health-guarded_damage)
-		if health==0:
+	if kind==7 and (blocked or spec.damage>0):
+		Moves.RULES.shenbaiye.on_defense(self,blocked and perfect_block)
+	if health == 0:
+		if ultimate:
+			ko_held = true
+			fallen = false
+		else:
 			_enter_ko()
 
 func _enter_ko() -> void:
+	ko_held=false
 	state=State.KO
 	lock=KO_FALL_FRAMES
 	fallen=true

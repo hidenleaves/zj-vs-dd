@@ -36,6 +36,10 @@ func run():
 	await scene_changed
 	ui=current_scene
 	await wait_frames(4)
+	var board=ui.stage_board
+	for j in board.ORDER.size():
+		var r:Rect2=board.tile(j)
+		check(r.position.x>=82 and r.end.x<=558 and board.hit(r.get_center())==board.ORDER[j],"roster tile "+str(j))
 	ui._browse(0,2)
 	ui._browse(1,4)
 	await wait_frames(37)
@@ -64,16 +68,16 @@ func run():
 	space()
 	check(ui.state.pair()==[[2,5],[4,6]] and ui.stage_board.blank[1],"Space picks once for P2")
 	await wait_frames(14)
-	ui._browse(0,0)
-	ui._browse(1,1)
+	ui._browse(0,8)
+	ui._browse(1,7)
 	await wait_frames(26)
-	choose(0,0)
+	choose(0,8)
 	await wait_frames(10)
-	choose(1,1)
+	choose(1,7)
 	await wait_frames(14)
 	check(ui.stage_board.showdown and ui.locks==[true,true],"automatic lineup")
 	check(ui.selected(0)==2 and ui.selected(1)==4,"locked starters")
-	check(ui.state.pair()==[[2,5,0],[4,6,1]],"lineup")
+	check(ui.state.pair()==[[2,5,8],[4,6,7]],"lineup")
 	for side in 2:
 		var seen:=[]
 		for op in [ui.Commands.Op.NEXT,ui.Commands.Op.NEXT,ui.Commands.Op.ABOVE,ui.Commands.Op.NEXT,ui.Commands.Op.NEXT,ui.Commands.Op.BELOW]:
@@ -81,7 +85,7 @@ func run():
 			var row=ui.state.pair()[side]
 			check(not seen.has(row) and ui.selected(side)==row[0],"distinct order and correct lead")
 			seen.append(row)
-	check(ui.state.pair()==[[2,5,0],[4,6,1]],"order restored")
+	check(ui.state.pair()==[[2,5,8],[4,6,7]],"order restored")
 	space()
 	check(ui._starting_fight,"Space launches completed relay")
 	await scene_changed

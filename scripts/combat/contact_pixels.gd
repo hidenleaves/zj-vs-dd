@@ -84,7 +84,7 @@ static func lean(p) -> float:
 
 static func body(p,m,tick:int) -> Callable:
 	if m!=null:
-		var tex:AtlasTexture=m.texture()
+		var tex:AtlasTexture=m.contact_texture() if p.kind==7 else m.texture()
 		var bits:=mask(tex.atlas)
 		var region:=Rect2i(tex.region)
 		if m.get("is_atlas_motion"):
@@ -97,7 +97,7 @@ static func body(p,m,tick:int) -> Callable:
 				var local:=Vector2(screen.x/(scale*horizontal),screen.y/scale)+anchor
 				var uv:=Vector2i(local.floor())+region.position
 				return region.has_point(uv) and bits.get_bitv(uv)
-		var pivot:=Vector2i(72,89) if p.kind==6 else Vector2i(48,98-m.skip_height()) if p.kind==3 else Vector2i(120,96) if p.kind==2 and m.using_sheet else Vector2i(40,58)
+		var pivot:=Vector2i(72,100) if p.kind==7 else Vector2i(72,89) if p.kind==6 else Vector2i(48,98-m.skip_height()) if p.kind==3 else Vector2i(120,96) if p.kind==2 and m.using_sheet else Vector2i(40,58)
 		var offset:=Vector2i(Motion.pose_x(p),p.y)-pivot
 		return func(pt:Vector2i):
 			var uv:=pt-offset+region.position
@@ -170,7 +170,7 @@ static func contact(a,b,ma,mb,tick:int,area:Rect2i,wolf:=false) -> Vector2i:
 		var origin: Vector2i = a.strike().position
 		var bits := mask(RASEN[a.age % 2])
 		attack = func(pt: Vector2i): return bits.get_bitv(pt - origin)
-	elif a.kind in [4, 5, 6]:
+	elif a.kind in [4, 5, 6, 7, 8]:
 		# The authored fan/blade sweep is the visible silhouette; the strike rectangle is exact.
 		attack=func(_pt): return true
 	elif a.kind in [1,2] and a.move==4:

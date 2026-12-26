@@ -8,6 +8,7 @@ var wakes:Array[Dictionary]=[]
 var time:=100
 var force:=0.
 var direction:=1.
+var vertical:=false
 var zoom:=0.
 var launch:=[false,false]
 
@@ -42,14 +43,20 @@ func advance(a, advanced:bool, was_grounded:Array, old_x:Array, shake:bool):
 		var strength:=3.25 if heavy else 1.45
 		if e.blocked:strength=2.45 if e.get("perfect",false) else .7
 		elif int(e.spec.get("hits",1))>1 and not heavy:strength=.85
+		var actor=a.players[e.source]
+		var spear:bool=actor.kind==6 and not e.blocked
+		if spear and e.move==5:
+			strength=[2.15,2.7,.9,1.12,1.32,1.6,2.3,4.15][clampi(actor.hits-1,0,7)]
 		if time<3 and strength<force:continue
 		time=0
+		vertical=spear and (e.move==4 or (e.move==5 and heavy))
 		force=strength
 		direction=float(e.side)*(-1. if e.blocked else 1.)
 		if strength>2.:zoom=.048 if heavy and not e.blocked else .026
 
 func recoil()->Vector2:
 	if time>=KICK.size():return Vector2.ZERO
+	if vertical:return Vector2(0.,KICK[time]*force)
 	return Vector2(direction*KICK[time],-.49*KICK[mini(time+1,KICK.size()-1)])*force
 
 static func is_heavy(e:Dictionary)->bool:

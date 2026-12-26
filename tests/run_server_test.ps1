@@ -6,11 +6,19 @@ param(
     [switch]$Finisher,
     [switch]$Card,
     [switch]$Yanchi,
-    [switch]$GuardStep
+    [switch]$Shenbaiye,
+    [switch]$Moqianji,
+    [switch]$GuardStep,
+    [switch]$YanchiCard,
+    [switch]$EarlyKO
 )
 $ErrorActionPreference = 'Stop'
-if (@($Finisher, $Card, $Team, $GuardStep, $Yanchi | Where-Object { $_ }).Count -gt 1) {
-    throw 'Run -Yanchi, -Card, -Finisher, -Team and -GuardStep as separate matches.'
+if ($EarlyKO -and -not $YanchiCard) { throw '-EarlyKO requires -YanchiCard.' }
+if ($Shenbaiye -and ($Finisher -or $Card -or $GuardStep -or $Yanchi -or $YanchiCard)) {
+    throw 'Use -Shenbaiye alone or with -Team.'
+}
+if (@($Finisher, $Card, $Team, $GuardStep, $Yanchi, $YanchiCard | Where-Object { $_ }).Count -gt 1) {
+    throw 'Run -YanchiCard, -Yanchi, -Card, -Finisher, -Team and -GuardStep as separate matches.'
 }
 $project = Split-Path $PSScriptRoot -Parent
 if (-not $GodotBin) {
@@ -21,8 +29,9 @@ if (-not (Test-Path -LiteralPath $GodotBin)) {
 }
 $art = Join-Path $project 'artifacts'
 New-Item -ItemType Directory -Force -Path $art | Out-Null
-if ($Yanchi) {
-    $art = Join-Path $art ('yanchi-' + [guid]::NewGuid().ToString('N'))
+if ($Yanchi -or $YanchiCard -or $Shenbaiye -or $Moqianji) {
+    $prefix = if ($Moqianji) { 'moqianji-' } elseif ($Shenbaiye) { 'shenbaiye-' } else { 'yanchi-' }
+    $art = Join-Path $art ($prefix + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $art | Out-Null
 }
 $serverLog = Join-Path $art 'server.log'
@@ -68,9 +77,25 @@ try {
         $aArgs += " --card"
         $bArgs += " --card"
     }
+    if ($Moqianji) {
+        $aArgs += " --moqianji"
+        $bArgs += " --moqianji"
+    }
     if ($Yanchi) {
         $aArgs += " --yanchi"
         $bArgs += " --yanchi"
+    }
+    if ($Shenbaiye) {
+        $aArgs += " --shenbaiye"
+        $bArgs += " --shenbaiye"
+    }
+    if ($YanchiCard) {
+        $aArgs += " --yanchi-card"
+        $bArgs += " --yanchi-card"
+        if ($EarlyKO) {
+            $aArgs += " --early-ko"
+            $bArgs += " --early-ko"
+        }
     }
     if ($GuardStep) {
         $aArgs += " --guard-step"
@@ -128,12 +153,22 @@ try {
     if ($aResult -and $bResult -and $aResult -ne $bResult) {
         $problems.Add("client results differ:`n  A: $aResult`n  B: $bResult")
     }
-    if ($Card) {
+    if ($YanchiCard) {
+        $aHits = @($aText -split "\r?\n" | Where-Object { $_ -match '^ROOM_SPEAR ' })
+        $bHits = @($bText -split "\r?\n" | Where-Object { $_ -match '^ROOM_SPEAR ' })
+        if ($aHits.Count -ne 8 -or $bHits.Count -ne 8 -or
+            ($aHits -join "`n") -ne ($bHits -join "`n")) {
+            $problems.Add("spear contacts missing or out of sync: A=$aHits B=$bHits")
+        } else {
+            foreach ($hit in $aHits) { Write-Output "BOTH_CLIENTS $hit" }
+        }
+    }
+    if ($Card -or $YanchiCard) {
         $aCard = @($aText -split "\r?\n" | Where-Object { $_ -match '^ROOM_CARD ' })
         $bCard = @($bText -split "\r?\n" | Where-Object { $_ -match '^ROOM_CARD ' })
         if ($aCard.Count -ne 1 -or $bCard.Count -ne 1 -or $aCard[0] -ne $bCard[0] -or
             $aCard[0] -notmatch '^ROOM_CARD frame=[1-9]\d* tick=[1-9]\d* shown=180$') {
-            $problems.Add("boxer card missing or out of sync: A=$aCard B=$bCard")
+            $problems.Add("finisher card missing or out of sync: A=$aCard B=$bCard")
         } else {
             Write-Output "BOTH_CLIENTS $($aCard[0])"
         }

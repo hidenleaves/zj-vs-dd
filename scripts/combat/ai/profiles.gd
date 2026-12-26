@@ -89,6 +89,15 @@ static func role_strategy(me: Dictionary, params: Dictionary) -> Dictionary:
 			"ranged_bias": float(params["role.ranged_bias"]),
 		}
 	match int(me["kind"]):
+		8:
+			return {"id":"moqianji","ideal_min":41.0,"ideal_max":115.0,
+				"approach_bias":0.04,"retreat_bias":0.05,"dash_bias":0.03,
+				"attack_bias":0.09,"skill_bias":0.04,"ranged_bias":0.09}
+		7:
+			var night: bool = me.get("phase",0) == 2
+			return {"id":"shenbaiye","ideal_min":36.0 if night else 54.0,"ideal_max":66.0 if night else 100.0,
+				"approach_bias":0.10 if night else 0.0,"retreat_bias":0.0 if night else 0.12,
+				"dash_bias":0.06,"attack_bias":0.08,"skill_bias":0.04,"ranged_bias":0.0}
 		6:
 			return {"id":"yanchi","ideal_min":52.0,"ideal_max":108.0,
 				"approach_bias":0.04,"retreat_bias":0.06,"dash_bias":0.05,

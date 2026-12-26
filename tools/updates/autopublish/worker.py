@@ -49,7 +49,8 @@ def choose(events, seen):
 def guard_remote(cfg):
     for opt in [[], ["--push"]]:
         url = sp.check_output([cfg["git"], "-C", cfg["backup"], "remote", "get-url",
-                               *opt, "--all", "origin"], timeout=20).decode().splitlines()
+                               *opt, "--all", "origin"], timeout=20,
+                              creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)).decode().splitlines()
         if url != [cfg["remote"]]:
             raise ValueError("Check Android backup repository")
 
@@ -58,7 +59,9 @@ def current_jd(folder):
     return all(sp.check_output(["curl.exe", "-q", "--fail", "--silent", "--show-error",
                                 "--max-time", "25", "--max-filesize", "2097152",
                                 "-H", "Cache-Control: no-cache", build.JD + "/" + filename],
-                               timeout=35) == (folder/filename).read_bytes()
+                               timeout=35,
+                               creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)
+                               ) == (folder/filename).read_bytes()
                for filename in ("release.json", "release.json.sig"))
 
 
@@ -164,7 +167,8 @@ def configure(cfg):
         command = ("Get-AppxPackage -Name OpenAI.CodexPrimaryRuntime* | "
                    "Where-Object { $_.PublisherId -eq '3k8sg7r9htsxt' } | "
                    "Sort-Object Version -Descending | Select-Object -ExpandProperty InstallLocation")
-        for folder in sp.check_output([ps, "-NoProfile", "-Command", command], timeout=30).decode().splitlines():
+        for folder in sp.check_output([ps, "-NoProfile", "-Command", command], timeout=30,
+                                      creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)).decode().splitlines():
             native = Path(folder)/"dependencies/native"
             binaries = dict(pwsh=native/"powershell/pwsh.exe", git=native/"git/cmd/git.exe")
             if all(path.is_file() for path in binaries.values()):

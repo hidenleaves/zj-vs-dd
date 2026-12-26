@@ -10,7 +10,12 @@ const OFFSET := 1000
 ## Reserve a disjoint, fixed radix for teams including the eighth fighter.
 const EXTRA := 2000
 const EXT_BASE := 8
-const END := EXTRA + EXT_BASE * EXT_BASE * EXT_BASE
+# Future bands must not reinterpret a formerly invalid high digit.
+const NINE := 3000
+const NINE_BASE := 9
+const TEN := 4000
+const TEN_BASE := 10
+const END := TEN + TEN_BASE * TEN_BASE * TEN_BASE
 const READY := 66
 const LIMIT := 60 * 99
 const RECOVERY := 0.15
@@ -48,6 +53,10 @@ static func valid_draft(ids:Variant) -> bool:
 static func encode(ids:Variant) -> int:
 	if not valid(ids):
 		return -1
+	if ids.max() >= NINE_BASE:
+		return TEN + (ids[0]*TEN_BASE+ids[1])*TEN_BASE+ids[2]
+	if ids.max() >= EXT_BASE:
+		return NINE + (ids[0]*NINE_BASE+ids[1])*NINE_BASE+ids[2]
 	if ids.max() >= BASE:
 		return EXTRA + (ids[0]*EXT_BASE+ids[1])*EXT_BASE+ids[2]
 	return OFFSET + (ids[0] * BASE + ids[1]) * BASE + ids[2]
@@ -56,14 +65,12 @@ static func encode(ids:Variant) -> int:
 static func decode(code:Variant) -> Array:
 	if typeof(code)!=TYPE_INT or code<OFFSET or code>=END:
 		return []
-	if code>=EXTRA:
-		var ext:int=code-EXTRA
-		var team:=[ext/(EXT_BASE*EXT_BASE),ext/EXT_BASE%EXT_BASE,ext%EXT_BASE]
-		return team if valid(team) and team.max()>=BASE else []
-	if code>=OFFSET+BASE*BASE*BASE:return []
-	var v:int = code-OFFSET
-	var ids := [v/(BASE*BASE), (v/BASE)%BASE, v%BASE]
-	return ids if valid(ids) else []
+	var radix := TEN_BASE if code>=TEN else NINE_BASE if code>=NINE else EXT_BASE if code>=EXTRA else BASE
+	var v:int = code - (TEN if code>=TEN else NINE if code>=NINE else EXTRA if code>=EXTRA else OFFSET)
+	if v>=radix*radix*radix:return []
+	var ids := [v/(radix*radix), (v/radix)%radix, v%radix]
+	# Reject aliases such as a pre-existing team sent in a newer band.
+	return ids if encode(ids)==code else []
 
 
 static func legal(code:Variant) -> bool:
@@ -120,8 +127,10 @@ func current(i:int) -> Dictionary:
 	return rows[i][mini(TEAM-1,cursor[i])]
 
 
-func observe(d) -> void:
-	remaining=maxi(0,remaining-1)
+func observe(d, follow_through:=false) -> void:
+	# The remaining contacts still count toward the combo shown in the HUD.
+	# They have zero actual damage and cannot spend a tick of the round timer.
+	if not follow_through:remaining=maxi(0,remaining-1)
 	for i in 2:
 		current(i).hp=d.players[i].health
 	for e in d.impacts:
@@ -131,13 +140,13 @@ func observe(d) -> void:
 		var dealt:int=e.get("actual_damage",0)
 		r.damage+=dealt
 		r.skills[e.move]=int(r.skills.get(e.move,0))+dealt
-		if not e.blocked and dealt>0:
+		if not e.blocked and (dealt>0 or follow_through):
 			r.chain=r.chain+1 if e.get("continued",false) else 1
 			r.best=maxi(r.best,r.chain)
 		if dealt>0 and not d.players[1-e.source].health:
 			finish_move=e.move
 	# A KO on the last playable tick wins over the clock.
-	if remaining==0 and d.pending_result=="" and d.result=="":
+	if remaining==0 and d.pending_result=="" and d.result=="" and not d.closing_ultimate():
 		timed=true
 		var diff:int=d.players[0].health-d.players[1].health
 		d.result="DRAW" if diff==0 else "P1 WINS" if diff>0 else "P2 WINS"

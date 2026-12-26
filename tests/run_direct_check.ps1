@@ -1,8 +1,12 @@
-param([string]$GodotBin=$env:GODOT_BIN, [switch]$Render,[switch]$Team)
+param([string]$GodotBin=$env:GODOT_BIN, [switch]$Render,[switch]$Team,[switch]$Shenbaiye,[switch]$Moqianji)
 $ErrorActionPreference='Stop'
+if ($Shenbaiye -and -not $Team) {throw '-Shenbaiye requires -Team.'}
 $project=Split-Path $PSScriptRoot -Parent
 $dir=Join-Path $project 'artifacts'
+if ($Shenbaiye) {$dir=Join-Path $dir ('direct-shenbaiye-' + [Guid]::NewGuid().ToString('N'))}
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
+if ($Moqianji) {$dir=Join-Path $dir ('direct-moqianji-' + [Guid]::NewGuid().ToString('N'))}
+if ($Moqianji) {New-Item -ItemType Directory -Force -Path $dir | Out-Null}
 $peers=@()
 $test=if($Team){'test_team_direct'}else{'test_online'}
 $reports=@()
@@ -13,6 +17,8 @@ try {
         $reports+=$file
         $display=if ($Render) {'--position 3000,0 --resolution 1280x720 --audio-driver Dummy'} else {'--headless'}
         $options='{0} --path "{1}" --log-file "{2}" --script res://tests/{5}.gd -- {3} --loopback-test --replays={4}' -f $display,$project,$file,$role,$replayTag,$test
+        if ($Shenbaiye) {$options+=' --shenbaiye'}
+        if ($Moqianji) {$options+=' --moqianji'}
         $peers+=Start-Process -FilePath $GodotBin -WindowStyle Hidden -PassThru -ArgumentList $options
         if ($role -eq 'host'){Start-Sleep -Milliseconds 1150}
     }

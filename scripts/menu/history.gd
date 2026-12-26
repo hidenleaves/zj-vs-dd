@@ -14,7 +14,7 @@ const GOLD=Print.GOLD
 const PANEL=Color("121b31f4")
 const ROW=Color("1c2d47")
 const BORDER=Color("3f5470")
-const CHARACTER_ORDER := ["xuanling", "zj", "boxer", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi"]
+const CHARACTER_ORDER := ["xuanling", "zj", "boxer", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi", "shenbaiye", "moqianji"]
 
 var _player_picker:OptionButton
 var _mode_picker:OptionButton
@@ -182,10 +182,17 @@ func _build_ui():
 	left.add_child(bar)
 	_label(bar,"角色表现",13,CYAN,820).size_flags_horizontal=SIZE_EXPAND_FILL
 	_label(bar,"胜 / 场    胜率    均伤",10,MUTED)
+	# Keep the ninth fighter reachable on the 360p layout and on touch displays.
+	var character_scroll:=ScrollContainer.new()
+	character_scroll.name="CharacterScroll"
+	character_scroll.size_flags_vertical=SIZE_EXPAND_FILL
+	character_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(character_scroll)
 	_character_box=VBoxContainer.new()
 	_character_box.name="CharacterRows"
+	_character_box.size_flags_horizontal=SIZE_EXPAND_FILL
 	_character_box.add_theme_constant_override("separation",3)
-	left.add_child(_character_box)
+	character_scroll.add_child(_character_box)
 	var right:=_panel(body,"HistoryPanel",0)
 	var line:=HBoxContainer.new()
 	right.add_child(line)

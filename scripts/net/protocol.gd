@@ -2,9 +2,9 @@ extends RefCounted
 ## Wire format shared by the dedicated room server and its game clients.
 ## Both sides ship in the same package and must keep VERSION in sync.
 
-# A pre-card peer would advance KO/relay while the other peer holds the lethal hit.
-const VERSION := 35
-const DIRECT_VERSION := 37
+# An older peer clears the movement axis while refitting and would diverge.
+const VERSION := 40
+const DIRECT_VERSION := 42
 const Stages = preload("res://scripts/combat/stage_platforms.gd")
 const MAP_COUNT := len(Stages.MAP_NAMES)
 const LOAD_MS := 60000
@@ -70,7 +70,10 @@ static func digest(d) -> int:
 	for p in d.players:
 		var row:=[p.x,p.y,p.vy,p.face,p.state,p.age,p.move,p.health,p.energy,p.lock,p.hits,p.contact,p.command,p.ttl,p.guard_window,p.ink,p.ink_cooldown,p.cooldown,p.sword_intent,p.intent_ttl,p.cast_intent,p.confirmed,p.last_hit]
 		if p.drop_held:row.append(true)
+		if p.ko_held:row.append(["ultimate_ko",p.fallen,p.juggled])
 		if p.kind==6:row.append([p.spear_counter,p.rush_cooldown])
+		if p.kind==8:row.append([p.rig,p.rush_cooldown,p.works.snapshot(),p.moves[5].end])
+		if p.kind==7:row.append([p.umbrella,p.rush_cooldown])
 		if p.kind in [2, 4, 5]:
 			row.append(p.rush_cooldown)
 		if p.raised_casts and p.spirit and p.state==p.State.ATTACK and p.move in [3,7]:

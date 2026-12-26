@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "shenbaiye",
+  "title": "沈白夜 · 一伞两生",
+  "references": [
+    "使用者提供的 沈白夜_V1.0_完整角色设计案.md",
+    "使用者提供的 沈白夜_双形态渐变交互.html 内嵌七阶段人物图"
+  ],
+  "visual_source": {
+    "kind": "OpenAI 图像工具生成，按使用者提供的原创角色参考制作。",
+    "license": "适用生成工具使用条款。原参考文件的权利归原权利人，未单独核验原图公开再分发权限。",
+    "processing": "按动作切分、去除透明边缘杂点、统一比例、描边、锚点和像素色阶。未打包 HTML、外部链接或原始生成工作稿。",
+    "illustrations": "白露的头像、选角横图和竖卡，夜阑特写与终结双相图由 OpenAI 图像工具依角色原设定重新制作。参考本项目砚秋、玄一与青崖的线条、明暗和画面取景，按国漫赛璐璐风格统一，未引入第三方图库。",
+    "files": [
+      "face.png",
+      "portrait.webp",
+      "night.webp",
+      "body.png",
+      "weapons.png",
+      "petals.png",
+      "blossom.png",
+      "silk.png",
+      "finish/duet.webp",
+      "res://assets/ui/select_fx/cards/shenbaiye.webp"
+    ]
+  },
+  "audio_source": {
+    "kind": "项目既有音效重混，无配音、无音乐",
+    "license": "沿用各原始项目素材的许可，未引入外部采样。",
+    "files": {
+      "finish/rain.wav": [
+        "res://assets/audio/combat/steel.wav",
+        "res://assets/characters/yanqiu/audio/silk.wav",
+        "res://assets/characters/yanchi/finish/bell.wav"
+      ],
+      "res://assets/audio/select/shenbaiye.wav": [
+        "res://assets/characters/yanqiu/audio/silk.wav",
+        "res://assets/characters/yanchi/finish/bell.wav"
+      ],
+      "res://assets/audio/select/yanchi.wav": [
+        "res://assets/characters/yanchi/audio/thrust.wav"
+      ]
+    }
+  },
+  "body": {
+    "grid": [
+      14,
+      18
+    ],
+    "contact_cells": [0, 63],
+    "additional_art": "64–251 由 OpenAI 图像工具依照本角色原设定与原像素动作补绘。按手心和脚底定位，沿用 visual_source 的来源与许可。",
+    "visual_cells": {
+      "64-127": "伞舞、剑式、跑跳及受力过渡",
+      "128-143": "白露迎蝶、夜阑抬剑",
+      "144-159": "白露前行、夜阑前行",
+      "160-175": "白露伞舞前四式",
+      "176-191": "夜阑剑术前四式",
+      "192-207": "伞舞和剑术第五、第六式",
+      "208-223": "花舞转身、绝影、剑气和终结",
+      "224-239": "白露与夜阑退步和后闪",
+      "240-251": "白露与夜阑失衡、倒地、起身"
+    },
+    "frame_size": [
+      144,
+      112
+    ],
+    "pivot": [
+      72,
+      100
+    ]
+  },
+  "umbrella": {
+    "texture": "weapons.png",
+    "grid": [3, 6],
+    "cell_size": [192, 192],
+    "source": "沿用原阴阳伞设计，通过 OpenAI 图像工具生成同款梅枝绢伞的九种开合及俯仰视图。伞杆、穗柄与合伞尖裁自本角色原武器图。授权同 visual_source。",
+    "layout": "0–5 原伞、鞘、剑，6–14 独立伞面，15 伞杆，16 穗柄，17 近合伞尖"
+  },
+  "silk": {
+    "texture": "silk.png",
+    "grid": [3, 3],
+    "cell_size": [192, 192],
+    "gutter": 4,
+    "source": "OpenAI 图像工具生成的白露透明特效原画。按九个独立轮廓裁切，清理透明像素并统一留边，授权同 visual_source。",
+    "layout": "直刺、挑锋、弧刃、回旋、命中、落梅、展伞、梅花、灵蝶"
+  },
+  "finisher": {
+    "ticks": 180,
+    "caption": "你不敢做的事，我替你做。"
+  }
+}

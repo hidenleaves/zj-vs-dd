@@ -109,7 +109,7 @@ func set_character(
 	_atlas.emit_changed()
 	# Most supplied portraits face right. ZJ's source faces left, so its
 	# facing rule is mirrored to keep P1 looking right and P2 looking left.
-	portrait.flip_h = (side == 0) if id == 0 else (side == 1)
+	portrait.flip_h = (side == 0) if id in [0,9] else (side == 1)
 	name_label.text = display_name
 	_layout_label()
 	_play_enter(animate)

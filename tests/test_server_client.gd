@@ -3,6 +3,7 @@ extends SceneTree
 ## Run two of these against a real server: -- --client a|b --server IP --port PORT
 
 const Protocol = preload("res://scripts/net/protocol.gd")
+const Scenario = preload("res://tests/support/draft_scenario.gd")
 const Roster = preload("res://scripts/characters/roster.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
@@ -105,15 +106,20 @@ func run() -> void:
 		return
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
-	var card:bool="--card" in OS.get_cmdline_user_args()
+	var spear_card:bool="--yanchi-card" in OS.get_cmdline_user_args()
+	var spear_hp:=12 if "--early-ko" in OS.get_cmdline_user_args() else 32
+	var card:bool=spear_card or "--card" in OS.get_cmdline_user_args()
 	var guard_step:bool="--guard-step" in OS.get_cmdline_user_args()
 	var film:bool=card or "--finisher" in OS.get_cmdline_user_args()
-	var clip_id:="boxer" if card else "qingya"
+	var clip_id:="yanchi" if spear_card else "boxer" if card else "qingya"
 	var duration:=180 if card else 162
 	var relay:bool="--team-flow" in OS.get_cmdline_user_args()
+	var umbrella:bool="--shenbaiye" in OS.get_cmdline_user_args()
+	var mechanic:bool="--moqianji" in OS.get_cmdline_user_args()
+	var expected_rows:Array=[[9,2,8],[6,9,1]] if mechanic else Scenario.UMBRELLA if umbrella else Scenario.STANDARD
 	if relay:
-		var scenario=preload("res://tests/support/draft_scenario.gd").new()
-		if not await scenario.drive(self):return
+		var scenario=Scenario.new()
+		if not await scenario.drive(self,expected_rows):return
 	else:
 		if role == "a":
 			check(net.choose_mode(1),"explicit host 1v1 selection")
@@ -130,11 +136,15 @@ func run() -> void:
 
 		check(net.mode==1 and net.revision>1,"format published")
 		var selection:=[6,2] if film else [4,6]
-		if "--yanchi" in OS.get_cmdline_user_args():selection=[7,6]
+		if umbrella:
+			selection=[Roster.network_id(Roster.IDS.find("shenbaiye")),Roster.network_id(Roster.IDS.find("yanchi"))]
+		if mechanic:selection=[Roster.network_id(9),Roster.network_id(1)]
+		if spear_card or "--yanchi" in OS.get_cmdline_user_args():
+			selection=[Roster.network_id(Roster.IDS.find("yanchi")),Roster.network_id(Roster.IDS.find("qingya"))]
 		if guard_step:
 			var zj:=Roster.network_id(Roster.IDS.find("zj"))
 			selection=[zj,zj]
-		if card:
+		if card and not spear_card:
 			var boxer:=Roster.network_id(Roster.IDS.find("boxer"))
 			selection=[boxer,boxer]
 		var pick:int=selection[net.seat]
@@ -171,12 +181,21 @@ func run() -> void:
 	check(map_backdrops == 3, "room map backdrop tiles across scroll positions")
 
 	if relay:
-		check(arena.duel.relay!=null and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"ordered full team config reached arena")
+		check(arena.duel.relay!=null and arena.duel.relay.teams==expected_rows,"ordered full team config reached arena")
+	if umbrella:
+		check(arena.duel.players[0].kind==Roster.KINDS[Roster.IDS.find("shenbaiye")],"umbrella starter loaded")
+	if mechanic:
+		check(arena.players[0].works!=null,"loaded Mo Qianji")
+	var night_seen:=false
+	var draw_seen:=false
+	var night_bout:=-1
 	var clip=arena.films.get(clip_id) if film else null
 	if film and clip==null:
 		fail("room match missing finisher "+clip_id)
 		return
 	var visible_frames:=0
+	var spear_ages: Array[int] = []
+	var fall_tick:=-1
 	var film_at:=-1
 	var playback_at:=-1
 	var image_at:=-1
@@ -205,6 +224,18 @@ func run() -> void:
 		if playing == 0:
 			unlocked_cleanly = not arena.intro_active and not arena.battle_intro.visible
 		playing += 1
+		if umbrella:
+			var bout:int=arena.duel.relay.cursor[1] if relay else 0
+			if not draw_seen and arena.duel.awakening_mask()==1 and arena.cinematic.phase==&"stop":
+				draw_seen=true
+				check(arena.hud.portrait_ticks[0]>0 and arena.duel.freeze>0 and arena.duel.finisher_left==0,"awakening cut-in")
+				print("ROOM_YELAN_HOLD seat=",net.seat," tick=",arena.duel.tick," shift=",arena.players[0].umbrella.shift)
+			if night_bout!=bout and arena.duel.players[0].umbrella.phase==2:
+				night_bout=bout
+				night_seen=true
+				print("ROOM_YELAN seat=",net.seat," bout=",bout," frame=",net.frame," tick=",arena.duel.tick)
+			drive_umbrella(night_bout==bout)
+			continue
 		if arena.players[0].grounded and arena.players[0].y == -94:
 			saw_ridge = true
 		if guard_step: continue
@@ -221,10 +252,26 @@ func run() -> void:
 		if film:
 			var d=arena.duel
 			if d.ultimate_event>0 and cast_at<0:cast_at=net.frame
+			if spear_card and d.players[0].move == 5:
+				var attacker=d.players[0]
+				var victim=d.players[1]
+				if victim.health==0 and attacker.state==attacker.State.ATTACK:
+					check(victim.state==victim.State.STUN and d.pending_result=="","no fall before recovery")
+				if fall_tick<0 and victim.state==victim.State.KO:
+					fall_tick=d.tick
+					check(attacker.hits==8 and released and attacker.state==attacker.State.FREE,"complete cast and card before fall")
+				if attacker.hits > spear_ages.size():
+					check(attacker.hits == spear_ages.size()+1,"every spear contact committed")
+					check(victim.health == maxi(0,spear_hp - 4*attacker.hits),"damage capped at zero")
+					if not spear_ages.is_empty():
+						check(attacker.last_hit - spear_ages.back() == 14,"fourteen active ticks between contacts")
+					spear_ages.append(attacker.last_hit)
+					print("ROOM_SPEAR hit=%d frame=%d age=%d hp=%d digest=%d" % [
+						attacker.hits,net.frame,attacker.last_hit,d.players[1].health,Protocol.digest(d)])
 			if clip.visible:
 				check(arena.finale==clip and arena._overlay_ticks>0,"selected fighter owns overlay")
 				if card:
-					check(clip.poster.is_visible_in_tree() and clip.poster.texture!=null,"visible boxer artwork")
+					check(clip.poster.is_visible_in_tree() and clip.poster.texture!=null,"visible "+clip_id+" artwork")
 					# A physics tick without a room commit must hold the same image.
 					check(clip.clock==duration-d.finisher_left and d.players[1].health==0,"card follows committed KO clock")
 					check(clip.clock in [visible_frames-1,visible_frames],"no skipped or reversed card frames")
@@ -269,7 +316,8 @@ func run() -> void:
 				if target.health!=old_hp:
 					print("ROOM_FILM_HIT frame=",net.frame," hp=",target.health," move=",lead.move," energy=",lead.energy," gap=",target.x-lead.x)
 					old_hp=target.health
-				var strike:bool=target.health<=(lead.moves[5].damage if card else 35) and lead.energy==100
+				var threshold:int=spear_hp if spear_card else lead.moves[5].damage if card else 35
+				var strike:bool=target.health<=threshold and lead.energy==100
 				settled=settled+1 if close and strike and (settled>=12 or lead.state==lead.State.FREE) and target.grounded else 0
 				if playing%240==0 and film_at<0:
 					print("ROOM_FILM_APPROACH frame=",net.frame," hp=",target.health," energy=",lead.energy," gap=",target.x-lead.x)
@@ -281,6 +329,20 @@ func run() -> void:
 					else:Input.action_release(action)
 				if settled in [21,22]:
 					print("ROOM_FILM_KEYS guard=",Input.is_action_pressed("p1_guard")," activation=",Input.is_action_just_pressed("p1_skill"))
+			continue
+		if mechanic:
+			for action in ["p1_attack","p1_left","p1_right","p1_guard","p1_ranged","p1_skill"]:
+				Input.action_release(action)
+			if role=="a":
+				var caster=arena.players[0]
+				var target=arena.players[1]
+				var gap:int=target.x-caster.x
+				if absi(gap)>44:Input.action_press("p1_right" if gap>0 else "p1_left")
+				if caster.energy==100 and absi(gap)<140 and caster.state==caster.State.FREE:
+					Input.action_press("p1_guard")
+					Input.action_press("p1_skill")
+				elif absi(gap)<56 and playing%6==0:Input.action_press("p1_attack")
+				elif absi(gap)>140 and absi(gap)<210 and caster.can_ranged() and playing%7==0:Input.action_press("p1_ranged")
 			continue
 		if role == "a":
 			var p1 = arena.players[0]
@@ -310,7 +372,10 @@ func run() -> void:
 		check(film_at>0 and released,"lethal cast triggered and completed")
 		check(image_at>0 and image_done and not clip.visible and arena.result_sound_played,"film yielded to result")
 		if card:
-			check(image_at==film_at and visible_frames==duration,"one full 180-frame boxer card")
+			if spear_card:
+				check(spear_ages.size()==8 and fall_tick>frozen_at,"all eight contacts before fall")
+				check(arena.duel.tick-fall_tick==arena.duel.players[1].KO_FALL_FRAMES,"full fall after recovery")
+			check(image_at==film_at and visible_frames==duration,"one full 180-frame "+clip_id+" card")
 			print("ROOM_CARD frame=%d tick=%d shown=%d" % [film_at,frozen_at,visible_frames])
 	if guard_step:
 		check(parry_tick>0 and step_tick==parry_tick+1, "perfect guard into first actionable dash")
@@ -321,13 +386,14 @@ func run() -> void:
 	check(saw_intro_frames and intro_sync_ok, "room intro follows committed countdown")
 	check(countdown_seen == ["3", "2", "1"], "room intro emits three, two, one once each")
 	check(unlocked_cleanly and not arena.intro_active, "room intro unlocks before gameplay")
-	if film or guard_step:check(not saw_ridge,"grounded scenario stays on the same floor as the target")
+	if film or guard_step or umbrella or mechanic:check(not saw_ridge,"grounded scenario stays on the same floor as the target")
 	else:check(saw_ridge, "room online jump lands on the moon ridge")
 	if net.phase != net.OVER:
 		fail("match did not finish phase=%d note=%s" % [net.phase, net.note])
 		return
 	var result := String(arena.duel.result)
 	check(result == "P1 WINS", "P1 wins")
+	if umbrella:check(draw_seen and night_seen,"day to night cut-in and transition in network play")
 	print("CLIENT_RESULT role=%s result=%s round=%d frame=%d digest=%d tick=%d" % [
 		role, result, net.round_id, net.frame, Protocol.digest(arena.duel), arena.duel.tick])
 
@@ -350,7 +416,10 @@ func run() -> void:
 	if film:check(arena.duel.finisher_left==0 and arena.films.has(clip_id) and not arena.films[clip_id].visible,"fresh match has no film")
 	check(net.round_id == (3 if relay else 2), "next round increments")
 	if relay:
-		check(arena.duel.relay.cursor==[0,0] and arena.duel.relay.teams==[[4,2,0],[6,5,1]],"fresh ordered relay in rematch")
+		check(arena.duel.relay.cursor==[0,0] and arena.duel.relay.teams==expected_rows,"fresh ordered relay in rematch")
+	if umbrella:
+		var u:Dictionary=arena.duel.players[0].umbrella
+		check(u.phase==0 and u.units==0 and u.ticks==0 and u.shift==0,"rematch resets umbrella")
 	check(arena != null and arena.duel.players[1].health == 100, "fresh health")
 	check(net.map_id == 3 and arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room rematch keeps selected map")
 	check(arena.duel.platforms == StagePlatforms.for_map(3), "room rematch keeps selectable ridge")
@@ -372,6 +441,27 @@ func run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(code_path))
 	print("SERVER_CLIENT_OK role=%s checks=%d failures=%d" % [role, checks, failures])
 	quit(failures)
+
+func drive_umbrella(awakened:bool) -> void:
+	# Only real input earns the form. Synchronize the guard and attack buttons
+	# against the outgoing command clock, independent of local packet batching.
+	var elapsed:int=net.sent-Protocol.COUNT_IN
+	var host:bool=net.seat==0
+	var gap:int=arena.players[1].x-arena.players[0].x
+	var pulse:int=posmod(elapsed-80,42)
+	# Night combo four can swap sides, so track the opponent on both axes
+	# of the left/right control and release the previous direction immediately.
+	var approach:int=gap if host else -gap
+	var charge:bool=not awakened and elapsed>=80 and absi(gap)<=54
+	var commands:={"p1_right":approach>42,"p1_left":approach< -42,
+		"p1_guard":host and charge and pulse<12,
+		"p1_attack":(not host and charge and pulse==0) or (host and awakened and absi(gap)<=56 and elapsed%6==0)}
+	if elapsed%360==0:
+		print("ROOM_UMBRELLA frame=",net.frame," hp=",arena.players[1].health," gap=",gap," phase=",arena.players[0].umbrella.phase," units=",arena.players[0].umbrella.units)
+	for action in commands:
+		if not commands[action]:Input.action_release(action)
+		elif not Input.is_action_pressed(action):Input.action_press(action)
+
 
 func drive_guard_step() -> void:
 	# Schedule by outgoing sequence even while the countdown drains. A stalled

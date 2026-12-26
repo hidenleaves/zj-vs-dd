@@ -18,7 +18,8 @@ BRANCHES = ("feature/android-delta", "feature/mobile", "feature/battle-v3", "mai
 
 def git(cfg, *args, check=True, **kwargs):
     return sp.run([cfg["git"], "-C", cfg["repo"], *args], check=check,
-                  stdout=sp.PIPE, timeout=90, **kwargs)
+                  stdout=sp.PIPE, timeout=90,
+                  creationflags=getattr(sp, "CREATE_NO_WINDOW", 0), **kwargs)
 
 
 def tips(cfg):
@@ -144,7 +145,8 @@ def export(cfg, files, root):
         batch.write(b"".join((b+"\n").encode() for b in files.values() if isinstance(b, str)))
         batch.seek(0)
         with sp.Popen([cfg["git"], "-C", cfg["repo"], "cat-file", "--batch", "--buffer"],
-                      stdin=batch, stdout=sp.PIPE) as proc:
+                      stdin=batch, stdout=sp.PIPE,
+                      creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)) as proc:
             for name, blob in files.items():
                 path = root / name
                 if not path.resolve().is_relative_to(root.resolve()):

@@ -8,7 +8,8 @@ var match_config:Dictionary={}
 var match_resources:Dictionary={}
 const Finisher=preload("res://scripts/presentation/qingya_finisher.gd")
 const CARDS = {
-	"yanchi":preload("res://scripts/characters/yanchi/finish.gd"),
+	"shenbaiye":preload("res://scripts/presentation/shenbaiye_finisher.gd"),
+	"yanchi":preload("res://scripts/presentation/yanchi_finisher.gd"),
 	"xuanling":preload("res://scripts/presentation/ashuang.gd"),
 	"xuanyi":preload("res://scripts/presentation/next_fan.gd"),
 	"boxer":preload("res://scripts/presentation/boxer_landed.gd"),
@@ -380,7 +381,12 @@ func _sync_touch() -> void:
 		var seat:int=touch_actions.net.seat if touch_actions.net else 0
 		if seat in [0,1]:
 			var p=players[seat]
-			touch_pad.set_availability(p.can_ranged(),p.energy>=50,p.energy>=100)
+			if p.kind==7:
+				var rules=p.Moves.RULES.shenbaiye
+				touch_pad.set_availability(p.can_ranged(),rules.can_start(p,4),rules.can_start(p,5))
+			else:
+				var busy:bool=p.works!=null and p.works.repairing()
+				touch_pad.set_availability(p.can_ranged(),not busy and p.energy>=50,not busy and p.energy>=100,busy)
 
 func _read_player(seat:int) -> Dictionary:
 	if touch_pad and seat==0:
@@ -494,7 +500,7 @@ func _advance_match(inputs: Array) -> void:
 	var before := duel.tick
 	var health_before := [int(players[0].health), int(players[1].health)]
 	var cpu_hp_before := int(players[1].health)
-	var releasing := int(duel.cinematic.player) if duel.cinematic.get("phase") == &"stop" else -1
+	var releasing := int(duel.cinematic.player) if duel.cinematic.get("phase") == &"stop" and not duel.cinematic.has("awakening") else -1
 	var previous_x := [players[0].x, players[1].x]
 	var grounded_before := [players[0].grounded, players[1].grounded]
 	duel.advance([inputs[0],players[1].practice_input(before,players[0])] if training else inputs)
@@ -537,7 +543,7 @@ func _advance_match(inputs: Array) -> void:
 	if duel.relay and duel.relay.ready==42 and not hud.finisher_pending:
 		_accent(ENTRANCE,1.1 if duel.relay.cursor.max()==2 else .96,-11.)
 	if duel.relay and duel.relay.ready==18 and _overlay_ticks==0:_play_system_sound(ROUND_START,-8.)
-	if training and players[0].state == State.FREE:
+	if training and players[0].kind!=7 and players[0].state == State.FREE:
 		players[0].energy = 100
 	if match_capture_active and before != duel.tick:
 		capture.record_tick(inputs, health_before)
@@ -550,7 +556,10 @@ func _advance_match(inputs: Array) -> void:
 		_play_ready_film()
 		kill_forecast.update(duel,_film_event)
 		if before!=duel.tick:
-			for hit in duel.impacts:hud.register_hit(hit)
+			for hit in duel.impacts:
+				hud.register_hit(hit)
+				# The finisher takes over before the regular impact loop.
+				if players[hit.source].kind==6 and not hit.blocked:_contact_audio(hit)
 		return
 	if not films.is_empty() and before!=duel.tick and _film_event!=duel.ultimate_event:
 		_queue_finisher(duel.confirmed_finisher())
@@ -568,6 +577,8 @@ func _advance_match(inputs: Array) -> void:
 		var duration := 0.0
 		if chapter_lead==null or (source_index!=0 and chapter_lead.encounter!="shade"):
 			duration=ultimate_voice.start_line(players[source_index] if source_index>=0 else null,venue!=null)
+		if source_index>=0 and players[source_index].kind==7:
+			_accent(ActionAudio.STEEL,.94,-9.)
 		if source_index < 0:
 			# A simultaneous cast has no cut-in. Keep both identities without talking over one another.
 			for side in 2:
@@ -584,7 +595,16 @@ func _advance_match(inputs: Array) -> void:
 			var owner_fighter: Duel.Fighter = players[owner_index]
 			if owner_fighter.state != State.ATTACK or owner_fighter.move != 5:
 				_finish_ultimate_audio()
-	if not cinematic.is_empty() and cinematic.phase==&"stop":
+	if cinematic.has("awakening"):
+		# One sound per shared edge, including a mirror draw. Do not reset
+		# the opponent's voice or advance either pose during the hold.
+		if cinematic.age==0:
+			if cinematic.phase==&"slow":
+				_accent(ActionAudio.WIND,.86,-12.)
+				_duck_for_ultimate((Duel.CINEMATIC_SLOW_FRAMES+Duel.CINEMATIC_STOP_FRAMES)/60.)
+			else:
+				_accent(ActionAudio.STEEL,.94,-9.)
+	elif not cinematic.is_empty() and cinematic.phase==&"stop":
 		var caster: Duel.Fighter=players[int(cinematic.player)]
 		if costumes[int(cinematic.player)]!=null:
 			costumes[int(cinematic.player)].advance(caster)
@@ -638,6 +658,8 @@ func _advance_match(inputs: Array) -> void:
 			if covered:continue
 			ActionAudio.footstep(step_voices[i], players[i], previous_x[i])
 			ActionAudio.advance(action_voices[i], players[i], grounded_before[i])
+			if players[i].kind==8:
+				for cue in players[i].works.cues:_mechanism_audio(cue)
 			if costumes[i] != null and players[i].kind == 3 and (chapter_lead==null or chapter_lead.encounter!="shade"):
 				RiverSound.advance(self,players[i],costumes[i],step_voices[i])
 		for contact in duel.impacts:
@@ -656,16 +678,32 @@ func _advance_match(inputs: Array) -> void:
 				var spark_event: Dictionary = contact.duplicate()
 				if venue:spark_event["versus"]=true
 				spark_event["source_kind"] = int(source.kind)
+				if source.kind==7 and not contact.blocked:
+					var target=players[1-int(contact.source)]
+					spark_event["plum_at"]=Vector2(clampi(int(contact.pos.x),target.x-9,target.x+9),target.y+250)
+					spark_event["night"]=source.umbrella.phase==2
+					spark_event["strike_index"]=source.hits
 				if source.kind==6 and not contact.blocked:
 					# The first overlapping pixel can be a hair tip. Anchor the visual
 					# to the weapon lane, keeping the committed contact intact.
 					var victim=players[1-int(contact.source)]
-					var lane:=20 if contact.move==4 else 24 if contact.move==2 else 30
+					var lane:=24 if contact.move==2 else 30
 					var hit_x:=clampi(int(contact.pos.x),victim.x-12,victim.x+12)
+					if contact.move==5:
+						lane=[31,24,35,24,30,38,36,24][source.hits-1]
+					if contact.move==4 or (contact.move==5 and source.hits==contact.spec.hits):
+						var pose=duel.poses[contact.source]
+						hit_x=XuanlingMotion.pose_x(source)+pose.rig.shift+source.face*Duel.Fighter.Moves.RULES.yanchi.DROP_X
+						lane=victim.y-source.y
 					spark_event["spear_at"]=Vector2(hit_x,victim.y-lane+280)
 					spark_event["strike_index"]=source.hits
 				if source.kind in [4,5] and contact.move == 5:
 					spark_event["strike_index"] = source.hits
+				if contact.blocked and players[1-int(contact.source)].kind==7:
+					var guard=players[1-int(contact.source)]
+					# Sparks belong on the canopy or crossed sword, never on the trailing skirt.
+					var offset:=17 if guard.umbrella.phase==2 else 29
+					spark_event.pos=Vector2i(guard.x+guard.face*offset,guard.y-37)
 				if contact.blocked and players[1 - int(contact.source)].kind in [4, 5]:
 					spark_event["weapon_guard"] = true
 				sparks.append({event=spark_event,age=0})
@@ -673,9 +711,23 @@ func _advance_match(inputs: Array) -> void:
 	queue_redraw()
 
 
+func _mechanism_audio(cue:Array):
+	var key:String=cue[0]
+	var dir:="select/" if key=="lock" else "combat/hits/" if key.ends_with("_1") or key.ends_with("_2") else "combat/"
+	var voice:=hit_voices[next_voice]
+	next_voice=(next_voice+1)%hit_voices.size()
+	voice.stream=load("res://assets/audio/"+dir+key+".wav")
+	voice.pitch_scale=cue[2]
+	voice.volume_db=cue[1]-2.
+	voice.play()
+
 func _contact_audio(contact:Dictionary) -> void:
+	if contact.has("tag"):return
 	if contact.move==6 and not contact.blocked:_accent(SEAL,1.21,-15.)
 	var source: Duel.Fighter = players[contact.source]
+	if source.kind == 6 and not contact.blocked:
+		ActionAudio.Spear.impact(self, contact.move, source.hits)
+		return
 	if source.kind == 3 and not contact.blocked and (chapter_lead==null or chapter_lead.encounter!="shade"):
 		if contact.move == 8:
 			# Keep the harmonic tail independent of the rotating hit pool.
@@ -684,6 +736,8 @@ func _contact_audio(contact:Dictionary) -> void:
 			RiverSound.cue(self,"sweep" if contact.spec.damage>=12 else "point",-5)
 	else:
 		var sound_fighter := 5 if source.kind == 4 else 6 if source.kind == 5 else 4 if source.spirit else source.kind
+		if source.kind==8:sound_fighter=0
+		if source.kind==7:sound_fighter=6 if source.umbrella.phase==2 else 3
 		play_hit(contact.blocked,contact.spec.damage,contact.get("perfect",false),sound_fighter,contact.move==5)
 
 func _update_debug_hit_boxes() -> void:
@@ -850,8 +904,12 @@ func _resume_bed() -> void:
 
 func _pause_ultimate(value: bool) -> void:
 	if finale:finale.hold(value)
-	if not ultimate_voice.playing and not ultimate_voice.stream_paused: return
-	ultimate_voice.stream_paused = value
+	if cinematic.has("awakening"):
+		for cue in [accent]+action_voices:
+			if cue.playing or cue.stream_paused:cue.stream_paused=value
+	if ultimate_voice.playing or ultimate_voice.stream_paused:
+		ultimate_voice.stream_paused = value
+	elif not cinematic.has("awakening"):return
 	for fade in [music_fade, ambience.fade, ultimate_voice.ending]:
 		if fade != null and fade.is_valid():
 			if value: fade.pause()
@@ -972,7 +1030,7 @@ func configure() -> bool:
 	hud.training = training
 	adventure_resolved = false
 	adventure_won = false
-	duel.platforms = [] if chapter_duel else StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
+	duel.platforms = [] if chapter_duel or record_mode_override=="tutorial" else StagePlatforms.for_stage(AdventureRun.stage_index) if adventure_battle else StagePlatforms.for_map(GameInput.map_id)
 	if not chapter_duel and not adventure_battle:duel.map_id=GameInput.map_id
 	if training:
 		# A venue changes the versus spawns. Set the short practice gap only
@@ -1006,6 +1064,7 @@ func configure() -> bool:
 		else:
 			if match_config.is_empty() or training or chapter_duel or not record_mode_override.is_empty():
 				players[i].select(GameInput.roster[i],GameInput.xuanling[i])
+		if training and i==1 and players[i].works:players[i].works.passive=true
 		if not chapter_duel and not adventure_battle and record_mode_override not in ["tutorial","challenge"] and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
 		var chosen: bool = players[i].spirit
@@ -1038,14 +1097,14 @@ func configure() -> bool:
 		capture.abort()
 		return true
 	elif training:
-		players[0].energy = 100
+		if players[0].kind!=7:players[0].energy = 100
 		combat_ai = null
 		capture.abort()
 		return true
 	elif GameInput.solo:
 		if record_mode_override=="challenge":
 			players[0].health=clampi(challenge_health,1,100)
-			players[0].energy=clampi(challenge_energy,0,100)
+			if players[0].kind!=7:players[0].energy=clampi(challenge_energy,0,100)
 			hud.trail[0]=float(players[0].health)
 		var cpu_seed := int(Time.get_ticks_usec() % 2147483647)
 		_solo_controller(cpu_seed)

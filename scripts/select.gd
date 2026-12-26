@@ -669,12 +669,20 @@ func refresh(i: int, animate: bool = true, flash: bool = false) -> void:
 		return
 	var id := selected(i)
 	var hero: Control = hero_cards[i]
+	var art:=HEADSHOTS[id]
+	var anchor:Vector2=HEADSHOT_ANCHORS[id]
+	if Roster.IDS[id]=="moqianji":
+		art=load("res://assets/ui/select_fx/cards/moqianji.webp")
+		anchor=Vector2(.54,.012)
+	elif Roster.IDS[id]=="shenbaiye":
+		art=load("res://assets/characters/shenbaiye/portrait.webp")
+		anchor=Vector2(.747,.318)
 	hero.call(
 		"set_character",
 		id,
 		NAMES[id],
-		HEADSHOTS[id],
-		_crop_region(HEADSHOTS[id], HERO_PORTRAIT_ASPECT, HEADSHOT_ANCHORS[id]),
+		art,
+		_crop_region(art, HERO_PORTRAIT_ASPECT, anchor),
 		animate
 	)
 	for k in NAMES.size():
@@ -718,6 +726,7 @@ func _position_wheel(cursor:float,side:int) -> void:
 	for n in Roster.COUNT:
 		var b:Button=portraits[side][CYCLE_ORDER[n]]
 		var offset:=fposmod(n-cursor+half,Roster.COUNT)-half
+		b.visible=absf(offset)<4.5
 		b.position=Vector2((WHEEL_CENTER_INDEX+offset)*WHEEL_STEP,WHEEL_VERTICAL_PADDING)
 		b.modulate.a=clampf((half-absf(offset))*2.,0.,1.)
 

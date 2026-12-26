@@ -83,6 +83,9 @@ func card_stop() -> bool:
 	var caster=players[finisher_side]
 	return Roster.CARD_TICKS.has(Roster.character_id(caster.kind,caster.spirit))
 
+func closing_ultimate() -> bool:
+	return players[0].ko_held or players[1].ko_held
+
 func advance(inputs:Array)->void:
 	# Every versus presentation consumes the same commits, even on a headless host.
 	if finisher_left>0:
@@ -105,14 +108,18 @@ func advance(inputs:Array)->void:
 		return
 	var before:=tick
 	var fighting:=pending_result==""
+	var follow_through:=closing_ultimate()
 	_step(inputs)
-	if fighting and tick!=before:relay.observe(self)
+	if fighting and tick!=before:relay.observe(self,follow_through)
 	_anticipate_film()
 	if result!="":relay.settle(self)
 
 func _step(inputs: Array) -> void:
 	if result != "":
 		return
+	var closing := closing_ultimate()
+	if closing:
+		inputs=[{},{}]
 	if pending_result != "":
 		ko_slow_clock += 1
 		if ko_slow_clock%KO_SLOW_STEP!=0:
@@ -147,7 +154,7 @@ func _step(inputs: Array) -> void:
 	for i in 2:
 		players[i].aim_x = players[1-i].x
 		players[i].aim_y = players[1-i].y
-		if players[i].kind == 5:
+		if players[i].kind in [5,8]:
 			# Project the target onto the nearest floor below their feet.
 			var target: Fighter = players[1-i]
 			players[i].aim_y = target.support_y if target.grounded else 0
@@ -169,9 +176,12 @@ func _step(inputs: Array) -> void:
 				fighter.re_guard_until = -1
 			elif during_block and inputs[i].guard_pressed:
 				# A fresh tap can parry a rapid follow-up during perfect block recovery.
-				fighter.re_guard_until = tick + Fighter.PERFECT_GUARD_FRAMES - 1
+				fighter.re_guard_until = tick + fighter.perfect_guard_frames() - 1
 	# Exchanges can cross the opponent without a dash.
 	for p in players:
+		if p.kind==7 and p.state==Fighter.State.ATTACK and p.move in [5,7] and p.umbrella.phase==2:
+			side = 1 if players[0].x <= players[1].x else -1
+			break
 		if p.kind == 3 and p.state == Fighter.State.ATTACK and p.move == 8 and p.age == 1 and not p.ink.is_empty() and p.ink.swapped:
 			side = 1 if players[0].x <= players[1].x else -1
 			break
@@ -184,6 +194,11 @@ func _step(inputs: Array) -> void:
 	if not dash_phase and absi(left.y-right.y) < 52 and right.x-left.x < 40:
 		left.x = clampi(floori((left.x+right.x)*0.5)-20,32,left.right_wall-40)
 		right.x = left.x+40
+	# Sample both poses only after all umbrella lifts and side changes.
+	for i in 2:
+		var owner: Fighter = players[i]
+		if owner.kind==7 and owner.state==Fighter.State.ATTACK and owner.move==4:
+			Fighter.Moves.RULES.shenbaiye.choreograph(owner,players[1-i])
 	for i in 2:
 		var caster: Fighter = players[i]
 		if caster.kind == 6 and caster.state == Fighter.State.ATTACK:
@@ -196,24 +211,46 @@ func _step(inputs: Array) -> void:
 		else:
 			poses[i]=null
 	if pending_result != "":
+		for p in players:
+			if p.works:
+				p.works.cues.clear()
+				p.works.bird.burst=maxi(0,p.works.bird.burst-1)
 		_settle_ko()
 		return
+	for i in 2:
+		if players[i].works:players[i].works.prepare(self,i)
 	Wolf.spawn(self)
 	Contacts.resolve(self)
+	for p in players:
+		if p.works:p.works.commit(self)
+	if players[0].works and players[1].works:
+		for p in players:p.works.resolve_pending(self)
 	for i in 2:
 		if not wolves[i].is_empty():
 			Wolf.advance(self, i)
 	if not players[0].health or not players[1].health:
-		cinematic = {}
-		wolves = [{},{}]
-		for p in players:
-			p.ink.clear()
-			p.fan.clear()
-			p.command = 0
-			p.ttl = 0
+		if not closing:
+			cinematic = {}
+			wolves = [{},{}]
+			for p in players:
+				p.ink.clear()
+				p.fan.clear()
+				p.command = 0
+				p.ttl = 0
+		# All contacts (including a simultaneous trade) are committed now.
+		# Reserve the film on the real lethal hit, then resume the same attack.
+		for i in 2:
+			var victim: Fighter = players[i]
+			if not victim.ko_held:continue
+			var attacker: Fighter = players[1-i]
+			if attacker.health>0 and attacker.state==Fighter.State.ATTACK and attacker.move==5:
+				if not closing:_start_finisher()
+				return
+			victim._enter_ko()
+			if poses[i]!=null:poses[i].advance(victim)
 		pending_result = "DRAW" if players[0].health == players[1].health else ("P1 WINS" if players[0].health else "P2 WINS")
 		ko_slow_clock = 0
-		if _start_finisher():return
+		if not closing and _start_finisher():return
 		_settle_ko()
 		return
 	_update_ultimate_event()
@@ -261,13 +298,16 @@ func _clock_ready() -> bool:
 				return false
 		else:
 			cinematic.age+=1
-			var caster:Fighter=players[int(cinematic.player)]
-			var progress:=clampf(float(cinematic.age)/cinematic.total,0.0,1.0)
-			caster.age=clampi(
-				int(cinematic.start_age)+roundi((int(cinematic.release)-int(cinematic.start_age))*progress),
-				int(cinematic.start_age),
-				int(cinematic.release)
-			)
+			# A form change holds the blade at the draw. It has no attack
+			# startup to fast-forward and must not spend a playable guard tick.
+			if not cinematic.has("awakening"):
+				var caster:Fighter=players[int(cinematic.player)]
+				var progress:=clampf(float(cinematic.age)/cinematic.total,0.0,1.0)
+				caster.age=clampi(
+					int(cinematic.start_age)+roundi((int(cinematic.release)-int(cinematic.start_age))*progress),
+					int(cinematic.start_age),
+					int(cinematic.release)
+				)
 			freeze=maxi(0,freeze-1)
 			if cinematic.age>=cinematic.total:
 				cinematic={}
@@ -286,8 +326,27 @@ func _settle_ko() -> void:
 	pending_result = ""
 	ko_slow_clock = 0
 
+# An awakening shares the presentation clock, never an ultimate's ID,
+# kill forecast, finisher reservation or attack age. A mirror uses one clock.
+func awakening_mask() -> int:
+	return int(cinematic.get("awakening",0))
+
+func _try_awakening() -> void:
+	const Rules = Fighter.Moves.RULES.shenbaiye
+	var mask:=0
+	for i in 2:
+		var p:Fighter=players[i]
+		if p.kind==7 and p.umbrella.phase==Rules.Phase.AWAKENING and p.umbrella.shift==Rules.DRAW_CUE:
+			mask |= 1 << i
+	if mask==0:return
+	if cinematic.is_empty():
+		cinematic={player=0 if mask&1 else 1,phase=&"slow",age=0,total=CINEMATIC_SLOW_FRAMES,awakening=mask}
+	elif cinematic.has("awakening"):
+		# Two close draws never queue a second stop or steal the first camera.
+		cinematic.awakening=int(cinematic.awakening)|mask
+
 func _update_ultimate_event() -> void:
-	if not cinematic.is_empty():
+	if not cinematic.is_empty() and not cinematic.has("awakening"):
 		var caster: Fighter = players[cinematic.player]
 		if caster.state != Fighter.State.ATTACK or caster.move != 5:
 			cinematic = {}
@@ -297,7 +356,10 @@ func _update_ultimate_event() -> void:
 		if p.state == Fighter.State.ATTACK and p.move == 5 and p.age == 1:
 			starters.append(i)
 	if starters.is_empty():
+		_try_awakening()
 		return
+	# An attacking ultimate owns its full startup even during a draw.
+	if cinematic.has("awakening"):cinematic={}
 	ultimate_event += 1
 	cast_age=0
 	# Never advance just one fighter in a simultaneous cast.
@@ -324,8 +386,9 @@ func _begin_time_stop() -> void:
 	cinematic.phase=&"stop"
 	cinematic.age=0
 	cinematic.total=duration
-	cinematic.start_age=caster.age
-	cinematic.release=maxi(caster.age,int(caster.moves[caster.move].start))
+	if not cinematic.has("awakening"):
+		cinematic.start_age=caster.age
+		cinematic.release=maxi(caster.age,int(caster.moves[caster.move].start))
 	freeze=maxi(freeze,duration)
 
 # Forecast only while both fighters are committed. Never assume neutral input
@@ -366,7 +429,7 @@ class KillForecast:
 			side = owner
 		var attacker: Fighter = d.players[side]
 		var target: Fighter = d.players[1-side]
-		if d.pending_result != "":
+		if d.pending_result != "" or d.closing_ultimate():
 			if status == Status.LETHAL_HIT: return
 			for hit in d.impacts:
 				if hit.source == side and hit.move == 5 and hit.get("actual_damage",0) > 0 and target.health == 0 and attacker.health > 0:
@@ -440,6 +503,7 @@ static func _copy_motion(source:Object,target:Object)->void:
 func can_project_combo(side:int)->bool:
 	var defender:Fighter=players[1-side]
 	var caster:Fighter=players[side]
+	if defender.health<=0:return false
 	if defender.state!=Fighter.State.STUN or defender.lock<=1:return false
 	# ZJ marks a knockdown on the first piston hit. The target is still
 	# standing in hitstun until lock expires. Only the probe can prove hit two.
@@ -448,6 +512,7 @@ func can_project_combo(side:int)->bool:
 func _forced_ko(side:int)->bool:
 	var defender:Fighter=players[1-side]
 	var caster:Fighter=players[side]
+	if defender.works or caster.works:return false # autonomous hits cannot be forecast with a shallow copy
 	if not can_project_combo(side):return false
 	if caster.state!=Fighter.State.ATTACK or caster.move!=5:return false
 	var spec:Dictionary=caster.moves[5]

@@ -1,4 +1,5 @@
 extends Control
+const UmbrellaRules=preload("res://scripts/characters/shenbaiye/rules.gd")
 const Print=preload("res://scripts/presentation/manga.gd")
 const Panels=preload("res://scripts/presentation/duel_panels.gd")
 const Finish=preload("res://scripts/presentation/round_finish.gd")
@@ -181,6 +182,76 @@ func _draw_chain(i: int,hue: Color) -> void:
 	label(str(counts[i]),x+3,90,21,Color(hue,a),27)
 	label("连击",x+34,88,14,Color(PAPER,a),38)
 	bar(x-7,95,81*(1-age/42.0),2,0,Color(hue,a))
+func _mechanism_gauge(i:int,w)->void:
+	if w.passive:return
+	var text:="悟巧 %d"%w.health
+	var tint:=Color("a7f6dc")
+	if not w.health:
+		text="悟巧损毁"
+		tint=Print.DIM
+	elif w.sleep_ticks>0:
+		text="重启 %.1f"%(w.sleep_ticks/60.)
+		tint=Color("ffbb80")
+	elif w.cool>0:
+		text="回弦 %.1f"%(w.cool/60.)
+		tint=BRASS
+	label(text,210 if i==0 else 365,55,10,tint,65)
+	var bird=w.bird
+	var bx:=164 if i==0 else 414
+	if bird.state==bird.BROKEN:
+		label("远攻修复",bx,24,10,BRASS,62)
+	elif w.repairing():
+		var remaining:int=bird.REPAIR_TICKS-bird.t
+		label("修复 %.1f秒"%(ceili(remaining/6.)*.1),bx,23,10,Color("a7f6dc"),62)
+		bar(bx,26,62,2,-1,Color("29443e"))
+		var extent:float=62.*bird.t/bird.REPAIR_TICKS
+		bar(bx if i==0 else bx+62-extent,26,extent,2,-1,Color("a7f6dc"))
+	# Keep the health strip at the automaton's feet and status text in the HUD.
+	var foot:Vector2=companion_feet[i]
+	if foot.is_finite():
+		var x:=foot.x
+		var y:=foot.y
+		var hp:=clampf(float(w.health)/maxi(1,w.max_health),0.,1.)
+		var fill:Color=TEAM_TINT[i]
+		if w.sleep_ticks>0:fill=fill.lerp(Print.DIM,.62)
+		bar(x-24,y,51,7,-3,INK)
+		bar(x-23,y+1,48,5,-2,BRASS)
+		bar(x-22,y+2,46,3,-1,Color("342432"))
+		var width:=maxf(1.,roundf(46.*hp))
+		var start:=x-22 if i==0 else x+24-width
+		bar(start,y+2,width,3,-1,fill)
+		bar(start,y+2,width,1,-.4,fill.lightened(.44))
+		for k in [1,2,3]:
+			bar(x-22+11.5*k,y+2,1,2,-.7,Color(INK,.72))
+		var cap:=x-24 if i==0 else x+24
+		_diamond(cap,y+3.5,4.5,INK)
+		_diamond(cap,y+3.5,3.,BRASS if w.sleep_ticks>0 else TEAM_TINT[i])
+		_diamond(cap,y+3.5,1.4,INK if w.cool>0 or w.sleep_ticks>0 else PAPER)
+
+	if w.warn_time>0 and (not w.health or w.warn in ["悟巧 · 护主","悟巧 · 空接","快速上弦","悟巧 · 归位"]):
+		label(w.warn,40 if i==0 else 397,75,11,tint,203)
+
+func _umbrella_gauge(i:int,p)->void:
+	var u:Dictionary=p.umbrella
+	var caption:String=["杀意 "+UmbrellaRules.amount_text(u.units),"一伞两生","","归伞"][u.phase]
+	var tint:=Color("e2efff")
+	if u.phase==UmbrellaRules.Phase.YELAN:
+		# Round up so the HUD never shows zero while another attack can start.
+		var tenths:=ceili(float(u.ticks)/6.0)
+		caption="夜阑 %.1f秒"%(tenths*.1) if tenths>0 else "收势"
+		tint=Color("ff9d9b")
+		var ready:=UmbrellaRules.can_start(p,5)
+		label("奥义" if ready else "已用" if u.finish_damage else "收剑",60 if i==0 else 554,55,10,Print.GOLD if ready else Print.DIM,26)
+	label(caption,210 if i==0 else 365,55,11 if touch_play else 10,tint,65)
+
+# The same clock replaces the two energy segments in training and versus.
+func _night_bar(p)->void:
+	var width:float=118.*p.umbrella.ticks/UmbrellaRules.NIGHT_TICKS
+	bar(89,48,118,7,-3,Color("402533"))
+	if width>0.:
+		bar(89,49,width,5,-2,Color("eb4458"))
+		bar(89,49,width,1.5,-.6,Color("ffc6be"))
+
 func _draw_breath(i:int,p) -> void:
 	var x:=22 if i==0 else 477
 	var spec:Dictionary=p.moves[5]
@@ -246,6 +317,7 @@ var rightmost_x := 0.0
 var leftmost_x:=640.0
 var projected:=[Vector2(160,280),Vector2(480,280)]
 var projected_height:=65.
+var companion_feet:Array[Vector2]=[Vector2.INF,Vector2.INF]
 var end_slot:=Rect2()
 var portrait_right:=[true,false]
 var portrait_compact:=[false,false]
@@ -254,6 +326,22 @@ var portrait_bottom:=[false,false]
 func track_actors(a):
 	for i in 2:
 		projected[i]=a.position+Vector2(CameraFrame.pose(a,i),280.+a.players[i].y)*a.camera_zoom
+		companion_feet[i]=Vector2.INF
+		var actor=a.players[i]
+		if actor.kind!=8 or actor.health<=0:continue
+		var w=actor.works
+		if w.passive or w.health<=0 or (w.cast and w.seq.confirmed):continue
+		var at:=Vector2(w.x,280+w.y)
+		if w.seat<0:at=Vector2(clampi(actor.x-55*actor.face,23,actor.right_wall+9),280+actor.y)
+		var foot:Vector2=(a.position+at*a.camera_zoom).round()
+		if foot.x>=0 and foot.x<=640 and foot.y>=58 and foot.y<=348:
+			companion_feet[i]=Vector2(clampf(foot.x,30.,610.),foot.y+6.)
+	if companion_feet[0].is_finite() and companion_feet[1].is_finite():
+		var gap:Vector2=(companion_feet[0]-companion_feet[1]).abs()
+		if gap.x<58. and gap.y<10.:
+			var lower:=1 if companion_feet[1].y>=companion_feet[0].y else 0
+			companion_feet[lower].y=companion_feet[1-lower].y+10.
+
 	projected_height=66.*a.camera_zoom
 	if not adventure_mode and not inn_encounter and not training and duel.pending_result!="" and not end_slot.has_area():
 		end_slot=Finish.dock(projected,projected_height,round_mark!="")
@@ -262,7 +350,7 @@ func track_actors(a):
 	# The resting close-up lasts longer than the approach. Reserve the
 	# empty side of that shot before the card is revealed.
 	var gaps:=Vector2(leftmost_x,640.-rightmost_x)
-	var tight:bool=not reduced and not a.cinematic.is_empty() and not adventure_mode and not inn_encounter
+	var tight:bool=not reduced and not a.cinematic.is_empty() and a.cinematic.get("awakening",0)!=3 and not adventure_mode and not inn_encounter
 	if tight and (portrait_ticks[0]==36 or portrait_ticks[1]==36):
 		var z:=CameraFrame.CAST_ZOOM
 		var origin:=CameraFrame.cast_x(CameraFrame.pose(a,int(a.cinematic.player)),z,a.players[0].right_wall)
@@ -303,7 +391,11 @@ func panel_clearance(right:int,w:float,end_y:float,start_y:=0.)->float:
 func advance_portraits(started: bool):
 	for i in 2:
 		var p = duel.players[i]
-		if p.state!=p.State.ATTACK or p.move!=5:
+		if p.kind==7 and (duel.awakening_mask() & (1 << i)):
+			var elapsed:int=duel.cinematic.age
+			if duel.cinematic.phase==&"stop":elapsed+=duel.CINEMATIC_SLOW_FRAMES
+			portrait_ticks[i]=maxi(0,36-elapsed)
+		elif p.state!=p.State.ATTACK or p.move!=5:
 			portrait_ticks[i]=0
 		elif started and p.age==1:
 			portrait_ticks[i]=36
@@ -320,6 +412,8 @@ func _fighter_title(i:int,p) -> String:
 		3: return "砚秋"
 		4: return "玄一"
 		6: return "燕迟"
+		7: return "沈白夜"
+		8: return "墨千机"
 		_: return "青崖剑使"
 
 # The original portraits are opaque squares. Build a soft, irregular outline once,
@@ -442,7 +536,7 @@ func _round_face(i:int,p):
 		draw_polygon(rim,PackedColorArray([Color.WHITE]),uv,NAR[i])
 	else:
 		var slot:=Panels.slot(p)
-		Panels._paint(self,slot,rim,center,40./Panels.SCALE[slot],1.)
+		Panels._paint(self,slot,rim,center,40./Panels.SCALE[slot],1.,p.kind==7 and p.umbrella.phase==2)
 	draw_arc(center,20.5,0.,TAU,48,BRASS,1.,true)
 	draw_arc(center,22.6,.48,TAU-.48,48,COLORS[i],1.6,true)
 
@@ -487,12 +581,16 @@ func _ink_gauge(i:int,p):
 	if critical:
 		var glow:=.9 if reduced or not GameInput.flash else .65+.25*cos(duel.tick*.13)
 		draw_polyline(border,Color("ff855a",glow),1.4,true)
-	if not (p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result):
+	if p.kind==7 and p.umbrella.phase==UmbrellaRules.Phase.YELAN:
+		_night_bar(p)
+	elif not (p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result):
 		for j in 2:
 			var fill:=clampf((p.energy-j*50)/50.,0.,1.)
 			bar(60+j*76,48,74,7,-3,BRASS if fill==1. else Color("84684c"))
 			bar(61+j*76,49,72,5,-2,Color("322f36"))
-			bar(61+j*76,49,72*fill,5,-2,Color("edb451") if fill==1. else Color("ac7848"))
+			var energy_ink:=Color("edb451") if fill==1. else Color("ac7848")
+			if p.kind==7:energy_ink=Color("c1dbfa")
+			bar(61+j*76,49,72*fill,5,-2,energy_ink)
 			bar(61+j*76,49,72*fill,1.5,-.6,PAPER if fill==1. else BRASS)
 	_round_face(i,p)
 	draw_set_transform(Vector2.ZERO)
@@ -546,6 +644,10 @@ func _action_label(p,j:int)->String:
 	elif j==7 and p.kind==4: action="血步"
 	elif j==6 and p.kind==6: action="坠雪"
 	elif j==7 and p.kind==6: action="化龙"
+	elif j==6 and p.kind==8: action="千络"
+	elif j==7 and p.kind==8: action="修复" if p.works.bird.state==p.works.Bird.BROKEN else "青鸢"
+	elif j==6 and p.kind==7: action="绝影" if p.umbrella.phase==2 else "花舞"
+	elif j==7 and p.kind==7: action="剑气" if p.umbrella.phase==2 else "杀意"
 	elif j==6 and p.kind==5: action="风斩"
 	elif j==7 and p.kind==5: action="云突"
 	return action
@@ -559,7 +661,12 @@ func _draw() -> void:
 		return
 	if versus and not reduced and not finisher_pending and GameInput.flash and MobileDisplay.options.particles:
 		Finish.edge_ink(self)
-	for slot in 2: _portrait(slot)
+	for slot in 2:
+		_portrait(slot)
+		var caster=duel.players[slot]
+		if caster.kind==8 and caster.works.cast and caster.works.seq.confirmed and not reduced and GameInput.flash:
+			var m=duel.poses[slot]
+			if m!=null and m.drawing!=null:m.drawing.panel(self,caster)
 	for i in 2:
 		var p = duel.players[i]
 		var hue: Color = COLORS[i]
@@ -576,9 +683,12 @@ func _draw() -> void:
 			bar(62,30,2.23*p.health,3,-1,Color("ffffff70"))
 			for j in range(1,10):
 				bar(62+22.3*j,30,1,12,-4,Color("17142f70"))
-			for j in 2:
-				bar(56+j*79,48,76,5,-2,Color("39334f"))
-				bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
+			if p.kind==7 and p.umbrella.phase==UmbrellaRules.Phase.YELAN:
+				_night_bar(p)
+			else:
+				for j in 2:
+					bar(56+j*79,48,76,5,-2,Color("39334f"))
+					bar(56+j*79,48,76*clampf((p.energy-j*50)/50.0,0,1),5,-2,Color("ffdc75"))
 			bar(17,15,43,38,-9,hue)
 			bar(20,18,36,32,-8,INK.lightened(0.1))
 			if p.kind==3:
@@ -596,9 +706,9 @@ func _draw() -> void:
 			elif p.kind==5:
 				draw_set_transform(Vector2.ZERO)
 				qingya_icon(self,i,Rect2(16 if i==0 else 586,16,38,36))
-			elif p.kind==6:
+			elif p.kind in [6,7,8]:
 				draw_set_transform(Vector2.ZERO)
-				_roster_card(7,16 if i==0 else 586,16,38,36,hue)
+				_roster_card(Panels.slot(p),16 if i==0 else 586,16,38,36,hue)
 			elif xuanling[i]:
 				draw_set_transform(Vector2.ZERO)
 				draw_texture_rect_region(HERO_PORTRAITS[i],Rect2(16 if i==0 else 586,16,38,36),
@@ -621,7 +731,11 @@ func _draw() -> void:
 			label("P1" if i==0 else ("陪练" if training else "敌方" if adventure_mode else ("CPU" if GameInput.solo or NetRoom.cpu_battle() else "P2")),126 if i==0 else 484,25,10,PAPER,30)
 			label("%3d HP"%p.health,241 if i==0 else 354,26,11)
 		_draw_chain(i,hue)
-		if p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
+		if p.kind==8 and not duel.result:
+			_mechanism_gauge(i,p.works)
+		elif p.kind==7 and not duel.result:
+			_umbrella_gauge(i,p)
+		elif p.spirit and p.state==p.State.ATTACK and p.move==5 and not duel.result:
 			_draw_breath(i,p)
 		elif versus and p.kind==4 and not p.fan.is_empty() and not duel.result:
 			var fan_hint:String="回扇" if p.fan.back>=0 else "离手"
@@ -650,7 +764,7 @@ func _draw() -> void:
 		label(round_mark,263,74,11,Print.GOLD,116)
 	for i in 2:
 		if training and i == 1: continue
-		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5,6]
+		var ranged: bool = xuanling[i] or duel.players[i].kind in [2,3,4,5,6,8] or (duel.players[i].kind==7 and duel.players[i].umbrella.phase==2)
 		if duel.players[i].kind == 3:
 			var painter = duel.players[i]
 			var icon_x := (174 if i==0 else 466) if versus else (169 if i==0 else 471)
@@ -701,6 +815,8 @@ func _draw() -> void:
 	if training and touch_play:
 		var dummy=duel.players[1]
 		var tip:String=dummy.cue(duel.tick)
+		if duel.players[0].kind==8 and dummy.drill==0:tip="守远召回 守攻上弦" if touch_play else "守＋远 召回　守＋攻 上弦"
+		if duel.players[0].kind==7 and dummy.drill==0:tip="杀意满20觉醒" if duel.players[0].umbrella.phase==0 else "夜阑持续12秒"
 		bar(107,58,426,22,-3,Color("10192ccd"))
 		label(dummy.NAMES[dummy.drill],111,73,11,Print.CYAN,65)
 		var values:=[dummy.chain_hits,dummy.last_damage,dummy.chain_damage,dummy.best_damage]
@@ -725,6 +841,8 @@ func _draw() -> void:
 			label(str(stats[j]),sx+48,324,14,COLORS[0] if j<3 else Color("ffd478"),36)
 		var prefix: String="Start" if pad_hint else "F3" if drill_key_available else "Esc"
 		var tip: String=dummy.cue(duel.tick)
+		if duel.players[0].kind==8 and dummy.drill==0:tip="守远召回 守攻上弦" if touch_play else "守＋远 召回　守＋攻 上弦"
+		if duel.players[0].kind==7 and dummy.drill==0:tip="命中+0.6 被挡+0.4 满20觉醒" if duel.players[0].umbrella.phase==0 else "夜阑12秒 · 招式不耗杀意"
 		label(prefix+"  "+dummy.NAMES[dummy.drill],247,341,11,Print.CYAN,101)
 		label(tip,352,341,11,Print.GOLD if dummy.report_for>0 or tip=="出拳" else PAPER,158)
 		label("Start  训练菜单" if pad_hint else "R  复位    Esc  菜单",513,341,10,Print.DIM,110)
@@ -798,7 +916,7 @@ const TeamRoster=preload("res://scripts/characters/roster.gd")
 var team_heads:Dictionary={}
 func _head(slot:int)->Texture2D:
 	if not team_heads.has(slot):
-		team_heads[slot]=load("res://assets/ui/headshots/%s.png"%TeamRoster.IDS[slot])
+		team_heads[slot]=load(TeamRoster.headshot(slot))
 	return team_heads[slot]
 
 func _roster_card(slot:int,x:float,y:float,w:float,h:float,frame:Color,dim:bool=false):

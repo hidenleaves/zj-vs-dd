@@ -58,7 +58,7 @@ func trial(label:String,side:int,slot:int,hp:int,guard:bool,ult:bool,relay:bool,
 			if d.players[1-side].health>0:
 				check(d.cast_age==99 and d.pending_result=="" and d._forced_ko(side),label+" proven combo on voice cue")
 			else:
-				check(d.result=="" and d.pending_result=="P%d WINS"%(side+1) and damage==hp,label+" lethal hit before score")
+				check(d.result=="" and d.pending_result=="" and d.players[1-side].ko_held and damage==hp,label+" lethal hit before fall")
 				check(d.players[1-side].command==0,"actual kill")
 			var before:=d.tick
 			var time:int=d.relay.remaining if relay else -1

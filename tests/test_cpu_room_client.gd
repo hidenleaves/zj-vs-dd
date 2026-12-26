@@ -5,6 +5,7 @@ extends SceneTree
 ## Run: godot --headless --path . --script res://tests/test_cpu_room_client.gd -- --host 127.0.0.1 --port 32477
 
 const Protocol = preload("res://scripts/net/protocol.gd")
+const Roster = preload("res://scripts/characters/roster.gd")
 const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 
 var checks := 0
@@ -96,7 +97,7 @@ func run() -> void:
 		check(net.choose_mode(1),"host switches to single")
 		var timeout:=Time.get_ticks_msec()+3000
 		while net.mode!=1 and Time.get_ticks_msec()<timeout: await process_frame
-		check(net.choices[1]>=0 and net.choices[1]<=6,"CPU single id")
+		check(Roster.network_slot(net.choices[1]) >= 0,"CPU single id")
 
 	# Joining the CPU room by code must be rejected as full.
 	var rooms = load("res://scripts/net/rooms.gd").new()
@@ -110,6 +111,8 @@ func run() -> void:
 	await create_timer(0.25).timeout
 	check(net.map_id == map_id, "host map change published")
 	var code:int=preload("res://scripts/combat/relay.gd").encode([4,5,6]) if team else 4
+	if "--moqianji" in OS.get_cmdline_user_args():
+		code=net.Relay.encode([9,5,6]) if team else Roster.network_id(9)
 	net.choose(code, false)
 	await create_timer(0.35).timeout
 	net.choose(code, true)
@@ -122,6 +125,7 @@ func run() -> void:
 	if arena == null:
 		fail("arena missing")
 		return
+	if "--moqianji" in OS.get_cmdline_user_args():check(arena.players[0].works!=null,"mechanic loaded")
 	check(arena.duel.platforms == StagePlatforms.for_map(map_id), "room map installed on cpu match")
 
 	var ticks := 0

@@ -3,6 +3,7 @@ extends RefCounted
 ## players' real feet and the extents include an unscaled name tag.
 const Motion=preload("res://scripts/characters/xuanling/motion.gd")
 const BoxerMotion=preload("res://scripts/characters/boxer/motion.gd")
+const Spear=preload("res://scripts/characters/yanchi/rules.gd")
 const TOP:=64.
 const FLOOR:=296.
 const EDGE:=32.
@@ -33,8 +34,21 @@ static func _horizontal(a,left:float,right:float,z:float)->Vector2:
 static func tag_lift(a,i:int)->float:
 	var p=a.players[i]
 	var rise:=0.
+	if p.kind==7 and not p.umbrella.is_empty():
+		var phase:int=p.umbrella.phase
+		if phase==0:rise+=28.
+		elif phase==1:rise+=28.*(1.-smoothstep(0.,12.,p.umbrella.shift))
+		elif phase==3:rise+=28.*smoothstep(13.,25.,p.umbrella.shift)
 	if p.kind==3 and a.costumes[i]!=null:
 		rise+=a.costumes[i].skip_height()
+	if p.kind==6 and p.state==p.State.ATTACK:
+		if p.move==4:
+			rise+=29.*smoothstep(6.,13.,p.age)*(1.-smoothstep(28.,38.,p.age))
+		elif p.move==5 and p.confirmed:
+			var t:=Spear.combo_time(p)
+			rise+=21.*smoothstep(12.,18.,t)*(1.-smoothstep(30.,38.,t))
+			rise+=26.*smoothstep(42.,50.,t)*(1.-smoothstep(57.,65.,t))
+			rise+=29.*smoothstep(82.,91.,t)*(1.-smoothstep(103.,112.,t))
 	if p.state==p.State.ATTACK and p.move==5:
 		if p.kind==2:rise+=22.*smoothstep(1,7,p.age)*(1.-smoothstep(11,17,p.age))
 		elif p.spirit:rise+=21.*smoothstep(1,15,p.age)*(1.-smoothstep(88,103,p.age))
@@ -55,13 +69,37 @@ static func _baseline(a,z:float)->float:
 	var lift:=23.*smoothstep(0.,43.,float(a.duel.tick))*(1.-smoothstep(0.,72.,height))
 	return minf(34.+maxf(0.,ground),ground-lift+maxf(0.,height*z-24.)*smoothstep(24.,72.,height))
 
+# Screen-space lead and framing only. Both the combat and the local replay
+# sample the same confirmed sequence, with no timers that run through a stall.
+static func _spear_shot(a)->Vector3:
+	if a.hud.reduced or a.record_mode_override=="tutorial" or not a.cinematic.is_empty():return Vector3.ZERO
+	for p in a.players:
+		if p.kind!=6 or p.state!=p.State.ATTACK or p.move!=5 or not p.confirmed:continue
+		if not a.get_node("/root/GameInput").shake or a.debug_suppress_combat_fx:return Vector3.ZERO
+		var t:=Spear.combo_time(p)
+		var leap:=smoothstep(1.,9.,t)*(1.-smoothstep(10.,16.,t))
+		var thrust:=smoothstep(10.,15.,t)*(1.-smoothstep(16.,27.,t))
+		var wheel:=smoothstep(20.,44.,t)*(1.-smoothstep(54.,76.,t))
+		var lift:=smoothstep(71.,90.,t)*(1.-smoothstep(93.,99.,t))
+		var slam:=smoothstep(94.,99.,t)*(1.-smoothstep(100.,112.,t))
+		var pan:float=p.face*(-22.*leap+20.*thrust+15.*sin((t-22)*.088)*wheel-11.*lift)
+		var tilt:=11.*leap+10.*wheel-21.*lift-8.*slam
+		return Vector3(pan,tilt,-.21*leap+.15*thrust+.21*wheel-.22*lift+.12*slam)
+	return Vector3.ZERO
+
 static func frame(a,shake:Vector2,accent:=0.):
-	var cast:bool=not a.cinematic.is_empty() and not a.hud.reduced
+	# Two simultaneous awakenings keep both silhouettes inside the frame.
+	var cast:bool=not a.cinematic.is_empty() and a.cinematic.get("awakening",0)!=3 and not a.hud.reduced
 	var x0:=pose(a,0)
 	var x1:=pose(a,1)
 	var left:=minf(x0,x1)
 	var right:=maxf(x0,x1)
 	var highest:=minf(215.+a.players[0].y-tag_lift(a,0),215.+a.players[1].y-tag_lift(a,1))
+	# Open up the shot during the jump rather than snapping on the teleport.
+	for p in a.players:
+		if p.kind==6 and p.state==p.State.ATTACK and p.move==4 and p.age<13:
+			var apex:float=215.+p.aim_y-124.-29.
+			highest=lerpf(highest,minf(highest,apex),smoothstep(3.,13.,p.age))
 	# Retain a piece of the roof even at the apex of two simultaneous jumps.
 	var low:=maxf(185.,280.+maxf(a.players[0].y,a.players[1].y))
 	var top:=TOP+19.
@@ -74,11 +112,14 @@ static func frame(a,shake:Vector2,accent:=0.):
 		var closeness:=1.-smoothstep(112.,462.,right-left)
 		target+=(MAX_ZOOM-1.+accent)*closeness*smoothstep(0.,43.,float(a.duel.tick))
 	var z:=float(a.camera_zoom)
-	var requested:=minf(target,safe)
+	var shot:=_spear_shot(a)
+	var requested:=minf(target+shot.z,safe)
 	if cast:
 		_cast(a,requested,left,right,highest,low,top)
 		return
 	var amount:=.19 if requested<z else .076
+	var before:=z
+	if shot!=Vector3.ZERO:amount=.27 if requested<z else .205
 	z=lerpf(z,requested,amount)
 	if absf(z-requested)<.001:z=requested
 	z=minf(z,safe)
@@ -90,6 +131,12 @@ static func frame(a,shake:Vector2,accent:=0.):
 	var tx:=clampf(320.-(left+right)*.5*z,xmin,xmax)
 	var baseline:=_baseline(a,z)
 	var ty:=clampf(baseline,ymin,ymax)
+	if shot!=Vector3.ZERO:
+		# Correct the lens pivot before easing so zoom does not pan from the corner.
+		a.camera_x-=(z-before)*.5*(left+right)
+		a.camera_y-=(z-before)*(.5*(a.players[0].y+a.players[1].y)+250.)
+		tx=clampf(tx+shot.x,xmin,xmax)
+		ty=clampf(ty+shot.y,ymin,ymax)
 	# A catch-up limit prevents a preceding letterbox shot drifting past the action.
 	a.camera_zoom=z
 	a.camera_x=clampf(lerpf(a.camera_x,tx,.19),xmin,xmax)
@@ -105,11 +152,23 @@ static func _cast(a,wide:float,left:float,right:float,high:float,low:float,top:f
 	# Dramatic close-up with a bounded side extension at each wall.
 	var actor:int=a.cinematic.player
 	var p=a.players[actor]
-	var z:=move_toward(float(a.camera_zoom),CAST_ZOOM,.045)
+	# An automatic draw can catch an opponent anywhere in an air arc.
+	# Fit the higher silhouette below the HUD and leave both feet in shot.
+	var draw:bool=a.cinematic.has("awakening")
+	var close:=CAST_ZOOM
+	if draw:
+		close=minf(close,minf((FLOOR+18.-top)/maxf(1.,low-high),(640.-2.*EDGE)/maxf(1.,right-left)))
+	var z:=move_toward(float(a.camera_zoom),close,.045)
+	var remain:int=a.cinematic.total-a.cinematic.age
+	var releasing:bool=a.cinematic.phase==&"stop" and remain<=16
+	if releasing:z=close
 	var tx:=cast_x(pose(a,actor),z,p.right_wall)
 	var ty:float=180.-(250.+p.y)*z
-	var remain:int=a.cinematic.total-a.cinematic.age
-	if a.cinematic.phase==&"stop" and remain<=16:
+	if draw:
+		z=minf(z,close)
+		tx=clampf(cast_x(pose(a,actor),z,p.right_wall),EDGE-left*z,640.-EDGE-right*z)
+		ty=clampf(180.-(250.+p.y)*z,top-high*z,FLOOR+18.-low*z)
+	if releasing:
 		# Release to the two-player shot during the end of the actual hold. Never
 		# defer the move until the active frame, including for a wall cast.
 		var normal_x:=320.-(left+right)*.5*wide
@@ -117,14 +176,15 @@ static func _cast(a,wide:float,left:float,right:float,high:float,low:float,top:f
 		normal_x=clampf(normal_x,bounds.x,bounds.y)
 		var normal_y:=clampf(_baseline(a,wide),top-high*wide,FLOOR-low*wide)
 		var f:=smoothstep(1.,16.,remain)
-		var tight_x:=cast_x(pose(a,actor),CAST_ZOOM,p.right_wall)
-		var tight_y:float=180.-(250.+p.y)*CAST_ZOOM
-		z=lerpf(wide,CAST_ZOOM,f)
-		a.camera_x=lerpf(normal_x,tight_x,f)
-		a.camera_y=lerpf(normal_y,tight_y,f)
+		z=lerpf(wide,close,f)
+		a.camera_x=lerpf(normal_x,tx,f)
+		a.camera_y=lerpf(normal_y,ty,f)
 	else:
 		a.camera_x=move_toward(float(a.camera_x),tx,24.)
 		a.camera_y=move_toward(float(a.camera_y),ty,24.)
+		if draw:
+			a.camera_x=clampf(a.camera_x,EDGE-left*z,640.-EDGE-right*z)
+			a.camera_y=clampf(a.camera_y,top-high*z,FLOOR+18.-low*z)
 	a.camera_zoom=z
 	a.position=Vector2(roundi(a.camera_x),roundi(a.camera_y))
 	a.scale=Vector2.ONE*z

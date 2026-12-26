@@ -65,7 +65,7 @@ static func plaque(h,winner:int,hue:Color,caption:String,tag:String,hint:String)
 	var width:=574 if id>=0 else 355
 	h.Paint.stamp(h,h.BANNERS,Vector2i(1,3),2,Rect2(320-width*.5,37,width,248))
 	if id>=0:
-		if Panels.TEX[id]:
+		if Panels.art(id):
 			var q:=PackedVector2Array([Vector2(97,91),Vector2(288,91),Vector2(258,232),Vector2(67,232)])
 			Panels._paint(h,id,q,Vector2(178,160),192.,1.)
 			h.draw_line(q[1],q[2],hue,2.,true)

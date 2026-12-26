@@ -1,7 +1,7 @@
 """Run only on loopback with an ephemeral release key and isolated user profile."""
 
 from pathlib import Path
-import json, os, tempfile, threading, subprocess, sys, shutil
+import json, os, re, tempfile, threading, subprocess, sys, shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
@@ -11,6 +11,8 @@ import build_release as b
 
 def test(godot):
     root = Path(__file__).resolve().parents[2]
+    channel = (root / "scripts/update/channel.gd").read_text(encoding="utf-8-sig")
+    rules = json.loads(re.search(r"(?m)^const RULES\s*:?=\s*(.+)$", channel)[1])
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -55,7 +57,7 @@ def test(godot):
                 "--version",
                 "1.2.3",
                 "--rules",
-                "battle-7361090",
+                rules,
             ]
             if route == "media":
                 args += ["--assets", str(base / "assets")]

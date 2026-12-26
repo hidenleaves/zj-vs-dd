@@ -16,7 +16,7 @@ static func resolve(duel) -> void:
 		var b: Fighter = duel.players[1-i]
 		var box := a.strike()
 		# Dash evades the ranged button only, through the final movement tick.
-		var evaded := a.move == 8 and b.state == Fighter.State.DASH
+		var evaded := (a.move == 8 or (a.kind==8 and a.move==5)) and b.state == Fighter.State.DASH
 		if duel.matrix_audit:
 			duel.matrix_pre.append({"move": a.move, "age": a.age, "state": a.state,
 				"grounded": a.grounded, "support": a.support_y, "y": a.y,
@@ -33,6 +33,8 @@ static func resolve(duel) -> void:
 				close_parry=perfect_block and melee,
 				spec=a.moves[a.move], side=a.face, move=a.move, spirit=a.spirit,
 				boxer=a.kind==1, shuriken=a.kind==2 and a.move==8, perfect=perfect_block})
+	for p in duel.players:
+		if p.works:p.works.intercept(duel)
 	_collect_ink(duel)
 	_resolve_contacts(duel)
 
@@ -93,8 +95,12 @@ static func _resolve_contacts(duel) -> void:
 		a.confirmed = not event.blocked
 		a.hits += 1
 		a.last_hit = a.age
-		if not event.perfect and a.move not in [4,5,9] and (a.kind!=1 or a.hits==1):
-			a.energy = mini(100,a.energy + (3 if event.blocked else (7 if a.kind == 1 else 10)))
+		if a.kind==7:
+			if duel.players[1-event.source].health>0:
+				Fighter.Moves.RULES.shenbaiye.on_contact(a,event.blocked)
+		elif not event.perfect and a.move not in [4,5,9] and (a.kind!=1 or a.hits==1):
+			var gain := int(event.spec.get("hit_energy", 7 if a.kind == 1 else 10))
+			a.energy = mini(100,a.energy + (3 if event.blocked else gain))
 		if not event.blocked and a.kind == 5 and event.move in [1, 2, 3]:
 			a.sword_intent = mini(2, a.sword_intent + 1)
 			a.intent_ttl = 180
@@ -105,10 +111,16 @@ static func _resolve_contacts(duel) -> void:
 			spec = Fighter.Moves.RULES.qingya.wave_hit(a,spec)
 			event.spec = spec
 			a.wave_parried = event.perfect
+		elif a.kind == 6 and event.move == 5:
+			spec = Fighter.Moves.RULES.yanchi.combo_hit(a, spec)
+			event.spec = spec
+		elif a.kind == 7 and (event.move==4 or (event.move==3 and a.umbrella.phase==2)):
+			spec = Fighter.Moves.RULES.shenbaiye.combo_hit(a,spec)
+			event.spec = spec
 		elif not event.get("echo",false) and a.hits < spec.get("hits",1):
 			spec = spec.duplicate()
 			spec.push = 0
-			if (a.kind==3 and event.move==5) or (a.kind in [4,5,6] and event.move==5) \
+			if (a.kind==3 and event.move==5) or (a.kind in [4,5] and event.move==5) \
 					or (a.spirit and event.move==5) or (a.kind==1 and event.move==7):
 				spec.knockdown = false
 		elif a.spirit and event.move==5:
@@ -118,7 +130,7 @@ static func _resolve_contacts(duel) -> void:
 		var defender:Fighter=duel.players[1-event.source]
 		var before:=defender.health
 		var repeat_parry: bool = defender.parry_until >= duel.tick
-		defender.receive(spec,event.side,event.blocked,event.get("perfect",false))
+		defender.receive(spec,event.side,event.blocked,event.get("perfect",false),event.move==5)
 		event.actual_damage=before-defender.health
 		# Only a fresh grounded hit can earn a landing link. Hit stop freezes both clocks.
 		if event.move==6 and a.move==6 and not event.blocked and not event.continued and defender.grounded and defender.state==Fighter.State.STUN and not defender.fallen and a.y>=defender.y-80:

@@ -17,6 +17,10 @@ const NO_LANDING := 2147483647
 func _init(start: int):
 	x = start
 
+func _stride(axis: int) -> int:
+	return direction * 10 if dash else axis * 3
+
+
 func step(axis: int, jump: bool, burst: bool, facing: int, platforms: Array = [], drop := false):
 	cooldown = maxi(0, cooldown - 1)
 	if grounded and support_y < 0 and not _supported_by_platform(platforms):
@@ -35,7 +39,7 @@ func step(axis: int, jump: bool, burst: bool, facing: int, platforms: Array = []
 		ignored = support_y
 		grounded = false
 		vy = 2
-	var dx := direction * 10 if dash else axis * 3
+	var dx := _stride(axis)
 	x = clampi(x + dx, 32, right_wall)
 	moving = dx != 0
 	dash = maxi(0, dash - 1)

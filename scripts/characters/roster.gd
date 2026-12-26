@@ -1,11 +1,12 @@
 extends RefCounted
 ## Persistent identifiers and selection order. Slots are not network kind IDs.
-const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi"]
-const KINDS := [0, 1, 0, 2, 3, 4, 5, 6]
+const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya", "yanchi", "shenbaiye", "moqianji"]
+const KINDS := [0, 1, 0, 2, 3, 4, 5, 6, 7, 8]
 const SPIRIT_SLOT := 2
 # Simulation ticks, shared by the headless room, the direct peers and the cards.
-const CARD_TICKS := {"yanchi":180, "xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
+const CARD_TICKS := {"shenbaiye":180, "yanchi":180, "xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
 const CARD_FILES := {
+	"shenbaiye":["duet.webp","rain.wav"],
 	"yanchi":["pass.png","bell.wav"],
 	"boxer":["landed.webp","words.webp","impact.webp","stunned.webp","punchline.ogg"],
 	"xuanling":["ashuang.webp","foley.ogg","bamboo.webp"],
@@ -13,22 +14,28 @@ const CARD_FILES := {
 	"naruto":["resolve.webp","underlay.webp"],
 }
 const COUNT := len(IDS)
-const ORDER := [0, 1, 3, 4, 5, 6, 7, SPIRIT_SLOT]
-const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6,7]
+const ORDER := [0, 1, 3, 4, 5, 6, 7, 8, 9, SPIRIT_SLOT]
+const LOBBY_ORDER := [SPIRIT_SLOT, 5, 6, 4, 1, 0, 3, 7, 8, 9]
+const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6,7,8,9]
 const HEADSHOT_ANCHORS := [
 	Vector2(.40,.45),Vector2(.65,.44),Vector2(.72,.46),Vector2(.62,.32),
 	Vector2(.66,.41),Vector2(.62,.37),Vector2(.69,.43),Vector2(.70,.40),
+	Vector2(.54,.46),Vector2(.50,.45),
 ]
 const FINALE_PACK := "solitude"
 const RIVER_ROOT := "res://assets/characters/yanqiu/finish/"
 const FINALE_ROOT := "res://assets/characters/qingya/finish/"
 const FINALE_FILES := ["opening.webp","solitude.ogv","foley.ogg","solitude.ttf"]
 const PACKS := {
+	"moqianji": ["workshop"],
+	"shenbaiye": ["umbrella"],
 	"yanchi": [],
 	"zj": [], "boxer": ["boxer"], "xuanling": ["fox"], "naruto": ["naruto"],
 	"yanqiu": ["ink"], "xuanyi": ["duelists","night"], "qingya": ["duelists",FINALE_PACK],
 }
 const CHARACTER_NAMES := {
+	"moqianji": "墨千机",
+	"shenbaiye": "沈白夜",
 	"yanchi": "燕迟",
 	"zj": "ZJ",
 	"xuanling": "玄铃",
@@ -73,10 +80,16 @@ static func distance(from:int,to:int) -> int:
 	return steps if steps<=COUNT/2 else steps-COUNT
 
 
+static func headshot(slot:int) -> String:
+	if IDS[slot]=="shenbaiye":
+		return "res://assets/characters/shenbaiye/face.png"
+	return "res://assets/ui/headshots/"+IDS[slot]+".png"
+
+
 static func portraits() -> Array[Texture2D]:
 	var art:Array[Texture2D]=[]
-	for id in IDS:
-		art.append(load("res://assets/ui/headshots/"+id+".png"))
+	for slot in COUNT:
+		art.append(load(headshot(slot)))
 	return art
 
 
@@ -85,7 +98,48 @@ static func portraits() -> Array[Texture2D]:
 const DUELIST := ["characters/combat_green_atlas.png","characters/combat_green_contact.png",
 	"characters/combat_green_fx_atlas.png","characters/equipped_weapons.png"]
 const BATTLE_ASSETS := {
-	"yanchi":["characters/yanchi/spear.png","characters/yanchi/frost.png","characters/yanchi/swallow.png"],
+	"moqianji":["characters/moqianji/arm.png",
+			"characters/moqianji/movement.png",
+			"characters/moqianji/gesture.png",
+			"characters/moqianji/wuqiao.png",
+			"characters/moqianji/kite.png",
+			"characters/moqianji/feather.png",
+			"characters/moqianji/guard.png",
+			"characters/moqianji/cannon.png",
+			"characters/moqianji/parts.png",
+			"characters/moqianji/energy.png",
+			"characters/moqianji/eyes.png",
+			"audio/combat/attack_heavy.wav",
+			"audio/combat/charged.wav",
+			"audio/combat/steel.wav",
+			"audio/combat/knife.wav",
+			"audio/combat/leap.wav",
+			"audio/combat/land.wav",
+			"audio/combat/swing.wav",
+			"audio/combat/catch_fan.wav",
+			"audio/combat/dash_air.wav",
+			"audio/combat/finisher.wav",
+			"audio/combat/flurry.wav",
+			"audio/combat/burst.wav",
+			"audio/combat/fury.wav",
+			"audio/combat/vortex.wav",
+			"audio/combat/wind.wav",
+			"audio/select/lock.wav",
+			"audio/combat/hits/boxer_heavy_2.wav",
+			"audio/combat/hits/guard_light_1.wav",
+			"audio/combat/hits/zj_light_1.wav",
+			"audio/combat/hits/zj_light_2.wav",
+			"audio/combat/hits/zj_heavy_1.wav"],
+	"shenbaiye":["characters/shenbaiye/body.png","characters/shenbaiye/weapons.png",
+			"characters/shenbaiye/petals.png","characters/shenbaiye/blossom.png",
+			"characters/shenbaiye/silk.png","characters/shenbaiye/night.webp"],
+	"yanchi":["characters/yanchi/spear.png","characters/yanchi/frost.png","characters/yanchi/swallow.png",
+			"characters/yanchi/forms.png","characters/yanchi/lance.png","characters/yanchi/blizzard.png",
+			"characters/yanchi/plume.webp","characters/yanchi/squall.webp",
+			"characters/yanchi/audio/thrust.wav","characters/yanchi/audio/wheel.wav",
+			"characters/yanchi/audio/whorl.wav","characters/yanchi/audio/dive.wav",
+			"characters/yanchi/audio/nick.wav","characters/yanchi/audio/pierce.wav",
+			"characters/yanchi/audio/strike.wav","characters/yanchi/audio/avalanche.wav"],
 	"zj":["arena/robot.webp","arena/duel/gauntlet.png","arena/duel/ion.png"],
 	"boxer":["characters/boxer/Boxer_native.tres","characters/boxer/Boxer_hd.tres",
 			"characters/boxer/hd/flow.png","characters/boxer/left/hd/flow.png",
@@ -117,7 +171,9 @@ static func resources(slot:int,versus:=true) -> Array:
 	if not valid_slot(slot):
 		return []
 	var id:String=IDS[slot]
-	var out:=["res://assets/ui/headshots/"+id+".png","res://assets/audio/combat/voices/"+id+".wav"]
+	var out:=[headshot(slot)]
+	if id not in ["shenbaiye","moqianji"]:
+		out.append("res://assets/audio/combat/voices/"+id+".wav")
 	for asset in BATTLE_ASSETS[id]:
 		out.append("res://assets/"+asset)
 	if id in ["xuanyi","qingya"]:

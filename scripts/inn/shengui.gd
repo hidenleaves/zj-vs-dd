@@ -145,7 +145,7 @@ func attack_pose(p):
 	return 20 if windup else 29
 
 func choose(p):
-	if p.health<=0:return 40 if p.grounded else 38
+	if p.health<=0 and not p.ko_held:return 40 if p.grounded else 38
 	match p.state:
 		p.State.ATTACK:return attack_pose(p)
 		p.State.GUARD:return 18

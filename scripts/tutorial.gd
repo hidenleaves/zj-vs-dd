@@ -221,6 +221,7 @@ func start_practice() -> void:
 	arena.queue_redraw()
 	ai = AIController.new(1, 0, 20261214 + practice_runs * 97)
 	arena.capture.begin(arena.duel,ai,"tutorial")
+	arena._announce_start()
 	arena._play_round_start()
 	_refresh_overlay()
 
@@ -282,11 +283,11 @@ func advance_frame(input: Dictionary, opponent: Dictionary = {}, delta: float = 
 			var p=arena.players[0]
 			# A KO, a spent ultimate or a whiff must not leave the student stranded.
 			var dry:bool=stage_index>=6 and p.state==p.State.FREE and p.energy<(100 if stage_index==7 else 50)
-			if phase=="lesson" and (dry or arena.players[1].health==0):_reset_countdown=54
+			if phase=="lesson" and not _awaiting_fall() and (dry or arena.players[1].health==0):_reset_countdown=54
 	elif phase == "success":
 		arena._advance_match([{}, {}])
 		success_clock = maxf(0.0, success_clock - delta)
-		if success_clock <= 0.0:
+		if success_clock <= 0.0 and not _awaiting_fall():
 			_finish_success()
 	elif phase == "practice":
 		var bot_input: Dictionary = opponent if not opponent.is_empty() else ai.think(arena.duel)
@@ -341,6 +342,10 @@ func _evaluate_lesson(input: Dictionary) -> void:
 func _mark_goal(index: int) -> void:
 	if index >= 0 and index < progress.size():
 		progress[index] = true
+
+
+func _awaiting_fall() -> bool:
+	return arena.duel.closing_ultimate() or arena.duel.pending_result!=""
 
 
 func _complete_lesson() -> void:
