@@ -24,9 +24,42 @@ static func brush(c: CanvasItem, p, m, feet: Vector2):
 	var pt := Vector2(-30,-30+sin(m.time*.09)*3-m.skip_height())
 	var angle := 0.42
 	match m.clip:
-		&"ko",&"down",&"fly",&"hurt",&"rise":
-			pt = Vector2(-32,-5)
-			angle = PI/2
+		&"hurt":
+			var flex:=sin(PI*u)
+			pt=Vector2(-30.-flex*5.,-30.-flex*4.)
+			angle=.42+flex*.62
+		&"fly":
+			# Lift by inertia on descent, low over the trailing shoulder on takeoff.
+			var drag:=clampf(float(p.vy)/14.,-1.,1.)
+			var follow:=smoothstep(.0,4.,float(m.time))
+			var floor_gap:=maxf(float(p.support_y-p.y),0.)
+			var settle:=1.-smoothstep(.0,38.,floor_gap) if m.time>5 else 0.
+			pt=Vector2(-30.-follow*(5.+3.*drag),-30.-10.*drag*follow)
+			pt=pt.lerp(Vector2(-39.,-26.),settle)
+			angle=lerpf(.42+follow*(.35+drag*.32),1.05,settle)
+		&"ko":
+			# Briefly buoyant, tip dips past the shoulder, the ferrule bounces
+			# once and comes to rest behind the sleeve before the final still.
+			var clock:=float(m.time)
+			var drop:=clampf((clock-3.)/14.,0.,1.)
+			var settle:=smoothstep(.0,1.,drop)
+			var bounce:=sin(PI*clampf((clock-17.)/5.,0.,1.))
+			var sag:=sin(PI*clampf(clock/16.,0.,1.))
+			var gap:=maxf(0.,float(p.support_y-p.y))
+			pt=Vector2(-30.-17.*settle-1.25*bounce,-30.+23.2*drop*drop-3.5*bounce-sag*1.6)
+			pt.y+=minf(16.,gap)*settle
+			angle=lerpf(.42,1.394,smoothstep(.0,.96,drop))-.13*bounce
+			if p.state==p.State.DOWN:
+				pt=Vector2(-47.,-6.8)
+				angle=1.394
+		&"down":
+			var sink:=smoothstep(.0,1.,u)
+			pt=Vector2(-39.-8.*sink,lerpf(-26.,-6.8,sink))
+			angle=lerpf(1.05,1.394,sink)
+		&"rise":
+			var back:=smoothstep(.08,.95,u)
+			pt=Vector2(-47.+17.*back-4.*sin(PI*u),-6.8-23.2*back-4.*sin(PI*u))
+			angle=lerpf(1.394,.42,back)
 		&"guard",&"block":
 			pt = Vector2(21,-34)
 			angle = .15 if m.clip == &"guard" else -.24

@@ -160,7 +160,7 @@ static func character_swing(c: CanvasItem,p,motion,reduced:bool) -> void:
 	if p.move == 8:
 		return
 	if p.kind == 4 and p.move == 3:
-		Detail.gilt_fan(c, feet, face, damage_bounds, int(p.age) - int(spec.start), opacity, reduced)
+		Detail.gilt_fan(c, feet, face, damage_bounds, int(p.age) - int(spec.start), opacity, reduced, motion)
 		return
 	var visual := Atlas.attack_visual_state(p, spec, 5)
 	if not bool(visual.get("visible", false)):

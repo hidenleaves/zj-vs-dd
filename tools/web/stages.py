@@ -69,6 +69,7 @@ def prepare_web(stage, godot):
         edit(arena, ref, 'load(' + ref + ')')
     # Replace only explicitly listed eager texture constants with cached getters.
     for file, key in [("characters/shared/duelist_art.gd", "BODY"),
+                      ("characters/shared/duelist_art.gd", "WRIST"),
                       ("characters/shared/character_atlas_motion.gd", "FX_ATLAS"),
                       ("characters/shared/character_atlas_motion.gd", "ATLAS"),
                       ("presentation/fx/ink.gd", "INK_ART"),
@@ -85,6 +86,8 @@ def prepare_web(stage, godot):
     for file, key, kind in [
             ("characters/yanchi/motion.gd", "ATLAS", "Texture2D"),
             ("characters/yanchi/motion.gd", "FX", "Texture2D"),
+            ("characters/yanchi/motion.gd", "ROLL", "Texture2D"),
+            ("characters/yanchi/motion.gd", "RECOVERY", "Texture2D"),
             ("characters/boxer/motion.gd", "BOX", "SpriteFrames"),
             ("characters/yanqiu/motion.gd", "INK", "SpriteFrames"),
             ("characters/xuanling/motion.gd", "FRAMES", "SpriteFrames"),
@@ -142,6 +145,11 @@ def group(path):
         "/xuanling/" in path and "/hd/" in path and not path.endswith("/idle.png")
     ):
         return "fox"
+    if path in ("assets/characters/qingya/ground_art.png", "assets/characters/qingya/wrist_study.png",
+                "assets/characters/fall_study.png"):
+        return "duelists"
+    if path == "assets/characters/xuanyi/ground_art.png":
+        return "night"
     if path.startswith("assets/characters/combat_green_"):
         return "duelists"
     if path == "assets/vfx/xuanyi_blood_night.png" or path.startswith("assets/characters/xuanyi/finish/"):

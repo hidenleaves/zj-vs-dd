@@ -111,3 +111,7 @@ assets/ui/select_fx/cards/ 中的卷轴底图由 OpenAI ImageGen 生成，六张
 ## 对战倒计时英文播报
 
 倒数 Three、Two、One 使用 Kenney 的 [Voiceover Pack (Fighter)](https://kenney.nl/assets/voiceover-pack-fighter)，许可为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。从 [CC0 Sounds 镜像](https://cc0-sounds.exi.software/download/kenney_voiceoverfighter/) 取得 Audio/3.ogg、2.ogg、1.ogg。裁剪、降调、均衡、动态处理后只保留数字人声。来源和成品校验值见[倒计时记录](assets/audio/combat/count_voices_sources.json)。开战语音 Fight 仍使用[原有音频](assets/audio/README.md)。
+
+## 对战人物动作精修
+
+青崖剑使与玄一的登场、攻防、倒地与胜利姿势基于项目现有战斗角色，使用 OpenAI ImageGen 辅助绘制并经像素整理。燕迟与机甲的姿势沿用项目角色设计及既有部件加工。文件及参考图摘要见 assets/motion_manifest.json。原角色及第三方素材权利归各自权利人。本次沿用已有配音和音乐。

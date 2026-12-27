@@ -13,12 +13,8 @@ const NAME=preload("res://assets/vfx/painted/banners.png")
 const TITLE=preload("res://assets/vfx/painted/titles.png")
 const Speech=preload("res://scripts/presentation/intro_speech.gd")
 const VOICE_CUE:=49 # The nameplate starts at 35, the phrase itself at 47.
-# Gesture: ready, extension, hold, settle. Playback samples real pose IDs;
-# the referee never receives a command from the presentation actor.
-const GREETS={
-	"boxer":[1,29,19,24],"xuanling":[1,51,11,24],
-	"xuanyi":[3,38,17,21],"qingya":[1,49,24,21],"yanchi":[3,36,24,19],
-	"shenbaiye":[2,42,24,24],"moqianji":[1,45,17,26]}
+const Closing=preload("res://scripts/presentation/victory_pose.gd")
+var closing:Closing
 const WORDS={
 	"zj":"任务完成，请求归队。","boxer":"下回，我请你喝茶","xuanling":"走啦，阿霜。",
 	"yanqiu":"再接再厉。","xuanyi":"可惜了。",
@@ -53,6 +49,7 @@ func _ready():
 func reset():
 	hide()
 	speech.clear()
+	closing=null
 	cast.actors.clear()
 	cast.motions.clear()
 	id=""
@@ -134,6 +131,9 @@ func begin(a):
 	to_at=Vector2(aim-p.x*to_zoom,262.-(280.+p.support_y)*to_zoom)
 	# Only the side bays extend beyond a wall. Never pan out of those bays.
 	to_at.x=clampf(to_at.x,640.-(p.right_wall+114.)*to_zoom,82.*to_zoom)
+	if id in ["boxer","qingya","yanchi","xuanling","moqianji"] \
+			or (id=="xuanyi" and p.fan.is_empty()) or (id=="shenbaiye" and p.umbrella.phase==0):
+		closing=Closing.new(id,p)
 	_pose()
 	show()
 
@@ -151,20 +151,9 @@ func _pose():
 	if p.kind==3:
 		m.play_pose(&"victory",p.face)
 		return
-	if GREETS.has(id) and p.fan.is_empty():
-		var cue:Array=GREETS[id]
-		var t:int=age-cue[1]
-		if t<0 and t>=-14:p.state=S.GUARD
-		if t>=0 and t<cue[2]+cue[3]+23:
-			p.state=S.ATTACK
-			p.move=cue[0]
-			var spec:Dictionary=p.moves[p.move]
-			var apex:=mini(spec.end-1,spec.start+1)
-			if t<cue[2]:
-				p.age=1+roundi((apex-1)*smoothstep(0.,cue[2],t))
-			else:
-				p.age=apex+roundi((spec.end-1-apex)*smoothstep(cue[2]+cue[3],cue[2]+cue[3]+23,t))
+	if id=="shenbaiye" and p.umbrella.phase==2:Closing.night(m,age)
 	if m:m.advance(p)
+	if closing and age>=16:closing.close(p,m,age)
 
 
 func sync(a):
@@ -177,6 +166,8 @@ func sync(a):
 		if subject>=0:_pose()
 	if subject>=0:
 		var t:=smoothstep(0.,68.,age)
+		if id in ["moqianji","yanchi"] and not reduced:
+			t=.15*smoothstep(0.,13.,age)+.56*smoothstep(13.,19.,age)+.29*smoothstep(19.,68.,age)
 		a.camera_zoom=lerpf(from_zoom,to_zoom,t)
 		a.scale=Vector2.ONE*a.camera_zoom
 		a.position=from_at.lerp(to_at,t).round()
@@ -197,7 +188,24 @@ func _word(s:String,x:float,y:float,px:int,ink:Color,alpha:float):
 	draw_string(font,at,s,HORIZONTAL_ALIGNMENT_CENTER,238.,px,Color(ink,alpha))
 
 
+# The winner's stage double replaces both live actors at tick 16. In
+# companion shots the change of positions must happen *under* opaque ink.
+# Reduced motion keeps the cut, without moving the brush edges.
+func _ink_cut():
+	if id not in ["moqianji","yanchi"] or subject<0 or age<4 or age>33:return
+	var a:=smoothstep(4.,13.,age)*(1.-smoothstep(19.,33.,age))
+	var drift:=0. if reduced else 1.-a
+	var d:=1. if hero_left else -1.
+	# Banner fibres contain partial alpha even in their dark centre. A solid
+	# undercoat guarantees identical coverage on both sides of the handoff.
+	draw_rect(Rect2(-1,-1,642,362),Color("0b1020",a))
+	draw_texture_rect_region(NAME,Rect2(-20.+16.*drift*d,-7,680,374),Rect2(129,61,591,73),Color(1.,1.,1.,a*.83))
+	Paint.stamp(self,MARGIN,Vector2i.ONE,0,Rect2(-44.*drift,-25.*drift,640.+88.*drift,360.+50.*drift),a)
+
+
+
 func _draw():
+	_ink_cut()
 	var out:=1.-smoothstep(span-21.,span-1.,age)
 	var a:=smoothstep(0.,26.,age)*out
 	Paint.stamp(self,MARGIN,Vector2i.ONE,0,Rect2(0,0,640,360),a*.92)

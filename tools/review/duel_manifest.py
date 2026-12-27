@@ -93,7 +93,10 @@ def verify_entrances():
             master = index["masters"][item["source"]]
             assert all(len(master[k]) == 64 for k in ("png_sha256", "prompt_sha256"))
             cols, rows = item["grid"]
-            assert cols == 4 and 4 <= rows <= 13
+            if item["path"] == "assets/characters/qingya/entry/arrival.png":
+                assert (cols, rows) == (5, 7)
+            else:
+                assert cols == 4 and 4 <= rows <= 13
             for key in item.get("new_art", []):
                 extra = index["v3"]["additional_masters"][key]
                 assert extra["role"] and all(len(extra[k]) == 64 for k in ("png_sha256", "prompt_sha256"))
@@ -139,6 +142,21 @@ def verify_entrances():
     print("BATTLE_VOICES_OK files=%d" % len(installed))
     print("ENTRANCE_ASSETS_OK masters=%d cels=%d files=%d" % (len(sources), cels, len(visited)))
     return entry(path), sleeve
+
+
+def verify_motions():
+    path = ROOT / "assets/motion_manifest.json"
+    record = json.loads(path.read_text(encoding="utf8"))
+    paths = set()
+    for asset in record["files"]:
+        file = ROOT / asset["path"]
+        assert file not in paths and file.is_relative_to(ROOT / "assets/characters")
+        paths.add(file)
+        assert asset["role"] and all(asset[k] == value for k, value in entry(file).items()), file
+        with Image.open(file) as art:
+            assert art.mode == asset["mode"] == "RGBA" and list(art.size) == asset["size"]
+    print("MOTION_ASSETS_OK files=%d" % len(paths))
+    return entry(path)
 
 
 def manifest(art=None, stored=None):
@@ -187,7 +205,7 @@ def manifest(art=None, stored=None):
     assert len({src["task"] for src in masters.values()})==len(SPECS)
     return {"version":1, "notes":"docs/对战素材.md", "scope":"Private project preview. Original generated art, project-derived arena captures and synthesized cues. Third-party rights unchanged.",
             "generator":"OpenAI ImageGen", "bake":"tools/review/bake_duel.gd", "masters":masters, "files":results,
-            "v2_battle":verify_lab(), "entrances":entrances,
+            "v2_battle":verify_lab(), "entrances":entrances, "motions":verify_motions(),
             "battle_voices":entry(ROOT / "assets/battle_voice_manifest.json")}
 
 def verify(art=None):

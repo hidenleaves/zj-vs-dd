@@ -11,6 +11,11 @@ const FLYING := preload("res://assets/vfx/painted/needle.png")
 static func draw_seal(c:CanvasItem, m, age:int, tint:Color, effects:bool) -> void:
 	# The supplied pose has a closed fist. Keep the cuff and the rest of the pose.
 	var tex:Texture2D = m.texture()
+	# Only the raised-cuff idle cels match this finger replacement.
+	# While returning a guard, draw the entire original sleeve and hand.
+	if m.clip!=&"idle":
+		c.draw_texture(tex,-m.anchor,tint)
+		return
 	for box in [Rect2(0,0,112,128), Rect2(112,0,80,24), Rect2(127,24,65,12), Rect2(112,36,80,92)]:
 		c.draw_texture_rect_region(tex, Rect2(box.position - m.anchor, box.size), box, tint)
 	var wrist := Vector2(119, m.current.back[1]+2) - Vector2(m.anchor)

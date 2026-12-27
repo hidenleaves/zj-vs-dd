@@ -129,7 +129,7 @@ static func describe(p, motion) -> Dictionary:
 		return {"character": "xuanyi", "fan_state": fan, "layers": [
 			{"asset": fan, "slot": "front", "hand_uv": grip, "angle": swing, "scale": ratio, "width": f.get("fan_width", 1.0)}
 		]}
-	var state := sword_state(p)
+	var state := String(f.get("visual_sword",sword_state(p)))
 	var back := Vector2(f.back[0], f.back[1]) / size
 	var layers := [{"asset": "sheathed" if state == "sheathed" else "scabbard",
 		"slot": "front", "hand_uv": back, "angle": deg_to_rad(float(f.sheath_angle)), "scale": 0.625}]

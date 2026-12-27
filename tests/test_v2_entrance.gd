@@ -105,7 +105,10 @@ func pair(first:int,second:int)->bool:
 			if R.IDS[first] in R.ENTRY:
 				var size:Vector2=cast.pages[seat].sheet.get_size()
 				check(sheets[seat].size()>=24 and sheets[seat].size()<=36,label+" 24–36 body drawings")
-				check(size.x==704 and int(size.y)%144==0,label+" atlas grid")
+				if R.IDS[first]=="qingya":
+					check(size==Vector2(880,1008),label+" 5 x 7 unique body drawings")
+				else:
+					check(size.x==704 and int(size.y)%144==0,label+" atlas grid")
 				for region in sheets[seat]:
 					check(Rect2(Vector2.ZERO,size).encloses(region),label+" region within actual imported sheet")
 				print("BODY_CELS ",R.IDS[first]," ",seat," ",sheets[seat].size())

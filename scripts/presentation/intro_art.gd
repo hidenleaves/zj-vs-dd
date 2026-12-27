@@ -22,10 +22,20 @@ var age:=-1
 var echo:=""
 var offset:=Vector2.ZERO
 var part:Script
+var current:Dictionary
+var anchor:=PIVOT
+var is_atlas_motion:=false
+var _entry_tex:=AtlasTexture.new()
+func texture()->Texture2D:
+	_entry_tex.atlas=sheet
+	_entry_tex.region=region()
+	_entry_tex.filter_clip=true
+	return _entry_tex
 
 
 func _init(key:String,p):
 	id=key
+	is_atlas_motion=key in ["qingya","xuanyi"]
 	home=Vector2i(p.x,p.y)
 	grounded=p.grounded
 	part=Blades if key in ["xuanyi","qingya","yanqiu","yanchi"] else Fighters
@@ -65,7 +75,8 @@ func sample(p,pose,t:int,shared:int)->void:
 
 
 func region()->Rect2:
-	return Rect2(Vector2(frame%4,frame/4)*CELL,CELL)
+	var columns:=sheet.get_width()/int(CELL.x)
+	return Rect2(Vector2(frame%columns,frame/columns)*CELL,CELL)
 
 
 func transform(p)->Transform2D:

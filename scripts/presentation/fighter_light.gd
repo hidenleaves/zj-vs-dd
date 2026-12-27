@@ -37,6 +37,7 @@ static func fox_cell(canvas,motion) -> Texture2D:
 	# Sheet-only attacks have custom drawings, not HD versions of the idle art.
 	var resources:Dictionary=canvas.get("match_resources") if canvas.get("match_resources") is Dictionary else {}
 	var hd:=resources.get(FOX_HD) as SpriteFrames
+	if motion.down_visual>=0:return motion.down_texture(hd)
 	if not motion.using_sheet and hd and hd.has_animation(motion.animation) and motion.frame<hd.get_frame_count(motion.animation):
 		var frame:=hd.get_frame_texture(motion.animation,motion.frame)
 		if frame and frame.get_size()==Vector2(320,256):return frame

@@ -70,7 +70,9 @@ const DAY := [
 const NIGHT := [
 	[-4,176,-2,177,0,178,2,179,4,180,6,81,9,136],
 	[-4,180,-2,181,-1,218,0,182,2,183,4,87,6,184,9,136],
-	[-4,184,-2,87,0,185,2,87,3,82,4,186,6,187,8,188,11,136],
+	# Stay low from the linked windup into the pommel strike. The next cut
+	# opens the elbow from this lunge instead of popping back to a tall guard.
+	[-4,184,0,185,2,82,4,186,6,187,8,188,11,136],
 	[-4,188,-2,189,0,190,2,189,4,191,6,200,9,136],
 	[-5,200,-3,201,-2,218,-1,219,0,202,3,203,5,204,8,87,11,136],
 	[-6,87,-5,204,-3,218,-2,178,-1,205,0,206,3,207,5,95,8,84,11,216,15,136]
@@ -108,6 +110,7 @@ var fall_age:=-1
 
 func sample(p,m,base:int)->int:
 	var red:=int(m.night)
+	var braced:bool=last_state==p.State.BLOCK
 	var changed:bool=p.state!=last_state or (p.lock>previous_lock and p.state in [p.State.STUN,p.State.BLOCK])
 	if changed:lowering_guard=p.state==p.State.FREE and last_state in [p.State.GUARD,p.State.BLOCK]
 	state_age=0 if changed else state_age+1
@@ -168,7 +171,9 @@ func sample(p,m,base:int)->int:
 			var phase:=_cel([0,0,33,1,51,2,62,3,79,4,94,5,106,6,118,7,140,0],rest)
 			return 128+red*8+phase
 		p.State.GUARD:
-			if red and state_age==0:return 138
+			# Recovering from a block already ends on 122. Only lift the blade
+			# from rest on a fresh guard, never replay that pickup under pressure.
+			if red and state_age==0 and not braced:return 138
 			if state_age<3:return 114+red*8
 			return base
 		p.State.BLOCK:

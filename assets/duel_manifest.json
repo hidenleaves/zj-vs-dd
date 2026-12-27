@@ -617,7 +617,12 @@
   },
   "entrances": {
     "path": "assets/entry_manifest.json",
-    "bytes": 15266,
-    "sha256": "86d1bdf288b354fc52c19deb574eaac24ea897513fb037c770bc6cc12efa0a5f"
+    "bytes": 15585,
+    "sha256": "4b89766dfe3d38fe76f8df9f97eae8927734e912b582c51fa4729c11fda2d9b9"
+  },
+  "motions": {
+    "path": "assets/motion_manifest.json",
+    "bytes": 3433,
+    "sha256": "1525efc156821fd06df4f8151006ad58d5112325408c70282539264d45d0218c"
   }
 }

@@ -27,6 +27,11 @@ var facing := 1
 var _was_airborne := false
 var _last_lock := 0
 var _landing := 0
+# Down art has ten poses. Contact still samples clip/frame via texture().
+var down_visual:=-1
+var _in_fall:=false
+var _brace:=-1
+const FALL_CONTACT:=[4,5,6,7,6,7,7,8,8,8,8,9]
 
 # Prefix sums are short (25 cells maximum). Cache both the timing and the selected cell.
 static var _frames_at_tick: Dictionary = {}
@@ -69,6 +74,7 @@ func _free(p: Fighter) -> void:
 
 func advance(p: Fighter) -> void:
 	using_sheet=false
+	down_visual=_down_sample(p)
 	facing = p.visual_facing
 	if p.grounded and _was_airborne:
 		_landing = 6
@@ -119,6 +125,32 @@ func advance(p: Fighter) -> void:
 		_:
 			_free(p)
 	_last_lock = p.lock
+
+func _down_sample(p:Fighter)->int:
+	var falling:=p.state in [State.KO,State.DOWN] or (p.state==State.STUN and p.fallen)
+	if not falling:
+		_in_fall=false
+		_brace=-1
+		return -1
+	if not p.grounded:
+		_in_fall=true
+		_brace=-1
+		return 1 if p.vy < -8 else (2 if p.vy<2 else 3)
+	if p.state==State.DOWN and p.health==0:return 9
+	if _in_fall:
+		_brace=mini(_brace+1,FALL_CONTACT.size()-1)
+		return FALL_CONTACT[_brace]
+	if p.state==State.KO:
+		var phase:=clampi(Fighter.KO_FALL_FRAMES-p.lock,0,29)
+		return _lookup(&"down")[roundi(phase*23.0/29.0)]
+	return -1
+
+func down_texture(hd:SpriteFrames=null)->Texture2D:
+	var key:=&"down" if facing>0 else &"down_left"
+	if hd and hd.has_animation(key) and hd.get_frame_count(key)>down_visual:
+		var cel:=hd.get_frame_texture(key,down_visual)
+		if cel and cel.get_size()==Vector2(320,256):return cel
+	return FRAMES.get_frame_texture(key,down_visual)
 
 func texture() -> Texture2D:
 	if using_sheet:

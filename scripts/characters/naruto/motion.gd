@@ -49,10 +49,33 @@ func _basic_attack_frame(p: Fighter) -> int:
 	var source_index := roundi(float(progress)*(source_frames-1)/maxf(total-1,1))
 	return BASIC_ATTACK_START[index]+source_index
 
+# The collision sample keeps using frame 78. Reuse existing hit, fall and
+# floor drawings on the display only. The KO clock can be slowed by finishers.
+const KO_DRAW := [72,73,74,77,76,78]
+const KO_TICKS := [0,2,4,6,8,9]
+var ko_cel := -1
+var _ko_sheet := AtlasTexture.new()
+
+func battle_texture(p:Fighter)->Texture2D:
+	if p.state!=State.KO or ko_cel<0:return texture()
+	_ko_sheet.atlas=MOTION[int(facing<0)]
+	_ko_sheet.region=Rect2(ko_cel%8*240,ko_cel/8*112,240,112)
+	_ko_sheet.filter_clip=true
+	return _ko_sheet
+
 var previous_lock := 0
 
 func advance(p: Fighter) -> void:
 	facing = p.visual_facing
+	ko_cel=-1
+	if p.state==State.KO:
+		if not p.grounded:
+			ko_cel=76 if p.vy<0 else 77
+		else:
+			var beat:=maxi(0,p.KO_FALL_FRAMES-p.lock)
+			for n in KO_TICKS.size():
+				if beat<KO_TICKS[n]:break
+				ko_cel=KO_DRAW[n]
 	var next := &"pose"
 	if p.state in [State.GUARD, State.BLOCK]:
 		next = &"guard"

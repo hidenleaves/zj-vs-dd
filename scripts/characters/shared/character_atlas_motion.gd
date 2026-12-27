@@ -147,6 +147,9 @@ func _reduced_frame_index(source_count: int, visible_count: int, progress: float
 
 
 func advance(p: Fighter) -> void:
+	_art.track_flight(p)
+	_art.track_art(p)
+	if character_id=="qingya":_art.track_return(p)
 	facing = p.visual_facing
 	visual_offset = Vector2.ZERO
 	using_sheet = false

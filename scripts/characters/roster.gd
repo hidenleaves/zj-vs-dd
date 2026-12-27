@@ -103,7 +103,8 @@ static func portraits() -> Array[Texture2D]:
 # Explicit lazy resources that are not fully covered by the arena's static
 # dependencies. Keep real paths next to the pack definitions, keyed by roster ID.
 const DUELIST := ["characters/combat_green_atlas.png","characters/combat_green_contact.png",
-	"characters/combat_green_fx_atlas.png","characters/equipped_weapons.png"]
+	"characters/combat_green_fx_atlas.png","characters/equipped_weapons.png",
+	"characters/fall_study.png"]
 const BATTLE_ASSETS := {
 	"moqianji":["characters/moqianji/arm.png",
 			"characters/moqianji/movement.png",
@@ -140,14 +141,15 @@ const BATTLE_ASSETS := {
 	"shenbaiye":["characters/shenbaiye/body.png","characters/shenbaiye/weapons.png",
 			"characters/shenbaiye/petals.png","characters/shenbaiye/blossom.png",
 			"characters/shenbaiye/silk.png","characters/shenbaiye/night.webp"],
-	"yanchi":["characters/yanchi/spear.png","characters/yanchi/frost.png","characters/yanchi/swallow.png",
+	"yanchi":["characters/yanchi/recovery.png","characters/yanchi/roll.png",
+			"characters/yanchi/spear.png","characters/yanchi/frost.png","characters/yanchi/swallow.png",
 			"characters/yanchi/forms.png","characters/yanchi/lance.png","characters/yanchi/blizzard.png",
 			"characters/yanchi/plume.webp","characters/yanchi/squall.webp",
 			"characters/yanchi/audio/thrust.wav","characters/yanchi/audio/wheel.wav",
 			"characters/yanchi/audio/whorl.wav","characters/yanchi/audio/dive.wav",
 			"characters/yanchi/audio/nick.wav","characters/yanchi/audio/pierce.wav",
 			"characters/yanchi/audio/strike.wav","characters/yanchi/audio/avalanche.wav"],
-	"zj":["arena/robot.webp","characters/zj/chassis.png","characters/zj/volts.png"],
+	"zj":["characters/zj/collapse.png","arena/robot.webp","characters/zj/chassis.png","characters/zj/volts.png"],
 	"boxer":["characters/boxer/Boxer_native.tres","characters/boxer/Boxer_hd.tres",
 			"characters/boxer/hd/flow.png","characters/boxer/left/hd/flow.png",
 			"vfx/pixelfx/jab.png","vfx/pixelfx/upper.png"],
@@ -159,8 +161,9 @@ const BATTLE_ASSETS := {
 			"characters/yanqiu/strokes.png","characters/yanqiu/scene.png","characters/yanqiu/autumn.png",
 			"characters/yanqiu/painted/koi.png","characters/yanqiu/painted/tide.png","characters/yanqiu/painted/river.png",
 			"vfx/painted/crest.png"],
-	"xuanyi":["vfx/xuanyi_blood_night.png","audio/combat/fan.wav","audio/combat/knife.wav"],
-	"qingya":["vfx/painted/sky.png","vfx/painted/sword_arc.png","vfx/painted/needle.png",
+	"xuanyi":["characters/xuanyi/ground_art.png","vfx/xuanyi_blood_night.png","audio/combat/fan.wav","audio/combat/knife.wav"],
+	"qingya":["characters/qingya/ground_art.png","characters/qingya/wrist_study.png",
+			"vfx/painted/sky.png","vfx/painted/sword_arc.png","vfx/painted/needle.png",
 			"vfx/painted/fingers.png","vfx/painted/crest.png","audio/combat/sky_blade.wav"],
 }
 const INK_CUES := ["crane","falls_left","falls_right","guard","koi","point","ranged_brush","ranged_flight",

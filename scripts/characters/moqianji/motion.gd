@@ -42,7 +42,15 @@ func _refit(t:int):
 	elif t<144:_hand([3,9,10,1,3,4,3,9,10,11,1][((t-12)/4)%11])
 	else:_hand([3,4,5,6,7,8,9,10,11][mini(8,(t-144)/4)])
 
+# Presentation only. Remember an airborne knockdown through a transition to KO.
+# -2 is a grounded hit, -1 is flight, 0..2 is the impact and settling.
+var landing_art:=-2
+
 func advance(p):
+	if p.state in [p.State.STUN,p.State.KO] and p.fallen:
+		if not p.grounded:landing_art=-1
+		elif landing_art>=-1:landing_art=mini(2,landing_art+1)
+	else:landing_art=-2
 	if p.state!=last_state:age=0
 	else:age+=1
 	time=age

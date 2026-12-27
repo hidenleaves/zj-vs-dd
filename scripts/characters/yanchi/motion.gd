@@ -19,12 +19,31 @@ var time:=0
 var facing:=1
 var sprite:=AtlasTexture.new()
 var transfer:=AtlasTexture.new()
+# Render-only poses for stagger, bracing on the shaft, impact and recovery.
+# The existing sprite and frame remain authoritative for contact and rollback.
+# The aerial handover has no contact pixels. Leave sprite, frame and
+# texture() on the original simulation atlas throughout the dive.
+const ROLL:=preload("res://assets/characters/yanchi/roll.png")
+static var reverse_roll:Texture2D
+const RECOVERY:=preload("res://assets/characters/yanchi/recovery.png")
+const IMPACT:=[12,14,15,16,17,18,20,21,22,23,24,25,26]
+const KNEEL:=[24,21,19,17,15,13,11,8,46,47]
+const RECOIL:=[0,0,1,2,3,4,5,6,7,8,9,10,11,12,14,15,17,19,20,21,22,22,23,24,24,25,25,26,26,26,26]
+const PLUNGE:=[35,36,37,-1,-1,-1,-1,-1,-1,38,39,40,41,42]
+const BRACE:=[43,44,44,45,45,46,47,47]
+static var reverse_recovery:Texture2D
+var painted:=AtlasTexture.new()
+var impact_age:=-1
+var throw_air:=false
+var attack_landing:=-1
+var display_cel:=-1
 const TRANSFER:=[32,32,43,43,42,42,44,44,33,33]
 const LOAD:=[0,-1,-3,-5,-7,-7,-5,-3,-1,0]
 static var reverse:Texture2D
 
 func advance(p)->void:
 	time+=1
+	display_cel=_sample_recovery(p)
 	if p.state!=p.State.ATTACK or p.age<=1:
 		cast_x=p.x
 		landing_age=-1
@@ -74,9 +93,66 @@ static func _mirror(page:Texture2D)->Texture2D:
 func texture()->AtlasTexture:
 	return sprite
 
+func _sample_recovery(p)->int:
+	var falling:bool=p.state==p.State.KO or p.state==p.State.DOWN or (p.state==p.State.STUN and p.fallen)
+	if not falling:
+		impact_age=-1
+		throw_air=false
+	elif not p.grounded:
+		throw_air=true
+		impact_age=-1
+		return 27+clampi((p.vy+12)/4,0,7)
+	elif p.state==p.State.DOWN and p.health==0:
+		return 26
+	elif throw_air:
+		impact_age=mini(impact_age+1,IMPACT.size()-1)
+		return IMPACT[impact_age]
+	elif p.state==p.State.KO:
+		return RECOIL[clampi(p.KO_FALL_FRAMES-p.lock,0,RECOIL.size()-1)]
+	elif p.state==p.State.DOWN:
+		return mini(26,maxi(0,18-p.lock)*2)
+	if p.state==p.State.RISE:return KNEEL[clampi(10-p.lock,0,9)]
+	if p.state==p.State.ATTACK and p.move==6:
+		if p.age<=1 or not p.grounded:attack_landing=-1
+		if p.grounded and p.age>9:
+			if attack_landing<0:attack_landing=p.age
+			return BRACE[clampi(p.age-attack_landing,0,BRACE.size()-1)]
+		if p.age>0 and p.age<=PLUNGE.size():return PLUNGE[p.age-1]
+	return -1
+
 # A short shoulder transfer at the end of the crown spin. The gameplay
 # sampler still reads texture(), including the original contact silhouette.
+func display_side(p)->int:
+	# Walking away changes the painted run, never the facing of the hit mask.
+	if p.state==p.State.FREE and p.grounded and p.moving:
+		return p.visual_facing
+	return facing
+
 func battle_texture(p)->AtlasTexture:
+	var side:=display_side(p)
+	if side!=facing and frame in [57,58,59,60,61,62]:
+		# Run drawings already include the shaft and tassel.
+		if side<0 and not reverse:reverse=_mirror(ATLAS)
+		painted.atlas=ATLAS if side>0 else reverse
+		painted.region=Rect2((frame%8 if side>0 else 7-frame%8)*144,frame/8*96,144,96)
+		return painted
+	if rig.roll>=0:
+		if facing<0 and not reverse_roll:reverse_roll=_mirror(ROLL)
+		painted.atlas=ROLL if facing>0 else reverse_roll
+		painted.region=Rect2((rig.roll if facing>0 else 7-rig.roll)*144,0,144,96)
+		return painted
+	var cel_view:=display_cel
+	if cel_view>=0:
+		if facing<0 and not reverse_recovery:reverse_recovery=_mirror(RECOVERY)
+		painted.atlas=RECOVERY if facing>0 else reverse_recovery
+		painted.region=Rect2((cel_view%8 if facing>0 else 7-cel_view%8)*144,cel_view/8*96,144,96)
+		return painted
+	if p.state==p.State.FREE and not p.grounded and p.vy==0:
+		# Preserve the ascent pose on the exact apex. A dive then starts
+		# from the same grip rather than flashing the descent for one tick.
+		painted.atlas=sprite.atlas
+		painted.region=Rect2((1 if facing>0 else 6)*144,6*96,144,96)
+		return painted
 	if p.state!=p.State.ATTACK or p.move!=5 or not p.confirmed:return sprite
 	var j:=Rules.combo_time(p)-Rig.END
 	if j<0 or j>=TRANSFER.size():return sprite
@@ -86,7 +162,7 @@ func battle_texture(p)->AtlasTexture:
 	return transfer
 
 func draw_lance(c:CanvasItem,feet:Vector2,rear:bool)->void:
-	if rig.form>=0:rig.draw(c,feet,facing,forms,rear)
+	if rig.form>=0:rig.draw(c,feet,facing,ROLL if rig.roll>=0 else forms,rear)
 
 func attack(p)->int:
 	var t:int=p.age

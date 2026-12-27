@@ -20,6 +20,13 @@ const FORMS := [WRIST, WAIST, BACK, CROWN]
 const START := 16
 const END := START + RULES.GAP * 4
 static var lance:Texture2D
+# Independent painted sockets through the final turn. The point crosses
+# horizontal once, then settles on DROP_X before the linear drive starts.
+const ROLL_GRIP:=[Vector2(16,-35),Vector2(15,-28),Vector2(13,-22),Vector2(15,-21),
+		Vector2(20,-24),Vector2(26,-27),Vector2(34,-24),Vector2(37,-23)]
+const ROLL_ANGLE:=[-13.,-4.,10.,26.,43.,60.,75.,83.]
+const ROLL_REACH:=[36.,38.,41.,41.,37.,34.,27.,25.]
+var roll:=-1
 var form := -1
 var grip := Vector2.ZERO
 var angle := 0.
@@ -45,6 +52,7 @@ static func turn_at(style:int, phase:int)->float:
 
 # Grips stay in body space. Flip the whole local basis once for player two.
 func sample(p, index:int) -> void:
+	roll = -1
 	form = index
 	shift = 0
 	if p.state == p.State.ATTACK and p.move == 4:
@@ -58,6 +66,15 @@ func sample(p, index:int) -> void:
 	behind = false
 	length_px = 90.
 	ahead = 48.
+	if p.state==p.State.ATTACK and p.move==5 and p.confirmed:
+		var i:=RULES.combo_time(p)-(RULES.SLAM_T-12)
+		if i>=0 and i<ROLL_GRIP.size():
+			roll=i
+			grip=ROLL_GRIP[i]
+			angle=deg_to_rad(ROLL_ANGLE[i])
+			ahead=ROLL_REACH[i]
+			behind=i in [4,5]
+			return
 	if form >= 16:
 		# Roll over the shaft. When the body changes sides the tip stays
 		# planted on the same column, independent of cloth and hair.
@@ -117,7 +134,15 @@ func draw(c:CanvasItem,feet:Vector2,face:int,atlas:Texture2D,rear:bool) -> void:
 		# The near knuckles occlude only the shaft. Redraw from the original
 		# unmirrored art so that no second hand appears on left-facing poses.
 		var cell := Vector2(form%8*144,form/8*96)+PIVOT
-		if form==10:
+		if roll>=0:
+			cell=Vector2(roll*144,0)+PIVOT
+			if roll<4:
+				_knuckles(c,atlas,cell,grip)
+				if roll<2:_knuckles(c,atlas,cell,grip+Vector2(10,-2 if roll==0 else -1))
+			else:
+				_knuckles(c,atlas,cell,grip+Vector2(0,-3))
+				_knuckles(c,atlas,cell,grip+Vector2(0,4))
+		elif form==10:
 			_knuckles(c,atlas,cell,grip+Vector2(-23,0))
 			_knuckles(c,atlas,cell,grip+Vector2(23,0))
 		elif form in [4,5,6,7,12,14]:

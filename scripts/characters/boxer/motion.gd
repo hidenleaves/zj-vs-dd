@@ -16,9 +16,18 @@ var _move := 0
 var _stride_tick := 0
 var _block_tick := -1
 var _came_from: StringName
+var _tumble := -1
+var _kick_touch := -1
 
 func advance(p:Fighter)->void:
 	facing=p.visual_facing
+	# Visual follow-through only. Keep the native hurt animation for contact.
+	if p.state==State.STUN and p.fallen:
+		_tumble=mini(3,_tumble+1) if not p.grounded else maxi(_tumble,2)
+	elif p.state==State.DOWN and _tumble>=0:
+		_tumble=mini(9,3+maxi(0,18-p.lock)/2)
+	else:
+		_tumble=-1
 	var key:StringName=&"idle"
 	match p.state:
 		State.ATTACK: key=INDEX[p.move]
@@ -34,6 +43,10 @@ func advance(p:Fighter)->void:
 		_came_from = clip
 	_stride_tick = (_stride_tick + 1) % 24 if key == &"run" and clip == key else 0
 	_move = p.move if p.state == State.ATTACK else 0
+	if _move!=6 or not p.grounded:
+		_kick_touch=-1
+	elif _kick_touch<0 or p.age==1:
+		_kick_touch=p.age
 	_block_tick = _block_tick + 1 if p.state == State.BLOCK else -1
 	time=p.age-1 if p.state==State.ATTACK else _next(key)
 	clip=key
@@ -103,6 +116,8 @@ func _art(key: StringName, index: int) -> Texture2D:
 func battle_texture() -> Texture2D:
 	if _battle_frames == null:
 		_battle_frames = load("res://assets/characters/boxer/Boxer_hd.tres")
+	if _tumble>=0:
+		return _art(&"down",_tumble)
 	if clip == &"run":
 		return _inbetween(_stride_tick / 2) if _stride_tick % 2 else _art(&"run", _stride_tick / 2)
 	if clip == &"guard":
@@ -140,6 +155,18 @@ func battle_texture() -> Texture2D:
 				return _art(&"cast", 9 + (time - 56) / 2)
 			if time >= 60:
 				return _art(&"cast", mini(18, 11 + (time - 60) / 4))
+		6:
+			# The strike can land at different ages depending on the jump.
+			# Keep the airborne mask clock and only plant the visible foot.
+			if _kick_touch>=0:
+				if time<11:
+					return _art(&"attack_3", [3,3,4,4,5,6,7,8,8,9,10][time])
+				var contact_age:=time+1-maxi(12,_kick_touch)
+				if contact_age==0:
+					return _art(&"air_kick",9)
+				return _art(&"land",mini(2,(contact_age-1)/3))
+			if frame==9:
+				return _art(&"air_kick",8)
 		7:
 			if time >= 20:
 				return _art(&"ultimate", mini(24, 21 + (time - 20) / 3))

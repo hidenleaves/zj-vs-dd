@@ -175,39 +175,50 @@ static func _fan_knife(c: CanvasItem, pos: Vector2, axis: Vector2, alpha: float,
 	c.draw_line(guard - n * 1.9, guard + n * 1.9, gold, 1.0)
 
 
-static func gilt_fan(c: CanvasItem, feet: Vector2, face: float, bounds: Rect2, age: int, opacity: float, reduced: bool) -> void:
+static func gilt_fan(c: CanvasItem, feet: Vector2, face: float, bounds: Rect2, age: int, opacity: float, reduced: bool, motion) -> void:
 	if age < 0 or age > 10 or bounds.size.x < 45.0 or bounds.size.y < 24.0:
 		return
+	# The fan's gilding is a surface highlight, not a second fan projected
+	# in front of the actor. Follow the same grip and facing as the weapon.
+	var pose: Dictionary = motion.current
+	if not pose.has("hand") or pose.get("fan", "open") != "open":
+		return
 	var mirror := Vector2(face, 1)
-	var fade := opacity * (1.0 - smoothstep(6.0, 10.0, age))
-	var phase := smoothstep(0.0, 2.5, age)
-	var base := feet + Vector2(face * lerpf(23, 31, phase), lerpf(-46, -31, phase))
-	var aperture := lerpf(0.42, 1.10, phase)
-	var gold := Color(1.0, 0.78, 0.29, fade)
+	var local_grip := Vector2(pose.hand[0], pose.hand[1]) - Vector2(motion.anchor)
+	var grip := (feet + Vector2(motion.visual_offset) + local_grip * mirror * float(motion.pose_scale)).round()
+	var angle := deg_to_rad(float(pose.angle))
+	var width := float(pose.get("fan_width", 1.0))
+	var flare := smoothstep(0.0, 3.0, age)
+	var fade := opacity * (1.0 - smoothstep(5.0, 9.0, age))
+	var rim := 30.0 * 0.46
 	var ribs := 6 if reduced else 10
 	var last := Vector2.ZERO
 	for i in range(ribs + 1):
-		var a := lerpf(-aperture, aperture, float(i) / ribs) + 0.39 * (1.0 - phase)
-		var ray := Vector2.from_angle(a) * mirror
-		var point := (base + ray * lerpf(11.0, 18.0, phase)).clamp(bounds.position + Vector2(2, 2), bounds.end - Vector2(2, 2))
+		var a := lerpf(-0.91, 0.91, float(i) / ribs)
+		var ray := (Vector2.from_angle(a) * Vector2(1.0, width)).rotated(angle) * mirror
+		var point := grip + ray * (rim + 3.4 * flare)
 		if i > 0:
-			c.draw_colored_polygon(PackedVector2Array([base, last, point]), Color(0.98, 0.12, 0.19, fade * (0.18 if i % 2 else 0.32)))
-			c.draw_line(last, point, Color(0.85, 0.015, 0.18, fade * 0.75), 3.0)
-			c.draw_line(last, point, Color(1.0, 0.94, 0.64, fade), 0.8)
-			c.draw_line(base.lerp(last, 0.82), base.lerp(point, 0.82), gold, 0.7)
-		c.draw_line(base, point, gold, 0.65)
-		if not reduced and i % 3 == 1:
+			c.draw_line(last, point, Color(0.98, 0.23, 0.09, fade * 0.55), 1.65)
+			c.draw_line(last, point, Color(1.0, 0.94, 0.64, fade * 0.80), 0.8)
+		if flare > 0.0 and i % 2 == 0:
+			c.draw_line(grip + ray * 10.0, point, Color(1.0, 0.78, 0.29, fade * flare * 0.55), 0.65)
+		if not reduced and i == int(lerpf(0.23, 0.88, flare) * ribs):
 			rose_glint(c, point, 1.6, fade)
 		last = point
+	# Reach the forward edge of the fan before emitting. The simulation's
+	# active frames, hit stop and number of contacts remain unchanged.
+	var edge := grip + Vector2.from_angle(angle) * mirror * rim
 	for wave in range(3):
-		var tick := age - 1 - 2 * wave
-		if tick < 0 or tick > 5:
+		var tick := age - 2 - 2 * wave
+		if tick < 0 or tick > 4:
 			continue
-		var u := tick / 5.0
-		var strength := opacity * (1.0 - smoothstep(0.83, 1.08, u))
+		var u := tick / 4.0
+		var strength := opacity * (1.0 - smoothstep(0.80, 1.08, u))
 		for lane in range(-1, 2):
 			var x := lerpf(37.0, 68.0, u) - absf(lane) * (1.5 + 2.0 * u)
-			var pos := feet + Vector2(face * x, -31 - (6.0 if age == 1 else 0.0) + lane * (5.0 + 6.5 * u))
+			var flight := feet + Vector2(face * x, -31 + lane * (5.0 + 6.5 * u))
+			var pos := (edge + Vector2(0, lane * 3.6)).lerp(flight, smoothstep(0.0, 0.75, u))
+			pos = pos.clamp(bounds.position + Vector2(5, 3), bounds.end - Vector2(5, 3))
 			var axis := Vector2.from_angle(lane * 0.19) * mirror * (1.0 - 0.07 * wave)
 			_fan_knife(c, pos, axis, strength, sin(tick * 1.5 + wave + lane))
 

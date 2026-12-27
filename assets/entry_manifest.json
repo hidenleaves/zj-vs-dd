@@ -205,21 +205,27 @@
     },
     {
       "path": "assets/characters/qingya/entry/arrival.png",
-      "bytes": 285130,
-      "sha256": "9d9d8e6816ea344099b9677ee98c5fe8c4708a91403fa0d40fa75735f7b0b86c",
+      "bytes": 543284,
+      "sha256": "5af228f3ef058288036d114d45754eafe0f48e4c18a1d3ac57c6e0bff3347cfd",
       "source": "qingya",
       "role": "青崖剑使·扶鞘起诀和拔剑追截",
       "grid": [
-        4,
-        13
+        5,
+        7
       ],
       "size": [
-        704,
-        1872
+        880,
+        1008
       ],
       "mode": "RGBA",
-      "body_frames": 32,
-      "encounter_frames": 20
+      "body_frames": 35,
+      "shared_actions": [
+        "opening",
+        "encounter",
+        "relay",
+        "victory"
+      ],
+      "art_revision": "motion_manifest.json"
     },
     {
       "path": "assets/characters/moqianji/entry/arrival.png",
@@ -259,21 +265,27 @@
     },
     {
       "path": "assets/characters/xuanyi/entry/arrival.png",
-      "bytes": 214319,
-      "sha256": "733856f2de0bc622c450e0d109dcac7c5b52fe5aa0f11c4bc3c4214e9c6cd972",
+      "bytes": 366655,
+      "sha256": "c0356e01496e0c9f9c2c81b2cc80a0e684fdd6a8fb058f09aff0e620e736e0ae",
       "source": "xuanyi",
       "role": "玄一·回身展扇",
       "grid": [
         4,
-        13
+        9
       ],
       "size": [
         704,
-        1872
+        1296
       ],
       "mode": "RGBA",
-      "body_frames": 32,
-      "encounter_frames": 20
+      "body_frames": 36,
+      "shared_actions": [
+        "opening",
+        "encounter",
+        "relay",
+        "victory"
+      ],
+      "art_revision": "motion_manifest.json"
     },
     {
       "path": "assets/characters/yanchi/entry/arrival.png",
@@ -440,6 +452,6 @@
       "枪笔/atlas.gd": "130411abba58724e3224ce718b146102af14b1e18dd78317834979e3ff7affa0"
     },
     "legacy_bake": "tools/review/entry_atlas.gd covers only the original V2 master pages. Do not use it to regenerate the V3 grids.",
-    "production": "玄一、青崖按肩、肘、腕和持物锚点分层重绘烘焙。机甲、拳术师、墨千机及悟巧按原项目身体和零件分层绘制。伞、狐、鹤、枪等动作含新生成的参考图与手工校准。"
+    "production": "青崖和玄一沿用正式战斗造型，登场、相遇、替补与胜利共享全身画格，姿势和来源见 motion_manifest.json。机甲、拳术师、墨千机及悟巧按原项目身体和零件分层绘制。伞、狐、鹤、枪等动作含新生成的参考图与手工校准。"
   }
 }

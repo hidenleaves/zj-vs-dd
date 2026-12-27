@@ -161,7 +161,8 @@ func sync(target:int):
 				# Continue holding the recognition pose through the other
 				# close-up until both actors re-enter the same shot.
 				if page.relay_pair:t=elapsed
-				elif page.duel_pair and elapsed>=first_tick(i)+LENGTH:t=LENGTH-1
+				elif page.duel_pair and elapsed>=first_tick(i)+LENGTH:
+					t=elapsed-first_tick(i) if page.id=="qingya" else LENGTH-1
 				var shared:=elapsed-D.BoutClock.ENTRANCE if not bond.is_empty() else -1
 				if page.id=="xuanling" and elapsed<first_tick(i):
 					page.wait_for_bell(p,first_tick(i)-elapsed)

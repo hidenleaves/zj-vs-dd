@@ -298,8 +298,10 @@ static func _body(canvas:Node2D,f:Exposure,i:int):
 				art[i].body(canvas,tint)
 			elif p.kind==7:
 				canvas.draw_texture_rect(motion.texture(),motion.body_rect(feet),false,tint)
+			elif p.spirit and motion.down_visual>=0:
+				canvas.draw_texture(motion.down_texture(),feet-pivot,tint)
 			else:
-				canvas.draw_texture(motion.battle_texture(p) if p.kind==6 else motion.texture(),feet-pivot,tint)
+				canvas.draw_texture(motion.battle_texture(p) if p.kind in [2,6] else motion.texture(),feet-pivot,tint)
 			if p.kind == 3 and not canvas.debug_suppress_weapons:
 				River.brush(canvas,p,motion,feet)
 	canvas.draw_set_transform(Vector2.ZERO)
@@ -526,7 +528,7 @@ static func _prepare_body(canvas:Node2D,light:ShaderMaterial,p:Duel.Fighter,i:in
 	if motion==null:
 		if _armored(canvas,p):
 			var pose:=_armor_pose(canvas,p,tick,victory)
-			skin.prepare(light,Armor.sheet(),Armor.cell(pose),Armor.RECT,_armor_transform(p),p,i,canvas.duel.map_id)
+			skin.prepare(light,Armor.sheet(pose),Armor.cell(pose),Armor.RECT,_armor_transform(p),p,i,canvas.duel.map_id)
 			return skin
 		var frame:=Duel.Pixels.robot_frame(p,tick)
 		skin.prepare(light,BOT,Rect2(frame%8*64,frame/8*64,64,64),Rect2(-32,-61,64,64),_robot_transform(p),p,i,canvas.duel.map_id)
@@ -545,7 +547,7 @@ static func _prepare_body(canvas:Node2D,light:ShaderMaterial,p:Duel.Fighter,i:in
 		tex=FighterLight.fox_cell(canvas,motion) if p.spirit else motion.battle_texture()
 		dest=Rect2(feet-XuanlingMotion.PIVOT,Vector2(80,64))
 	else:
-		tex=motion.battle_texture(p) if p.kind==6 else motion.texture()
+		tex=motion.battle_texture(p) if p.kind in [2,6] else motion.texture()
 		var pivot:=Vector2(72,89) if p.kind==6 else Vector2(motion.pivot()) if p.kind in [3,7] else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
 		dest=motion.body_rect(feet) if p.kind==7 else Rect2(feet-pivot,tex.get_size())
 		if p.kind==6:dest.position.x+=motion.rig.shift
@@ -589,7 +591,7 @@ static func _draw_robot(canvas:Node2D,i:int,p:Duel.Fighter,tick:int,art:FighterL
 		if art:art.body(canvas,color)
 		else:
 			canvas.draw_set_transform_matrix(local)
-			canvas.draw_texture_rect_region(Armor.sheet(),Armor.RECT,Armor.cell(pose),color)
+			canvas.draw_texture_rect_region(Armor.sheet(pose),Armor.RECT,Armor.cell(pose),color)
 		if not victory and p.state==State.ATTACK and p.move in [1,2,3,4,5,6]:
 			var end:=Duel.Pixels.robot_hand(p)
 			var tilt:=Duel.Pixels.lean(p)

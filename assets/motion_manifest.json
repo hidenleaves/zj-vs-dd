@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "base": "6279339a1ae1a94446409853071c2cf04558a880",
+  "source": "项目既有角色立绘与战斗动作、OpenAI ImageGen 辅助绘制及项目内像素整理。保留原素材权利。",
+  "references": {
+    "q-source.png": "952c59db132044980da4d33083bed6b3ab2706963b5e89c4d3c524cef9f356d4",
+    "q-more.png": "3c2552b2ffb6de17010520f917e4966dc00d5ddadb20af9d013662ef67a4300b",
+    "x-source.png": "4b8e958dfdaca86153bf2e5e21cbae22a56cad809c5931efd198b0436813682f",
+    "x-more.png": "afc3521f6446db0dec935800e7a5ab64ab68855180b84f5fa3c9fff87fa0f16f",
+    "q-fall.png": "b0b32548fd7d50b3563bd32b1f6976c4a5f2c76389029ab30e858795bea187b4",
+    "x-fall.png": "bcce78f2be26f7b17bfcacd6448c69d7f60a753b06f263a47f7004cd43b2c59b"
+  },
+  "files": [
+    {
+      "path": "assets/characters/qingya/entry/arrival.png",
+      "bytes": 543284,
+      "sha256": "5af228f3ef058288036d114d45754eafe0f48e4c18a1d3ac57c6e0bff3347cfd",
+      "size": [
+        880,
+        1008
+      ],
+      "mode": "RGBA",
+      "role": "青崖剑使登场、相遇与胜利"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/arrival.png",
+      "bytes": 366655,
+      "sha256": "c0356e01496e0c9f9c2c81b2cc80a0e684fdd6a8fb058f09aff0e620e736e0ae",
+      "size": [
+        704,
+        1296
+      ],
+      "mode": "RGBA",
+      "role": "玄一登场、相遇与胜利"
+    },
+    {
+      "path": "assets/characters/qingya/ground_art.png",
+      "bytes": 928342,
+      "sha256": "47f9de6810bf4eb6bf6e0fcd8d25246e264cf3458d659d0e6681ca4040ddd237",
+      "size": [
+        1536,
+        896
+      ],
+      "mode": "RGBA",
+      "role": "青崖剑使地面拔剑、挥击和收剑"
+    },
+    {
+      "path": "assets/characters/qingya/wrist_study.png",
+      "bytes": 19907,
+      "sha256": "a33c04397bec21858715c266e0d917b9b960c157ce84b1a46f3e0753a5387404",
+      "size": [
+        768,
+        128
+      ],
+      "mode": "RGBA",
+      "role": "青崖剑使过顶收势"
+    },
+    {
+      "path": "assets/characters/xuanyi/ground_art.png",
+      "bytes": 294942,
+      "sha256": "a0f7a9deaa498e08b78b79a36bb7e1a1ff663c9e8a0424baf34fc93ac0f4c74e",
+      "size": [
+        768,
+        1024
+      ],
+      "mode": "RGBA",
+      "role": "玄一收膝、挥扇及回腕"
+    },
+    {
+      "path": "assets/characters/fall_study.png",
+      "bytes": 303581,
+      "sha256": "fbaf5989ec3a3e7545a0177d2d9c6d46fcc4ecddf6346d7c4d2705198235c64f",
+      "size": [
+        1152,
+        512
+      ],
+      "mode": "RGBA",
+      "role": "青崖剑使、玄一倒地及起身"
+    },
+    {
+      "path": "assets/characters/yanchi/recovery.png",
+      "bytes": 108937,
+      "sha256": "1a96e59c6f9da4c18bf7b3844a11d8547045ba6aad8f8f81a9d7dfd7ef04c76d",
+      "size": [
+        1152,
+        576
+      ],
+      "mode": "RGBA",
+      "role": "燕迟空刺、倒地与起身"
+    },
+    {
+      "path": "assets/characters/yanchi/roll.png",
+      "bytes": 32817,
+      "sha256": "e6f02419f054d7dc5ab820fa6a917542481647fe52ebc4c0b9921468d453a766",
+      "size": [
+        1152,
+        96
+      ],
+      "mode": "RGBA",
+      "role": "燕迟大招翻身下刺"
+    },
+    {
+      "path": "assets/characters/zj/collapse.png",
+      "bytes": 310445,
+      "sha256": "1421ed863f6e48622e9034c2c08e883aacb9d5551ce44db0feb695c02b9054d2",
+      "size": [
+        1024,
+        512
+      ],
+      "mode": "RGBA",
+      "role": "机甲落地缓冲与起身"
+    }
+  ]
+}

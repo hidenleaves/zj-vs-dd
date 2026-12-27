@@ -139,11 +139,23 @@ func panel(target:CanvasItem,actor):
 	seq=null
 	canvas=null
 
+const Collapse=preload("res://scripts/characters/moqianji/fall_art.gd")
+var collapse:=Collapse.new()
+
 func _self_art(index:int):
 	var m=duel.poses[index]
 	var tint:=Color(1.5,1.42,1.42) if p.state==ST.STUN and duel.freeze>0 and fx else Color.WHITE
 	var root:Vector2=_map(p.x,p.y)+m.visual_offset
 	var face_dir:int=m.facing
+	var mark:=Collapse.sample(p,m)
+	if mark>=0 and mark not in [0,20]:
+		var scale:=Vector2(face_dir,1.)*.257*STRIDE
+		canvas.draw_set_transform(root-Vector2(155,280)*scale,0,scale)
+		if mark==14:
+			canvas.draw_texture_rect_region(m.Extra,Rect2(5,-2,313,313),Rect2(626,939,313,313),tint)
+		else:collapse.draw(canvas,m.Extra,mark,tint)
+		canvas.draw_set_transform(Vector2.ZERO)
+		return
 	canvas.draw_set_transform(root,0,Vector2(face_dir,1)*m.draw_scale())
 	var cel:AtlasTexture=m.texture()
 	if not m.pose.is_empty() and m.pose[0]==20:
@@ -189,7 +201,7 @@ func _warrior():
 	if absi(w.x-p.x)<31 and absi(w.y-p.y)<32 and w.action not in ["追击","蓄拳"]:
 		col=Color(.8,.85,.87,.58)
 	if w.sleep_ticks>0:col=Color(.46,.6,.69,.69+.15*sin(round_clock*.2))
-	if w.health==0:col=Color(.62,.54,.51,1.-smoothstep(3.,36.,w.age))
+	if w.health==0:col=Color(.62,.54,.51,1. if entry else 1.-smoothstep(3.,36.,w.age))
 	_shadow(0,at.y,122.)
 	if entry and id>=36:
 		var page=p.get_meta(&"intro_art")
@@ -197,7 +209,7 @@ func _warrior():
 	else:
 		_cel(APE,Rect2(id%4*362,id/4*362,362,362),Vector2(183,EARS[id]),at,.37,col)
 	if w.action=="蓄拳" and w.age<13:_pilot_light(at+Vector2(28,-61),19+w.age*2.,.86)
-	if w.health==0:_light(8,at-Vector2(0,35),Vector2.ONE*(50.+w.age*2.),.1,1.-smoothstep(1.,20.,w.age))
+	if w.health==0 and not entry:_light(8,at-Vector2(0,35),Vector2.ONE*(50.+w.age*2.),.1,1.-smoothstep(1.,20.,w.age))
 	var owner:=Vector2((p.x-w.x)*2*side,p.y*2.)
 	if w.action in ["召回","追击"]:_wire(at+Vector2(0,-28.),owner+Vector2(0,-76.)*STANCE,.74)
 	if p.state==ST.ATTACK and p.move==11:
