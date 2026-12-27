@@ -106,7 +106,7 @@ func challenge():
 		arena.capture.combat_ai=arena.combat_ai
 		while arena.intro_active:
 			await process_frame
-			arena.battle_intro.tick()
+			arena._entrance_tick(1)
 		await process_frame
 		var n:=0
 		while arena.duel.result=="" and n<7200:
@@ -272,7 +272,7 @@ func highlights():
 		lineup(slot if not side else other,other if not side else slot,i)
 		scene.capture.abort()
 		chapter("%s · %s · %s"%[hero,Labels.ULTIMATES[slot],prefs.map_name()])
-		scene.battle_intro.tick(245)
+		scene.sync_online_intro(scene.battle_intro.duration)
 		scene.system_sound.stop()
 		var left:int=[261,492,205,207,240,68][i]
 		var right:int=[315,555,377,376,399,206][i]
@@ -316,7 +316,7 @@ func highlights():
 			scene.capture.combat_ai=right
 		while scene.intro_active:
 			await process_frame
-			scene.battle_intro.tick()
+			scene._entrance_tick(1)
 		await process_frame
 		for n in 5000:
 			var keys:=[left.fight_input(scene.duel),right.fight_input(scene.duel)]

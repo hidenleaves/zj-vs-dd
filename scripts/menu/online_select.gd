@@ -46,13 +46,13 @@ func _undo_last() -> void:
 
 func _sync_touch_actions() -> void:
 	if not _undo_pick:return
-	_undo_pick.visible=team_mode and editable(net.seat) and not squads[net.seat].is_empty()
+	_undo_pick.visible=team_mode and not state.locked_members(net.seat) and editable(net.seat) and not squads[net.seat].is_empty()
 	_undo_pick.disabled=net.draft.waiting()
 	if team_mode:
 		var complete:=lineup_ready()
 		_undo_pick.position=Vector2(115,301) if complete else Vector2(74,324)
 		# Touch players need access to both choices even on the final lineup.
-		map_button.visible=true
+		map_button.visible=not state.has_ballot()
 		map_button.position=Vector2(414,298) if complete else Vector2(216,323)
 		mode_button.visible=not complete or net.seat==0
 		mode_button.position=Vector2(13,305) if complete else Vector2(275,36)
@@ -69,8 +69,8 @@ func _process(_delta:float) -> void:
 		_warm_at=0
 		if net.phase==net.ROOM and not net.draft.waiting() and lobby.packs!=null:
 			var plan:=state.config()
-			if not plan.is_empty() and net.draft.matches(plan.ticket):
-				lobby.packs.warm_lineup(plan)
+			if not plan.is_empty() and net.draft.matches_preview(net.seat,plan.ticket):
+				lobby.packs.warm_lineup(plan,not state.has_ballot())
 	if now>=_status_at:
 		_status_at=now+500
 		_connection_info()
@@ -79,6 +79,7 @@ func _process(_delta:float) -> void:
 func _connection_info() -> void:
 	var code_text:="直连" if net==NetDuel else "房间 "+Protocol.code_text(net.code)
 	var details:="%s  ·  %s"%[code_text,net.connection_text()]
+	if team_mode and net.draft.hidden() and _connected():details+="  ·  对方顺序待揭晓"
 	if net==NetRoom and NetRoom.cpu[1]:
 		details+="  ·  人机 "+GameInput.ai_level_name(NetRoom.ai_level)
 	var text:=details if _message.is_empty() else _message
@@ -86,12 +87,15 @@ func _connection_info() -> void:
 		$SelectSubtitle.text=text
 
 
+func _set_length(length:int)->bool:
+	return net.choose_length(length)
+
 func _can_change_rules() -> bool:
-	return editable(0) and not net.draft.waiting()
+	return not Match.Series.active(state.series) and editable(0) and not net.draft.waiting()
 
 
 func _can_map() -> bool:
-	return editable(0)
+	return net.seat in [0,1] and (net.seat==0 or state.has_ballot()) and not preparing and net.phase==net.ROOM and not locks[net.seat] and not net.draft.waiting()
 
 
 func _can_lock(i:int) -> bool:
@@ -113,8 +117,9 @@ func _format_hint() -> String:
 func editable(i:int) -> bool:
 	if i not in [0,1] or i!=net.seat or preparing or net.phase!=net.ROOM or locks[i]:
 		return false
+	if not team_mode and state.locked_members(i):return false
 	var ch=net.draft
-	return not ch.needs_sync and not ch.outgoing.has(ch.Action.VOTE) and not ch.outgoing.has(ch.Action.MODE)
+	return not ch.needs_sync and not ch.outgoing.has(ch.Action.LENGTH) and not ch.outgoing.has(ch.Action.VOTE) and not ch.outgoing.has(ch.Action.MODE)
 
 
 func _after_pick(i:int) -> void:
@@ -127,9 +132,16 @@ func _after_pick(i:int) -> void:
 	_update_focus(i)
 
 
-func _change_stage(direction:int) -> void:
-	if not _can_map(): return
-	if net.choose_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
+func selection_map()->int:
+	return state.ballot(net.seat)
+
+
+func _change_stage(direction:int,side:=-1) -> void:
+	if not _can_map() or (side>=0 and side!=net.seat): return
+	var stage:=posmod(selection_map()+direction,Stages.MAP_NAMES.size())
+	var sent:bool=net.vote_map(stage) if state.has_ballot() else net.choose_map(stage)
+	if sent:
+		net.assets.invalidate()
 		_message=""
 		MenuSounds.play(self,"turn")
 		sync_room()
@@ -154,7 +166,7 @@ func fight() -> void:
 		return
 	if not _can_lock(net.seat): return
 	var config:=state.config()
-	if config.is_empty() or not net.draft.matches(config.ticket):
+	if config.is_empty() or not net.draft.matches_preview(net.seat,config.ticket):
 		_message="阵容不同步，正在重新确认"
 		net.resync()
 		sync_room()
@@ -169,15 +181,21 @@ func fight() -> void:
 	_message=""
 	state.phase=Editor.Phase.PREPARE
 	sync_room()
-	# PREPARE blocks editing while the complete lineup is loaded. Another
-	# seat is still allowed to edit, invalidating both the ticket and the load.
-	var ok:bool=await net.assets.prepare(get_tree(),config)
+	# Player readiness is not a LOAD receipt. A split ballot can still
+	# change the stage. Fetch only the common and fighter packs in advance.
+	# _load_round preloads and verifies the sealed plan on both peers.
+	var voting:=state.has_ballot()
+	var ok:=true
+	if not voting:
+		ok=await net.assets.prepare(get_tree(),config)
+	elif lobby.packs!=null:
+		ok=await lobby.packs.ready_lineup(config,true,false)
 	if not is_inside_tree(): return
 	preparing=false
 	state.phase=Editor.Phase.EDIT
-	if net.seat!=own or net.phase!=net.ROOM or not _connected() or not net.draft.matches(config.ticket):
+	if net.seat!=own or net.phase!=net.ROOM or not _connected() or not net.draft.matches_preview(net.seat,config.ticket):
 		_message="阵容已更新，请重新确认"
-	elif not ok or not net.assets.ready_for(config):
+	elif not ok or (not voting and not net.assets.ready_for(config)):
 		_message="资源加载失败，请重试"
 	elif net.choose(config.codes[own],true):
 		MenuSounds.selection(self,"lock")
@@ -239,7 +257,7 @@ func _update_action() -> void:
 		text="取消准备"
 	_action_title(text,can)
 	if _reserved():fight_button.title_label.add_theme_font_size_override("font_size",13)
-	map_button.title_label.text="地图选择  ▶" if net.seat==0 else "房主选图"
+	map_button.title_label.text="预选地图  ▶" if net.seat==0 else "满员后投图"
 
 
 func votes_locked() -> bool:
@@ -256,8 +274,11 @@ func _update_help() -> void:
 	elif net.seat==0:
 		keys+="\n肩键换图   返回键切换赛制" if commands.pad else "\nM 换图   Tab 切换赛制"
 	if MobileDisplay.uses_touch():
-		keys="点头像选人" + ("\n点地图切换场地" if net.seat==0 else "\n由房主选择场地")
+		keys="点头像选人" + ("\n点地图切换场地" if net.seat==0 else "\n满员后投图")
 		if votes_locked():keys="等待对方准备\n可点取消准备"
+	if state.has_ballot() and not votes_locked():
+		keys="点我方地图投票" if MobileDisplay.uses_touch() else "肩键投图　A 准备" if commands.pad else "M 投图　回车准备"
+		keys+="\n"+("异图各半" if state.ballot(0)!=state.ballot(1) else "同图直入")
 	$SelectionKeys.text=keys
 
 
@@ -269,7 +290,7 @@ func sync_room() -> void:
 	_seen=key
 	var old_session:=state.session
 	var old_revision:=state.revision
-	var old_stage:=state.map_id
+	var old_stage:=selection_map()
 	var old_mode:=state.mode
 	var old_locks:=locks.duplicate()
 	net.draft.copy_view(state,net.seat)
@@ -280,7 +301,7 @@ func sync_room() -> void:
 		_message="对阵已更新，请重新确认"
 	if old_mode!=state.mode:
 		_pad_side=[0,1]
-	if old_stage!=state.map_id:
+	if old_stage!=selection_map():
 		_refresh_map_preview(true)
 	if net.phase==net.ROOM and not preparing and not net.draft.waiting() and lobby.packs!=null:
 		var config:=state.config()

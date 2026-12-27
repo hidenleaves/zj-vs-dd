@@ -42,6 +42,28 @@ func tap(action:String,index:=5) -> void:
 	touch(index,pos)
 	touch(index,pos,false)
 
+func check_opening(mode:int) -> void:
+	pad.set_mode(mode,false)
+	pad.clear_input()
+	touch(0,C)
+	drag(0,C+Vector2.UP*40.)
+	check(pad.read_intent(true).jump and not pad.read_intent().jump,"up held into FIGHT jumps once mode=%d"%mode)
+	touch(0,C,false)
+	touch(0,C)
+	drag(0,C+Vector2.UP*40.)
+	touch(0,C,false)
+	check(not pad.read_intent(true).jump,"released up before FIGHT stays grounded mode=%d"%mode)
+	for dir in [Vector2.RIGHT,Vector2.DOWN]:
+		pad.clear_input()
+		for step in 3:
+			var now:=1000+step*65
+			pad._press(0,C,now)
+			pad._drag(0,C+dir*40.,now)
+			pad._release(0,false)
+			var out:=pad.read_intent(step==0)
+			check(out.burst==(dir==Vector2.RIGHT and step==2) and out.drop==(dir==Vector2.DOWN and step==2),"double tap stays on one side of FIGHT mode=%d step=%d"%[mode,step])
+	pad.clear_input()
+
 func run() -> void:
 	attach()
 	var neutral:=pad.read_intent()
@@ -113,6 +135,8 @@ func run() -> void:
 		check(not pad.read_intent().drop,"drop once")
 	pad.clear_input()
 	tap("dash_toggle")
+	for mode in [Pad.Mode.FLOATING,Pad.Mode.FIXED,Pad.Mode.CROSS]:
+		check_opening(mode)
 	tap("vibration")
 	for theme_id in 4:
 		pad.set_skin(theme_id,false)

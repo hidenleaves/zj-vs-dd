@@ -32,6 +32,7 @@ for entry in manifest['assets']:
     print('ASSET_OK', entry['id'], entry['expected_size'], entry['frame_count'], entry['license'])
 from review.duel_manifest import verify
 assert manifest['collections']['duel'] == 'assets/duel_manifest.json'
+assert manifest['collections']['v2_battle'] == 'assets/v2_battle_manifest.json'
 verify()
 
 painted = json.loads((project / manifest['collections']['painted_fx']).read_text(encoding='utf-8'))

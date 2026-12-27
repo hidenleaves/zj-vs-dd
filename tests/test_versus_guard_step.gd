@@ -19,6 +19,9 @@ func _initialize() -> void:
 			for team in [false, true]:
 				exercise(side, slot, team, 0, 0)
 				exercise(side, slot, team, 0, 1-2*side)
+				if Match.Roster.IDS[slot]=="moqianji":
+					exercise(side,slot,team,0,0,true)
+					exercise(side,slot,team,0,1-2*side,true)
 		for wait in range(1, 7):
 			exercise(side, 1, false, wait, 0)
 		for mode in ["unsealed", "ordinary", "expired", "cooldown", "attack", "repeat", "counter"]:
@@ -57,12 +60,24 @@ func block(d: Duel, side: int, server: Duel=null) -> bool:
 			return d.impacts[0].get("close_parry", false)
 	return false
 
-func exercise(side: int, slot: int, team: bool, wait: int, axis: int) -> void:
+func exercise(side: int, slot: int, team: bool, wait: int, axis: int, cooling:=false) -> void:
 	var d := setup_match(side, slot, team, 0)
 	var server := setup_match(side, slot, team, 91)
-	var tag := str([side, slot, team, wait, axis])
+	var tag := str([side, slot, team, wait, axis, cooling])
+	if cooling:
+		d.players[side].works.retaliation=30
+		server.players[side].works.retaliation=30
 	check(block(d, side, server), tag+" first perfect block")
 	var defender:F = d.players[side]
+	var counter:=defender.works!=null and not cooling
+	# Xuanjia fires on the parry frame, before the dash input. It repels the
+	# attacker. Check that event explicitly, then isolate the cost of stepping.
+	if counter:
+		check(d.impacts.size()==2 and d.impacts[1].get("tag")=="玄甲 · 震返" and d.impacts[1].actual_damage==5,tag+" armor retaliation on block only")
+	var hp:int=d.players[1-side].health
+	check(hp==(95 if counter else 100),tag+" baseline health at block")
+	var start_x:=defender.x
+	var enemy_x:int=d.players[1-side].x
 	var tick := d.tick
 	var face := defender.face
 	var energy := defender.energy
@@ -84,8 +99,11 @@ func exercise(side: int, slot: int, team: bool, wait: int, axis: int) -> void:
 	for n in 7:
 		advance(d, side, {}, false, server)
 		check(d.guard_step_side==-1, tag+" duplicate step")
-	check(defender.energy==energy and defender.health==100 and d.players[1-side].health==100, tag+" no free damage or meter")
-	check((defender.x-d.players[1-side].x)*expected>0, tag+" crossed or retreated")
+	check(defender.energy==energy and defender.health==100 and d.players[1-side].health==hp, tag+" no free damage or meter")
+	if counter:
+		check((d.players[1-side].x-enemy_x)*face==29 and (defender.x-start_x)*expected==70,tag+" full dash, attacker pushed away")
+	else:
+		check((defender.x-d.players[1-side].x)*expected>0, tag+" crossed or retreated")
 
 func edge(side: int, mode: String) -> void:
 	var d := setup_match(side, 0, false, -1 if mode=="unsealed" else 0)
@@ -131,7 +149,8 @@ func handoff(side: int) -> void:
 	for n in 12:
 		if d.relay.ready>0:break
 		advance(d, side, {guard=true}, false, server)
-	check(d.relay.ready>0 and d.relay.cursor==[1,1], "relay timeout handoff")
+	check(d.relay.ready==Duel.BoutClock.ENTRANCE and d.relay.cursor==[1,1], "equal timeout brings in both reserves")
+	check(Wire.locked(server,0)==d.relay.ready,"server waits through both gestures after a tie")
 	check(d.guard_step_side==-1 and d.guard_steps_enabled, "no stale dash cue on handoff")
 	for p in d.players:
 		check(p.command==0 and p.parry_until<0 and p.dash==0, "no stale input after handoff")

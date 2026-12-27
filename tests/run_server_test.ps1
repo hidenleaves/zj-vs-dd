@@ -3,6 +3,7 @@ param(
     [ValidateSet('enet', 'ws')]
     [string]$Transport = 'enet',
     [switch]$Team,
+    [switch]$Series,
     [switch]$Finisher,
     [switch]$Card,
     [switch]$Yanchi,
@@ -10,10 +11,15 @@ param(
     [switch]$Moqianji,
     [switch]$GuardStep,
     [switch]$YanchiCard,
-    [switch]$EarlyKO
+    [switch]$EarlyKO,
+    [switch]$Bond,
+    [string]$LogDirectory
 )
 $ErrorActionPreference = 'Stop'
 if ($EarlyKO -and -not $YanchiCard) { throw '-EarlyKO requires -YanchiCard.' }
+if ($Bond -and ($Finisher -or $Card -or $Team -or $GuardStep -or $Yanchi -or $YanchiCard -or $Shenbaiye -or $Moqianji)) {
+    throw 'Use -Bond alone or with -Series.'
+}
 if ($Shenbaiye -and ($Finisher -or $Card -or $GuardStep -or $Yanchi -or $YanchiCard)) {
     throw 'Use -Shenbaiye alone or with -Team.'
 }
@@ -27,7 +33,7 @@ if (-not $GodotBin) {
 if (-not (Test-Path -LiteralPath $GodotBin)) {
     throw 'Godot not found. Pass -GodotBin or set GODOT_BIN.'
 }
-$art = Join-Path $project 'artifacts'
+$art = if ($LogDirectory) { [IO.Path]::GetFullPath($LogDirectory) } else { Join-Path $project 'artifacts' }
 New-Item -ItemType Directory -Force -Path $art | Out-Null
 if ($Yanchi -or $YanchiCard -or $Shenbaiye -or $Moqianji) {
     $prefix = if ($Moqianji) { 'moqianji-' } elseif ($Shenbaiye) { 'shenbaiye-' } else { 'yanchi-' }
@@ -65,6 +71,15 @@ try {
 
     $aArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client a --host {3} --port {2} --codefile {4}' -f $project, $clientALog, $serverPort, $clientHost, $codeFile
     $bArgs = '--headless --path "{0}" --log-file "{1}" --script res://tests/test_server_client.gd -- --client b --host {3} --port {2} --codefile {4}' -f $project, $clientBLog, $serverPort, $clientHost, $codeFile
+    if ($LogDirectory) {
+        $aArgs += ' --test-output "' + $art + '"'
+        $bArgs += ' --test-output "' + $art + '"'
+    }
+    if ($Bond) {
+        $aArgs += " --bond"
+        $bArgs += " --bond"
+    }
+    if ($Series) { $aArgs += " --series"; $bArgs += " --series" }
     if ($Team) {
         $aArgs += " --team-flow"
         $bArgs += " --team-flow"
@@ -152,6 +167,16 @@ try {
     if (-not $bResult) { $problems.Add('client B has no CLIENT_RESULT') }
     if ($aResult -and $bResult -and $aResult -ne $bResult) {
         $problems.Add("client results differ:`n  A: $aResult`n  B: $bResult")
+    }
+    if ($Bond) {
+        $expectedGate = 'BOND_GATE protocol=42 bond=tea locked=420 fight=421 echo=true moved=true'
+        $aGates = @($aText -split "\r?\n" | Where-Object { $_ -match '^BOND_GATE ' })
+        $bGates = @($bText -split "\r?\n" | Where-Object { $_ -match '^BOND_GATE ' })
+        if ($aGates.Count -ne 1 -or $bGates.Count -ne 1 -or $aGates[0] -cne $expectedGate -or $bGates[0] -cne $expectedGate) {
+            $problems.Add("bond gate failed: A=$aGates B=$bGates")
+        } else {
+            Write-Output "BOTH_CLIENTS $expectedGate"
+        }
     }
     if ($YanchiCard) {
         $aHits = @($aText -split "\r?\n" | Where-Object { $_ -match '^ROOM_SPEAR ' })

@@ -29,9 +29,10 @@ func run() -> void:
 	quit(failures)
 
 func protocol() -> void:
-	check(Protocol.VERSION == 41 and Protocol.MAP_COUNT == 6, "room version for Yelan cut")
-	check(nd.VERSION == 43, "direct version for Yelan cut")
-	check(Protocol.COUNT_IN == 245 and Protocol.COUNT_IN == nd.COUNT_IN, "online countdown matches intro length")
+	check(Protocol.VERSION == 42 and Protocol.MAP_COUNT == 6, "V2 room synchronizes the relationship clock")
+	check(nd.VERSION == 44 and nd.VERSION == Protocol.DIRECT_VERSION, "V2 direct synchronizes the relationship clock")
+	check(Protocol.COUNT_IN == Duel.BoutClock.ENTRANCE and Protocol.COUNT_IN == nd.COUNT_IN, "online and direct use the shared entrance")
+	check(Protocol.COUNT_IN == 2*Duel.BoutClock.SOLO_ENTRANCE, "countdown allows both players to enter")
 	check(Protocol.lookahead(0) == Protocol.AHEAD, "lookahead unknown uses max")
 	check(Protocol.lookahead(20) == 5, "lookahead 20ms bounded")
 	check(Protocol.lookahead(40) == 6, "lookahead 40ms adaptive")
@@ -45,6 +46,9 @@ func protocol() -> void:
 		check(Protocol.pack_input(intent) == bits, "roundtrip %d" % bits)
 		check(nd.pack_input(intent) == bits, "direct pack parity %d" % bits)
 	var d = Duel.new()
+	for remaining in range(Protocol.COUNT_IN,0,-1):
+		check(Protocol.locked(d,remaining)==remaining and Protocol.may_send(remaining,remaining-1) and not Protocol.may_send(remaining,remaining),"no input across the opening lock at %d"%remaining)
+	check(Protocol.locked(d,0)==0 and Protocol.may_send(0,0),"first playable input released")
 	for i in 30:
 		d.advance([{axis = 1}, {axis = -1}])
 	check(Protocol.digest(d) == nd._digest(d), "digest parity")

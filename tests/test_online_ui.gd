@@ -153,7 +153,8 @@ func run() -> void:
 	for id in [1,6,5]:net.draft.state.choose(1,id)
 	net.seat = 1
 	menu.call("_refresh")
-	check(ui.map_button.disabled and ui.cards[0].disabled and not ui.cards[1].disabled,"guest owns second row only")
+	check(ui.ballot_cards[0].disabled and not ui.ballot_cards[1].disabled and ui.cards[0].disabled and not ui.cards[1].disabled,"guest owns only second row and second vote")
+	check(not ui._can_change_rules() and ui.ballot_cards[1].visible,"guest ballot does not grant format changes")
 	net.seat = 0
 	net.draft.state.lock(0,true)
 	menu.call("_refresh")

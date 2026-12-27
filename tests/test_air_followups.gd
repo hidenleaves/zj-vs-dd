@@ -4,14 +4,19 @@ const R=D.Roster
 var bad:=0
 func _initialize():
 	var f=FileAccess.open(OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() else "user://v3_followups.csv",FileAccess.WRITE)
+	if f==null:
+		printerr("FAIL opening report ",FileAccess.get_open_error())
+		quit(1)
+		return
 	f.store_line("attacker,target,trial,air_frame,guard,perfect,next_move,chain,damage,peak,ko")
-	for a in 7:
-		for b in 7:
+	for a in R.COUNT:
+		for b in R.COUNT:
 			for trial in ["normal","skill","ranged","ultimate","guard","perfect","whiff","air","repeat","corner","buffer"]:
 				var d=D.new()
 				for i in 2:
 					var id:int=[a,b][i]
-					d.players[i].select(R.KINDS[id],id==2)
+					d.players[i].select(R.KINDS[id],id==R.SPIRIT_SLOT)
+					if d.players[i].works:d.players[i].works.passive=true
 				var p=d.players[0]
 				var q=d.players[1]
 				q.x=608 if trial=="corner" else 240
@@ -55,5 +60,5 @@ func _initialize():
 				if trial=="whiff" and hit>0:bad+=1
 				if trial=="buffer" and hit>0 and next!=1:bad+=1
 				f.store_line("%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d"%[a,b,trial,hit,int(block),int(perfect),next,int(chain),100-q.health,peak,int(q.health==0)])
-	print("RISK failures=",bad)
+	print("RISK pairs=",R.COUNT*R.COUNT," failures=",bad)
 	quit(int(bad>0))

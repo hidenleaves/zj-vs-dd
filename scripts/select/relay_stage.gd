@@ -212,16 +212,24 @@ func portrait(i,r,zoom,right):
 		uv.append(Vector2(sx+(1-xy.x if flip else xy.x)*src_w,.0+xy.y*src_h))
 	draw_polygon(pts,PackedColorArray([Color.WHITE]),uv,t)
 
+func _concealed(team:int)->bool:
+	var seat:int=ui._seat()
+	return seat in [0,1] and seat!=team and ui.net.draft.hidden()
+
 func draw_lineup():
 	draw_rect(Rect2(0,0,640,360),Color("170d264f"))
 	for k in 2:
 		var col=Print.CYAN if k==0 else Print.CORAL
-		var x=148 if k==0 else 492
+		var x=142 if k==0 else 498
+		var hidden:=_concealed(k)
+		var pad:=57 if hidden else 27
 		for d in [-1,1]:
-			draw_line(Vector2(x+d*27,29),Vector2(x+d*116,29),Color(col,.7),1)
-			draw_circle(Vector2(x+d*27,29),2,col)
-		label("P"+str(k+1),x-24,35,48,17,col)
-	label(Stages.MAP_NAMES[ui.state.map_id],260,34,120,13,Print.PAPER)
+			draw_line(Vector2(x+d*pad,29),Vector2(x+d*65,29),Color(col,.7),1)
+			draw_circle(Vector2(x+d*pad,29),2,col)
+		if hidden:label("对方 · 顺序未揭晓",x-56,34,112,12,col)
+		else:label("P"+str(k+1),x-24,35,48,17,col)
+	if ui.state.has_ballot():
+		label("异图各半" if ui.state.ballot(0)!=ui.state.ballot(1) else "同图直入",276,58,88,9,Print.PAPER)
 
 	var order:=[0,5,1,4,2,3]
 	for team in 2:
@@ -237,17 +245,20 @@ func draw_lineup():
 
 		var accent=TINT[0 if left else 1]
 		var ink=Card.INK[0 if left else 1]
-		var w=float([105,89,76][j])
-		var h=float([212,180,153][j])
-		pose(0 if left else 1,j)
+		var hidden:=_concealed(0 if left else 1)
+		var lead:bool=j==0 and not hidden
+		var w=81. if hidden else float([105,89,76][j])
+		var h=181. if hidden else float([212,180,153][j])
+		if hidden:draw_set_transform(Vector2(320+(-1 if left else 1)*(84+88*j),169))
+		else:pose(0 if left else 1,j)
 		var r=Rect2(-w/2,-h/2,w,h)
 		draw_rect(Rect2(r.position+Vector2(1,4),r.size).grow(2),Color("050619b8"))
-		draw_rect(r.grow(1),GOLD if j==0 else Color("ad956c"))
+		draw_rect(r.grow(1),GOLD if lead else Color("ad956c"))
 		draw_rect(r,ink)
-		draw_texture_rect(Card.SILK,r.grow(-2),false,Color.WHITE if j==0 else Color("c4bdba"))
+		draw_texture_rect(Card.SILK,r.grow(-2),false,Color.WHITE if lead or hidden else Color("c4bdba"))
 		portrait(i,r.grow(-2),1.25,not left)
 		draw_rect(Rect2(-w/2+2,h/2-25,w-4,23),DARK)
-		label("机甲" if i==0 else ui.NAMES[i],-w/2,h/2-9,w,15 if j==0 else 12,GOLD if j==0 else Print.PAPER)
+		label("机甲" if i==0 else ui.NAMES[i],-w/2,h/2-9,w,15 if lead else 12,GOLD if lead else Print.PAPER)
 		draw_line(Vector2(-w/2,h/2),Vector2(w/2,h/2),accent,2)
 		draw_set_transform(Vector2.ZERO)
 	draw_texture_rect(EMBLEM,Rect2(280,133,80,60),false)

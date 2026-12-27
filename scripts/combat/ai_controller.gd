@@ -199,7 +199,7 @@ func fight_input(duel) -> Dictionary:
 			return {"guard":true,"ranged":true}
 		if actor.kind!=Umbrella.KIND and duel.relay and actor.health<28+5*int(duel.relay.cursor[seat]>duel.relay.cursor[1-seat]) and actor.energy==100 and distance<110 and raw.get("skill",false):
 			return {"skill":true,"ultimate":true}
-	var adjusted := ledge_pursuit.steer(duel, seat, difficulty, raw)
+	var adjusted := ledge_pursuit.steer(duel, seat, difficulty, raw, seen.opponent)
 	var navigating := ledge_pursuit.active or adjusted != raw
 	if not navigating:
 		adjusted = spacing.steer(duel, seat, _queue[0]["opponent"], raw)

@@ -14,6 +14,23 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	for side in 2:
+		for level in AI.Pursuit.DELAYS.size():
+			var d:=Duel.new()
+			d.platforms=[{x_from=80,x_to=360,y=-90}]
+			var enemy=d.players[1-side]
+			var path:=AI.Pursuit.new()
+			var agent:=AI.new(side,level,74)
+			var seen:=agent._fighter_snapshot(enemy)
+			enemy.support_y=-90
+			enemy.x=200
+			enemy.health=90
+			d.tick=200
+			path.steer(d,side,level,{},seen)
+			good(path.observed_height==0 and path.observed_x==seen.x and path.last_hp[1]==100,"route cannot read a hidden move")
+			d.tick+=9
+			path.steer(d,side,level,{},agent._fighter_snapshot(enemy))
+			good(path.observed_height==-90 and path.observed_x==200 and path.last_hp[1]==90,"route accepts the delayed move")
 	var flat=Duel.new()
 	var c=AI.new(1,3,141)
 	var baseline=AI.new(1,3,141)
@@ -22,7 +39,7 @@ func run():
 	var spacing_safe:=true
 	for _n in 360:
 		var raw=baseline.think(flat)
-		if navigation.steer(flat,1,3,raw)!=raw:equal=false
+		if navigation.steer(flat,1,3,raw,c._fighter_snapshot(flat.players[0]))!=raw:equal=false
 		var next=c.fight_input(flat)
 		if next!=raw and (flat.tick-c.spacing.since<90 or c.spacing.adjustments==0):
 			spacing_safe=false

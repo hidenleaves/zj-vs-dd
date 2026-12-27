@@ -1,7 +1,9 @@
 extends RefCounted
 
+const Meter=preload("res://scripts/combat/meter.gd")
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
+const ControlHistory = preload("res://scripts/combat/control_history.gd")
 
 static func close_basic(a: Fighter, b: Fighter) -> bool:
 	# The spirit's third normal is a remote summon even at point blank.
@@ -88,16 +90,23 @@ static func _resolve_contacts(duel) -> void:
 	# Commit both hit records before either receive() evaluates armor.
 	for event in duel.impacts:
 		var a: Fighter = duel.players[event.source]
-		if event.get("echo",false): continue
+		if event.get("echo",false):
+			if duel.standard_rules:
+				Meter.credit(a,event,duel.players[1-event.source].health>0,not a.ink.get("paid",false))
+				a.ink.paid=true
+			continue
 		a.contact = true
 		if a.kind == 4 and event.move == 8:
 			a.resolve_fan_contact()
 		a.confirmed = not event.blocked
 		a.hits += 1
 		a.last_hit = a.age
+		if duel.standard_rules:Fighter.Cancel.arm(a,event)
 		if a.kind==7:
 			if duel.players[1-event.source].health>0:
 				Fighter.Moves.RULES.shenbaiye.on_contact(a,event.blocked)
+		elif duel.standard_rules:
+			Meter.credit(a,event,duel.players[1-event.source].health>0,a.hits==1)
 		elif not event.perfect and a.move not in [4,5,9] and (a.kind!=1 or a.hits==1):
 			var gain := int(event.spec.get("hit_energy", 7 if a.kind == 1 else 10))
 			a.energy = mini(100,a.energy + (3 if event.blocked else gain))
@@ -130,8 +139,12 @@ static func _resolve_contacts(duel) -> void:
 		var defender:Fighter=duel.players[1-event.source]
 		var before:=defender.health
 		var repeat_parry: bool = defender.parry_until >= duel.tick
-		defender.receive(spec,event.side,event.blocked,event.get("perfect",false),event.move==5)
+		var incoming:=Meter.incoming(defender,spec,event.move==5,a.hits,duel.standard_rules)
+		var previous_meter:=defender.energy
+		Meter.apply(defender,spec,event.side,event.blocked,event.get("perfect",false),event.move==5,incoming)
+		event.meter_taken=defender.energy-previous_meter
 		event.actual_damage=before-defender.health
+		event.lethal=before>0 and defender.health==0
 		# Only a fresh grounded hit can earn a landing link. Hit stop freezes both clocks.
 		if event.move==6 and a.move==6 and not event.blocked and not event.continued and defender.grounded and defender.state==Fighter.State.STUN and not defender.fallen and a.y>=defender.y-80:
 			var recovery:=int(spec.end)+1-a.age
@@ -146,6 +159,9 @@ static func _resolve_contacts(duel) -> void:
 			defender.lock=maxi(defender.lock,mini(29,maxi(recovery,fall+1)+first+2))
 			if absi(a.x-defender.x)<=int(a.moves[1].reach)+6:
 				defender.recoil=signi(defender.recoil)*mini(absi(defender.recoil),maxi(0, int(a.moves[1].reach)-absi(a.x-defender.x)-5))
+		if duel.standard_rules:
+			var serial:int=int(a.ink.get("serial",a.action_serial)) if event.get("echo",false) else a.action_serial
+			ControlHistory.accept(defender,ControlHistory.family(a,event.move),serial,event)
 		if event.get("close_parry",false):
 			if repeat_parry:
 				event["guard_breakback"] = true

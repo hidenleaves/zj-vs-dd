@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "scope": "V2 isolated local playtest. 2026-12-27. No redistribution clearance for existing characters, reference inputs or the original game.",
+  "image_source": "OpenAI ImageGen, generated for this project. Original source files held offline.",
+  "audio_source": "Original non-musical procedural effects, no uploaded or external samples.",
+  "terms": "Internal review only. Confirm reference rights and permitted release scope before release. No CC0 claim.",
+  "masters": {
+    "exec-fe2e927e-d2be-47ee-97e5-14016af60d12": {
+      "png_sha256": "42cbe41fc8a1e6145f715595c13a09efaf473fc4f8b4685ef0ab9629e7589ec0",
+      "size": [
+        1536,
+        1024
+      ]
+    },
+    "exec-de4bb7c5-68dc-4572-8772-d5cb7fbc6381": {
+      "png_sha256": "cad1d204652d7546e1c0a6782de93e8971642fe75c6d99fa5104e902df6cbbb6",
+      "size": [
+        1672,
+        941
+      ]
+    },
+    "exec-00a2c388-4812-44af-a58f-92f63ad3e47c": {
+      "png_sha256": "4c3fc42541e40344caeff71248f3dbcd5134179aec7336444cd23d1c45e4d89f",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    "exec-af5c6b4d-dccc-4ff7-be17-0dbe38aafbf4": {
+      "png_sha256": "6b67dd0eea7729814a01c1aec8cdc6e4079c0d11b413ec87ff7c73923be9ca25",
+      "size": [
+        1536,
+        1024
+      ]
+    },
+    "exec-dafe523d-32f8-43ee-9e45-93d6f2681f5c": {
+      "png_sha256": "790c64d26e1f4c7c84a9aeae8d2359b4a72b21d02069b518d536fabd2721e419",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "exec-dadd1f4a-036f-43df-aa51-cd886ceefde0": {
+      "png_sha256": "e0d48b6ce371109870dfbc4ad8bfda0cbdd5710e48ab0a179a7ac2708574b9fd",
+      "size": [
+        1672,
+        941
+      ]
+    },
+    "exec-2ad471d5-5b22-448e-b797-315178df9031": {
+      "png_sha256": "47af0990a987f4024b0f082ffca1a7306c008b91175b2398eaa8dd3a4b6792c0",
+      "size": [
+        1672,
+        941
+      ]
+    },
+    "exec-1fe7ec2c-af0a-49c7-90f7-72170907e384": {
+      "png_sha256": "b3ac1866411f3f5ef0d6c1a4075f123ed883783fee251cac43a4cc907ef75e2f",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "exec-ad519d8b-811c-485d-b09b-5924bb2274d9": {
+      "png_sha256": "0e5816e8cee6e0de6f128383d444e7a92e12852950d82b756256aa799be91202",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "exec-563fb092-b9f0-440a-8f5d-9f9115f1cf61": {
+      "png_sha256": "9f97fe9e5381d7045e3ba75e99e56ed7d96cb126e91ad3ce484d30f8cbfc0496",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "exec-6ed48f05-5c27-453d-8c79-0234342c6de2": {
+      "png_sha256": "83a1fd20054fdac37fcbf1c46c7e86b6f17b92e1a6589e4ce8ff515ce2383b74",
+      "size": [
+        1254,
+        1254
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "assets/vfx/painted/breakout.png",
+      "role": "受击爆气的六格展开，按保护计时绘制",
+      "sha256": "98344b02f84782084bed5e77e5efda63baa554ba0b04c02d6dfb7c47920e78e6",
+      "bytes": 267339,
+      "size": [
+        576,
+        384
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-fe2e927e-d2be-47ee-97e5-14016af60d12"
+      ]
+    },
+    {
+      "path": "assets/vfx/painted/arrival.webp",
+      "role": "登场对峙笔墨层",
+      "sha256": "a2b73e55459eb28ccac5dc515d429fdb253699ab02207f1eb3fb4b6c5f13c8c8",
+      "bytes": 459348,
+      "size": [
+        1280,
+        720
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-de4bb7c5-68dc-4572-8772-d5cb7fbc6381"
+      ]
+    },
+    {
+      "path": "assets/vfx/painted/fight.webp",
+      "role": "战斗开放字标",
+      "sha256": "5e44c3f23627bb105b095e9ca9b41b76c8d4bc5316539dd7a28735b6da33b1a0",
+      "bytes": 84360,
+      "size": [
+        636,
+        212
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-00a2c388-4812-44af-a58f-92f63ad3e47c"
+      ]
+    },
+    {
+      "path": "assets/vfx/painted/gilt.png",
+      "role": "轻重击金墨触点",
+      "sha256": "0b4c42e31269e28df92911dc4e2490728b3845bddd1918cbb826b2960b0da52c",
+      "bytes": 224538,
+      "size": [
+        576,
+        384
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-af5c6b4d-dccc-4ff7-be17-0dbe38aafbf4"
+      ]
+    },
+    {
+      "path": "assets/vfx/painted/victory.webp",
+      "role": "胜利题字",
+      "sha256": "12b59377f40e3c500e8eaae9c7633caa58ffd538b343fe5731a7d43213eba7a8",
+      "bytes": 93044,
+      "size": [
+        456,
+        456
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-dafe523d-32f8-43ee-9e45-93d6f2681f5c"
+      ]
+    },
+    {
+      "path": "assets/characters/zj/finish/arc.webp",
+      "role": "机甲终结图",
+      "sha256": "b4ebb7cf7ee2fd02166b92587b334301bd707299862033e023b13032bda9dbbb",
+      "bytes": 560330,
+      "size": [
+        1536,
+        864
+      ],
+      "mode": "RGB",
+      "source": [
+        "exec-dadd1f4a-036f-43df-aa51-cd886ceefde0"
+      ]
+    },
+    {
+      "path": "assets/characters/moqianji/finish/wing.webp",
+      "role": "墨千机终结图",
+      "sha256": "5c7f14f3fe1e37f60a2497a5618fde150b337c1448f9da824b47bb55444ca7e3",
+      "bytes": 562932,
+      "size": [
+        1536,
+        864
+      ],
+      "mode": "RGB",
+      "source": [
+        "exec-2ad471d5-5b22-448e-b797-315178df9031"
+      ]
+    },
+    {
+      "path": "assets/characters/zj/chassis.png",
+      "role": "机甲战斗图集与独立硬件",
+      "sha256": "6506b1bcb6898ef45a88b202700358c2bf0af3343081012ce6307400dd1a9cf1",
+      "bytes": 726290,
+      "size": [
+        1024,
+        896
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-1fe7ec2c-af0a-49c7-90f7-72170907e384",
+        "exec-ad519d8b-811c-485d-b09b-5924bb2274d9",
+        "exec-563fb092-b9f0-440a-8f5d-9f9115f1cf61"
+      ],
+      "bake": "tools/qa/zj_sheets.gd"
+    },
+    {
+      "path": "assets/characters/zj/volts.png",
+      "role": "机甲放电层",
+      "sha256": "a985a3b143bb79f09481d4ebd354b3eae025040f2213a50ca062e7b2f96f4e9a",
+      "bytes": 581366,
+      "size": [
+        640,
+        640
+      ],
+      "mode": "RGBA",
+      "source": [
+        "exec-6ed48f05-5c27-453d-8c79-0234342c6de2"
+      ],
+      "bake": "tools/qa/zj_sheets.gd"
+    },
+    {
+      "path": "assets/characters/zj/finish/lock.ogg",
+      "role": "机甲终结机械锁止与泄压拟音",
+      "sha256": "001192008338c136d78870dc7f941954eef334d43cbe4b36f01caa511ce7cafd",
+      "bytes": 55010,
+      "source": "tools/review/v2_foley.py",
+      "samples": 132300,
+      "sample_rate": 44100
+    },
+    {
+      "path": "assets/characters/moqianji/finish/songbird.ogg",
+      "role": "墨千机终结机簧与金属鸟鸣拟音",
+      "sha256": "342e5dec6c0978800dbfc430c610ddfff78f21d0b72af50a98519d26e483985f",
+      "bytes": 51264,
+      "source": "tools/review/v2_foley.py",
+      "samples": 132300,
+      "sample_rate": 44100
+    }
+  ]
+}

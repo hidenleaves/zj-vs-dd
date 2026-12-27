@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/presentation/thread.gdshaderinc"
 
 // Only the two fighter quads opt in. Everything else on the immediate-mode
 // arena canvas (including the weapon and lettering passes) uses normal UVs.
@@ -78,6 +79,7 @@ void fragment() {
 			float under = texture(TEXTURE,clamp(UV-toward,lo,hi)).a;
 			float sky = texture(TEXTURE,clamp(UV-vec2(0.,stride.y),lo,hi)).a;
 			vec3 rgb = COLOR.rgb;
+			if (costume>0) rgb=weave(rgb,cell_uv.y,true);
 			float value = dot(rgb,vec3(.24,.64,.12));
 			float crown = 1. - smoothstep(.18,.92,cell_uv.y);
 			float rim = max(1.-light,(1.-sky)*.7);
@@ -104,6 +106,9 @@ void fragment() {
 		} else {
 			vec3 echo = mix(fill_light.rgb, key_light.rgb, cell_uv.y);
 			COLOR.rgb = mix(echo, COLOR.rgb, .32);
+			if (costume>0) COLOR.rgb=weave(COLOR.rgb,cell_uv.y,true);
 		}
+	} else if (costume>0 && COLOR.a>.01) {
+		COLOR.rgb=weave(COLOR.rgb,UV.y,false);
 	}
 }

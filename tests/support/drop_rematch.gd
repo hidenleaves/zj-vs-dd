@@ -6,7 +6,7 @@ static func check_drop(tree: SceneTree, net, height: int) -> bool:
 	var arena = tree.current_scene
 	var jumped := false
 	var dropped := false
-	for i in 540:
+	for i in arena.battle_intro.duration+390:
 		await tree.physics_frame
 		if not is_instance_valid(arena) or net.phase != net.PLAY: return false
 		if net.countdown > 0: continue

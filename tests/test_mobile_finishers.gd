@@ -35,7 +35,7 @@ func run() -> void:
 	game.training = false
 	game.solo = false
 	var ids: Array = Loader.Match.Roster.IDS
-	for roster in [[["qingya","yanqiu","xuanling"],["xuanyi","boxer","yanchi"]],[["shenbaiye"],["naruto"]]]:
+	for roster in [[["qingya","yanqiu","xuanling"],["xuanyi","boxer","yanchi"]],[["shenbaiye"],["naruto"]],[["zj"],["moqianji"]]]:
 		var to_slot := func(id):return ids.find(id)
 		var teams := [roster[0].map(to_slot),roster[1].map(to_slot)]
 		var config := Loader.Match.create(teams[0].size(),teams,0,1)
@@ -47,7 +47,7 @@ func run() -> void:
 		var arena = loader.resources[loader.arena_path].instantiate()
 		root.add_child(arena)
 		arena.set_physics_process(false)
-		if arena.intro_active:arena.battle_intro.tick(arena.battle_intro.TOTAL_FRAMES)
+		if arena.intro_active:arena.battle_intro.tick(arena.battle_intro.duration)
 		arena.hud.finisher_pending = true
 		arena._sync_touch()
 		check(not arena.touch_pad.visible,"touch controls during finisher")

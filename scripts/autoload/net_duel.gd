@@ -20,6 +20,7 @@ var address:=""
 var port:=PORT
 var deadline:=0
 var round_id:=0
+var _last_set_result:=""
 var countdown:=0
 var frame:=0
 var latency:=0
@@ -219,7 +220,11 @@ func _pick(cmd:Dictionary) -> void:
 
 func _publish() -> void:
 	if seat!=0 or rival<=1: return
-	var snapshot:=draft.packet()
+	if phase==OVER and draft.state.can_start() and draft.between_games(_last_set_result):
+		_reopen.rpc_id(rival,round_id,draft.for_seat(1))
+		_reopen(round_id,draft.packet())
+		return
+	var snapshot:=draft.for_seat(1)
 	snapshot.round=round_id
 	_room.rpc_id(rival,snapshot)
 	if phase in [ROOM,OVER] and draft.state.can_start():
@@ -265,7 +270,7 @@ func _refresh(session:int,number:int) -> void:
 	if phase==LOADING and number==round_id:
 		_cancel_load()
 	elif phase==ROOM:
-		var data:=draft.packet()
+		var data:=draft.for_seat(1)
 		data.refresh=true
 		_room.rpc_id(rival,data)
 
@@ -273,7 +278,7 @@ func _refresh(session:int,number:int) -> void:
 func _cancel_load() -> void:
 	draft.invalidate()
 	draft.needs_sync=false
-	_reopen.rpc_id(rival,round_id,draft.packet())
+	_reopen.rpc_id(rival,round_id,draft.for_seat(1))
 	_reopen(round_id,draft.packet())
 
 
@@ -289,7 +294,7 @@ func _reopen(number:int,data:Dictionary) -> void:
 	loaded=false
 	remote_loaded=false
 	restore_local()
-	note="加载或阵容校验失败，请重新准备"
+	note="局间调整 · 重新准备" if Match.Series.active(draft.state.series) else "加载或阵容校验失败，请重新准备"
 	if was_match:
 		get_tree().call_deferred("change_scene_to_file",LOBBY)
 
@@ -315,7 +320,7 @@ func _begin(id:int,ticket:Array) -> void:
 	stall=0
 	actions.reset()
 	local_frames.clear()
-	countdown=COUNT_IN
+	countdown=Protocol.countdown_for(sealed)
 	_load_round.call_deferred(id,sealed)
 
 
@@ -404,16 +409,18 @@ func step(arena,input:Dictionary):
 	# Sample once, even when ENet momentarily stalls. Retain one-shot keys.
 	var bits := 1
 	var target := frame + local_frames.size() if seat == 0 else sent
-	if target >= COUNT_IN and arena.duel.finisher_left==0:
+	var barrier:=Protocol.locked(arena.duel,countdown)
+	if barrier==0:
 		actions.sample(input)
 	else:
 		actions.reset()
-	if seat == 0 and local_frames.size() < 4:
+	var send_now:=Protocol.may_send(barrier,target-frame)
+	if send_now and seat == 0 and local_frames.size() < 4:
 		local_frames.append(actions.take())
-	elif seat == 1 and sent - frame < Protocol.lookahead(latency):
+	elif send_now and seat == 1 and sent - frame < Protocol.lookahead(latency):
 		_intent.rpc_id(1,round_id,sent,actions.take())
 		sent += 1
-	if seat==0 and pending.size()>=(3 if frame==0 else 1):
+	if seat==0 and not local_frames.is_empty() and pending.size()>=(3 if frame==0 else 1):
 		bits=local_frames.pop_front()
 		var guest:int=pending.pop_front()
 		_commit.rpc_id(rival,round_id,frame,bits,guest)
@@ -425,15 +432,16 @@ func step(arena,input:Dictionary):
 	deadline=Time.get_ticks_msec()+10000
 	# Drain brief packet bursts without letting clients set the host's clock.
 	for k in (2 if seat==1 and stream.size()>2 else 1):
-		if k>0 and arena.duel.finisher_left>0:break
+		if k>0 and (arena.duel.finisher_left>0 or arena.duel.victory_left>0):break
 		var pair:int=stream.pop_front()
 		frame+=1
 		if countdown>0:
 			countdown-=1
 			if arena.intro_active:
-				arena.sync_online_intro(COUNT_IN-countdown)
+				arena.sync_online_intro(frame)
 		else: arena._advance_match(Protocol.unpack_pair(pair))
-		if arena.duel.result:
+		if arena.duel.settled():
+			_last_set_result=arena.duel.result
 			phase=OVER
 			deadline=0
 			if seat==0:

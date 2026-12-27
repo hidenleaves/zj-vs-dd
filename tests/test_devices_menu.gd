@@ -181,7 +181,7 @@ func run():
 	var arena=load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	arena.set_physics_process(false)
-	if arena.intro_active:arena.battle_intro.tick(245)
+	if arena.intro_active:arena.battle_intro.tick(arena.battle_intro.duration)
 	expect(not arena.hud.drill_key_available,"F3 training key disabled if assigned")
 	arena._input(key(KEY_F3))
 	expect(arena.drill==0,"no accidental drill reset")

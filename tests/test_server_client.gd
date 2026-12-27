@@ -1,8 +1,10 @@
 extends SceneTree
+const SetRound=preload("res://tests/support/series_round.gd")
 ## One headless game client for the dedicated-server integration test.
 ## Run two of these against a real server: -- --client a|b --server IP --port PORT
 
 const Protocol = preload("res://scripts/net/protocol.gd")
+const Opening = preload("res://tests/support/net_intro_probe.gd")
 const Scenario = preload("res://tests/support/draft_scenario.gd")
 const Roster = preload("res://scripts/characters/roster.gd")
 const AdventureBackdrop = preload("res://scripts/presentation/adventure_backdrop.gd")
@@ -19,6 +21,7 @@ var arena = null
 var parry_tick := -1
 var step_tick := -1
 var crossed := false
+var opening := 0
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -64,7 +67,7 @@ func run() -> void:
 	role = arg("--client", "a")
 	server = arg("--host", "127.0.0.1")
 	port = int(arg("--port", "32477"))
-	code_path = "res://artifacts/" + arg("--codefile", "test_room_code.txt").get_file()
+	code_path = arg("--test-output", "res://artifacts").path_join(arg("--codefile", "test_room_code.txt").get_file())
 	net = root.get_node("NetRoom")
 	check(net != null, "NetRoom autoload")
 	if net == null:
@@ -106,6 +109,7 @@ func run() -> void:
 		return
 	check(net.occupied[0] and net.occupied[1], "both seats occupied")
 
+	check(await SetRound.open(self,net),"host set length")
 	var spear_card:bool="--yanchi-card" in OS.get_cmdline_user_args()
 	var spear_hp:=12 if "--early-ko" in OS.get_cmdline_user_args() else 32
 	var card:bool=spear_card or "--card" in OS.get_cmdline_user_args()
@@ -116,6 +120,7 @@ func run() -> void:
 	var relay:bool="--team-flow" in OS.get_cmdline_user_args()
 	var umbrella:bool="--shenbaiye" in OS.get_cmdline_user_args()
 	var mechanic:bool="--moqianji" in OS.get_cmdline_user_args()
+	var bond:bool="--bond" in OS.get_cmdline_user_args()
 	var expected_rows:Array=[[9,2,8],[6,9,1]] if mechanic else Scenario.UMBRELLA if umbrella else Scenario.STANDARD
 	if relay:
 		var scenario=Scenario.new()
@@ -131,11 +136,17 @@ func run() -> void:
 			check(await until_map(3, 4000), "guest received host map from room server")
 			net.choose_map(4)
 			await create_timer(0.2).timeout
-			check(net.map_id == 3, "guest map change rejected")
+			check(net.map_id == 3, "guest cannot set map for both players")
+			check(net.vote_map(3),"guest votes for moon")
+		var ballot_until:=Time.get_ticks_msec()+4000
+		while (net.draft.waiting() or net.draft.state.ballots!=[3,3]) and Time.get_ticks_msec()<ballot_until:await process_frame
+		check(net.draft.state.ballots==[3,3],"same stage acknowledged")
 		await create_timer(0.25).timeout
 
 		check(net.mode==1 and net.revision>1,"format published")
 		var selection:=[6,2] if film else [4,6]
+		if bond:
+			selection=[Roster.network_id(Roster.IDS.find("xuanyi")),Roster.network_id(Roster.IDS.find("xuanling"))]
 		if umbrella:
 			selection=[Roster.network_id(Roster.IDS.find("shenbaiye")),Roster.network_id(Roster.IDS.find("yanchi"))]
 		if mechanic:selection=[Roster.network_id(9),Roster.network_id(1)]
@@ -169,10 +180,14 @@ func run() -> void:
 	check(arena.duel.platforms == StagePlatforms.for_map(3), "room-server moon map installs ridge platform")
 	check(arena.duel.platforms.size() == 1, "room-server moon map has one ridge")
 	check(arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room map selects matching music")
-	check(arena.intro_active and arena.battle_intro.visible, "room match starts behind synced intro")
-	check(arena.battle_intro.frame == Protocol.COUNT_IN - net.countdown, "room intro follows countdown clock")
-	var countdown_seen: Array[String] = []
-	arena.battle_intro.countdown_changed.connect(func(value: String): countdown_seen.append(value))
+	var probe:=Opening.new()
+	opening=probe.watch(self,net,arena,"tea" if bond else "")
+	check(arena.intro_active and arena.battle_intro.visible and arena.battle_intro.duration==opening, "room match starts behind both gestures")
+	check(arena.battle_intro.frame == opening - net.countdown, "room intro follows countdown clock")
+	var cues: Array[int]=[]
+	arena.battle_intro.unlocked.connect(func():
+		cues.append(arena.duel.tick)
+		if cues.size()==1:check(net.frame==opening+1,"first room input follows both gestures"))
 	var map_backdrops := 0
 	for child: Node in arena.get_children():
 		if child.get_script() == AdventureBackdrop:
@@ -213,18 +228,19 @@ func run() -> void:
 	var saw_intro_frames := false
 	var intro_sync_ok := true
 	var unlocked_cleanly := false
-	while net.phase == net.PLAY and ticks < (5300 if relay else 2400):
+	while net.phase == net.PLAY and ticks < opening + (5150 if relay else 2250):
 		await physics_frame
 		ticks += 1
+		probe.observe(net,arena)
 		if guard_step:
 			drive_guard_step()
 		if net.countdown > 0:
 			saw_intro_frames = true
-			if not arena.intro_active or arena.battle_intro.frame != Protocol.COUNT_IN - net.countdown:
+			if not arena.intro_active or arena.battle_intro.frame != opening - net.countdown or arena.duel.tick!=0 or not cues.is_empty():
 				intro_sync_ok = false
 			continue
 		if playing == 0:
-			unlocked_cleanly = not arena.intro_active and not arena.battle_intro.visible
+			unlocked_cleanly=not arena.intro_active and not arena.battle_intro.active
 		playing += 1
 		if umbrella:
 			var bout:int=arena.duel.relay.cursor[1] if relay else 0
@@ -398,7 +414,8 @@ func run() -> void:
 		Input.action_release(action)
 
 	check(saw_intro_frames and intro_sync_ok, "room intro follows committed countdown")
-	check(countdown_seen == ["3", "2", "1"], "room intro emits three, two, one once each")
+	probe.verify(self,Protocol.VERSION)
+	check(not cues.is_empty() and cues[0]==0 and cues.count(0)==1,"FIGHT once at first playable commit")
 	check(unlocked_cleanly and not arena.intro_active, "room intro unlocks before gameplay")
 	if film or guard_step or umbrella or mechanic:check(not saw_ridge,"grounded scenario stays on the same floor as the target")
 	else:check(saw_ridge, "room online jump lands on the moon ridge")
@@ -407,6 +424,7 @@ func run() -> void:
 		return
 	var result := String(arena.duel.result)
 	check(result == "P1 WINS", "P1 wins")
+	if bond:check(arena.players[1].health==0,"the fan bout reached a real knockout")
 	if umbrella:check(draw_seen and night_seen,"day to night cut-in and transition in network play")
 	if umbrella and not relay:check(cut_blocked and cut_crossed,"blocked cut swaps sides in a live room")
 	print("CLIENT_RESULT role=%s result=%s round=%d frame=%d digest=%d tick=%d" % [
@@ -423,11 +441,13 @@ func run() -> void:
 	if role=="b":
 		await create_timer(.35).timeout
 		net.rematch()
+	check(await SetRound.resume(self,net,result),"live server intermission")
 	if not await until(net.PLAY, 20000):
 		fail("rematch never started: " + net.note)
 		return
 	await process_frame
 	arena = current_scene
+	if SetRound.enabled():check(arena.duel.series==[3,1,0,1,0],"score reached new arena")
 	if film:check(arena.duel.finisher_left==0 and arena.films.has(clip_id) and not arena.films[clip_id].visible,"fresh match has no film")
 	check(net.round_id == (3 if relay else 2), "next round increments")
 	if relay:
@@ -438,7 +458,9 @@ func run() -> void:
 	check(arena != null and arena.duel.players[1].health == 100, "fresh health")
 	check(net.map_id == 3 and arena.selected_bgm.resource_path.ends_with("/adventure/music/rooftop.wav"), "room rematch keeps selected map")
 	check(arena.duel.platforms == StagePlatforms.for_map(3), "room rematch keeps selectable ridge")
-	check(arena.intro_active and arena.battle_intro.visible, "room rematch replays synced intro")
+	var next_opening:=Protocol.countdown_for(net.sealed)
+	check(next_opening==(420 if bond and not SetRound.enabled() else 300),"room rematch uses the new starting pair")
+	check(arena.intro_active and arena.battle_intro.visible and arena.battle_intro.duration==next_opening, "room rematch replays synced intro")
 	check(await preload("res://tests/support/drop_rematch.gd").check_drop(self,net,-94),"both seats dropped through the rematch deck")
 
 	if role == "a":
@@ -474,7 +496,7 @@ func drive_cut(done:bool)->void:
 func drive_umbrella(awakened:bool) -> void:
 	# Only real input earns the form. Synchronize the guard and attack buttons
 	# against the outgoing command clock, independent of local packet batching.
-	var elapsed:int=net.sent-Protocol.COUNT_IN
+	var elapsed:int=net.sent-opening
 	var host:bool=net.seat==0
 	var gap:int=arena.players[1].x-arena.players[0].x
 	var pulse:int=posmod(elapsed-80,42)
@@ -495,7 +517,7 @@ func drive_umbrella(awakened:bool) -> void:
 func drive_guard_step() -> void:
 	# Schedule by outgoing sequence even while the countdown drains. A stalled
 	# packet must not turn a single guard or dash press into repeated inputs.
-	var n:int=net.sent-Protocol.COUNT_IN
+	var n:int=net.sent-opening
 	var host:bool=net.seat==0
 	var approach:=n>=0 and n<46
 	# After the guest crosses, walk back into reach between combos.
@@ -534,11 +556,13 @@ func wait_code(timeout: int) -> int:
 	return 0
 
 func verify_rejoin() -> void:
+	var cut_frame:=Protocol.countdown_for(net.sealed)+130
 	var room_code=net.code
 	var old_seat=net.seat
 	var old_match=net.round_id
 	var old_picks=net.choices.duplicate()
-	while net.frame<280 and net.phase==net.PLAY: await process_frame
+	while net.frame<cut_frame and net.phase==net.PLAY: await process_frame
+	check(net.phase==net.PLAY and net.countdown==0 and net.frame>=cut_frame,"cut during actual combat")
 	print("CUT_READY role=",role," frame=",net.frame," room=",room_code," seat=",old_seat)
 	var limit:=Time.get_ticks_msec()+24000
 	var last=-1
@@ -561,8 +585,9 @@ func verify_rejoin() -> void:
 		fail("second match: "+net.note)
 		return
 	check(net.round_id==old_match+1,"new match")
-	while net.frame<280 and net.phase==net.PLAY: await process_frame
-	check(net.phase==net.PLAY and net.frame>=280,"second play")
+	cut_frame=Protocol.countdown_for(net.sealed)+130
+	while net.frame<cut_frame and net.phase==net.PLAY: await process_frame
+	check(net.phase==net.PLAY and net.countdown==0 and net.frame>=cut_frame,"second play")
 	print("CLIENT_RESULT role=",role," round=",net.round_id," seatok=",net.seat==old_seat)
 	await create_timer(0.8).timeout
 	# Let both peers finish collecting proof before tearing down the arena.

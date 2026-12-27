@@ -121,7 +121,8 @@ func register_hit(event: Dictionary) -> void:
 func _impact_readout(i:int,hue:Color) -> void:
 	if duel.result or duel.pending_result or finisher_pending or (duel.relay and duel.relay.ready>0):return
 	if touch_play and training:return
-	var defense:int=maxi(last_parry[i],last_step[i])
+	var released:int=duel.players[i].break_at
+	var defense:int=maxi(released,maxi(last_parry[i],last_step[i]))
 	var parry:bool=defense>last_hit[i]
 	var age:int=duel.tick-(defense if parry else last_hit[i])
 	var duration:=32 if parry else 47
@@ -144,7 +145,8 @@ func _impact_readout(i:int,hue:Color) -> void:
 	draw_set_transform(center,(-.04 if i==0 else .04),Vector2.ONE*(1.+.06*punch))
 	draw_texture_rect(SCROLL,Rect2(-63,-31,126,56),false,Color(1,1,1,opacity))
 	if parry:
-		_brushed("借势闪身" if last_step[i]==defense else "完美防御",-48,6,96,17,Color(BRASS,opacity))
+		var feedback:="爆气脱身" if released==defense else ("借势闪身" if last_step[i]==defense else "完美防御")
+		_brushed(feedback,-48,6,96,17,Color(BRASS,opacity))
 	else:
 		Print.text(self,str(counts[i]),-47,9,25,Color(BRASS if counts[i]>=5 else hue,opacity),39,1,900)
 		label("连击",-6,0,13,Color(PAPER,opacity),43)
@@ -182,7 +184,7 @@ func _draw_chain(i: int,hue: Color) -> void:
 	label(str(counts[i]),x+3,90,21,Color(hue,a),27)
 	label("连击",x+34,88,14,Color(PAPER,a),38)
 	bar(x-7,95,81*(1-age/42.0),2,0,Color(hue,a))
-func _mechanism_gauge(i:int,w)->void:
+func _mechanism_gauge(i:int,w,show_state:=true)->void:
 	if w.passive:return
 	var text:="悟巧 %d"%w.health
 	var tint:=Color("a7f6dc")
@@ -195,7 +197,7 @@ func _mechanism_gauge(i:int,w)->void:
 	elif w.cool>0:
 		text="回弦 %.1f"%(w.cool/60.)
 		tint=BRASS
-	label(text,210 if i==0 else 365,55,10,tint,65)
+	if show_state:label(text,210 if i==0 else 365,55,10,tint,65)
 	var bird=w.bird
 	var bx:=164 if i==0 else 414
 	if bird.state==bird.BROKEN:
@@ -610,8 +612,8 @@ func _brushed(text:String,x:int,y:int,w:int,px:int,tint:Color):
 
 func _seal():
 	Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(278,1,84,64))
-	if duel.relay:
-		var seconds:=ceili(duel.relay.remaining/60.)
+	if duel.clock.enabled:
+		var seconds:int=duel.clock.seconds()
 		var warning:=seconds<=10
 		Print.text(self,"%02d"%seconds,295,40,24,Print.CORAL if warning else BRASS,50,1,900)
 	else:
@@ -653,7 +655,7 @@ func _action_label(p,j:int)->String:
 	return action
 
 func _draw() -> void:
-	if intro_shutters:return
+	if intro_shutters or duel==null or duel.victory_left>0:return
 	var versus:=not adventure_mode and not inn_encounter
 	if versus and duel.result and not adventure_result and not outcome_owner and not finisher_pending:
 		if duel.relay:_team_result()
@@ -716,7 +718,8 @@ func _draw() -> void:
 			else:
 				draw_texture_rect_region(BOT,Rect2(17,17,35,34),Rect2(397,195,32,31),hue)
 				draw_set_transform(Vector2.ZERO)
-		if p.kind == 5:
+		var can_break:bool=duel.Defense.eligible(duel,i)
+		if p.kind == 5 and not can_break:
 			var intent_x := 214 if i == 0 else 362
 			label("剑意",intent_x+4,55,10 if touch_play else 9,PAPER,22)
 			for j in 2:
@@ -731,7 +734,10 @@ func _draw() -> void:
 			label("P1" if i==0 else ("陪练" if training else "敌方" if adventure_mode else ("CPU" if GameInput.solo or NetRoom.cpu_battle() else "P2")),126 if i==0 else 484,25,10,PAPER,30)
 			label("%3d HP"%p.health,241 if i==0 else 354,26,11)
 		_draw_chain(i,hue)
-		if p.kind==8 and not duel.result:
+		if can_break:
+			label("爆气 ×%d"%duel.Defense.charges(p),213 if i==0 else 369,55,11,Color("86fff7"),57)
+			if p.kind==8:_mechanism_gauge(i,p.works,false)
+		elif p.kind==8 and not duel.result:
 			_mechanism_gauge(i,p.works)
 		elif p.kind==7 and not duel.result:
 			_umbrella_gauge(i,p)
@@ -800,7 +806,7 @@ func _draw() -> void:
 		hint="你是 P%d   ·   %s   ·   Esc 离开"%[NetDuel.seat+1,NetDuel.connection_text()]
 	if NetRoom.phase>=NetRoom.LOADING:
 		hint="你是 P%d   ·   %s   ·   Esc 离开"%[NetRoom.seat+1,NetRoom.connection_text()]
-	# The lock owns the 3, 2, 1 countdown. Only show status if play stalls.
+	# Entrance owns the opening frame. Warn immediately if play stalls.
 	if not duel.result and ((NetDuel.phase==NetDuel.PLAY and NetDuel.stall>24) or (NetRoom.phase==NetRoom.PLAY and NetRoom.stall>24)):
 		var sync_y:=87 if touch_play and (duel.relay or round_mark!="") else 67
 		bar(261,sync_y,122,22,-6,INK)
@@ -858,7 +864,10 @@ func _draw() -> void:
 		elif opening and hint=="" and GameInput.solo:hint="电脑   ·   "+GameInput.ai_level_name()
 		elif not opening and hint!="":
 			var network=NetRoom if NetRoom.phase>=NetRoom.LOADING else NetDuel
-			hint=network.connection_text()
+			# Keep real latency readings and the optional phone overlay. A bare
+			# transport name has already been shown during the opening.
+			var link:String=network.connection_text()
+			hint=link if touch_play or link.ends_with(" ms") else ""
 		if opening:_stage_title(hint!="")
 		if hint!="" and not duel.result:
 			var span:=218 if round_status!="" or opening else 94
@@ -948,18 +957,6 @@ func _team_status():
 			if j==active:bar(x,79,27,2,-2,COLORS[i])
 		var text:String="接力   "+names[match_state.teams[i][active+1]] if active<2 else "背水一战"
 		label(text,offset+110 if i==0 else 430,75,12 if touch_play else 11,PAPER if active<2 else BRASS,100)
-	if match_state.ready>0 and not finisher_pending:
-		var t:int=match_state.ready
-		var id:=Banner.BREAK
-		if t<19:id=Banner.FIGHT
-		elif match_state.timed:id=Banner.TIME
-		elif match_state.ended=="DRAW":id=Banner.DOUBLE
-		elif not match_state.bouts.is_empty() and match_state.bouts.back().move==5:id=Banner.FINISH
-		var lift:=0 if reduced else roundi(110*smoothstep(56,66,t))
-		Paint.stamp(self,BANNERS,Vector2i(1,3),0,Rect2(121-lift,94,398,109))
-		_headline(id,Vector2(320-lift,137))
-		for i in 2:_brushed(names[match_state.current(i).slot],196+137*i-lift,171,111,17,COLORS[i])
-		label("对",305-lift,171,13,BRASS,30)
 
 
 func _team_result():
@@ -1010,7 +1007,22 @@ func _team_result():
 			if net.votes[net.seat]:hint="等待对手同意再战     Esc  离开房间"
 			elif net.votes[1-net.seat] and not (net==NetRoom and net.cpu_battle()):
 				hint="对手邀请再战     R  同意     Esc  离开房间"
+	if not duel.series.is_empty():
+		label(_series_line(),95,285,12,Print.GOLD,450)
+		if not duel.series_complete():hint=_next_hint(net)
 	if not touch_play:label(hint,74,327,12,PAPER,492)
+
+func _series_line()->String:
+	var after:Array=duel.series_after()
+	if after.is_empty():return ""
+	var line:String=duel.Series.caption(after)
+	if duel.series_complete():return line+"   ·   P%d 赢得比赛"%(1+duel.winner())
+	return line+("   ·   平局续赛" if duel.winner()<0 else "   ·   败方可换人")
+
+func _next_hint(net)->String:
+	if not net:return "R  局间调整     Esc  主菜单"
+	if net.seat in [0,1] and net.votes[net.seat]:return "等待对手同意     Esc  离开房间"
+	return "R  进入下一局     Esc  离开房间"
 
 func _result_panel():
 	var winner=-1 if duel.result=="DRAW" else 0 if duel.result=="P1 WINS" else 1
@@ -1021,6 +1033,8 @@ func _result_panel():
 	if winner>=0 and (net or GameInput.solo):
 		var me=net.seat if net else 0
 		tag="本局胜利" if winner==me else "本局惜败"
+	if duel.clock.timed:
+		tag="时间到 · 同比例" if winner<0 else "时间到 · 生命比例判胜"
 	var hint="R  再战      ·      Esc  菜单"
 	if net:
 		hint="R  再战      ·      Esc  离开"
@@ -1029,4 +1043,7 @@ func _result_panel():
 		elif net.votes[1-net.seat]:hint="对手邀请再战    /    R 同意    /    Esc 离开"
 	if GameInput.prompt_devices[0]==1 or (not net and not GameInput.solo and GameInput.prompt_devices[1]==1):
 		hint=hint.replace("R  再战","Start 再战").replace("R 同意","Start 同意").replace("Esc 离开","Back 离开") if net else "Start  菜单    /    选择「重新开始」"
+	if not duel.series.is_empty():
+		tag=_series_line()
+		if not duel.series_complete():hint=_next_hint(net)
 	Finish.plaque(self,winner,hue,caption,tag,"" if touch_play else hint)

@@ -1,5 +1,17 @@
 # 第三方素材与许可
 
+## V2 对战登场增量　2026-12-27
+
+[素材履历](assets/entry_manifest.json)记录11张 OpenAI 图像工具生成的透明母图、提示词摘要、切格图和6条动作音效。九人沿用项目提供的角色设计，另绘白狐与狐符。[图集整理](tools/review/entry_atlas.gd)仅用于项目内部试作。袖声、抱拳、鞘响、振翅和机甲卡锁由[本地脚本](tools/review/entry_foley.py)制作，铜铃从项目燕迟终结铃声裁制。未引入第三方视频帧、外部游戏动作或新配音。
+
+对战演出节奏可参阅[制作访谈一](https://www.tekken-official.jp/tekken_news/?p=3408)、[制作访谈二](https://www.tekken-official.jp/tekken_news/?p=892)与[动作阶段说明](https://www.rivalslib.com/workshop_guide/art/anticipation_action_recovery)。参考资料不随包分发。既有第三方角色、声音与参考设计的权利需独立核实，新增记录不构成对旧资源的发布许可。
+
+## V2 首轮内部试玩增量　2026-12-27
+
+绘制与拟音的源记录、文件摘要见 `assets/v2_battle_manifest.json`。OpenAI 图像工具为本项目生成 11 张母图，使用已有角色设计作为参考。经图集整理和透明边缘处理，得到机甲姿势与电弧、机甲和墨千机终结插画、爆气、双人入场、开战、金墨命中与胜利题字共 9 份游戏图像。原图与制作提示在项目外留档。机甲接触检测仍使用项目原像素表。
+
+两段各 3 秒的终结拟音来自 `tools/review/v2_foley.py`。以固定种子的噪声、包络和共振生成，经 FFmpeg 编码为 Ogg Vorbis。未引入第三方录音、音乐采样或真人配音。原声音轨、头像和既有角色仍沿用下文的来源限制。本次仅限内部试玩，生成来源记录不代表参考角色、音视频或游戏整包已获公开发行授权。
+
 本页记录项目素材的上游来源、使用范围和分发注意事项。`tools/build_server_package.ps1` 生成的 Windows 部署包会附带未修改的官方 Godot 4.8 stable 可执行文件及其 MIT 许可（见第 4 节）。以下内容是来源记录，不是执行第三方代码或发布其他资产的授权。
 
 ## 1. Anormal VFX Pix — MIT

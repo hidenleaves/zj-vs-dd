@@ -176,6 +176,10 @@ static func _draw_slot(
 		return
 	var layers: Array = description.get("layers", []) as Array
 	var frame_size: Vector2 = motion.texture().get_size()
+	# The combat rim intentionally fattens a distant weapon. On a close-up
+	# expose the inlaid pixels of the original blade and lacquer instead.
+	var detail:bool=duel_light and p.has_meta(&"entrance_origin")
+	var focus:=smoothstep(1.15,2.07,float(c.get("camera_zoom"))) if detail and c.get("camera_zoom")!=null else 0.
 	for item: Dictionary in layers:
 		if String(item.get("slot", "")) != slot:
 			continue
@@ -207,7 +211,8 @@ static func _draw_slot(
 		c.draw_set_transform(
 			hand_world.round(),
 			world_angle,
-			Vector2(face * draw_scale, draw_scale * float(item.get("width", 1.0)))
+			Vector2(face * draw_scale, draw_scale * float(item.get("width", 1.0)) *
+				(1.-.22*focus if character=="qingya" else 1.))
 		)
 		var exposed := float(item.get("exposed", 1.0))
 		var color := Color(tint.r, tint.g, tint.b, 1.0)
@@ -230,7 +235,10 @@ static func _draw_slot(
 			var worn:=asset in ["sheathed","scabbard"]
 			var d:=Vector2(0.,1.08 if worn else 1.42)
 			var rim:=Color(3.4,4.5,4.6,.72) if blade else Color(2.46,3.5,1.84,.74)
-			c.draw_texture_rect_region(texture,Rect2(-pivot+d,size),src,Color("100d23ad"))
+			var shade:=Color("100d23ad")
+			shade.a*=1.-focus*.85
+			rim.a*=1.-focus*.94
+			c.draw_texture_rect_region(texture,Rect2(-pivot+d,size),src,shade)
 			c.draw_texture_rect_region(texture,Rect2(-pivot-d,size),src,rim)
 			enamel=Color(1.32,1.25,1.18) if blade else Color(1.25,1.1,1.13)
 		if duel_light or chapter_light or (asset == "drawn" and exposed < 1.0):
@@ -238,15 +246,16 @@ static func _draw_slot(
 		else:
 			c.draw_texture(texture, -pivot, color)
 		if asset in ["sheathed", "scabbard"]:
-			if duel_light:
+			if duel_light and focus<1.:
 				# Pale inlaid line, gilt scabbard end, cross-guard and bound grip.
-				c.draw_line(Vector2(-28,-1),Vector2(-2,-1),Color("7ce8ee"),1.05)
-				c.draw_line(Vector2(-29,-2),Vector2(-29,2),Color("ffe395"),2.)
+				var alpha:=1.-focus
+				c.draw_line(Vector2(-28,-1),Vector2(-2,-1),Color("7ce8ee",alpha),1.05)
+				c.draw_line(Vector2(-29,-2),Vector2(-29,2),Color("ffe395",alpha),2.)
 				if asset=="sheathed":
-					c.draw_line(Vector2(-1,-6),Vector2(-1,6),Color("11112d"),3.8)
-					c.draw_line(Vector2(-1,-6),Vector2(-1,6),Color("ffd785"),1.55)
-					c.draw_line(Vector2(1,0),Vector2(13,0),Color("211325"),3.7)
-					for x in [3,6,9,12]:c.draw_line(Vector2(x,-1.3),Vector2(x+1,1.3),Color("ffd47d"),1.65)
+					c.draw_line(Vector2(-1,-6),Vector2(-1,6),Color("11112d",alpha),3.8)
+					c.draw_line(Vector2(-1,-6),Vector2(-1,6),Color("ffd785",alpha),1.55)
+					c.draw_line(Vector2(1,0),Vector2(13,0),Color("211325",alpha),3.7)
+					for x in [3,6,9,12]:c.draw_line(Vector2(x,-1.3),Vector2(x+1,1.3),Color("ffd47d",alpha),1.65)
 			_draw_near_arm(c, motion, feet, character_angle, face, pose_scale, tint)
 		else:
 			var patch := Rect2(uv * frame_size - Vector2(2, 2), Vector2(5, 5))

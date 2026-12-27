@@ -59,9 +59,25 @@ static func reset(p) -> void:
 	p.energy = 0
 
 
+const BREAK_COST := 10*POINT
+
+static func breaks_available(p) -> int:
+	if p.umbrella.phase not in [Phase.BAILU,Phase.YELAN]:return 0
+	return int(p.umbrella.units/BREAK_COST)
+
+
+static func spend_break(p) -> void:
+	# The night timer is independent. Ordinary moves still cost no points.
+	_set_units(p,p.umbrella.units-BREAK_COST)
+
+
 static func _set_units(p, value: int) -> void:
 	p.umbrella.units = clampi(value,0,CAP)
 	p.energy = p.umbrella.units * 100 / CAP
+
+
+static func inherit_intent(p, previous:Dictionary) -> void:
+	_set_units(p, int(previous.units) if previous.phase==Phase.BAILU else 0)
 
 
 # One award per resolved contact, even when guard chip also costs life.

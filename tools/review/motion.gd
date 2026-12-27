@@ -56,7 +56,7 @@ func setup(label:String,m:int,a:int,b:int,x:int,y:int,solo:=false,skip:=true,qui
 	stage.capture.abort()
 	stage.hud.reduced=quiet
 	if not skip:return
-	if stage.intro_active:stage.battle_intro.tick(245)
+	if stage.intro_active:stage.sync_online_intro(stage.battle_intro.duration)
 	stage.players[0].x=x
 	stage.players[1].x=y
 	stage.players[0].energy=100
@@ -78,10 +78,16 @@ func snap():
 func intro():
 	await setup("00_intro",0,4,5,160,480,false,false)
 	await settle(2)
-	for j in 246:
+	var u=stage.battle_intro
+	var beats:=[0,u.duration/2,u.duration-1,u.duration,u.duration+1,u.duration+8]
+	for start in [u.cast.FIRST,u.cast.REPLY]:
+		for phase in [0,16,35,u.cast.ACCENT,81,97,116,u.cast.LENGTH-1]:
+			beats.append(start+phase)
+	for j in u.duration+9:
 		idx=j
-		if idx:stage.battle_intro.tick()
-		if every or j in [0,12,24,25,45,84,85,114,144,145,174,201,204,205,213,225,226,244,245]:await snap()
+		if idx>u.duration:stage._advance_match([{},{}])
+		elif idx:stage._entrance_tick(1)
+		if every or j in beats:await snap()
 
 func sample(pair:Array,selected:bool):
 	stage._advance_match(pair)

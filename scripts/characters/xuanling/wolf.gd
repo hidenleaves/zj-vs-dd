@@ -9,6 +9,8 @@ static func spawn(duel) -> void:
 		var owner:Fighter=duel.players[i]
 		if owner.spirit and owner.state==Fighter.State.ATTACK and owner.move==4 and owner.age==owner.moves[4].start:
 			duel.wolves[i]={x=owner.x,face=owner.face,hp=30,age=0,count=0,hit=-1,attack=0,spec=owner.moves[4]}
+			duel.wolves[i].serial=owner.action_serial
+			duel.wolves[i].bonus=owner.flow.get("bonus",0)
 			if owner.cast_y()<0:
 				duel.wolves[i].y=owner.cast_y()
 				duel.wolves[i].vy=0
@@ -60,9 +62,20 @@ static func advance(duel, i: int) -> void:
 					var blocked:bool=enemy.state in [Fighter.State.GUARD,Fighter.State.BLOCK] and enemy.face==-w.face
 					var perfect_block:bool=blocked and enemy.guard_window>0
 					duel.impacts.append({source=i,pos=Vector2i(x,y),blocked=blocked,perfect=perfect_block,continued=enemy.state==Fighter.State.STUN,spec=w.spec,side=w.face,move=4,spirit=true})
+					var event:Dictionary=duel.impacts.back()
+					event.skill_bonus=w.get("bonus",0)
 					var hp_before:int=enemy.health
-					enemy.receive(w.spec,w.face,blocked,perfect_block)
-					duel.impacts.back().actual_damage=hp_before-enemy.health
+					var old_meter:int=enemy.energy
+					var incoming:int=duel.Contacts.Meter.incoming(enemy,w.spec,false,1,duel.standard_rules)
+					if duel.standard_rules:
+						duel.Contacts.Meter.credit(duel.players[i],event,hp_before>0,not w.get("paid",false))
+						w.paid=true
+					duel.Contacts.Meter.apply(enemy,w.spec,w.face,blocked,perfect_block,false,incoming)
+					event.actual_damage=hp_before-enemy.health
+					event.lethal=hp_before>0 and enemy.health==0
+					event.meter_taken=enemy.energy-old_meter
+					if duel.standard_rules:
+						duel.Contacts.ControlHistory.accept(enemy,"xuanling/4",w.get("serial",0),duel.impacts.back())
 					duel.freeze=maxi(duel.freeze,w.spec.pause)
 					return
 		if w.attack>=15 and w.attack<=24: w.x=clampi(w.x-w.face*4,20,enemy.right_wall+12)

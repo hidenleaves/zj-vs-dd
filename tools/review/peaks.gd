@@ -21,9 +21,9 @@ func run():
 		var a=stage.arena
 		a.set_physics_process(false)
 		if idx==0:
-			a.battle_intro.tick(59)
+			a.sync_online_intro(a.battle_intro.cast.FIRST+a.battle_intro.cast.ACCENT)
 			await shot("03_intro")
-		if a.intro_active:a.battle_intro.tick(245)
+		if a.intro_active:a.sync_online_intro(a.battle_intro.duration)
 		for j in 15:a._advance_match([{},{}])
 		await shot("04_battle_"+str(idx))
 		if idx==0:
@@ -55,7 +55,7 @@ func run():
 	for i in 3:
 		var a=stage.arena
 		a.set_physics_process(false)
-		if a.intro_active:a.battle_intro.tick(245)
+		if a.intro_active:a.sync_online_intro(a.battle_intro.duration)
 		if i==2:
 			a._restart()
 			await shot("07_no_retry")

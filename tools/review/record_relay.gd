@@ -69,7 +69,7 @@ func run():
 	print("PLAY teams=",arena.match_config.teams," level=",LEVEL," seeds=",SEED,",",SEED+1," map=",arena.duel.map_id)
 	while arena.duel.result=="" and n<12900:
 		if arena.intro_active:
-			arena.battle_intro.tick()
+			arena._entrance_tick(1)
 		else:
 			var d=arena.duel
 			arena._advance_match([bots[0].fight_input(d),bots[1].fight_input(d)])

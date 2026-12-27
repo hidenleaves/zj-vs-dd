@@ -4,8 +4,10 @@ const IDS := ["zj", "boxer", "xuanling", "naruto", "yanqiu", "xuanyi", "qingya",
 const KINDS := [0, 1, 0, 2, 3, 4, 5, 6, 7, 8]
 const SPIRIT_SLOT := 2
 # Simulation ticks, shared by the headless room, the direct peers and the cards.
-const CARD_TICKS := {"shenbaiye":180, "yanchi":180, "xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
+const CARD_TICKS := {"zj":180, "moqianji":180, "shenbaiye":180, "yanchi":180, "xuanling":300, "xuanyi":180, "boxer":180, "naruto":180}
 const CARD_FILES := {
+	"zj":["arc.webp","lock.ogg"],
+	"moqianji":["wing.webp","songbird.ogg"],
 	"shenbaiye":["duet.webp","rain.wav"],
 	"yanchi":["pass.png","bell.wav"],
 	"boxer":["landed.webp","words.webp","impact.webp","stunned.webp","punchline.ogg"],
@@ -14,6 +16,10 @@ const CARD_FILES := {
 	"naruto":["resolve.webp","underlay.webp"],
 }
 const COUNT := len(IDS)
+# Only original fighters own a dedicated entrance sheet. No headshot,
+# combat move or selection portrait is a fallback for a missing drawing.
+const ENTRY := ["zj","boxer","xuanling","yanqiu","xuanyi","qingya","yanchi","shenbaiye","moqianji"]
+const ENTRY_ROOT := "res://assets/characters/%s/entry/"
 const ORDER := [0, 1, 3, 4, 5, 6, 7, 8, 9, SPIRIT_SLOT]
 const LOBBY_ORDER := [SPIRIT_SLOT, 5, 6, 4, 1, 0, 3, 7, 8, 9]
 const NETWORK_SLOTS := [SPIRIT_SLOT,0,1,3,4,5,6,7,8,9]
@@ -23,14 +29,15 @@ const HEADSHOT_ANCHORS := [
 	Vector2(.54,.46),Vector2(.50,.45),
 ]
 const FINALE_PACK := "solitude"
+const VERSUS_ONLY_PACKS := [FINALE_PACK,"pass","arc"]
 const RIVER_ROOT := "res://assets/characters/yanqiu/finish/"
 const FINALE_ROOT := "res://assets/characters/qingya/finish/"
 const FINALE_FILES := ["opening.webp","solitude.ogv","foley.ogg","solitude.ttf"]
 const PACKS := {
 	"moqianji": ["workshop"],
 	"shenbaiye": ["umbrella"],
-	"yanchi": [],
-	"zj": [], "boxer": ["boxer"], "xuanling": ["fox"], "naruto": ["naruto"],
+	"yanchi": ["spear","pass"],
+	"zj": ["alloy","arc"], "boxer": ["boxer"], "xuanling": ["fox"], "naruto": ["naruto"],
 	"yanqiu": ["ink"], "xuanyi": ["duelists","night"], "qingya": ["duelists",FINALE_PACK],
 }
 const CHARACTER_NAMES := {
@@ -140,7 +147,7 @@ const BATTLE_ASSETS := {
 			"characters/yanchi/audio/whorl.wav","characters/yanchi/audio/dive.wav",
 			"characters/yanchi/audio/nick.wav","characters/yanchi/audio/pierce.wav",
 			"characters/yanchi/audio/strike.wav","characters/yanchi/audio/avalanche.wav"],
-	"zj":["arena/robot.webp","arena/duel/gauntlet.png","arena/duel/ion.png"],
+	"zj":["arena/robot.webp","characters/zj/chassis.png","characters/zj/volts.png"],
 	"boxer":["characters/boxer/Boxer_native.tres","characters/boxer/Boxer_hd.tres",
 			"characters/boxer/hd/flow.png","characters/boxer/left/hd/flow.png",
 			"vfx/pixelfx/jab.png","vfx/pixelfx/upper.png"],
@@ -158,6 +165,21 @@ const BATTLE_ASSETS := {
 }
 const INK_CUES := ["crane","falls_left","falls_right","guard","koi","point","ranged_brush","ranged_flight",
 	"ranged_splash","ranged_stamp","river","seal","silk","step","stroke","sweep","turn","water"]
+
+# Short non-vocal accents. The optional speech lane has its own files.
+# No cinematic portrait is required just to draw the on-stage greeting.
+static func gesture_sound(id:String)->String:
+	match id:
+		"xuanling":return ENTRY_ROOT%id+"bell.ogg"
+		"zj":return ENTRY_ROOT%id+"lock.ogg"
+		"boxer":return ENTRY_ROOT%id+"salute.ogg"
+		"shenbaiye":return ENTRY_ROOT%id+"wings.ogg"
+		"yanqiu":return "res://assets/audio/select/yanqiu.wav"
+		"moqianji":return "res://assets/characters/moqianji/finish/songbird.ogg"
+		"yanchi":return "res://assets/characters/yanchi/audio/nick.wav"
+		"qingya":return ENTRY_ROOT%id+"sheath.ogg"
+		"xuanyi":return "res://assets/audio/combat/fan.wav"
+	return "res://assets/audio/combat/wind.wav"
 
 
 static func card_resources(id:String) -> Array:
@@ -179,7 +201,14 @@ static func resources(slot:int,versus:=true) -> Array:
 	if id in ["xuanyi","qingya"]:
 		for asset in DUELIST:
 			out.append("res://assets/"+asset)
-	if versus:out.append_array(card_resources(id))
+	if versus:
+		out.append_array(card_resources(id))
+		if id in ENTRY:out.append(ENTRY_ROOT%id+"arrival.png")
+		if id=="xuanling":
+			out.append(ENTRY_ROOT%id+"ashuang.png")
+			out.append(ENTRY_ROOT%id+"vow.png")
+		var gesture:=gesture_sound(id)
+		if not out.has(gesture):out.append(gesture)
 	if id=="qingya" and versus:
 		for file in FINALE_FILES:
 			out.append(FINALE_ROOT+file)

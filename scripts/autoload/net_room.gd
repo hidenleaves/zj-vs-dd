@@ -414,12 +414,13 @@ func _input(event: InputEvent) -> void:
 
 func _step_cpu(arena, input: Dictionary) -> void:
 	# Never advance beyond a predicted KO. Wait for the server's match_over.
-	if arena.duel.result != "" or ending:
+	if arena.duel.settled() or ending:
 		return
 	var held := not OS.has_feature("android") and Input.is_action_pressed("p1_attack")
 	input.attack = input.get("attack", false) or (held and not attack_held)
 	attack_held = held
-	if arena.duel.finisher_left>0:
+	var barrier:=Protocol.locked(arena.duel,countdown)
+	if barrier>0:
 		actions.reset()
 	else:
 		actions.sample(input)
@@ -429,7 +430,6 @@ func _step_cpu(arena, input: Dictionary) -> void:
 	var b := 1
 	if countdown > 0:
 		actions.reset()
-		actions.attack_edge = countdown <= 5 and bool(a & 16)
 		a = 1
 	else:
 		b = Protocol.room_cpu_input(local_cpu, arena.duel)
@@ -439,7 +439,7 @@ func _step_cpu(arena, input: Dictionary) -> void:
 	frame += 1
 	if countdown > 0:
 		countdown -= 1
-		if arena.intro_active: arena.sync_online_intro(Protocol.COUNT_IN - countdown)
+		if arena.intro_active: arena.sync_online_intro(frame)
 	else:
 		arena._advance_match([Protocol.unpack_input(a), Protocol.unpack_input(b)])
 		if frame % 120 == 0:
@@ -453,11 +453,12 @@ func step(arena, input: Dictionary) -> void:
 		_step_cpu(arena, input)
 		return
 	if not ending:
-		if sent >= Protocol.COUNT_IN and arena.duel.finisher_left==0:
+		var barrier:=Protocol.locked(arena.duel,countdown)
+		if barrier==0:
 			actions.sample(input)
 		else:
 			actions.reset()
-		if sent < frame + Protocol.lookahead(latency):
+		if sent < frame + Protocol.lookahead(latency) and Protocol.may_send(barrier,sent-frame):
 			NetServer.request_input(code, round_id, sent, actions.take())
 			sent += 1
 	if stream.is_empty():
@@ -471,13 +472,13 @@ func step(arena, input: Dictionary) -> void:
 	stall = 0
 	deadline = Time.get_ticks_msec() + Protocol.STALL_MS
 	for k in (2 if stream.size() > 2 else 1):
-		if k>0 and arena.duel.finisher_left>0:break
+		if k>0 and (arena.duel.finisher_left>0 or arena.duel.victory_left>0):break
 		var pair:int=stream.pop_front()
 		frame += 1
 		if countdown > 0:
 			countdown -= 1
 			if arena.intro_active:
-				arena.sync_online_intro(Protocol.COUNT_IN - countdown)
+				arena.sync_online_intro(frame)
 		else:
 			arena._advance_match(Protocol.unpack_pair(pair))
 			if checks.has(frame):
@@ -485,7 +486,7 @@ func step(arena, input: Dictionary) -> void:
 					leave_room("双方状态不同步，已离开房间")
 					return
 				checks.erase(frame)
-		if arena.duel.result != "":
+		if arena.duel.settled():
 			phase = OVER
 			deadline = 0
 			break
@@ -660,7 +661,7 @@ func _on_go(round_number:int,ticket:Array) -> void:
 	if OS.is_debug_build():print("ROOM_PLAY seat=",seat," round=",round_id," mode=",mode," ticket=",ticket)
 	if seat == 0 and cpu[1] and cpu_seed > 0:
 		local_cpu = preload("res://scripts/combat/ai_controller.gd").new(1, ai_level, cpu_seed + round_id)
-	countdown = Protocol.COUNT_IN
+	countdown = Protocol.countdown_for(sealed)
 	stall = 0
 	deadline = Time.get_ticks_msec() + Protocol.STALL_MS
 

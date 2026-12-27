@@ -143,24 +143,30 @@ func _run() -> void:
 			await _joy(JOY_BUTTON_DPAD_DOWN)
 			await create_timer(.21).timeout
 
+		var primary:Button=ui.map_button if solo else ui.ballot_cards[0]
+		_check(primary.visible and (solo or ui.ballot_cards[1].visible),"visible stage controls")
 		var map_name_label := ui.map_button.get("map_name_label") as Label
 		var map_thumbnail := ui.map_button.get("map_thumbnail") as TextureRect
 		_check(map_name_label != null and map_name_label.text == prefs.MAP_NAMES[0], "map button starts with current map name")
 		_check(map_thumbnail != null and map_thumbnail.texture != null and map_thumbnail.texture.resource_path.ends_with(MAP_FILES[0]), "map button starts with rooftop thumbnail")
 		for wanted in range(1, prefs.MAP_NAMES.size()):
-			await _click_at(ui.map_button.get_global_rect().get_center())
+			await _click_at(primary.get_global_rect().get_center())
 			_check(ui.selection_map()==wanted and prefs.map_id==0, "map click advances to %d" % wanted)
 			_check(not ui._sky.visible and ui._map_backdrop.visible, "map %d switches the full backdrop" % wanted)
 			_check(ui._map_backdrop.stage_index == wanted - 1, "map %d selects the matching backdrop layer" % wanted)
 			_check(map_name_label.text == prefs.MAP_NAMES[wanted], "map %d updates the visible name" % wanted)
 			_check(map_thumbnail.texture.resource_path.ends_with(MAP_FILES[wanted]), "map %d updates the thumbnail" % wanted)
-		await _click_at(ui.map_button.get_global_rect().get_center())
+		await _click_at(primary.get_global_rect().get_center())
 		_check(prefs.map_id == 0 and ui._sky.visible and not ui._map_backdrop.visible, "map selection wraps to rooftop")
 		_check(map_name_label.text == prefs.MAP_NAMES[0] and map_thumbnail.texture.resource_path.ends_with(MAP_FILES[0]), "rooftop name and thumbnail restore together")
 		for expected_map in [1, 2, 3]:
-			await _click_at(ui.map_button.get_global_rect().get_center())
+			await _click_at(primary.get_global_rect().get_center())
 			_check(ui.selection_map()==expected_map and prefs.map_id==0, "map advances to fight setup %d" % expected_map)
 
+		if not solo:
+			_check(ui.state.ballot(0)==3 and ui.state.ballot(1)==0,"left vote only")
+			for n in 3:await _click_at(ui.ballot_cards[1].get_global_rect().get_center())
+			_check(ui.state.ballots==[3,3],"two matching votes applied")
 		for side in 2:
 			for id in [1, 0, 3, 4, 6, 5, 7, 8, 9, 2]:
 				var previous: int = ui.selected(side)

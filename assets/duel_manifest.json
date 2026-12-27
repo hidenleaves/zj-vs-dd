@@ -592,6 +592,27 @@
       "source": "tools/review/six_music.py",
       "samples": 19139,
       "sample_rate": 44100
+    },
+    {
+      "path": "assets/audio/duel/sleeve.ogg",
+      "bytes": 7317,
+      "sha256": "34aea902ab75e2c31426a10490cfcaeca0cef920f93e9fdb2a4ed25c89378e19",
+      "source": "tools/review/entry_foley.py",
+      "source_sha256": "7589f570bcd2429600d5d5f5503384e5e5708cfdb0323f4303401dae9a538f46",
+      "role": "衣袖擦动",
+      "channels": 1,
+      "sample_rate": 44100,
+      "samples": 14994
     }
-  ]
+  ],
+  "v2_battle": {
+    "path": "assets/v2_battle_manifest.json",
+    "bytes": 6777,
+    "sha256": "03179d939008955a4a4cbe4d1826223ec7fddf523ba9b52393d6c0680221b585"
+  },
+  "entrances": {
+    "path": "assets/entry_manifest.json",
+    "bytes": 11254,
+    "sha256": "43988bf91baeb81131eb650f18f5ca8238a09f4f6e9a030615e5f09581434add"
+  }
 }

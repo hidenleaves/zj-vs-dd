@@ -68,6 +68,13 @@ func choose_map(stage:int) -> bool:
 	return _submit(Draft.Action.MAP,stage)
 
 
+func vote_map(stage:int)->bool:
+	return _submit(Draft.Action.BALLOT,stage)
+
+
+func choose_length(length:int)->bool:
+	return _submit(Draft.Action.LENGTH,length)
+
 func choose_mode(format_id:int) -> bool:
 	return _submit(Draft.Action.MODE,format_id)
 

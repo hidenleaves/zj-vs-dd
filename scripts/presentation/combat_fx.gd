@@ -140,13 +140,12 @@ const DuelContact = preload("res://scripts/presentation/duel_contact.gd")
 static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> void:
 	var perfect:bool=event.get("perfect",false)
 	if event.get("weapon_guard",false) and not perfect:return
-	# Keep authored projectile and ink trails. The dry brush is reserved
-	# for physical contacts and the defender's parry, under the HUD.
-	var accent:bool=event.get("versus",false) and not reduced and (
-		event.blocked or (not event.get("shuriken",false) and event.move in [1,2,3,6,7]))
-	if accent and age<7:
-		DuelContact.strike(c,event,age)
-		if age<3:return
+	# A single flash per confirmed event. The projectile, elemental and
+	# weapon tracks keep their own material and direction.
+	var versus:bool=event.get("versus",false)
+	if versus and (event.blocked or DuelContact.gilt(event)):
+		DuelContact.strike(c,event,age,reduced)
+		return
 	var at:=Vector2(event.pos)+Vector2(0,280)
 	var side:=float(event.side)
 	var kind:=int(event.get("source_kind",-1))
@@ -154,9 +153,10 @@ static func impact(c:CanvasItem, event:Dictionary, age:int, reduced:bool) -> voi
 	var heavy:=int(spec.get("damage",6))>=12 or bool(spec.get("knockdown",false))
 	var multi:=int(spec.get("hits",1))>1 and int(event.move)!=5
 	var opacity:float=(.72 if reduced else 1.0)*(1.0-smoothstep(8,14,age))
-	if accent:opacity*=smoothstep(2.,6.,age)*.8
+	if versus:opacity*=1.-smoothstep(3.,10.,age)
 	var frame:=clampi(age/3,0,3)
 	var span:=46.0 if multi else 76.0 if heavy else 56.0
+	if versus:span=minf(span,42. if heavy else 35.)
 	if kind == 1 and event.move in [1, 2, 3] and not event.blocked:
 		if age >= 8: return
 		opacity *= 1.0 - smoothstep(3.0, 8.0, age)

@@ -35,7 +35,10 @@ func reset(map:int,kinds:Array,spirit:Array):
 	arena._restart()
 	arena.capture.abort()
 	arena.set_physics_process(false)
-	if arena.intro_active:arena.battle_intro.tick(245)
+	if arena.intro_active:
+		arena.battle_intro.tick(arena.battle_intro.duration)
+		# Direct camera sampling below requires the playable camera.
+		arena.battle_intro.playable()
 	hud=arena.hud
 	hud.reduced=false
 	hud.round_mark=""

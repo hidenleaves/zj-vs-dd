@@ -4,7 +4,8 @@ extends RefCounted
 enum Op { NONE, PREVIOUS, NEXT, ABOVE, BELOW, CONFIRM, CANCEL, SWAP, RANDOM,
 		MAP_PREV, MAP_NEXT, FORMAT, START, BACK, PICK_CURRENT }
 const KEY_OPS := {KEY_SPACE:Op.PICK_CURRENT,KEY_ENTER:Op.START,KEY_KP_ENTER:Op.START,KEY_ESCAPE:Op.BACK,
-	KEY_TAB:Op.FORMAT,KEY_M:Op.MAP_NEXT,KEY_N:Op.MAP_PREV}
+	KEY_TAB:Op.FORMAT,KEY_M:Op.MAP_NEXT,KEY_N:Op.MAP_PREV,
+	KEY_BRACKETLEFT:Op.MAP_PREV,KEY_BRACKETRIGHT:Op.MAP_NEXT,KEY_PAGEUP:Op.MAP_PREV,KEY_PAGEDOWN:Op.MAP_NEXT}
 const PAD_OPS := {
 	JOY_BUTTON_DPAD_LEFT:Op.PREVIOUS,JOY_BUTTON_DPAD_RIGHT:Op.NEXT,
 	JOY_BUTTON_DPAD_UP:Op.ABOVE,JOY_BUTTON_DPAD_DOWN:Op.BELOW,
@@ -26,6 +27,7 @@ func command(event:InputEvent,settings,online_seat:int) -> int:
 		var key:Key=event.physical_keycode if event.physical_keycode else event.keycode
 		pad=false
 		if KEY_OPS.has(key):
+			owner=online_seat if online_seat>=0 else int(key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT,KEY_PAGEUP,KEY_PAGEDOWN])
 			return KEY_OPS[key]
 		# Menu navigation must not disappear when a combat key such as
 		# Guard is rebound to S. Keep advertised selection keys reserved here

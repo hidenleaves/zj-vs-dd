@@ -19,17 +19,17 @@ func _init(versus:=true) -> void:
 	_versus=versus
 
 
-static func pack_ids(slots:Array,map_id:int,versus:=true) -> Array:
+static func pack_ids(slots:Array,map_id:int,versus:=true,include_stage:=true) -> Array:
 	if not Stages.valid(map_id) or slots.is_empty():
 		return []
 	var plan:=["battle"]
-	if map_id>0:
+	if include_stage and map_id>0:
 		plan.append("map"+str(map_id))
 	for slot in slots:
 		if not Roster.valid_slot(slot):
 			return []
 		for group in Roster.PACKS[Roster.IDS[slot]]:
-			if group==Roster.FINALE_PACK and not versus:
+			if not versus and group in Roster.VERSUS_ONLY_PACKS:
 				continue
 			if group not in plan:
 				plan.append(group)

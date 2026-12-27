@@ -9,6 +9,8 @@ var match_resources:Dictionary={}
 const Finisher=preload("res://scripts/presentation/qingya_finisher.gd")
 const MobileFrame=preload("res://scripts/mobile/finisher_frame.gd")
 const CARDS = {
+	"zj":preload("res://scripts/presentation/clockwork_finisher.gd"),
+	"moqianji":preload("res://scripts/presentation/clockwork_finisher.gd"),
 	"shenbaiye":preload("res://scripts/presentation/shenbaiye_finisher.gd"),
 	"yanchi":preload("res://scripts/presentation/yanchi_finisher.gd"),
 	"xuanling":preload("res://scripts/presentation/ashuang.gd"),
@@ -37,9 +39,6 @@ const StagePlatforms = preload("res://scripts/combat/stage_platforms.gd")
 const RiverSound = preload("res://scripts/characters/yanqiu/sound.gd")
 var hit_bank = preload("res://scripts/presentation/hit_audio.gd").new()
 const ROUND_START = preload("res://assets/audio/combat/round_start.wav")
-const COUNT_3 = preload("res://assets/audio/combat/count_3.wav")
-const COUNT_2 = preload("res://assets/audio/combat/count_2.wav")
-const COUNT_1 = preload("res://assets/audio/combat/count_1.wav")
 const KO_SOUND = preload("res://assets/audio/combat/ko.wav")
 const BATTLE_BGM = preload("res://assets/audio/music/battle_bgm_128.wav")
 const ADVENTURE_BGM := [
@@ -86,7 +85,10 @@ var camera_y := 0.0
 var camera_zoom := 1.0
 var combat_ai = null
 var battle_intro: Control
+var actor_layers:ArenaRenderer.Layers
+var victory:Control
 var intro_active := false
+var _opening_sample:=[false,false]
 var force_intro_for_test := false
 var chapter_duel := false
 var chapter_lead
@@ -281,6 +283,7 @@ func _ready() -> void:
 				push_warning("终结卡资源不全 "+id)
 				continue
 			var card=CARDS[id].new()
+			if card.has_method("select_plate"):card.select_plate(id)
 			film_layer.add_child(card)
 			if card.setup_card(match_resources,hud.reduced or not GameInput.flash):
 				films[id]=card
@@ -350,11 +353,11 @@ func _announce_result() -> void:
 	if duel.result != "" and not result_sound_played and not hud.finisher_pending:
 		result_sound_played = true
 		_finish_ultimate_audio()
-		_play_system_sound(ROUND_START if duel.relay and duel.relay.timed else KO_SOUND,-6.0)
+		_play_system_sound(FINISH if duel.clock.timed else KO_SOUND,-6.0)
 		if duel.relay:_accent(FINISH,1.08 if duel.relay.cursor.min()==0 else 1.,-10.)
 
 func _mobile_menu() -> void:
-	if not touch_pad or duel.result!="" or (intro_active and not touch_actions.net):return
+	if not touch_pad or duel.result!="" or duel.finisher_left>0 or (_entering() and not touch_actions.net):return
 	if touch_actions.net:
 		touch_actions.request_exit()
 	elif paused:_close_menu()
@@ -368,30 +371,35 @@ func _notification(what:int) -> void:
 		_drop_once.fill(false)
 	if not is_instance_valid(touch_pad):return
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if duel.result!="" and not hud.finisher_pending:touch_actions._leave()
+		if duel.settled() and not hud.finisher_pending:touch_actions._leave()
 		else:_mobile_menu()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		_lost_focus=true
 		touch_pad.clear_input()
 		if touch_actions.net:
 			touch_actions.net.actions.reset()
-		elif not paused and not intro_active and duel.result=="":_open_menu("main")
+		elif not paused and not _entering() and duel.result=="":_open_menu("main")
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_WM_WINDOW_FOCUS_IN]:
 		_lost_focus=false
 		touch_pad.clear_input()
 
 func _sync_touch() -> void:
 	if not touch_pad:return
-	var done:bool=duel.result!="" and not hud.finisher_pending
+	var done:bool=duel.settled() and not hud.finisher_pending
 	touch_actions.update_state(done)
 	var live:bool=not touch_actions.net or touch_actions.net.phase==touch_actions.net.PLAY
-	var playing:bool=live and not (paused or intro_active or _lost_focus or touch_actions.visible or hud.finisher_pending or duel.pending_result!="" or (duel.relay and duel.relay.ready>0))
+	var playing:bool=live and not (paused or _lost_focus or touch_actions.visible or hud.finisher_pending or duel.pending_result!="" or duel.result!="")
+	if battle_intro and battle_intro.active:
+		var remain:int=battle_intro.duration-battle_intro.frame
+		touch_pad.modulate.a=1.-smoothstep(6.,31.,remain)
+	else:touch_pad.modulate.a=1.
 	if touch_pad.visible!=playing:touch_pad.visible=playing
 	if playing:
 		touch_pad.set_fighters(hud.projected,hud.projected_height)
 		var seat:int=touch_actions.net.seat if touch_actions.net else 0
 		if seat in [0,1]:
 			var p=players[seat]
+			touch_pad.show_break(Duel.Defense.eligible(duel,seat))
 			if p.kind==7:
 				var rules=p.Moves.RULES.shenbaiye
 				touch_pad.set_availability(p.can_ranged(),rules.can_start(p,4),rules.can_start(p,5))
@@ -400,9 +408,12 @@ func _sync_touch() -> void:
 				touch_pad.set_availability(p.can_ranged(),not busy and p.energy>=50,not busy and p.energy>=100,busy)
 
 func _read_player(seat:int) -> Dictionary:
+	if battle_intro and battle_intro.active:return {}
+	var opening:bool=_opening_sample[seat]
+	_opening_sample[seat]=false
 	if touch_pad and seat==0:
-		return touch_pad.read_intent() if touch_pad.visible and not _lost_focus else {}
-	var intent:=Controls.read(seat)
+		return touch_pad.read_intent(opening) if touch_pad.visible and not _lost_focus else {}
+	var intent:=Controls.read(seat,opening)
 	if _drop_once[seat]:
 		intent.drop=true
 		_drop_once[seat]=false
@@ -425,11 +436,12 @@ func _physics_process(_dt: float) -> void:
 		return
 	if paused or _lost_focus:return
 	if intro_active:
-		battle_intro.tick()
+		_entrance_tick(1)
 		return
-	if duel.finisher_left>0:
+	if duel.finisher_left>0 or duel.victory_left>0:
 		_advance_match([{},{}])
 		return
+	if duel.result!="":return
 	var opponent := {}
 	if not training:
 		if combat_ai==null:opponent=_read_player(1)
@@ -489,11 +501,20 @@ func _play_ready_film() -> void:
 	finale.modulate.a=1.
 	_overlay_ticks=finale.duration_ticks
 	# Let longer cast lines finish across the cut.
-	if finale not in [films.get("xuanyi"),films.get("boxer"),films.get("naruto")]:ultimate_voice.reset()
+	if finale not in [films.get("xuanyi"),films.get("boxer"),films.get("naruto"),films.get("zj")]:ultimate_voice.reset()
 	_silence_for_film()
 	finale.begin()
 
 func _advance_match(inputs: Array) -> void:
+	if duel.victory_left>0:
+		duel.advance([{},{}])
+		if victory and victory.visible:
+			victory.sync(self)
+			if victory.age==39 and victory.subject>=0:_victory_voice(victory.subject)
+		hud.queue_redraw()
+		queue_redraw()
+		return
+	if duel.result!="":return
 	if duel.card_stop():
 		# A missing packet or a slow display must not spend a KO or card frame.
 		if not _online_clock():ultimate_voice.advance_line()
@@ -507,6 +528,13 @@ func _advance_match(inputs: Array) -> void:
 		# Only the shared stop counter advances. Do not buffer combat input.
 		duel.advance([{},{}])
 		return
+	if duel.relay and duel.relay.ready>0:
+		duel.advance([{},{}])
+		if battle_intro and battle_intro.active:_entrance_tick(1)
+		return
+	if battle_intro:
+		if battle_intro.armed:_entrance_options()
+		battle_intro.playable()
 	var relay_before:int=duel.relay.serial if duel.relay else 0
 	var before := duel.tick
 	var health_before := [int(players[0].health), int(players[1].health)]
@@ -547,13 +575,14 @@ func _advance_match(inputs: Array) -> void:
 		ultimate_voice.prepare(players)
 		if combat_ai:_solo_controller(731+duel.relay.serial)
 		if not hud.finisher_pending:
-			_play_system_sound(ROUND_START if duel.relay.timed else KO_SOUND,-7.)
-		_update_camera()
-		queue_redraw()
+			_play_system_sound(FINISH if duel.relay.timed else KO_SOUND,-7.)
+		if battle_intro and battle_intro.hud:
+			var mask:=3 if duel.relay.ended=="DRAW" else (2 if duel.relay.ended=="P1 WINS" else 1)
+			_begin_entrance(mask,true)
+		else:
+			_update_camera()
+			queue_redraw()
 		return
-	if duel.relay and duel.relay.ready==42 and not hud.finisher_pending:
-		_accent(ENTRANCE,1.1 if duel.relay.cursor.max()==2 else .96,-11.)
-	if duel.relay and duel.relay.ready==18 and _overlay_ticks==0:_play_system_sound(ROUND_START,-8.)
 	if training and players[0].kind!=7 and players[0].state == State.FREE:
 		players[0].energy = 100
 	if match_capture_active and before != duel.tick:
@@ -619,7 +648,7 @@ func _advance_match(inputs: Array) -> void:
 		var caster: Duel.Fighter=players[int(cinematic.player)]
 		if costumes[int(cinematic.player)]!=null:
 			costumes[int(cinematic.player)].advance(caster)
-	if duel.result != "":
+	if duel.result != "" and not duel.victory_left:
 		for i in 2:
 			if players[i].kind == 3 and players[i].health > 0:
 				costumes[i].play_pose(&"victory",players[i].face)
@@ -640,6 +669,8 @@ func _advance_match(inputs: Array) -> void:
 				players[1].report="借势闪身成功"
 				players[1].report_for=56
 	if advanced:
+		if players[0].break_at==duel.tick or players[1].break_at==duel.tick:
+			_accent(ActionAudio.BURST,1.14,-8.)
 		if venue:venue.step(duel,grounded_before,hud.reduced or not GameInput.flash)
 		_update_debug_hit_boxes()
 	_announce_result()
@@ -676,9 +707,14 @@ func _advance_match(inputs: Array) -> void:
 		for contact in duel.impacts:
 			hud.register_hit(contact)
 			if not covered:_contact_audio(contact)
+			if contact.get("precise",false):
+				_accent(SEAL,1.52,-12.)
 			if training:
 				var target=players[1]
-				if target.drill==TrainingDummy.Drill.PULSE and contact.source==1:
+				if contact.get("precise",false) and contact.source==0:
+					target.report="精准衔接 · 回能 +%d"%contact.meter_gain
+					target.report_for=42
+				elif target.drill==TrainingDummy.Drill.PULSE and contact.source==1:
 					target.report="完防 · 可冲刺" if contact.get("close_parry",false) else ("完美防御" if contact.get("perfect",false) else ("普通防御" if contact.blocked else "被击中"))
 					target.report_for=48
 				elif target.drill==TrainingDummy.Drill.GAP and contact.blocked:
@@ -687,8 +723,13 @@ func _advance_match(inputs: Array) -> void:
 			var source: Duel.Fighter = players[contact.source]
 			if contact.blocked or players[contact.source].kind != 2 or contact.move not in [4,5]:
 				var spark_event: Dictionary = contact.duplicate()
-				if venue:spark_event["versus"]=true
+				if venue:
+					spark_event["versus"]=true
+					spark_event.pos=impact_art.illustration(contact,players[1-int(contact.source)])
 				spark_event["source_kind"] = int(source.kind)
+				if venue and source.kind==0 and not source.spirit and not contact.blocked and not contact.get("precise",false):
+					# Keep the electrical snap on the pixel that actually made contact.
+					spark_event["conductor"]=contact.pos
 				if source.kind==7 and not contact.blocked:
 					var target=players[1-int(contact.source)]
 					spark_event["plum_at"]=Vector2(clampi(int(contact.pos.x),target.x-9,target.x+9),target.y+250)
@@ -718,6 +759,12 @@ func _advance_match(inputs: Array) -> void:
 				if contact.blocked and players[1 - int(contact.source)].kind in [4, 5]:
 					spark_event["weapon_guard"] = true
 				sparks.append({event=spark_event,age=0})
+	if duel.victory_left>0 and victory:
+		sparks.clear()
+		impact_art.reset()
+		if touch_pad:touch_pad.clear_input()
+		victory.begin(self)
+		hud.queue_redraw()
 	_update_falls()
 	queue_redraw()
 
@@ -769,8 +816,11 @@ func _update_debug_hit_boxes() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if duel.victory_left>0 or duel.finisher_left>0 or duel.pending_result!="":
+		if event is InputEventKey or event is InputEventJoypadButton:get_viewport().set_input_as_handled()
+		return
 	if touch_pad and OS.has_feature("android") and (event is InputEventKey or event is InputEventJoypadButton):return
-	if not touch_pad and not paused and not intro_active and event is InputEventKey and event.pressed and not event.echo:
+	if not touch_pad and not paused and not _entering() and event is InputEventKey and event.pressed and not event.echo:
 		var down:int=[KEY_S,KEY_DOWN,KEY_X,KEY_END].find(event.physical_keycode if event.physical_keycode else event.keycode)
 		if down>=0 and not (adventure_battle or chapter_duel) and record_mode_override.is_empty():
 			for action in GameInput.REBINDABLE_ACTIONS:
@@ -779,7 +829,7 @@ func _input(event: InputEvent) -> void:
 			var twice:=now-int(_down_time[down])<=300
 			if twice:_drop_once[down%2]=true
 			_down_time[down]=-1000 if twice else now
-	if duel.relay and duel.result!="" and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
+	if (duel.relay or not duel.series.is_empty()) and duel.result!="" and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 		var exit_key:=KEY_NONE
 		if event is InputEventKey and event.pressed and not event.echo:
 			exit_key=event.keycode
@@ -787,17 +837,29 @@ func _input(event: InputEvent) -> void:
 			exit_key={JOY_BUTTON_X:KEY_C,JOY_BUTTON_BACK:KEY_ESCAPE,JOY_BUTTON_START:KEY_R}.get(event.button_index,KEY_NONE)
 		if exit_key in [KEY_C,KEY_ESCAPE,KEY_R]:
 			get_viewport().set_input_as_handled()
-			if exit_key==KEY_R:_restart()
+			if exit_key==KEY_R or (exit_key==KEY_C and not duel.series_complete()):_restart()
 			else:get_tree().change_scene_to_file("res://scenes/select.tscn" if exit_key==KEY_C else "res://scenes/main_menu.tscn")
 			return
 	if match_capture_active and not capture.match_recorded:
 		capture.raw_input(event)
+	# F2 is local presentation only. A stalled commit must still respond to it.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F2 and not adventure_resolved:
+		hud.reduced=not hud.reduced
+		menu.queue_redraw()
+		if battle_intro:
+			_entrance_options()
+			if battle_intro.hud and (battle_intro.active or battle_intro.armed):
+				_update_camera()
+				queue_redraw()
+			elif battle_intro.fight_age>=0:
+				battle_intro.queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if NetRoom.phase>=NetRoom.LOADING:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.keycode:
 				KEY_ESCAPE: NetRoom.leave_room()
 				KEY_R: NetRoom.rematch()
-				KEY_F2: hud.reduced = not hud.reduced
 		elif event is InputEventJoypadButton and event.pressed:
 			if event.button_index==JOY_BUTTON_START: NetRoom.rematch()
 			elif event.button_index==JOY_BUTTON_BACK: NetRoom.leave_room()
@@ -807,12 +869,11 @@ func _input(event: InputEvent) -> void:
 			match event.keycode:
 				KEY_ESCAPE: NetDuel.leave()
 				KEY_R: NetDuel.rematch()
-				KEY_F2: hud.reduced = not hud.reduced
 		elif event is InputEventJoypadButton and event.pressed:
 			if event.button_index==JOY_BUTTON_START: NetDuel.rematch()
 			elif event.button_index==JOY_BUTTON_BACK: NetDuel.leave()
 		return
-	if intro_active:
+	if _entering():
 		return
 	if adventure_resolved:
 		var result_key := event as InputEventKey
@@ -844,9 +905,6 @@ func _input(event: InputEvent) -> void:
 			KEY_F1:
 				debug_boxes = not debug_boxes
 				queue_redraw()
-			KEY_F2:
-				hud.reduced = not hud.reduced
-				menu.queue_redraw()
 			KEY_F3:
 				if not training or not hud.drill_key_available:return
 				_cycle_drill()
@@ -914,6 +972,8 @@ func _resume_bed() -> void:
 
 
 func _pause_ultimate(value: bool) -> void:
+	if battle_intro and battle_intro.active and battle_intro.speech:
+		battle_intro.speech.stream_paused=value
 	if finale:finale.hold(value)
 	if cinematic.has("awakening"):
 		for cue in [accent]+action_voices:
@@ -927,6 +987,7 @@ func _pause_ultimate(value: bool) -> void:
 			else: fade.play()
 
 func stop_audio(keep_bed:=false) -> void:
+	if battle_intro and battle_intro.speech:battle_intro.speech.clear()
 	kill_forecast.clear()
 	_pending_film=null
 	_overlay_ticks=0
@@ -940,15 +1001,21 @@ func stop_audio(keep_bed:=false) -> void:
 	battle_music.volume_db = 0.0
 	for player in hit_voices + action_voices + step_voices + [
 		system_sound,accent,
-		count_3_sound,
-		count_2_sound,
-		count_1_sound,
 		battle_music,
 	]:
 		if not keep_bed or player!=battle_music:player.stop()
 	next_voice = 0
 
 func _restart() -> void:
+	if not duel.series.is_empty() and duel.settled() and match_config.get("session",-1)==0:
+		if not duel.series_complete():
+			GameInput.intermission={config=match_config,result=duel.result}
+			if get_tree().change_scene_to_file("res://scenes/select.tscn")!=OK:
+				GameInput.intermission={}
+				push_error("无法打开局间选角")
+			return
+		match_config=Match.create(match_config.mode,match_config.teams,match_config.map_id,
+			match_config.revision+1,0,Match.Series.fresh(duel.series[0]))
 	if record_mode_override=="challenge":
 		challenge_action.emit("retry")
 		return
@@ -1003,9 +1070,6 @@ func _accent(stream:AudioStream,pitch:float,db:float):
 	accent.volume_db=db
 	accent.play()
 
-var count_3_sound := AudioStreamPlayer.new()
-var count_2_sound := AudioStreamPlayer.new()
-var count_1_sound := AudioStreamPlayer.new()
 var ambience := preload("res://scripts/presentation/stage_ambience.gd").new()
 var battle_music := AudioStreamPlayer.new()
 var music_fade: Tween
@@ -1038,6 +1102,7 @@ func configure() -> bool:
 		AdventureRun.cancel_battle()
 	adventure_battle = not chapter_duel and AdventureRun.battle_active and not online_match
 	training = GameInput.training and not online_match and not adventure_battle and record_mode_override.is_empty()
+	duel.standard_rules=not (adventure_battle or chapter_duel or record_mode_override in ["tutorial","challenge"])
 	hud.training = training
 	adventure_resolved = false
 	adventure_won = false
@@ -1076,7 +1141,7 @@ func configure() -> bool:
 			if match_config.is_empty() or training or chapter_duel or not record_mode_override.is_empty():
 				players[i].select(GameInput.roster[i],GameInput.xuanling[i])
 		if training and i==1 and players[i].works:players[i].works.passive=true
-		if not chapter_duel and not adventure_battle and record_mode_override not in ["tutorial","challenge"] and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
+		if training and NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF:
 			preload("res://scripts/menu/tuning.gd").apply_local(players[i])
 		var chosen: bool = players[i].spirit
 		if adventure_battle:
@@ -1121,6 +1186,8 @@ func configure() -> bool:
 		_solo_controller(cpu_seed)
 	else:
 		combat_ai = null
+	if not adventure_battle and record_mode_override=="" and not duel.clock.enabled:
+		duel.clock.start()
 	capture.begin(duel, combat_ai, _recording_mode())
 	return true
 
@@ -1187,7 +1254,7 @@ func _exit_tree() -> void:
 	# A rejected ticket exits before the HUD and audio nodes are parented.
 	# Attached nodes are managed normally by the scene tree.
 	for node in step_voices+action_voices+[hud,menu,ultimate_voice,system_sound,accent,
-			count_3_sound,count_2_sound,count_1_sound,ambience,battle_music]:
+			ambience,battle_music]:
 		if is_instance_valid(node) and not node.get_parent():node.free()
 
 
@@ -1198,9 +1265,6 @@ func _setup_audio() -> void:
 	hit_sound = hit_voices[0]
 	for player in hit_voices + action_voices + step_voices + [
 		system_sound,accent,
-		count_3_sound,
-		count_2_sound,
-		count_1_sound,
 	]:
 		add_child(player)
 		if AudioServer.get_bus_index("SFX") >= 0:
@@ -1209,14 +1273,6 @@ func _setup_audio() -> void:
 	for player in hit_voices + action_voices + step_voices:
 		player.bus = ultimate_voice.effects_bus
 	system_sound.max_polyphony = 2
-	count_3_sound.stream = COUNT_3
-	count_2_sound.stream = COUNT_2
-	count_1_sound.stream = COUNT_1
-	for player in [count_3_sound,count_2_sound,count_1_sound]:
-		player.max_polyphony = 1
-	count_3_sound.volume_db = -4.0
-	count_2_sound.volume_db = -4.0
-	count_1_sound.volume_db = -4.0
 	add_child(ambience)
 	add_child(battle_music)
 	battle_bgm_stream = selected_bgm.duplicate() as AudioStreamWAV
@@ -1229,19 +1285,26 @@ func _setup_audio() -> void:
 	battle_music.max_polyphony = 1
 
 func _setup_battle_intro() -> void:
+	if not adventure_battle and not chapter_duel:
+		actor_layers=ArenaRenderer.Layers.new()
 	var intro_layer := CanvasLayer.new()
 	intro_layer.layer = 20
 	add_child(intro_layer)
+	if not chapter_duel and not adventure_battle and not training and record_mode_override.is_empty():
+		victory=preload("res://scripts/presentation/victory_shot.gd").new()
+		intro_layer.add_child(victory)
 	battle_intro = BattleIntro.new()
 	intro_layer.add_child(battle_intro)
 	battle_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not chapter_duel and not adventure_battle and not training and record_mode_override!="tutorial":
 		battle_intro.roster(hud)
 	battle_intro.finished.connect(_on_battle_intro_finished)
-	battle_intro.countdown_changed.connect(_on_intro_countdown_changed)
 	battle_intro.unlocked.connect(_announce_start)
 
 func _start_round() -> void:
+	if victory:victory.reset()
+	if actor_layers:actor_layers.install(self,ArenaRenderer.paint)
+	_opening_sample.fill(false)
 	_down_time.fill(-1000)
 	_drop_once.fill(false)
 	if touch_pad:touch_pad.clear_input()
@@ -1261,15 +1324,13 @@ func _start_round() -> void:
 		if not battle_music.playing:battle_music.play()
 		if training:print("TRAINING_READY")
 		return
-	# The 3-2-1 and FIGHT announcements own the intro, including on rematch.
+	# Presentation samples a separate set of poses until the input barrier.
 	ambience.silence()
 	battle_music.stop()
 	var local_match := NetRoom.phase==NetRoom.OFF and NetDuel.phase==NetDuel.OFF
 	if not local_match or DisplayServer.get_name()!="headless" or force_intro_for_test:
 		intro_active = true
-		battle_intro.shake_enabled = GameInput.shake and not hud.reduced
-		battle_intro.flash_enabled = GameInput.flash and not hud.reduced
-		battle_intro.start()
+		_begin_entrance()
 		return
 	intro_active = false
 	if battle_intro != null:
@@ -1277,34 +1338,108 @@ func _start_round() -> void:
 	_announce_start()
 	_play_round_start()
 
-## Online intros advance from committed network frames. The countdown value and
-## visible 3-2-1-FIGHT frame therefore stay identical on both peers even when
-## one client drains two buffered commits during a single physics tick.
-func sync_online_intro(elapsed_frames: int) -> void:
-	if not intro_active or battle_intro == null:
+## Only committed frames can move a network intro. No wall-clock animation
+## can release one client before its opponent.
+func sync_online_intro(elapsed_frames:int)->void:
+	if intro_active and battle_intro:
+		_entrance_tick(maxi(0,elapsed_frames-battle_intro.frame))
+
+
+func _entering()->bool:
+	# The relay must continue consuming its own ready counter.
+	return intro_active or (battle_intro!=null and battle_intro.active)
+
+
+func _entrance_options()->void:
+	battle_intro.shake_enabled=GameInput.shake and not hud.reduced
+	battle_intro.flash_enabled=GameInput.flash and not hud.reduced
+
+
+func _begin_entrance(mask:=3,relay:=false)->void:
+	_entrance_options()
+	battle_intro.start(mask,relay)
+	if not relay and battle_intro.hud:ambience.begin(duel.map_id)
+	_update_camera()
+	queue_redraw()
+
+
+func _entrance_tick(frames:int)->void:
+	if frames<=0:return
+	_entrance_options()
+	battle_intro.tick(frames)
+	if battle_intro.active:
+		var side:int=battle_intro.cast.active_side()
+		if side>=0 and frames<=4:
+			var t:int=battle_intro.cast.local_tick(side)
+			var id:=Duel.Roster.character_id(players[side].kind,players[side].spirit)
+			# Catch-up drops missed foley. Never pile up both performers' sounds.
+			var cue:int=battle_intro.cast.ACCENT-ActionAudio.LEAD.get(id,0)
+			if t-frames<cue and t>=cue:_entrance_foley(side,id)
+			ActionAudio.gesture_detail(step_voices[side],id,t-frames,t)
+		elif frames<=4 and not battle_intro.cast.bond.is_empty():
+			# One quiet object reply per close-up. Use the same foley, never
+			# an ultimate, a human voice or a second simultaneous line.
+			for i in 2:
+				var page=battle_intro.cast.pages[i]
+				if not page or page.echo.is_empty():continue
+				var beat:=26 if page.echo=="sword" else 15
+				if page.age>=beat and page.age-frames<beat:_entrance_foley(i,page.id,true)
+		_update_camera()
+		queue_redraw()
+
+
+func _on_battle_intro_finished()->void:
+	intro_active=false
+	_update_camera()
+	queue_redraw()
+	_opening_sample.fill(true)
+	_drop_once.fill(false)
+	if NetRoom.phase==NetRoom.PLAY:NetRoom.actions.reset()
+	if NetDuel.phase==NetDuel.PLAY:NetDuel.actions.reset()
+	if not battle_intro.substitute:_play_round_start()
+
+
+func _entrance_foley(i:int,id:String,echo:=false)->void:
+	var cue:=action_voices[i]
+	cue.stream=load(Duel.Roster.gesture_sound(id))
+	cue.pitch_scale=1.04 if i==battle_intro.cast.left else .96
+	cue.volume_db=-13.
+	if echo:
+		if id=="xuanyi" and battle_intro.cast.bond=="tea":cue.stream=ActionAudio.CATCH_FAN
+		cue.volume_db=-18.
+		cue.pitch_scale*=.92
+		cue.play()
 		return
-	var delta := clampi(elapsed_frames - battle_intro.frame, 0, BattleIntro.TOTAL_FRAMES)
-	if delta > 0:
-		battle_intro.tick(delta)
+	match id:
+		"moqianji":
+			# Only the small clockwork call. Skip the ultimate's heavy latch.
+			cue.volume_db=-8.
+			cue.pitch_scale=1.19
+			cue.play(.79)
+			return
+		"shenbaiye":cue.volume_db=-17.
+		"qingya":cue.volume_db=-16.
+		"xuanling":cue.volume_db=-11.
+		"yanchi","boxer":cue.pitch_scale*=.86
+	cue.play()
 
-func _on_battle_intro_finished() -> void:
-	intro_active = false
-	_play_round_start()
 
-func _on_intro_countdown_changed(value: String) -> void:
-	match value:
-		"3":
-			count_3_sound.play()
-		"2":
-			count_2_sound.play()
-		"1":
-			count_1_sound.play()
+func _victory_voice(i:int)->void:
+	var cue:=action_voices[i]
+	var p=players[i]
+	cue.stream=ActionAudio.THUNDER if p.spirit else {
+		0:ENTRANCE,1:ActionAudio.CHARGED,3:ActionAudio.VORTEX,4:ActionAudio.FAN_EDGE,
+		5:ActionAudio.BLADE,6:ActionAudio.STEEL,7:ActionAudio.CATCH_FAN,8:ENTRANCE
+	}.get(p.kind,ActionAudio.WIND)
+	cue.pitch_scale=1.04 if i==0 else .93
+	cue.volume_db=-11.
+	cue.play()
 
 func _announce_start() -> void:
 	_play_system_sound(ROUND_START,-4.0)
 
 func _play_round_start() -> void:
-	ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
+	if not ambience.playing:ambience.begin(AdventureRun.stage_index+1 if adventure_battle else GameInput.map_id)
 	if not battle_music.playing:
 		battle_music.volume_db = -15.0
 		battle_music.play()
@@ -1372,9 +1507,17 @@ func _update_camera() -> void:
 	if not adventure_battle:
 		var steady:bool=hud.reduced or not GameInput.shake or not cinematic.is_empty()
 		DuelCamera.frame(self,Vector2.ZERO if steady else impact_art.recoil(),0. if steady else impact_art.zoom)
+		var art_tick:=duel.tick
+		var focus:=0.
+		if battle_intro and battle_intro.hud and (battle_intro.active or battle_intro.armed):
+			var remain:int=battle_intro.duration-battle_intro.frame
+			if not hud.reduced and MobileDisplay.options.motion:art_tick-=remain
+			focus=smoothstep(1.2,2.15,camera_zoom) if remain>0 else 0.
+			if venue:venue.entrance(art_tick,remain,focus)
 		for bay in painted_bays:
 			bay.follow_vertical(position.y,scale.y)
-			bay.set_battle_light(duel.tick,hud.reduced or not GameInput.flash)
+			bay.set_battle_light(art_tick,hud.reduced or not GameInput.flash)
+			bay.self_modulate=Color.WHITE.lerp(Color("c7c9da"),focus)
 		return
 	var shake := duel.freeze > 0 and cinematic.is_empty() and GameInput.shake and not hud.reduced
 	var shake_scale := 1.0

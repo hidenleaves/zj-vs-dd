@@ -1,5 +1,6 @@
 extends Control
 
+const Match=preload("res://scripts/combat/match_config.gd")
 const Print = preload("res://scripts/presentation/manga.gd")
 const MenuSounds = preload("res://scripts/presentation/menu_sounds.gd")
 
@@ -51,6 +52,7 @@ var state:=Editor.new()
 var loader:=Loader.new()
 var commands:=Commands.new()
 var draft_buttons:=[]
+var series_button:Button
 var mode_button:Button
 var _draft_key:=[]
 var _last_pad:=false
@@ -74,6 +76,7 @@ var vs_mark: Control
 var fight_button: Button
 var back_button: Button
 var map_button: Button
+var ballot_cards:=[]
 var _sky: Node2D
 var _map_backdrop: Node2D
 var _roster_rows: Array[Control] = []
@@ -89,6 +92,9 @@ func _setup_state() -> void:
 	# GameInput.roster describes the previous battle, possibly a relay or
 	# a tutorial. It must never provide the default picks for a new format.
 	state.setup(GameInput.selection_book,[],GameInput.map_id,GameInput.solo,GameInput.training)
+	var carry:Dictionary=GameInput.intermission
+	GameInput.intermission={}
+	if not carry.is_empty():state.resume_series(carry.config,carry.result)
 
 
 func _seat() -> int:
@@ -100,7 +106,7 @@ func _mine(i:int) -> bool:
 
 
 func _can_change_rules() -> bool:
-	return not state.training and state.phase==Editor.Phase.EDIT and not locks[0] and (not locks[1] or state.cpu[1])
+	return not state.training and not Match.Series.active(state.series) and state.phase==Editor.Phase.EDIT and not locks[0] and (not locks[1] or state.cpu[1])
 
 
 func _can_map() -> bool:
@@ -108,11 +114,11 @@ func _can_map() -> bool:
 
 
 func _can_lock(i:int) -> bool:
-	return _mine(i) and not state.cpu[i] and state.phase==Editor.Phase.EDIT and (not team_mode or Relay.valid(squads[i]))
+	return _mine(i) and not state.cpu[i] and not state.locked_members(i) and state.phase==Editor.Phase.EDIT and (not team_mode or Relay.valid(squads[i]))
 
 
 func editable(i:int) -> bool:
-	return _mine(i) and state.editable(i)
+	return _mine(i) and state.editable(i) and not state.locked_members(i)
 
 
 func _draft_button(x:int,w:int,tint:Color,action:Callable) -> Button:
@@ -144,8 +150,29 @@ func _draft_init() -> void:
 	mode_button.name="MatchMode"
 	mode_button.tooltip_text="切换单挑与三人接力，两个阵容独立保存"
 	mode_button.visible=not state.training
+	series_button=_draft_button(526,106,Print.GOLD,_cycle_length)
+	series_button.name="Series"
+	series_button.position.y=4
+	series_button.size=Vector2(106,25)
+	series_button.focus_mode=Control.FOCUS_NONE
+	series_button.tooltip_text="轮换局制  ·  F4 / 手柄右摇杆按下"
+	if not state.training:
+		$ModeInfo.position.x=350
+		$ModeInfo.size.x=168
+		$SelectSubtitle.size.x=158
 	_draw_draft()
 
+func _cycle_length()->void:
+	if not _can_change_rules():return
+	var previous:=Match.Series.length_of(state.series)
+	var next:int=Match.Series.LENGTHS[(Match.Series.LENGTHS.find(previous)+1)%3]
+	if not _set_length(next):return
+	MenuSounds.play(self,"turn")
+	_changed()
+
+
+func _set_length(length:int)->bool:
+	return state.set_length(length)
 
 func _draft_signature() -> Array:
 	return [state.version,state.phase,commands.pad,_message,_seat(),state.preview.duplicate(),edit_slot.duplicate()]
@@ -159,6 +186,8 @@ func _draw_draft() -> void:
 		return
 	_draft_key=key
 	var rules:=_can_change_rules()
+	series_button.visible=not state.training
+	series_button.show_slot(Match.Series.caption(state.series),"",false,false,not rules)
 	var map_enabled:=_can_map()
 	mode_button.show_slot("三人接力" if team_mode else "单挑","" if team_mode else _format_hint(),false,false,not rules)
 	for i in 2:
@@ -202,8 +231,32 @@ func _draw_draft() -> void:
 	_update_action()
 	_update_help()
 	stage_board.sync()
+	series_button.visible=not state.training and (not stage_board.showdown or not state.series.is_empty())
+	if stage_board.showdown:series_button.position=Vector2(526,319 if not MobileDisplay.uses_touch() else 277)
+	else:series_button.position=Vector2(526,4)
 	_sync_local_touch()
+	_sync_ballots()
 	_last_pad=commands.pad
+
+
+func _sync_ballots()->void:
+	if ballot_cards.size()!=2:return
+	var voting:=state.has_ballot()
+	var seat:=_seat()
+	var split:=state.ballot(0)!=state.ballot(1)
+	for i in 2:
+		var card=ballot_cards[i]
+		card.visible=voting
+		if not voting:continue
+		var stage:=state.ballot(i)
+		if not _map_cache.has(stage):_map_cache[stage]=Stages.picture(stage)
+		card.position=Vector2(213+i*110,8 if stage_board.showdown else 322) if team_mode else Vector2(408+i*108,307)
+		card.paint(i,seat,stage,_map_cache[stage],_mine(i) and _can_map(),split)
+	if voting:
+		map_button.hide()
+	elif stage_board.showdown and not MobileDisplay.uses_touch():
+		map_button.show()
+		map_button.position=Vector2(216,8)
 
 
 func _format_hint() -> String:
@@ -241,6 +294,8 @@ func _update_help() -> void:
 	var note:="点击入队　右键撤下" if team_mode and (squads[0].size()<3 or squads[1].size()<3) else "选中队友可交换顺位" if team_mode else "自由选择双方角色"
 	if team_mode:note=""
 	if state.training: note="上排选角色，下排选陪练"
+	elif Match.Series.active(state.series):
+		note="平局 · 双方保留成员" if state.series[4]<0 else "P%d 保留成员　P%d 可换人"%[state.series[4]+1,2-state.series[4]]
 	$SelectSubtitle.text=note if _message.is_empty() else _message
 	var lines:String
 	if commands.pad:
@@ -252,6 +307,10 @@ func _update_help() -> void:
 	else:
 		lines="A D 选青队   ← → 选赤队\nM 换图   回车 开始"
 	if MobileDisplay.uses_touch():lines="点头像选人\n点地图切换场地"
+	if not team_mode and state.has_ballot():
+		lines="点地图投票" if MobileDisplay.uses_touch() else "肩键投图   开始键开战" if commands.pad else "青队 M  赤队 ]   投图"
+		lines+="\n"+("异图各半　回车开战" if state.ballot(0)!=state.ballot(1) else "同图直入　回车开战")
+		if MobileDisplay.uses_touch() or commands.pad:lines=lines.replace("　回车开战","")
 	$SelectionKeys.text=lines
 
 
@@ -571,6 +630,13 @@ func _build_actions() -> void:
 	map_button.pressed.connect(cycle_map)
 	map_button.gui_input.connect(_pointer_focus.bind(map_button))
 	add_child(map_button)
+	for i in 2:
+		var card=preload("res://scripts/select/stage_ballot.gd").new()
+		card.name="StageBallot%d"%(i+1)
+		card.size=Vector2(103,38)
+		card.pressed.connect(_change_stage.bind(1,i))
+		ballot_cards.append(card)
+		add_child(card)
 	var legend := _label("",11 if MobileDisplay.uses_touch() else 9,_display_font,Color("def7ff"))
 	legend.name="SelectionKeys"
 	legend.position=Vector2(13,305)
@@ -748,14 +814,19 @@ func cycle_map() -> void:
 	_change_stage(1)
 
 
-func _change_stage(direction:int) -> void:
-	if (not stage_board.showdown or not _touch_actions.is_empty()) and _can_map() and state.set_map(posmod(state.map_id+direction,Stages.MAP_NAMES.size())):
+func _change_stage(direction:int,side:=0) -> void:
+	if not _can_map():return
+	var stage:=posmod(state.ballot(side)+direction,Stages.MAP_NAMES.size())
+	if state.has_ballot():
+		if not state.vote_map(side,stage):return
+	else:
+		if not state.set_map(stage):return
 		if team_mode:
 			for i in 2:
 				if Relay.valid(squads[i]):state.lock(i,true)
-		MenuSounds.play(self,"turn")
-		_refresh_map_preview(true)
-		_changed()
+	MenuSounds.play(self,"turn")
+	_refresh_map_preview(true)
+	_changed()
 
 
 func selection_map() -> int:
@@ -782,7 +853,7 @@ func _wire_focus() -> void:
 			button.focus_neighbor_left=portraits[i][Roster.next(id,-1)].get_path()
 			button.focus_neighbor_right=portraits[i][Roster.next(id,1)].get_path()
 			button.focus_neighbor_top=cards[i].get_path()
-			button.focus_neighbor_bottom=draft_buttons[i][edit_slot[i]].get_path() if team_mode else map_button.get_path()
+			button.focus_neighbor_bottom=draft_buttons[i][edit_slot[i]].get_path() if team_mode else fight_button.get_path() if state.has_ballot() else map_button.get_path()
 
 
 func _update_focus(side:=-1) -> void:
@@ -814,6 +885,7 @@ func fight() -> void:
 	if config.is_empty():
 		return
 	_starting_fight=true
+	_refresh_map_preview(false)
 	var tree:=get_tree()
 	# Always paint the actual starters in the final face-off.
 	for i in 2:
@@ -916,7 +988,7 @@ func _operate(op:int,side:int) -> void:
 			if team_mode and editable(side) and squads[side].size()>1 and edit_slot[side]<squads[side].size():
 				pick(side,squads[side][(edit_slot[side]+1)%squads[side].size()])
 		Commands.Op.MAP_NEXT,Commands.Op.MAP_PREV:
-			_change_stage(1 if op==Commands.Op.MAP_NEXT else -1)
+			_change_stage(1 if op==Commands.Op.MAP_NEXT else -1,side)
 		Commands.Op.FORMAT:
 			_toggle_format()
 		Commands.Op.PICK_CURRENT:
@@ -949,6 +1021,10 @@ func _input(event:InputEvent) -> void:
 	if _starting_fight:
 		get_viewport().set_input_as_handled()
 		return
+	if (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F4) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_RIGHT_STICK):
+		get_viewport().set_input_as_handled()
+		_cycle_length()
+		return
 	if stage_board.pointer(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -962,6 +1038,6 @@ func _input(event:InputEvent) -> void:
 	if commands.pad!=_last_pad:
 		_draw_draft()
 	var side:=commands.owner
-	if not team_mode and commands.pad and _seat()<0 and op not in [Commands.Op.ABOVE,Commands.Op.BELOW]:
+	if not team_mode and commands.pad and _seat()<0 and op not in [Commands.Op.ABOVE,Commands.Op.BELOW,Commands.Op.MAP_PREV,Commands.Op.MAP_NEXT]:
 		side=_pad_side[side]
 	_operate(op,side)

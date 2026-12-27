@@ -1,0 +1,195 @@
+extends Control
+## The decision and its presentation are separate. No timer or animation callback
+## may unlock a rematch. Only the final committed curtain tick does so.
+const Cast=preload("res://scripts/presentation/entrance_cast.gd")
+const D=Cast.D
+const R=D.Roster
+const S=Cast.S
+const Print=preload("res://scripts/presentation/manga.gd")
+const Paint=preload("res://scripts/presentation/fx/painted.gd")
+const GOLD=preload("res://assets/vfx/painted/victory.webp")
+const MARGIN=preload("res://assets/vfx/painted/closing_ink.png")
+const NAME=preload("res://assets/vfx/painted/banners.png")
+const TITLE=preload("res://assets/vfx/painted/titles.png")
+# Gesture: ready, extension, hold, settle. Playback samples real pose IDs;
+# the referee never receives a command from the presentation actor.
+const GREETS={
+	"boxer":[1,29,19,24],"xuanling":[1,51,11,24],
+	"xuanyi":[3,38,17,21],"qingya":[1,49,24,21],"yanchi":[3,36,24,19],
+	"shenbaiye":[2,42,24,24],"moqianji":[1,45,17,26]}
+const WORDS={
+	"zj":"任务完成，请求归队。","boxer":"下回，我请你喝茶。","xuanling":"走啦，阿霜。",
+	"yanqiu":"这一笔，收得漂亮。","xuanyi":"可惜，戏短了些。",
+	"qingya":"风停了。","yanchi":"关还在。","shenbaiye":"雨要停了。",
+	"moqianji":"好样的，悟巧。"}
+var cast:=Cast.new()
+var age:=0
+var side:=-1
+var subject:=-1
+var id:=""
+var caption:=""
+var phrase:=""
+var detail:=""
+var reduced:=false
+var from_zoom:=1.
+var from_at:=Vector2.ZERO
+var to_at:=Vector2.ZERO
+var to_zoom:=1.
+var hero_left:=true
+var start_height:=0
+var span:=0
+
+func _ready():
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	reset()
+
+
+func reset():
+	hide()
+	cast.actors.clear()
+	cast.motions.clear()
+	age=0
+	subject=-1
+	side=-1
+
+
+func begin(a):
+	reset()
+	var d:D=a.duel
+	span=d.curtain_duration()
+	side=d.winner()
+	from_zoom=a.scale.x
+	from_at=a.position
+	reduced=a.hud.reduced
+	if side<0:
+		detail="同血出局" if d.clock.timed else "同时倒下"
+		show()
+		return
+	subject=side if d.players[side].health>0 else -1
+	detail="时间判胜" if d.clock.timed else "一穿三" if d.relay and d.relay.current(side).kills==3 else ""
+	if subject<0:
+		# Both active fighters fell but one bench still has a living reserve.
+		caption="青队" if side==0 else "赤队"
+		phrase="尚有替补"
+		hero_left=side==0
+		show()
+		return
+	cast.start(d,0)
+	var p=cast.actors[side]
+	var live=d.players[side]
+	start_height=live.y
+	p.support_y=live.support_y
+	if not live.grounded:
+		p.support_y=0
+		for platform in d.platforms:
+			if platform.x_from<=p.x and p.x<=platform.x_to and platform.y>=live.y:
+				p.support_y=mini(p.support_y,platform.y)
+	hero_left=p.x<=(p.right_wall+32)/2
+	p.face=1 if hero_left else -1
+	p.visual_facing=p.face
+	p.direction=p.face
+	p.aim_x=p.x+p.face*61
+	p.aim_y=p.support_y
+	p.umbrella=live.umbrella.duplicate(true)
+	p.moves=live.moves.duplicate(true)
+	if not live.fan.is_empty():p.fan=live.fan.duplicate(true)
+	id=R.character_id(p.kind,p.spirit)
+	caption=R.CHARACTER_NAMES[id]
+	phrase=WORDS.get(id,"")
+	if p.kind==7:
+		var night:bool=p.umbrella.phase==2 or (p.umbrella.phase==1 and p.umbrella.shift>=16) or (p.umbrella.phase==3 and p.umbrella.shift<10)
+		p.umbrella.phase=2 if night else 0
+		caption+=" · 夜阑" if night else " · 白露"
+		if night:phrase="别叫醒她。"
+	if p.works:
+		p.works.inherit_companion(p,side,live.works)
+		if live.works.bird.state!=live.works.Bird.READY:p.works.bird.state=p.works.Bird.BROKEN
+		if not p.works.health:phrase="走，咱们回去修。"
+	to_zoom=1.68 if reduced else 2.32 if not p.works else 2.02
+	var aim:=182. if hero_left else 458.
+	to_at=Vector2(aim-p.x*to_zoom,262.-(280.+p.support_y)*to_zoom)
+	# Only the side bays extend beyond a wall. Never pan out of those bays.
+	to_at.x=clampf(to_at.x,640.-(p.right_wall+114.)*to_zoom,82.*to_zoom)
+	_pose()
+	show()
+
+
+func _pose():
+	var p=cast.actors[subject]
+	var m=cast.motions[subject]
+	p.state=S.FREE
+	p.age=0
+	p.y=roundi(lerpf(start_height,p.support_y,smoothstep(0.,24.,age)))
+	p.grounded=p.y==p.support_y
+	if p.works:
+		p.works.bird.pos=p.works.bird.orbit(p,age)
+		p.works.bird.t=age
+	if p.kind==3:
+		m.play_pose(&"victory",p.face)
+		return
+	if GREETS.has(id) and p.fan.is_empty():
+		var cue:Array=GREETS[id]
+		var t:int=age-cue[1]
+		if t<0 and t>=-14:p.state=S.GUARD
+		if t>=0 and t<cue[2]+cue[3]+23:
+			p.state=S.ATTACK
+			p.move=cue[0]
+			var spec:Dictionary=p.moves[p.move]
+			var apex:=mini(spec.end-1,spec.start+1)
+			if t<cue[2]:
+				p.age=1+roundi((apex-1)*smoothstep(0.,cue[2],t))
+			else:
+				p.age=apex+roundi((spec.end-1-apex)*smoothstep(cue[2]+cue[3],cue[2]+cue[3]+23,t))
+	if m:m.advance(p)
+
+
+func sync(a):
+	var next:int=span-a.duel.victory_left
+	if next<=age:return
+	while age<next:
+		age+=1
+		if subject>=0:_pose()
+	if subject>=0:
+		var t:=smoothstep(0.,68.,age)
+		a.camera_zoom=lerpf(from_zoom,to_zoom,t)
+		a.scale=Vector2.ONE*a.camera_zoom
+		a.position=from_at.lerp(to_at,t).round()
+		a.camera_x=a.position.x
+		a.camera_y=a.position.y
+		for bay in a.painted_bays:bay.follow_vertical(a.position.y,a.camera_zoom)
+	if age==span:hide()
+	queue_redraw()
+
+
+func _word(s:String,x:float,y:float,px:int,ink:Color,alpha:float):
+	if s=="" or alpha<=.01:return
+	var at:=Vector2(roundf(x-119.),roundf(y))
+	var font:=Print.face(840 if px>=19 else 655)
+	draw_string_outline(font,at,s,HORIZONTAL_ALIGNMENT_CENTER,238.,px,4,Color("101126",alpha))
+	draw_string(font,at,s,HORIZONTAL_ALIGNMENT_CENTER,238.,px,Color(ink,alpha))
+
+
+func _draw():
+	var out:=1.-smoothstep(span-21.,span-1.,age)
+	var a:=smoothstep(0.,26.,age)*out
+	Paint.stamp(self,MARGIN,Vector2i.ONE,0,Rect2(0,0,640,360),a*.92)
+	if side<0:
+		Paint.pose(self,TITLE,Vector2i(2,4),5,Vector2(320,144),Vector2(179,89),a)
+		_word(detail,320.,214.,14,Print.PAPER,a)
+		return
+	var x:=472. if hero_left else 168.
+	if subject<0:x=320.
+	var reveal:=smoothstep(31.,42.,age)
+	var lift:=1.-smoothstep(39.,54.,age)
+	var mark_size:=137. if reduced else 137.+lift*51.+smoothstep(58.,182.,age)*6.
+	var mark:=Vector2(x,125.+lift*6.)
+	Paint.pose(self,GOLD,Vector2i.ONE,0,mark,Vector2.ONE*mark_size,reveal*out,1.,-.056)
+	var ink:=smoothstep(35.,56.,age)*out
+	var shift:=(1.-ink)*(8. if reduced else 39.)*(1. if hero_left else -1.)
+	Paint.stamp(self,NAME,Vector2i(1,3),0,Rect2(x+shift-146.,185.,292.,96.),ink)
+	var hue:=Print.CYAN if side==0 else Print.CORAL
+	_word(caption,x+shift,228.,23,Print.PAPER,ink)
+	_word(phrase,x+shift,250.,13,Print.PAPER,ink*smoothstep(47.,65.,age))
+	_word(("青方" if side==0 else "赤方")+("   ·   "+detail if detail else ""),x,290.,12,hue,ink)

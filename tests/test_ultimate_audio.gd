@@ -186,7 +186,10 @@ func run() -> void:
 		arena.players[1].energy = 100
 		arena._advance_match([{}, {skill=true,ultimate=true}])
 		check(stream_name(arena.ultimate_voice)==item[2]+".wav","right side voice "+item[2])
-		check(arena.ultimate_voice.bus==&"SFX" and arena.ultimate_voice.playing,"voice routing")
+		var speech:=AudioServer.get_bus_index("CastVoice")
+		check(speech>=0 and arena.ultimate_voice.bus==&"CastVoice" and arena.ultimate_voice.playing,"voice routing")
+		check(speech>=0 and AudioServer.get_bus_send(speech)==&"SFX","desktop voice follows the effects slider")
+		check(AudioServer.get_bus_send(AudioServer.get_bus_index(arena.ultimate_voice.effects_bus))==&"SFX","only the sibling effects mix is ducked")
 		var first_mix:=AudioServer.get_bus_index(arena.ultimate_voice.effects_bus)
 		check(first_mix>=0 and AudioServer.get_bus_volume_db(first_mix)<-3,"first spoken syllable has mix headroom")
 		await create_timer(0.09).timeout

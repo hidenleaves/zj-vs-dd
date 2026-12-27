@@ -39,6 +39,7 @@ func probe(side:int, mode:String):
 	var origin:int=b.x
 	var hits:=0
 	var perfect:=false
+	var credits:=[]
 	for frame in 48:
 		if frame==6 and mode=="cross": b.x=640-b.x
 		var keys:=[{},{}]
@@ -49,8 +50,11 @@ func probe(side:int, mode:String):
 		if d.tick==tick:continue
 		for e in d.impacts:
 			if e.perfect: perfect=true
+			credits.append(e.get("meter_gain",0))
 			hits+=1
-	var ok:bool=a.energy==0
+	# One cast pays once. The later two contacts may still pull and damage.
+	var gain:=0 if mode in ["perfect","down","rise"] else 1 if mode=="guard" else 4
+	var ok:bool=a.energy==gain and credits==([] if mode in ["down","rise"] else [gain,0,0])
 	if mode in ["guard","perfect"]:
 		ok=ok and b.x==origin and hits==3 and perfect==(mode=="perfect")
 	elif mode in ["down","rise"]:
@@ -59,7 +63,7 @@ func probe(side:int, mode:String):
 		ok=ok and hits==3 and b.health==82 and b.y==a.y and b.grounded and (b.x-a.x)*a.face==(40 if mode=="close" else 44)
 	if not ok:
 		failures+=1
-		printerr("FAIL ",[mode,side,a.x,b.x,a.y,b.y,hits,b.health,a.face,perfect])
+		printerr("FAIL ",[mode,side,a.x,b.x,a.y,b.y,hits,b.health,a.face,perfect,a.energy,credits])
 
 func follow_up(side:int, guard:bool):
 	var d := Duel.new()

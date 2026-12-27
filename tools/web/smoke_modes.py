@@ -83,7 +83,7 @@ class Check:
         with self.expect("WEB_ARENA_READY"):
             self.click(114, 301)
         self.snap("04_tutorial")
-        assert set(self.mounted) == {"select", "battle", "fox"}, self.mounted
+        assert set(self.mounted) == {"select", "battle", "fox", "alloy"}, self.mounted
         self.key("Enter")
         self.snap("05_steps")
         for key in ("a", "d", "w", "f"):
@@ -106,7 +106,7 @@ class Check:
         with self.expect("PEAKS fight"):
             self.key("Enter")
         self.snap("09_challenge", 700)
-        assert set(self.mounted) == {"select", "battle", "fox"}, self.mounted
+        assert set(self.mounted) == {"select", "battle", "fox", "alloy"}, self.mounted
         self.wait(4900)
         for _ in range(15):
             self.key("r")
@@ -133,9 +133,7 @@ class Check:
         self.key("Enter")
         self.snap("relay_00_one", 340)
         assert self.mounted == ["select"], self.mounted
-        # Change stage while the lineup is still editable. The second J
-        # above has already browsed to the first available reserve.
-        self.key("m")
+        # Keep both map ballots on the default until the draft is complete.
         for key in ["d", "d", "j", "d", "d", "j", ",", "ArrowRight",
                     "ArrowRight", ",", "ArrowRight", "ArrowRight"]:
             self.key(key)
@@ -147,6 +145,9 @@ class Check:
         self.key(",")
         self.snap("relay_03_ready")
         assert self.mounted == ["select"], self.mounted
+        self.key("m")
+        self.key("]")
+        self.wait(250)
         # Both teams are automatically confirmed. Reorder each and restore.
         for key in ("d", "ArrowDown", "a", "ArrowUp"):
             self.key(key)
@@ -174,7 +175,7 @@ class Check:
         with self.expect("SELECT_READY"):
             self.key("Enter")
         self.wait(450)
-        for key in ("Tab", "a", "a"):
+        for key in ("Tab", "a", "a", "a", "a", "a"):
             self.key(key)
             self.wait(165)
         self.snap("film_00_choice")
@@ -214,13 +215,14 @@ class Check:
         self.key("Tab")
         for _ in range(5):
             self.key("m")
+            self.key("]")
             self.wait(185)
         self.snap("12_local_5")
         assert self.mounted == ["select"], self.mounted
         with self.expect("WEB_ARENA_READY"):
             self.key("Enter")
         self.snap("13_local_5", 650)
-        assert set(self.mounted) == {"select", "battle", "map5", "boxer"}, self.mounted
+        assert set(self.mounted) == {"select", "battle", "map5", "boxer", "alloy", "arc"}, self.mounted
         self.wait(5400)
         self.page.keyboard.down("d")
         self.page.keyboard.down("ArrowLeft")
@@ -322,7 +324,7 @@ class Check:
         with self.expect("SELECT_READY"):
             self.key("Enter")
         self.wait(320)
-        for _ in range(2):
+        for _ in range(5):
             self.key("a")
             self.wait(120)
         with self.expect("TRAINING_READY"):
@@ -354,7 +356,7 @@ class Check:
             self.click(730, 315)
         self.wait(800)
         # New rooms default to an empty three-person team. This check
-        # exercises the map and countdown with a one-on-one CPU match.
+        # exercises the map and simultaneous entrances with a one-on-one CPU match.
         self.key("Tab")
         self.wait(650)
         self.key("m")

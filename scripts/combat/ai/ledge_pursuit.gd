@@ -20,8 +20,10 @@ var observed_x:=0
 var direction:=1
 var plans:=0
 
-func steer(duel,seat:int,difficulty:int,raw:Dictionary)->Dictionary:
-	if duel.platforms.is_empty() or duel.result!="" or duel.pending_result!="":return raw
+func steer(duel,seat:int,difficulty:int,raw:Dictionary,foe:Dictionary={})->Dictionary:
+	# Never look up a live opponent from a route planner. Use the same delayed
+	# observation as spacing and combat, even for health and platform changes.
+	if foe.is_empty() or duel.platforms.is_empty() or duel.result!="" or duel.pending_result!="":return raw
 	var now:int=duel.tick
 	if now<last_tick:
 		active=false
@@ -29,7 +31,6 @@ func steer(duel,seat:int,difficulty:int,raw:Dictionary)->Dictionary:
 		next_observe=now
 	last_tick=now
 	var me:Fighter=duel.players[seat]
-	var foe:Fighter=duel.players[1-seat]
 	if me.health!=last_hp[0] or foe.health!=last_hp[1]:
 		last_hp=[me.health,foe.health]
 		stable_since=now
@@ -72,8 +73,16 @@ func steer(duel,seat:int,difficulty:int,raw:Dictionary)->Dictionary:
 			return {"attack":true}
 		return {"axis":axis}
 	if goal_y<from_y:
-		# Launch only when the chosen landing is reachable without a dash.
-		if absi(dx)<=42:return {"jump":true,"axis":axis}
+		# On a broken span the desired landing may be farther than the usual
+		# run-up. Use the last supported step, not a point over the gap.
+		var at_lip:=false
+		if from_y<0:
+			for s:Dictionary in duel.platforms:
+				if s.y!=from_y or me.x<=s.x_from or me.x>=s.x_to:continue
+				var ahead:int=me.x+axis*4
+				at_lip=ahead<=s.x_from or ahead>=s.x_to
+				break
+		if absi(dx)<=42 or at_lip:return {"jump":true,"axis":axis}
 		return {"axis":axis}
 	# The surfaces only catch downward motion. Reach a real edge before descending.
 	return {"axis":direction,"burst":me.cooldown==0 and (absi(dx)>64 or absi(dx)<32)}

@@ -1,6 +1,8 @@
 {
   "schema_version": 1,
   "collections": {
+    "entrances": "assets/entry_manifest.json",
+    "v2_battle": "assets/v2_battle_manifest.json",
     "moqianji": "assets/characters/moqianji/manifest.json",
     "shenbaiye": "assets/characters/shenbaiye/manifest.json",
     "duel": "assets/duel_manifest.json",

@@ -53,6 +53,13 @@ def prepare_web(stage, godot):
 	if AdventureRun.begin_battle():""")
     arena = scripts / "arena.gd"
     edit(arena, '\tNetRoom.arena_loaded()', '\tNetRoom.arena_loaded()\n\tprint("WEB_ARENA_READY")')
+    # A mounted arena can still be waiting for a peer or an entrance. Observe
+    # committed shots and the actual input barrier only in the local preview.
+    if 'config/local_playtest=true' in (stage / "project.godot").read_text(encoding="utf8"):
+        edit(arena, '\tbattle_intro.unlocked.connect(_announce_start)',
+             '\tbattle_intro.unlocked.connect(_announce_start)\n'
+             '\tbattle_intro.accented.connect(func(i):print("WEB_ENTRY_PEAK ",i," ",battle_intro.frame))\n'
+             '\tbattle_intro.unlocked.connect(func():print("WEB_PLAYABLE ",battle_intro.duration))')
     # Only the selected stage's music is required in an ordinary duel.
     for name in MUSIC:
         path = '"res://assets/audio/adventure/music/' + name + '.wav"'
@@ -97,6 +104,13 @@ def prepare_web(stage, godot):
 
 
 def group(path):
+    # Optional greetings ship with their speaker. Do not put them in the
+    # boot or universal battle pack just because they are audio files.
+    if path.startswith("assets/characters/") and "/entry/" in path:
+        return {"zj": "alloy", "boxer": "boxer", "xuanling": "fox",
+                "yanqiu": "ink", "xuanyi": "night", "qingya": "duelists",
+                "yanchi": "spear", "shenbaiye": "umbrella",
+                "moqianji": "workshop"}.get(path.split("/")[2], "battle")
     if path == "assets/ui/duel/duel_sky.webp":
         return "index"
     if path.startswith(("assets/audio/menu/", "assets/fonts/", "assets/ui/main_menu_landscape.", "assets/ui/web_lobby.")):
@@ -105,6 +119,14 @@ def group(path):
         return "index"
     if path.startswith("assets/characters/qingya/finish/"):
         return "solitude"
+    if path.startswith("assets/characters/zj/finish/"):
+        return "arc"
+    if path.startswith("assets/characters/zj/"):
+        return "alloy"
+    if path == "assets/vfx/painted/zj_helm.png":
+        return "legacy"
+    if path.startswith("assets/characters/yanchi/"):
+        return "pass" if "/finish/" in path else "spear"
     if path.startswith("assets/characters/moqianji/"):
         return "workshop"
     if path.startswith("assets/characters/shenbaiye/"):

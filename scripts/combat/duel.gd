@@ -4,6 +4,8 @@ const Fighter = preload("res://scripts/combat/fighter.gd")
 const Pixels = preload("res://scripts/combat/contact_pixels.gd")
 const Poses = preload("res://scripts/characters/pose_factory.gd")
 const Contacts = preload("res://scripts/combat/hit_resolution.gd")
+const BoutClock = preload("res://scripts/combat/bout_clock.gd")
+const Defense = preload("res://scripts/combat/defense.gd")
 const Wolf = preload("res://scripts/characters/xuanling/wolf.gd")
 
 static func motion_for(p: Fighter):
@@ -14,9 +16,32 @@ var poses := [null,null]
 var players := [Fighter.new(160), Fighter.new(480)]
 var freeze := 0
 var tick := 0
+var clock := BoutClock.new()
+var standard_rules := true
+const Series=preload("res://scripts/combat/match_series.gd")
+var series:=[]
+
+func series_after()->Array:
+	return Series.after(series,result)
+
+func series_complete()->bool:
+	return result!="" and (series.is_empty() or Series.won(series_after()))
+
 var result := ""
 var pending_result := ""
 var ko_slow_clock := 0
+# result records the decided game. The next game is unavailable until every
+# committed curtain tick has elapsed. A double retirement has no victor pose.
+var victory_left:=0
+
+func settled()->bool:
+	return result!="" and victory_left==0
+
+func winner()->int:
+	return 0 if result=="P1 WINS" else 1 if result=="P2 WINS" else -1
+
+func curtain_duration()->int:
+	return BoutClock.VICTORY if winner()>=0 else BoutClock.DRAW_HOLD
 
 # Only sealed versus matches enable this. Never read video position, rendering
 # settings or local playback success from the deterministic simulation.
@@ -69,7 +94,8 @@ var relay:Relay
 func start_team(pair:Variant) -> bool:
 	if relay!=null or tick!=0 or not Relay.valid_pair(pair,Relay.TEAM):
 		return false
-	relay=Relay.new(pair)
+	clock.start()
+	relay=Relay.new(pair, clock)
 	for i in 2:
 		var id:int=pair[i][0]
 		players[i].select(Roster.KINDS[id],id==Roster.SPIRIT_SLOT)
@@ -88,19 +114,16 @@ func closing_ultimate() -> bool:
 
 func advance(inputs:Array)->void:
 	# Every versus presentation consumes the same commits, even on a headless host.
+	if result!="":
+		if victory_left>0:victory_left-=1
+		return
 	if finisher_left>0:
 		finisher_left-=1
 		if finisher_left==0:
 			finisher_side=-1
 		return
 	if ultimate_event>0:cast_age=mini(120,cast_age+1)
-	if not relay:
-		_step(inputs)
-		_anticipate_film()
-		return
-	if result!="":return
-	relay.elapsed+=1
-	if relay.ready>0:
+	if relay and relay.ready>0:
 		relay.ready-=1
 		if relay.ready==0:
 			relay.timed=false
@@ -110,9 +133,13 @@ func advance(inputs:Array)->void:
 	var fighting:=pending_result==""
 	var follow_through:=closing_ultimate()
 	_step(inputs)
-	if fighting and tick!=before:relay.observe(self,follow_through)
+	if fighting and tick!=before:
+		if not follow_through:clock.consume(self)
+		if relay:relay.observe(self,follow_through)
 	_anticipate_film()
-	if result!="":relay.settle(self)
+	if relay and result!="":relay.settle(self)
+	if result!="" and standard_rules and clock.enabled:
+		victory_left=curtain_duration()
 
 func _step(inputs: Array) -> void:
 	if result != "":
@@ -127,7 +154,13 @@ func _step(inputs: Array) -> void:
 		inputs=[{},{}]
 	# Buffer once per physical input. Only playable ticks consume guard edges and TTL.
 	for i in 2:
+		if closing or pending_result!="":
+			players[i].command=0
+			players[i].ttl=0
+			continue
+		Fighter.Cancel.observe(players[i],inputs[i],standard_rules)
 		players[i].buffer(inputs[i])
+		if standard_rules:Defense.sample(self,i,inputs[i])
 		if guard_steps_enabled and pending_result == "" and inputs[i].get("burst",false):
 			players[i].buffer_guard_step(inputs[i], tick)
 	if not _clock_ready():
@@ -147,6 +180,10 @@ func _step(inputs: Array) -> void:
 	if matrix_audit:
 		matrix_pre.clear()
 	var side := 1 if players[0].x <= players[1].x else -1
+	if standard_rules:Defense.commit(self,inputs)
+	var faces:=[players[0].face,players[1].face]
+	var guarding:=[players[0].state in [Fighter.State.GUARD,Fighter.State.BLOCK],
+		players[1].state in [Fighter.State.GUARD,Fighter.State.BLOCK]]
 	var was_dashing := [
 		players[0].state==Fighter.State.DASH or players[0].dash>0,
 		players[1].state==Fighter.State.DASH or players[1].dash>0,
@@ -167,6 +204,8 @@ func _step(inputs: Array) -> void:
 		var during_block := fighter.state == Fighter.State.BLOCK
 		var stepping := guard_steps_enabled and during_block and fighter.consume_guard_step(inputs[i], tick)
 		fighter.advance(inputs[i],side if i == 0 else -side,platforms)
+		if fighter.state not in [Fighter.State.STUN,Fighter.State.DOWN,Fighter.State.RISE]:
+			fighter.control_history.clear()
 		if stepping and fighter.state == Fighter.State.DASH:
 			guard_step_side = i
 		if fighter.parry_until >= 0:
@@ -205,6 +244,8 @@ func _step(inputs: Array) -> void:
 			Fighter.Moves.RULES.yanchi.choreograph(caster,players[1-i])
 		if caster.kind == 4 and caster.state == Fighter.State.ATTACK and caster.move == 4:
 			Fighter.Moves.RULES.xuanyi.track_fan(caster,players[1-i],platforms)
+	for i in 2:
+		if standard_rules:Defense.after_motion(players[i],players[1-i],inputs[i],faces[i],guarding[i])
 		if players[i].spirit or players[i].kind!=0:
 			if poses[i]==null: poses[i]=motion_for(players[i])
 			poses[i].advance(players[i])
@@ -262,7 +303,8 @@ func lethal_finisher() -> int:
 	# appear. A projected five-hit total is not a promise of five contacts.
 	for impact in impacts:
 		var side:int=impact.source
-		if side not in [0,1] or impact.move!=5 or impact.blocked or impact.get("actual_damage",0)<=0:continue
+		if side not in [0,1] or impact.move!=5 or impact.get("perfect",false) or impact.get("actual_damage",0)<=0:continue
+		if not impact.get("lethal",false):continue
 		var caster:=Roster.character_id(players[side].kind,players[side].spirit)
 		if not ((caster=="qingya" and finisher_enabled) or (caster=="yanqiu" and river_enabled)
 				or (card_finishers and Roster.CARD_TICKS.has(caster))):continue
@@ -452,8 +494,8 @@ class KillForecast:
 		if attacker.hits > 0: earliest = maxi(earliest, attacker.last_hit + gap)
 		var end_age := int(spec.start) + int(spec.active) - 1
 		# The cast animation can advance attack age without spending relay time.
-		if d.relay and d.cinematic.is_empty():
-			end_age = mini(end_age, attacker.age + d.relay.remaining)
+		if d.clock.enabled and d.cinematic.is_empty():
+			end_age = mini(end_age, attacker.age + d.clock.remaining)
 		var slots := 0 if earliest > end_age else 1 + floori(float(end_age-earliest)/gap)
 		remaining_hits = clampi(int(spec.get("hits",1))-attacker.hits,0,slots)
 		max_damage = remaining_hits * int(spec.damage)
@@ -503,6 +545,7 @@ static func _copy_motion(source:Object,target:Object)->void:
 func can_project_combo(side:int)->bool:
 	var defender:Fighter=players[1-side]
 	var caster:Fighter=players[side]
+	if Defense.eligible(self,1-side):return false
 	if defender.health<=0:return false
 	if defender.state!=Fighter.State.STUN or defender.lock<=1:return false
 	# ZJ marks a knockdown on the first piston hit. The target is still
@@ -521,6 +564,7 @@ func _forced_ko(side:int)->bool:
 		if not wolves[i].is_empty() or not players[i].ink.is_empty() or not players[i].fan.is_empty():return false
 	var probe=get_script().new()
 	probe.map_id=map_id
+	probe.standard_rules=standard_rules
 	probe.platforms=platforms.duplicate(true)
 	probe.tick=tick
 	probe.cinematic=cinematic.duplicate(true)
@@ -535,7 +579,7 @@ func _forced_ko(side:int)->bool:
 	var b:Fighter=probe.players[1-side]
 	for frame in 240:
 		if b.state!=Fighter.State.STUN or b.lock<=1 or a.state!=Fighter.State.ATTACK or a.move!=5:return false
-		if relay and probe.tick-tick+1>=relay.remaining:return false
+		if clock.enabled and probe.tick-tick+1>clock.remaining:return false
 		probe.advance([{},{}])
 		if b.health<=0:
 			return a.health>0 and probe.impacts.size()==1 and probe.impacts[0].source==side and probe.impacts[0].move==5 and not probe.impacts[0].blocked

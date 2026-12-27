@@ -3,7 +3,7 @@ const Duel=preload("res://scripts/combat/duel.gd")
 const Match=preload("res://scripts/combat/match_config.gd")
 var failures:=0
 
-func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,team:=false):
+func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,team:=false,meter:=50):
 	var d:=Duel.new()
 	var pair:=[[slot,0,2],[1,0,5]] if team else [[slot],[1]]
 	Match.apply(d,Match.create(3 if team else 1,pair,0,1,0))
@@ -14,6 +14,7 @@ func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,tea
 	b.x=608 if miss else 328
 	a.energy=100
 	b.health=hp
+	b.energy=meter
 	if lock:
 		b.state=Duel.Fighter.State.STUN
 		b.lock=lock
@@ -25,6 +26,7 @@ func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,tea
 	reference.players[1].x=b.x
 	reference.players[0].energy=a.energy
 	reference.players[1].health=b.health
+	reference.players[1].energy=b.energy
 	reference.players[1].state=b.state
 	reference.players[1].lock=b.lock
 	var timing:="none"
@@ -54,7 +56,9 @@ func trial(slot:int,hp:int,lock:int,expected:String,guard:=false,miss:=false,tea
 func _initialize():
 	for slot in [6,4]:
 		var hp:=40 if slot==6 else 32
-		trial(slot,hp,60,"cast")
+		# Before contact a player with a breakout is never a guaranteed KO.
+		trial(slot,hp,60,"cast",false,false,false,49)
+		trial(slot,hp,60,"combo",false,false,false,50)
 		trial(slot,hp,0,"combo")
 		trial(slot,hp,0,"combo",false,false,true)
 		trial(slot,hp+1,0,"none")

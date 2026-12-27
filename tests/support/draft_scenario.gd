@@ -19,6 +19,12 @@ func _wait(label:String,predicate:Callable,limit:=9000) -> bool:
 	suite.check(true,label)
 	return true
 
+func visible(side:int,row:Array)->Array:
+	return row if side==net.seat else Draft.roster_order(row)
+
+func projected(rows:Array)->Array:
+	return [visible(0,rows[0]),visible(1,rows[1])]
+
 func _lock() -> bool:
 	var plan:Dictionary=net.draft.state.config()
 	var ok:bool=await net.assets.prepare(suite,plan)
@@ -41,7 +47,7 @@ func drive(runner,rows:Array=STANDARD) -> bool:
 		if not await _wait("row ACK",func():return net.draft.state.teams[net.seat]==prefix and not net.draft.waiting()):return false
 		if length<3:
 			suite.check(net.choices[net.seat]==-1 and not net.choose(-1,true),"no partial team ready")
-	if not await _wait("both complete",func():return net.draft.state.teams==initial):return false
+	if not await _wait("both complete",func():return net.draft.state.teams==projected(initial)):return false
 	print("ROW_ACK_OK seat=",net.seat," rows=",net.draft.state.teams)
 	var original:Dictionary=net.draft.state.config()
 	var stale:Dictionary=net.draft.packet()
@@ -73,23 +79,23 @@ func drive(runner,rows:Array=STANDARD) -> bool:
 		var latest:Dictionary=net.draft.propose(0,Draft.Action.PICK,Relay.encode(rows[0]))
 		suite.check(not net.choose(net.choices[0],true),"no ready while full order pending")
 		rpc_api.request_selection(code,latest)
-		if not await _wait("latest full pick",func():return not net.draft.waiting() and net.draft.state.teams[0]==rows[0]):return false
+		if not await _wait("latest full pick",func():return not net.draft.waiting() and net.draft.state.teams[0]==visible(0,rows[0])):return false
 		await suite.create_timer(.32).timeout
 		for n in 2:rpc_api.request_selection(code,old)
 		rpc_api.request_selection(code,latest)
 		suite.check(net.choose_map(3),"map after delayed packet")
-	if not await _wait("delayed packet ignored",func():return net.map_id==3 and net.draft.state.teams[0]==rows[0]):return false
+	if not await _wait("delayed packet ignored",func():return net.map_id==3 and net.draft.state.teams[0]==visible(0,rows[0])):return false
 	var stamp:Dictionary=net.draft.state.config()
 	if host:
 		if not await _lock():return false
 	else:
 		if not await _wait("host loaded original bench",func():return net.votes[0]):return false
 		suite.check(net.choose(Relay.encode([1,6,5]),false),"swap only second and third")
-	if not await _wait("bench update",func():return net.draft.state.teams[1]==[1,6,5]):return false
+	if not await _wait("bench update",func():return net.revision>stamp.revision and net.draft.state.teams[1]==visible(1,[1,6,5])):return false
 	suite.check(net.votes==[false,false] and net.assets.ticket.is_empty() and not net.assets.ready_for(stamp),"same starter still invalidates readiness and resources")
 	var revision:int=net.revision
 	net._on_room(stale)
-	suite.check(net.revision==revision and net.draft.state.teams[1]==[1,6,5],"old full room state ignored")
+	suite.check(net.revision==revision and net.draft.state.teams[1]==visible(1,[1,6,5]),"old full room state ignored")
 	if host:
 		var vote:Dictionary=net.draft.propose(0,Draft.Action.VOTE,1)
 		vote.ticket=stamp.ticket.duplicate()
@@ -107,7 +113,7 @@ func drive(runner,rows:Array=STANDARD) -> bool:
 	else:
 		if not await _wait("peer offline",func():return not net.online[1]):return false
 	if not await _wait("automatic rejoin",func():return net.phase==net.ROOM and net.online==[true,true] and net.draft.epoch>old_epoch,15000):return false
-	suite.check(net.draft.state.teams==[rows[0],[1,6,5]] and not net.votes.has(true),"preserve order but clear ready on reconnect")
+	suite.check(net.draft.state.teams==projected([rows[0],[1,6,5]]) and not net.votes.has(true),"preserve order but clear ready on reconnect")
 	if host:
 		suite.check(net.choose_map(2),"leave barrier")
 	if not await _wait("leave barrier",func():return net.map_id==2):return false
@@ -122,10 +128,11 @@ func drive(runner,rows:Array=STANDARD) -> bool:
 		if not await _wait("guest really left",func():return net.phase==net.WAITING and not net.occupied[1]):return false
 		suite.check(net.choose_map(3),"host edit while waiting")
 	if not await _wait("re-entered",func():return net.phase==net.ROOM and net.occupied[1] and net.map_id==3):return false
-	suite.check(net.draft.state.teams[0]==rows[0] and net.draft.state.teams[1].is_empty(),"fresh seat, no old vote or bench")
+	suite.check(net.draft.state.teams[0]==visible(0,rows[0]) and net.draft.state.teams[1].is_empty(),"fresh seat, no old vote or bench")
 	if not host:
 		suite.check(net.choose(Relay.encode(rows[1]),false),"final order")
-	if not await _wait("final rows",func():return net.draft.state.teams==rows and not net.draft.waiting()):return false
+	if not await _wait("final rows",func():return net.draft.state.teams==projected(rows) and not net.draft.waiting()):return false
+	suite.check(net.draft.hidden() and net.choices[1-net.seat]==Relay.encode(Draft.roster_order(rows[1-net.seat])),"no hidden order in team code")
 	print("ROOM_REENTRY_OK seat=",net.seat," epoch=",net.draft.epoch," final=",net.choices)
 	var before:Dictionary=net.draft.state.config()
 	if not await _lock():return false

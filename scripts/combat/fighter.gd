@@ -1,5 +1,6 @@
 extends "res://scripts/motion.gd"
 
+const Cancel=preload("res://scripts/combat/cancel_rules.gd")
 const Moves = preload("res://scripts/combat/moves.gd")
 enum State { FREE, DASH, GUARD, ATTACK, STUN, BLOCK, KO, DOWN, RISE }
 var kind := 0
@@ -11,6 +12,17 @@ var juggled := false
 
 var spirit := false
 var confirmed := false
+var action_serial := 0
+var versus_flow:=false
+var flow:Dictionary={}
+var control_history := {}
+var break_held := false
+var break_requested := false
+var break_left := 0
+var break_stagger := false
+var break_at := -100
+var break_origin := Vector2i.ZERO
+var guard_behind := 0
 var spear_counter := false
 var umbrella := {}
 const Mechanisms=preload("res://scripts/characters/moqianji/works.gd")
@@ -45,6 +57,17 @@ func cast_y() -> int:
 
 func select(id: int, use_spirit := false) -> void:
 	clear_parry()
+	break_held=false
+	break_requested=false
+	break_left=0
+	break_stagger=false
+	break_at=-100
+	break_origin=Vector2i.ZERO
+	guard_behind=0
+	action_serial=0
+	flow.clear()
+	versus_flow=false
+	control_history.clear()
 	fan.clear()
 	kind = id
 	spirit = use_spirit and id == 0
@@ -141,6 +164,9 @@ func buffer(input: Dictionary) -> void:
 	if input.get("skill", false) or (input.get("attack", false) and (fan.is_empty() or input.get("ultimate", false))):
 		command = 5 if input.get("ultimate",false) else 4 if input.get("skill", false) else 1
 		ttl = 7
+		if versus_flow and command in [4,5] and spirit and state==State.ATTACK and move==2 and confirmed:
+			# The fox caster's retreat has eight steps between contact and the link.
+			ttl=maxi(ttl,Cancel.interval(self,moves[move]).x-age)
 		if command==1 and state==State.ATTACK and moves[move].link:
 			var window: int = moves[move].start + moves[move].active
 			if kind==7:window=moves[move].link_start
@@ -240,6 +266,8 @@ func begin(id: int) -> void:
 		return
 	clear_parry()
 	state = State.ATTACK
+	action_serial += 1
+	flow.clear()
 	move = id
 	wave_parried = false
 	flying_sword = kind == 5 and id == 8 and command == GUARD_RANGED
@@ -320,7 +348,9 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 		Moves.rules_for(kind, spirit).on_attack(self, spec)
 		# A confirmed launcher may transition to its follow-up during this tick.
 		spec = moves[move]
-		if kind==2 and spec.link and command==1 \
+		if Cancel.consume(self,spec):
+			pass
+		elif kind==2 and spec.link and command==1 \
 				and age >= int(spec.get("link_start",spec.end+1)) \
 				and age <= int(spec.get("link_end",spec.end+1)):
 			begin(spec.link)
@@ -338,7 +368,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 				and age <= int(spec.get("link_end",spec.start+7)):
 			if command == 1:
 				begin(spec.link)
-			elif confirmed and command == 4 and (kind == 7 or energy >= 50) and (kind != 3 or move == 2):
+			elif not versus_flow and confirmed and command == 4 and (kind == 7 or energy >= 50) and (kind != 3 or move == 2):
 				begin(4)
 	elif state in [State.STUN, State.BLOCK]:
 		var shift := clampi(recoil,-recoil_speed,recoil_speed)
@@ -400,6 +430,7 @@ func advance(input: Dictionary, toward: int, platforms: Array = []) -> void:
 		command = 0
 
 func hurt() -> Rect2i:
+	if break_left>0:return Rect2i()
 	if kind==6 and state==State.ATTACK and move==8 and spear_counter and age in range(2,8):
 		return Rect2i()
 	if state in [State.KO,State.DOWN,State.RISE] or (juggled and not grounded):
@@ -416,6 +447,8 @@ func strike() -> Rect2i:
 	return Moves.rules_for(kind, spirit).strike(self, spec)
 
 func receive(spec: Dictionary, side: int, blocked: bool, perfect_block := false, ultimate := false) -> void:
+	if break_left>0:return
+	break_stagger=false
 	if state in [State.KO,State.DOWN,State.RISE]:
 		return
 	clear_parry()

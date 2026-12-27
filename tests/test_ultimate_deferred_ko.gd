@@ -110,12 +110,13 @@ func last_tick() -> bool:
 
 func guard_chip() -> bool:
 	var d := setup([[7],[0]])
-	for frame in 360:
+	var stops:=0
+	for frame in 540:
 		d.advance([CAST if frame==0 else {},{guard=true}])
-		if d.finisher_left > 0: return false
+		if d.finisher_left > 0:stops+=1
 		if d.players[1].health == 0 and d.players[0].state == F.State.ATTACK:
 			if d.players[1].state != F.State.BLOCK: return false
-		if d.result != "": return d.result == "P1 WINS" and d.players[1].state == F.State.DOWN
+		if d.result != "": return stops==Match.Roster.CARD_TICKS.yanchi and d.result == "P1 WINS" and d.players[1].state == F.State.DOWN
 	return false
 
 func startup_armor() -> bool:

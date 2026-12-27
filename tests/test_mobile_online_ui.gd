@@ -176,13 +176,14 @@ func run() -> void:
 	for id in [1,6,5]:net.draft.state.choose(1,id)
 	net.seat = 1
 	menu.call("_refresh")
-	check(ui.map_button.disabled and ui.cards[0].disabled and not ui.cards[1].disabled,"guest owns second row only")
+	check(ui.ballot_cards[0].disabled and not ui.ballot_cards[1].disabled and ui.cards[0].disabled and not ui.cards[1].disabled,"guest owns only second row and second vote")
+	check(not ui._can_change_rules() and ui.ballot_cards[1].visible,"guest ballot does not grant format changes")
 	net.seat = 0
 	menu.call("_refresh")
 	check(ui._undo_pick.visible and inside(ui._undo_pick),"undo survives showdown")
 	check(not ui._undo_pick.get_global_rect().intersects(ui.fight_button.get_global_rect()),"undo avoids ready")
-	check(ui.mode_button.visible and ui.map_button.visible,"host rules remain visible")
-	var controls=[ui.mode_button,ui.map_button,ui._undo_pick,ui.fight_button]
+	check(ui.mode_button.visible and ui.ballot_cards[0].visible and not ui.ballot_cards[0].disabled and ui.ballot_cards[1].disabled,"host owns format and own ballot only")
+	var controls=[ui.mode_button,ui.ballot_cards[0],ui.ballot_cards[1],ui._undo_pick,ui.fight_button,ui.back_button]
 	for x in controls:
 		check(inside(x),"touch actions on screen")
 		for y in controls:

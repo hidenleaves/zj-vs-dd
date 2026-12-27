@@ -62,13 +62,13 @@ class Room:
 			if seats[i] != null and seats[i].peer == peer: return i
 		return -1
 
-	func snapshot() -> Dictionary:
+	func snapshot(viewer:=-1) -> Dictionary:
 		var on := []
 		var occ := []
 		for p in seats:
 			on.append(p != null and p.online)
 			occ.append(p != null)
-		var data:=draft.packet()
+		var data:=draft.for_seat(viewer)
 		data.merge({code=code,phase=phase,online=on,occupied=occ,round=round_id,result=result,
 				ai_level=ai_level,cpu_seed=cpu_seed})
 		return data

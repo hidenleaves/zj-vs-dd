@@ -1,66 +1,91 @@
 extends RefCounted
-## ZJ keeps the original contact-pixel pilot, arm path and exact piston tip.
-## Rigid hardware is independent of the two optional charge layers.
-const FIST=preload("res://assets/arena/duel/gauntlet.png")
-const BOOT=preload("res://assets/arena/duel/sabatons.png")
-const COIL=preload("res://assets/arena/duel/coil.png")
-const FLASH=preload("res://assets/arena/duel/arc_flash.png")
-const INK:=Color("0d122e")
-const SHELL:=Color("6675ab")
-const CAP:=Color("e5ebff")
+## The same hardware is required at every quality. The cylinder extends beneath
+## the illustrated end caps. A hit, an echo and the wrist share the contact tip.
+const Armor=preload("res://scripts/characters/zj/armor.gd")
+const FIST:=Rect2(541,677,70,54)
+const BOOT:=Rect2(676,678,56,52)
+const ROD:=Rect2(787,688,91,32)
+const JOINT:=Rect2(932,678,56,52)
 
-static func piston(c,anchor:Vector2,tip:Vector2,color:Color):
+static func piston(c,local:Transform2D,anchor:Vector2,tip:Vector2,art:Color,leg:=false):
 	var d:=tip-anchor
-	var mag:=d.length()
-	var dir:=d.normalized()
-	var n:=dir.orthogonal()
-	c.draw_line(anchor,tip,INK,10.)
-	c.draw_line(anchor,tip,SHELL,7.)
-	c.draw_line(anchor+2*n,tip+2*n,CAP,1.4)
-	c.draw_line(anchor-n,tip-n,color,2.)
-	for i in range(4,roundi(mag)-4,10):
-		var at:=anchor+i*dir
-		c.draw_line(at-4*n,at+4*n,INK,2.)
-		c.draw_line(at-2*n,at+2*n,Color("9386b7"),1.)
-	c.draw_circle(anchor,5.,INK)
-	c.draw_circle(anchor,3.,SHELL)
-	c.draw_circle(anchor,1.5,color)
-
-static func strike(c,i:int,p,tip:Vector2,feet:Vector2,angle:float,facing:float,tint:Color):
-	var color:Color=c.hud.COLORS[i]
-	var mount:=Vector2(2,-30)
-	var show:bool=not c.debug_suppress_combat_fx
-	var quiet:bool=c.hud.reduced or not GameInput.flash
-	var local:=Transform2D(angle,Vector2(facing,1.),0.,feet)
-	var art:=Color.WHITE.lerp(color,.2)
-	if tint.r>1.5:art=tint
-	if not c.debug_suppress_weapons:
-		if p.move in [3,6]:
-			var heel:=tip+Vector2(3,8)
-			piston(c,Vector2(0,-14),heel,color)
-			c.draw_texture(BOOT,heel-Vector2(7,7),art)
-		piston(c,mount,tip,color)
-		c.draw_texture(FIST,tip-Vector2(9,7),art)
-	if not show or p.move!=5:return
-	var spec:Dictionary=p.moves[5]
-	var charge:=smoothstep(0,spec.start,p.age)
-	var hit:=smoothstep(spec.start-2,spec.start+1,p.age)
-	var alpha:=smoothstep(0,4,p.age)*(1.-smoothstep(spec.start+spec.active-2,mini(spec.start+spec.active+8,spec.end-1),p.age))
-	var progress:=float(p.age)
-	if c.cinematic and c.cinematic.phase==&"stop":
-		progress+=float(c.cinematic.age)*.36
-	var center:Vector2=local*Vector2(maxf(25.,tip.x+5.),tip.y)
-	var r:=12.+7.*charge+3.*hit
-	var spin:=0. if quiet else progress*.061*facing
-	var gain:=alpha*(.62 if quiet else .94)
-	c.draw_set_transform(center.round(),spin)
-	c.draw_texture_rect(COIL,Rect2(-r,-r,r*2,r*2),false,Color(art,gain))
-	if not quiet:
-		for k in 4:
-			var ang:=TAU*k/4.+.22
-			c.draw_arc(Vector2.ZERO,r+3,ang,ang+.56*charge,9,Color(color,.63*alpha),1.)
-			c.draw_line(Vector2.from_angle(ang)*(r+7.),Vector2.from_angle(ang)*(r+3.),Color(color,.66*alpha),1.)
-	c.draw_set_transform(center.round(),-spin*.71)
-	var size:=8.+11.*charge+(3. if not quiet else 0.)*sin(progress*.60)
-	c.draw_texture_rect(FLASH,Rect2(-size*.5,-size*.5,size,size),false,Color(1,1,1,gain*.91))
+	var length:=d.length()
+	var sheet:=Armor.sheet()
+	var axis:=local*Transform2D(d.angle(),anchor)
+	c.draw_set_transform_matrix(axis)
+	if length>4.:
+		# The collars keep their diameter and only the shaft telescopes.
+		if length>=15.:
+			c.draw_texture_rect_region(sheet,Rect2(2,-2.5,length-4.,5),Rect2(820,694,25,20),art)
+			c.draw_texture_rect_region(sheet,Rect2(-1,-4,10,8),Rect2(787,688,34,32),art)
+			c.draw_texture_rect_region(sheet,Rect2(length-10.,-4,10,8),Rect2(844,688,34,32),art)
+		else:
+			c.draw_texture_rect_region(sheet,Rect2(-1,-3.5,length+2.,7),ROD,art)
+	c.draw_texture_rect_region(sheet,Rect2(-4.6,-4.5,9.2,9),JOINT,art)
+	if leg:
+		c.draw_set_transform_matrix(local*Transform2D(d.angle()*.37,tip))
+		c.draw_texture_rect_region(sheet,Rect2(-6,-6,13,12),BOOT,art)
+	else:
+		c.draw_texture_rect_region(sheet,Rect2(length-7.,-5.5,14,11),FIST,art)
 	c.draw_set_transform(Vector2.ZERO)
+
+static func draw_cell(c,where:Transform2D,id:int,dest:Rect2,gain:float):
+	if gain<.015:return
+	c.draw_set_transform_matrix(where)
+	c.draw_texture_rect_region(Armor.volts(),dest,Rect2(id%2*320+4,id/2*320+4,312,312),Color(1,1,1,gain))
+	c.draw_set_transform(Vector2.ZERO)
+
+static func capacitor(c,p,quiet:bool):
+	var spec:Dictionary=p.moves[5]
+	var q:=smoothstep(0,spec.start,p.age)
+	var fade:=q*(1.-smoothstep(1.,10.,float(p.age-spec.start)))
+	if fade<=0.:return
+	var age:=float(p.age)
+	if c.cinematic and c.cinematic.phase==&"stop":age+=c.cinematic.age*.45
+	var angle:=0. if quiet else age*.055
+	var radius:=19.+q*(13. if quiet else 20.)+3.*sin(age*.24)
+	var at:=Vector2(p.x-p.face*6,246+p.y)
+	var matrix:=Transform2D(angle*p.face,Vector2(p.face,1),0.,at)
+	draw_cell(c,matrix,2,Rect2(-radius,-radius,2*radius,2*radius),fade*(.52 if quiet else .91))
+
+static func discharge(c,local:Transform2D,p,frame:int,tip:Vector2,quiet:bool):
+	var strong:bool=p.move in [4,5]
+	var spec:Dictionary=p.moves[p.move]
+	var t:int=p.age-spec.start
+	var gain:=1.-smoothstep(0.,5.,float(t-spec.active+1))
+	var anchor:=Armor.cuff(frame)
+	var distance:=tip.distance_to(anchor)
+	var axis:=local*Transform2D((tip-anchor).angle(),anchor)
+	var w:=distance+11.
+	var h:=minf(18.+float(strong)*11.,distance*.7)
+	if p.move==5:h+=7.+2.5*sin(t*1.3)
+	if quiet:gain*=.64
+	if strong:
+		# The point on the painted lance is at 96% of its width.
+		draw_cell(c,axis,3,Rect2(-7,-h*.64,w+8.,h*1.25),gain*(.7 if p.move==4 else .94))
+	if not quiet or not strong:
+		draw_cell(c,axis,0,Rect2(-3,-h*.50,w,h),gain*(.91 if strong else .76))
+
+static func strike(c,p,frame:int,local:Transform2D,tip:Vector2,heel:Vector2,tint:Color):
+	var quiet:bool=c.hud.reduced or not GameInput.flash or not MobileDisplay.options.trails
+	var fx:bool=not c.debug_suppress_combat_fx and not c.duel.result
+	if frame>=48:
+		if fx:discharge(c,local,p,frame,tip,quiet)
+		if frame in [50,51]:piston(c,local,Armor.ankle(frame),heel,tint,true)
+		piston(c,local,Armor.cuff(frame),tip,tint)
+	elif fx and p.move in [4,5] and p.age<p.moves[p.move].start:
+		var q:=smoothstep(0.,float(p.moves[p.move].start),float(p.age))
+		var center:=Vector2(1,-32) if frame==40 else Vector2(15,-29) if frame==23 else Vector2(-7,-24)
+		var radius:=4.+(10. if p.move==5 else 5.)*q
+		draw_cell(c,local*Transform2D(float(p.age)*.17,center),2,Rect2(-radius,-radius,radius*2,radius*2),q*.85)
+		if not quiet:draw_cell(c,local,1,Rect2(center-Vector2(11,6),Vector2(16,12)),q)
+
+static func impact(c,event:Dictionary,age:int,quiet:bool):
+	var life:=6. if quiet or event.move==5 else 9.
+	if age>=life:return
+	var t:=age/life
+	var at:=Vector2(event.conductor)+Vector2(0,280)
+	var height:=(24. if event.move in [1,2] else 34.)*(.72+.36*sin(PI*t))
+	var size:=Vector2(height*1.4,height)
+	var sweep:=Transform2D(0.,Vector2(event.side,1.),0.,at)
+	draw_cell(c,sweep,1,Rect2(-size*Vector2(.68,.51),size),(1.-smoothstep(.12,1.,t))*(.79 if quiet else 1.))

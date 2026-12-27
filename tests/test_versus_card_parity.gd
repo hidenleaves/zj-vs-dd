@@ -7,7 +7,7 @@ const Duel = preload("res://scripts/combat/duel.gd")
 const Protocol = preload("res://scripts/net/protocol.gd")
 const Teardown = preload("res://tests/support/arena_teardown.gd")
 const Umbrella = preload("res://scripts/characters/shenbaiye/rules.gd")
-const DURATIONS := {"boxer": 180, "xuanling": 300, "naruto": 180, "xuanyi": 180, "qingya":162, "yanqiu":120, "yanchi":180, "shenbaiye":180}
+const DURATIONS := {"zj":180, "moqianji":180, "boxer": 180, "xuanling": 300, "naruto": 180, "xuanyi": 180, "qingya":162, "yanqiu":120, "yanchi":180, "shenbaiye":180}
 const MOVIES := {"qingya":99, "yanqiu":104}
 
 var failures := 0
@@ -34,7 +34,7 @@ func run() -> void:
 	game = root.get_node("GameInput")
 	game.training = false
 	game.solo = false
-	for scenario in ["survive", "basic_ko", "ultimate_ko", "relay", "qingya", "yanqiu", "yanchi", "yanchi_relay", "shenbaiye", "shenbaiye_relay"]:
+	for scenario in ["survive", "basic_ko", "ultimate_ko", "relay", "qingya", "yanqiu", "yanchi", "yanchi_relay", "shenbaiye", "shenbaiye_relay", "zj", "zj_relay", "moqianji", "moqianji_relay"]:
 		var local := await play(scenario, false)
 		var online := await play(scenario, true)
 		check(not local.is_empty() and local == online, "%s timing local=%s room=%s" % [scenario, local, online])
@@ -77,7 +77,7 @@ func play(scenario: String, online: bool) -> Array:
 	if online:
 		room.phase = room.PLAY
 	if arena.intro_active:
-		arena.battle_intro.tick(arena.battle_intro.TOTAL_FRAMES)
+		arena.battle_intro.tick(arena.battle_intro.duration)
 	check(arena._online_clock() == online, "incorrect clock")
 	var timings := []
 	# Mirror openers, then bench fighters and a final KO by the previous winner.
@@ -121,6 +121,8 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 	var target_hp := 1
 	if movie:target_hp=40 if id=="qingya" else 32
 	if id == "yanchi":target_hp=12 if scenario=="yanchi_relay" else 32
+	if id=="zj":target_hp=9
+	if id=="moqianji":target_hp=11
 	if umbrella:target_hp=20
 	if id == "boxer" and scenario != "basic_ko":
 		target_hp = duel.players[side].moves[5].damage + int(scenario == "survive")
@@ -144,7 +146,7 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 	var frozen := []
 	var strike_ages: Array[int] = []
 	var cast_frame := -1
-	for frame in (1080 if umbrella else 720):
+	for frame in (1080 if umbrella or id=="moqianji" else 720):
 		var inputs := [{}, {}]
 		if umbrella and cast_frame < 0:
 			# Build the meter through committed inputs, including the shift itself.
@@ -228,6 +230,8 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 		check(ko < 0 and settled < 0 and victim.health == 1, label + " expected 1 HP")
 	else:
 		check(ko >= 0 and fall >= ko and ready >= settled and settled > fall and fall >= image + duration, label + " missing KO or handoff")
+		if duel.relay and duel.relay.serial>serial:
+			check(ready-settled==Duel.BoutClock.SOLO_ENTRANCE, label+" one reserve after a lethal card")
 		if movie:
 			check(image == MOVIES[id], label+" missed spoken cue")
 		elif duration > 0:

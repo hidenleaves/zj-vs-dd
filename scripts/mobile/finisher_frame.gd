@@ -4,6 +4,7 @@ extends Control
 const DESIGN := Vector2(preload("res://scripts/platform/mobile_display.gd").ARENA)
 # Fraction of excess width/height cropped from the left/top.
 const FOCUS := {
+	"zj": Vector2(.49,.29), "moqianji": Vector2(.48,.36),
 	"qingya": Vector2(.51,.73), "yanqiu": Vector2(.80,.86),
 	"shenbaiye": Vector2(.53,.30), "yanchi": Vector2(.81,.01),
 	"xuanyi": Vector2(.56,.16), "xuanling": Vector2(.32,.38),

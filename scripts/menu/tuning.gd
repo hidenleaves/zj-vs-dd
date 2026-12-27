@@ -77,7 +77,7 @@ func _ready():
 		put(b,38+190*i,255,175)
 		Print.button(b,Print.NAVY,Print.CYAN)
 		b.pressed.connect(_click.bind(i))
-	caption("仅影响单人、双人和训练。挑战、教程与联网使用默认值。",38,307,570)
+	caption("仅用于本地训练。常规对战统一使用正式招式参数。",38,307,570)
 	hero.select(1)
 	_hero(1)
 	hero.grab_focus()

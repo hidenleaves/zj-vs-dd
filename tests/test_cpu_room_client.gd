@@ -133,10 +133,12 @@ func run() -> void:
 	var start_x:float = arena.players[0].x
 	check(net.local_cpu != null, "server seeded immediate CPU room")
 	check(net.cpu_battle(), "CPU opponent is identified during fight")
+	var opening:=Protocol.countdown_for(net.sealed)
+	check(arena.battle_intro.duration==opening and arena.intro_active, "CPU room waits for both starters")
 	var saw_damage := false
 	var on_roof := false
 	var plans := 0
-	while net.phase == net.PLAY and ticks < (7500 if team else 3600):
+	while net.phase == net.PLAY and ticks < opening + (7350 if team else 3450):
 		await physics_frame
 		if net.phase != net.PLAY or not is_instance_valid(arena):
 			break
@@ -213,6 +215,7 @@ func run() -> void:
 	await process_frame
 	arena = current_scene
 	check(net.round_id == 2, "cpu rematch round two")
+	check(arena.intro_active and arena.battle_intro.duration==Protocol.countdown_for(net.sealed),"fresh CPU opening uses the rematch lineup")
 	check(arena != null and arena.duel.players[1].health == 100, "cpu rematch fresh health")
 	check(net.map_id == map_id, "cpu rematch keeps map")
 

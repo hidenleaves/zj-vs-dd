@@ -476,6 +476,9 @@ var selection_book:Dictionary:
 	set(value):
 		_books["training" if training else "solo" if solo else "local"]=value
 var _queued_match:Dictionary={}
+# One-shot transfer from a settled local game to its intermission editor.
+# Never serialized to disk or mixed into the previous picks of another mode.
+var intermission:Dictionary={}
 
 
 func has_queued_match() -> bool:

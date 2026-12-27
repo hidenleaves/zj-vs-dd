@@ -64,7 +64,9 @@ func set_voice(value:float,persist:=true) -> void:
 		index=AudioServer.bus_count
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(index,"CastVoice")
-		AudioServer.set_bus_send(index,"Master")
+	# On desktop the declared voice lane follows the SFX slider. On mobile
+	# it has its own saved slider, independent of effects and ducking.
+	AudioServer.set_bus_send(index,"Master")
 	AudioServer.set_bus_mute(index,voice<.001)
 	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(.001,voice)))
 	if persist:save()

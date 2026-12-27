@@ -1,6 +1,7 @@
 extends RefCounted
 ## Screen-space framing for the versus modes only. The two anchors are the
 ## players' real feet and the extents include an unscaled name tag.
+const Clock=preload("res://scripts/combat/bout_clock.gd")
 const Motion=preload("res://scripts/characters/xuanling/motion.gd")
 const BoxerMotion=preload("res://scripts/characters/boxer/motion.gd")
 const Spear=preload("res://scripts/characters/yanchi/rules.gd")
@@ -111,6 +112,11 @@ static func frame(a,shake:Vector2,accent:=0.):
 	if not a.hud.reduced and a.record_mode_override!="tutorial":
 		var closeness:=1.-smoothstep(112.,462.,right-left)
 		target+=(MAX_ZOOM-1.+accent)*closeness*smoothstep(0.,43.,float(a.duel.tick))
+	var intro=a.get("battle_intro")
+	# A late commit may jump straight from the solo to the input barrier.
+	if intro and intro.hud and (intro.active or intro.armed):
+		_entrance(a,intro,left,right,highest,low,top,minf(target,safe))
+		return
 	var z:=float(a.camera_zoom)
 	var shot:=_spear_shot(a)
 	var requested:=minf(target+shot.z,safe)
@@ -144,6 +150,69 @@ static func frame(a,shake:Vector2,accent:=0.):
 	a.scale=Vector2.ONE*z
 	a.position=Vector2(roundf(clampf(a.camera_x+shake.x,EDGE-3.-left*z,643.-EDGE-right*z)),
 			roundf(clampf(a.camera_y+shake.y,ymin-1.,ymax+2.)))
+
+# A shared wide shot between gestures avoids racing across an empty stage.
+# Absolute committed time makes a caught-up client land on the exact same shot.
+static func _entrance(a,intro,left:float,right:float,high:float,low:float,top:float,wide:float):
+	var shot=intro.cast
+	var at:=float(intro.frame)
+	var mid:=(left+right)*.5
+	var bounds:=_horizontal(a,left,right,wide)
+	var x:=clampf(320.-mid*wide,bounds.x,bounds.y)
+	var y:=clampf(_baseline(a,wide),top-high*wide,FLOOR-low*wide)
+	var z:=wide
+	if intro.active and not a.hud.reduced:
+		# The final, shared reply stays on both faces. On wide venues never
+		# trade the outside fighter's silhouette for a stronger push.
+		var shared:=at-Clock.ENTRANCE
+		if not shot.bond.is_empty() and shared>=0.:
+			var span:=maxf(1.,right-left)
+			var room:=minf(510./span,(FLOOR-top)/maxf(1.,low-high))
+			var u:=smoothstep(0.,32.,shared)*(1.-smoothstep(Clock.BOND_TICKS-41.,Clock.BOND_TICKS-7.,shared))
+			z=lerpf(wide,maxf(wide,minf(1.39,room)),u)
+			bounds=_horizontal(a,left,right,z)
+			x=clampf(320.-mid*z,bounds.x,bounds.y)
+			y=clampf(_baseline(a,z)-13.*u,top-high*z,FLOOR-low*z)
+		for side in 2:
+			var begin:int=shot.first_tick(side)
+			if begin<0:continue
+			var t:=at-begin
+			var push:=smoothstep(-6.,38.,t)
+			var release:=smoothstep(101.,float(shot.LENGTH+5),t)
+			var weight:=push*(1.-release)
+			if weight<=0.:continue
+			# Aim at the stage mark, not at an off-screen entrance actor.
+			var actor=a.players[side]
+			# Leave room in front of the eyes for the sword, fan and brush.
+			# The automaton's bird needs extra space above the pilot.
+			var drift:=smoothstep(24.,105.,t)
+			var close:float=2.08 if actor.works else 2.32 if actor.kind in [6,7] else 2.46
+			# A measured track into the accent. Widen for the return swing.
+			close+=.09*smoothstep(37.,60.,t)-.15*smoothstep(63.,95.,t)
+			var focus:float=320.-actor.face*(53.-drift*7.)
+			var floor_y:=294. if actor.works else 278. if actor.kind in [3,6,7] else 264.
+			if actor.spirit:
+				# The fox crest and both ears must clear the top subtitle on touch.
+				floor_y+=(23. if intro.touch_play else 8.)*smoothstep(22.,50.,t)*(1.-smoothstep(68.,91.,t))
+			elif actor.kind==6:
+				# Give the arc above the ponytail breathing room as the
+				# grounded mark gives way to the one-handed wrist turn.
+				floor_y+=(34. if intro.touch_play else 20.)*smoothstep(44.,63.,t)*(1.-smoothstep(90.,108.,t))
+			elif actor.kind==3:
+				# Follow the painted crane's wingbeat over the floating brush.
+				floor_y+=(34. if intro.touch_play else 18.)*smoothstep(19.,47.,t)*(1.-smoothstep(70.,97.,t))
+			var tx:=clampf(focus-actor.x*close,640.-(actor.right_wall+32.)*close,0.)
+			var ty:=clampf(floor_y-(280.+actor.y)*close,360.-360.*close,0.)
+			z=lerpf(wide,close,weight)
+			x=lerpf(x,tx,weight)
+			y=lerpf(y,ty,weight)
+			break
+	a.camera_zoom=z
+	a.camera_x=x
+	a.camera_y=y
+	a.position=Vector2(roundf(x),roundf(y))
+	a.scale=Vector2.ONE*z
+
 
 static func cast_x(actor_x:float,z:float,wall:float=608.)->float:
 	return clampf(320.-actor_x*z,640.-(wall+108.)*z,76.*z)

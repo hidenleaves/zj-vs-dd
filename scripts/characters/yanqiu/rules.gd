@@ -54,6 +54,7 @@ static func on_begin(p, id: int, _connected: bool) -> void:
 		if p.ink.is_empty():
 			var offset := clampi(absi(p.aim_x-p.x)-52,0,156)
 			p.ink = {x=clampi(p.x+p.face*offset,32,p.right_wall),face=p.face,age=1,hit=false,swapped=false,strike=p.moves[8].start,again=0,expiry=p.moves[8].cooldown}
+			p.ink.serial=p.action_serial
 			if p.raised_casts:p.ink.y=p.y
 			p.ink_cooldown = p.moves[8].cooldown
 		else:

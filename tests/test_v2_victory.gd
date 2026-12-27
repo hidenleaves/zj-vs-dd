@@ -1,0 +1,131 @@
+extends SceneTree
+const D=preload("res://scripts/combat/duel.gd")
+const Match=preload("res://scripts/combat/match_config.gd")
+const L=preload("res://scripts/select/match_loader.gd")
+const Protocol=preload("res://scripts/net/protocol.gd")
+const R=D.Roster
+const V=D.BoutClock.VICTORY
+var failures:=0
+var checks:=0
+
+func check(ok:bool,label:String):
+	checks+=1
+	if not ok:
+		failures+=1
+		printerr("FAIL ",label)
+
+func _initialize():
+	call_deferred("run")
+
+
+func ready(pair:Array)->D:
+	var d:=D.new()
+	check(Match.apply(d,Match.create(pair[0].size(),pair,0,1)),"config")
+	return d
+
+
+func finish(d:D,side:int):
+	for i in 2:
+		if i==side:continue
+		d.players[i].health=0
+		d.players[i].state=d.Fighter.State.DOWN
+	d.pending_result="P%d WINS"%(side+1) if side>=0 else "DRAW"
+	for k in D.KO_SLOW_STEP:d.advance([{},{}])
+
+
+func test_clock():
+	check(V>=180 and V<=240,"3–4 seconds")
+	for slot in R.COUNT:
+		for side in [-1,0,1]:
+			var pair:=[[slot],[slot]]
+			var a:=ready(pair)
+			var b:=ready(pair)
+			finish(a,side)
+			finish(b,side)
+			var count:=V if side>=0 else D.BoutClock.DRAW_HOLD
+			var initial:=Protocol.digest(a)
+			var stamp:=a.clock.snapshot()
+			var at:=a.tick
+			check(a.winner()==side and a.victory_left==count,"correct outcome")
+			for k in count:
+				check(Protocol.locked(a,0)==count-k and not a.settled(),"no early release")
+				a.advance([{attack=true,axis=1},{skill=true,jump=true}])
+				b.advance([{},{}])
+				if k%29==0:
+					check(Protocol.digest(a)==Protocol.digest(b) and initial!=Protocol.digest(a),"clock and input independent")
+				check(a.tick==at and a.clock.snapshot()==stamp,"no combat debit")
+			check(a.settled() and b.settled(),"exact release")
+			var final_digest:=Protocol.digest(a)
+			a.advance([{},{}])
+			check(final_digest==Protocol.digest(a) and a.victory_left==0,"no restart")
+	var team:=ready([[0,1,2],[2,3,1]])
+	for k in 3:
+		finish(team,1)
+		if k<2:
+			check(team.victory_left==0 and team.relay.ready==D.Relay.READY,"only final retirement")
+			for t in D.Relay.READY:team.advance([{},{}])
+	check(team.victory_left==V and team.winner()==1,"team won")
+	var tied:=ready([[0,1,2],[2,3,1]])
+	for i in D.Relay.TEAM:
+		finish(tied,-1)
+		if i<D.Relay.TEAM-1:
+			check(tied.victory_left==0 and tied.relay.ready==D.BoutClock.ENTRANCE,"two reserves enter after a double retirement")
+			for k in D.BoutClock.ENTRANCE:tied.advance([{},{}])
+	check(tied.result=="DRAW" and tied.victory_left==D.BoutClock.DRAW_HOLD and tied.relay.ready==0,"no extra entrance after the final double retirement")
+	var left:=ready([[0,1,2],[2,3,1]])
+	for i in 2:
+		finish(left,0)
+		for k in D.Relay.READY:left.advance([{},{}])
+	finish(left,-1)
+	check(left.result=="P1 WINS" and left.players[0].health==0 and left.victory_left==V and left.relay.ready==0,"bench wins double retirement")
+
+
+func run():
+	root.get_node("MatchLog").recording_enabled=false
+	root.get_node("NetRoom").block_auto=true
+	var game=root.get_node("GameInput")
+	game.solo=false
+	game.training=false
+	test_clock()
+	for slot in R.COUNT:
+		var cfg:=Match.create(1,[[slot],[slot]],slot%6,1)
+		var loader:=L.new()
+		if not await loader.prepare(self,cfg) or not game.submit_match(cfg,loader.resources,false):
+			printerr("FAIL load")
+			quit(1)
+			return
+		var a=loader.resources[loader.arena_path].instantiate()
+		root.add_child(a)
+		a.set_physics_process(false)
+		var d:D=a.duel
+		var side:=slot%2
+		var actor=d.players[side]
+		for k in 10:a._advance_match([{},{}])
+		if actor.works:
+			actor.works.health=0
+			actor.works.bird.state=actor.works.Bird.BROKEN
+		if actor.kind==7:
+			actor.Moves.RULES.shenbaiye._set_units(actor,200)
+			for k in 132:a._advance_match([{},{}])
+		d.players[1-side].health=33
+		d.clock.remaining=1
+		a._advance_match([{},{}])
+		var v=a.victory
+		check(v.visible and v.subject==side and v.cast.actors[side]!=actor,"detached stand-in")
+		if actor.kind==7:check(v.cast.actors[side].umbrella.phase==2,"night preserved")
+		if actor.works:check(v.cast.actors[side].works.health==0 and v.cast.actors[side].works.bird.state==actor.works.Bird.BROKEN,"damaged companions")
+		var start:=d.tick
+		var handle:=d.get_instance_id()
+		var key:=InputEventKey.new()
+		key.keycode=KEY_R
+		key.pressed=true
+		for k in V:
+			if k in [2,58,159,209]:a._input(key)
+			a._advance_match([{attack=true},{guard=true}])
+			check(v.age==k+1 and d.tick==start and v.visible==(k<V-1),"shot on commit")
+		check(handle==a.duel.get_instance_id() and d.settled(),"rematch remained locked")
+		a._restart()
+		check(not v.visible and v.cast.actors.is_empty() and a.duel.victory_left==0 and a.duel.result=="","round reset")
+		await preload("res://tests/support/arena_teardown.gd").release(a,a)
+	print("VICTORY checks=",checks," failures=",failures)
+	quit(int(failures>0))

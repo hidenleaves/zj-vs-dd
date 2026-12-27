@@ -53,6 +53,8 @@ func update_state(done:bool) -> void:
 			again.text="等待对手" if again.disabled else "同意再战" if net.votes[1-net.seat] else "再战"
 		else:
 			again.text="再战"
+		if not arena.duel.series.is_empty() and not arena.duel.series_complete():
+			again.text="等待对手" if again.disabled else "下一局"
 	visible=done or asking
 
 func request_exit() -> void:

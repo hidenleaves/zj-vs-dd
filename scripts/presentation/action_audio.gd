@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Spear = preload("res://scripts/characters/yanchi/sound.gd")
+const Arrival = preload("res://scripts/presentation/intro_spear.gd")
+const Ink = preload("res://scripts/characters/yanqiu/sound.gd")
 const FAN = preload("res://assets/audio/combat/fan_cast.wav")
 const SWORD = preload("res://assets/audio/combat/sky_blade.wav")
 const THUNDER = preload("res://assets/audio/combat/fox_thunder.wav")
@@ -27,6 +29,48 @@ const CHARGED = preload("res://assets/audio/combat/charged.wav")
 const VORTEX = preload("res://assets/audio/combat/vortex.wav")
 const MOON = preload("res://assets/audio/combat/moon.wav")
 const TEMPEST = preload("res://assets/audio/combat/tempest.wav")
+
+
+# First transients align with the decisive drawing, in 60 Hz ticks.
+# This lane is reserved for objects, clothing and feet, never speech.
+const SLEEVE=preload("res://assets/audio/duel/sleeve.ogg")
+const LEAD:={"zj":10,"boxer":8,"xuanling":7,"yanqiu":8,"xuanyi":5,"qingya":4,"shenbaiye":9}
+const DETAIL:={
+	"zj":[[16,LAND,-17.,.77],[34,CATCH_FAN,-19.,.68],[73,CATCH_FAN,-15.,.72],[101,CHARGED,-22.,1.23]],
+	"boxer":[[6,SLEEVE,-20.,1.08],[20,SLEEVE,-18.,1.3],[34,SLEEVE,-16.,.85],
+			[65,FOOT,-19.,1.09],[86,SLEEVE,-19.,1.1],[102,FOOT,-15.,.95]],
+	"xuanling":[[12,SLEEVE,-22.,1.04],[41,SLEEVE,-17.,.82],
+			[81,SLEEVE,-21.,1.11],[104,SLEEVE,-20.,1.28]],
+	"yanqiu":[[13,"point",-19.],[29,"silk",-17.],[79,"stroke",-15.],[106,"silk",-21.]],
+	"xuanyi":[[13,CATCH_FAN,-15.,1.12],[26,SLEEVE,-18.,.8],[40,SLEEVE,-17.,1.03],
+			[86,CATCH_FAN,-17.,1.13],[109,FAN_EDGE,-20.,1.09]],
+	"qingya":[[12,SLEEVE,-18.,1.04],[30,SLEEVE,-20.,.83],[70,SLEEVE,-16.,1.2],
+			[91,SLEEVE,-19.,.79],[108,FOOT,-19.,1.03]],
+	"yanchi":[[1,"thrust",-13.,1.08],[Arrival.IMPACT,"strike",-12.,.92],
+			[Arrival.CHASE+6,DASH,-14.,.87],[Arrival.CATCH,FOOT,-16.,.81],
+			[Arrival.TURN+2,"wheel",-14.,1.01],[Arrival.WAIST+2,"whorl",-15.,.84],
+			[Arrival.READY-1,LAND,-17.,.96]],
+	"shenbaiye":[[14,SLEEVE,-18.,.72],[36,SLEEVE,-19.,1.02],
+			[86,SLEEVE,-22.,1.12],[104,SLEEVE,-21.,.9]],
+	"moqianji":[[13,CATCH_FAN,-19.,.89],[26,CATCH_FAN,-17.,1.24],[48,SLEEVE,-18.,.82],[71,LAND,-15.,.73],
+			[80,SLEEVE,-18.,1.34],[107,CATCH_FAN,-18.,1.17]],
+}
+
+
+static func gesture_detail(voice:AudioStreamPlayer,id:String,previous:int,now:int)->void:
+	if not DETAIL.has(id):return
+	for cue in DETAIL[id]:
+		if cue[0]>now:return
+		if previous>=cue[0]:continue
+		if id=="yanqiu":Ink.cue(null,cue[1],cue[2],voice)
+		elif cue[1] is String:Spear.play(voice,cue[1],cue[2],cue[3])
+		else:
+			voice.stream=cue[1]
+			voice.volume_db=cue[2]
+			voice.pitch_scale=cue[3]
+			voice.play()
+		return
+
 
 static func cast_accent(p) -> AudioStream:
 	if p.spirit: return THUNDER
@@ -141,5 +185,7 @@ static func advance(voice: AudioStreamPlayer, p, was_grounded: bool) -> void:
 		clip = LAND
 	if clip != null:
 		voice.stream = clip
+		# This lane also carried a pitched entrance accent before FIGHT.
+		voice.pitch_scale = 1.0
 		voice.volume_db = level
 		voice.play()

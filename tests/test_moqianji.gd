@@ -220,9 +220,10 @@ func relay_order():
 	previous.bird.state=previous.bird.BROKEN
 	game.result="P1 WINS"
 	game.relay.settle(game)
-	for i in 68:game.advance([{},{}])
+	for i in game.Relay.READY+2:game.advance([{},{}])
 	need(game.players[1].kind==8 and game.players[1].works.seat==1,"reserve initialized")
-	need(game.players[0].works!=previous and game.players[0].works.health==100,"fresh mechanisms per bout")
+	need(game.players[0].works!=previous and game.players[0].works.health==0 and not game.players[0].works.operational(),"destroyed companion stays down")
+	need(game.players[1].works.health==game.players[1].max_health,"reserve companion at full HP")
 	for fighter in game.players:
 		var bird=fighter.works.bird
 		need(bird.state==bird.READY and bird.pos.y<fighter.y-80,"fresh bird on relay")

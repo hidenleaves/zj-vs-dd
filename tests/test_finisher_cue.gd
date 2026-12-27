@@ -108,11 +108,17 @@ func check_forecasts() -> void:
 	prepare(d,0,40)
 	d.players[1].state=Duel.Fighter.State.STUN
 	d.players[1].lock=70
+	d.players[1].energy=49
 	d.advance([{attack=true,ultimate=true},{}])
 	var f := Duel.KillForecast.new()
 	var digest := Protocol.digest(d)
 	f.update(d)
 	check(f.status==Prediction.GUARANTEED and Protocol.digest(d)==digest,"independent forced simulation")
+	d.players[1].energy=50
+	var fresh:=Duel.KillForecast.new()
+	fresh.update(d)
+	check(fresh.status==Prediction.POSSIBLE,"energy makes the same setup escapable")
+	d.players[1].energy=49
 	d.players[1].lock=1
 	f.update(d)
 	check(f.status==Prediction.POSSIBLE,"can act before next hit")
@@ -154,6 +160,7 @@ func trial(slot: int, side: int, hp: int, team: bool, online := false, stunned :
 		for match_state in [d, reference]:
 			match_state.players[1-side].state = Duel.Fighter.State.STUN
 			match_state.players[1-side].lock = 60
+			match_state.players[1-side].energy = 49
 	var start := -1
 	var cue := -1
 	var ko := -1
@@ -272,14 +279,16 @@ func guard_release(online: bool) -> void:
 func exclusions(slot: int, damage: int) -> void:
 	case_name = "restart and non-lethal " + Roster.IDS[slot]
 	var a = arena_for(Match.create(1,[[slot],[1]],0,1),slot)
-	for attempt in ["queued","playing","survival","guard","normal"]:
+	for attempt in ["queued","playing","survival","guard","guard_chip","normal"]:
 		if attempt != "queued": a._restart()
 		check(a.kill_forecast.status==Prediction.IDLE,"reset forecast")
 		check(not a.hud.finisher_pending and not a.finale.visible and not a.result_sound_played, "clean restart")
-		prepare(a.duel,0,damage + 1 if attempt == "survival" else 1)
-		for frame in 320:
+		prepare(a.duel,0,damage + 1 if attempt in ["survival","guard"] else 1)
+		var showed:=false
+		for frame in 540:
 			var opening := {attack=true,ultimate=attempt != "normal"} if frame == 0 else {}
-			a._advance_match([opening, {guard=attempt == "guard"}])
+			a._advance_match([opening, {guard=attempt.begins_with("guard")}])
+			if a.finale.visible:showed=true
 			if frame == 0: a.ultimate_voice.stop()
 			if attempt == "queued" and a._pending_film != null: break
 			if attempt == "playing" and a._overlay_ticks>0: break
@@ -287,5 +296,7 @@ func exclusions(slot: int, damage: int) -> void:
 				check(not a.hud.finisher_pending and not a.finale.visible, "ordinary fight")
 		if attempt == "queued": check(a._pending_film != null, "queued before restart")
 		if attempt == "playing": check(a.finale.visible, "visible before restart")
+		if attempt == "guard_chip":check(showed and a.duel.result=="P1 WINS","blocked lethal goes to film and settlement")
+		if attempt == "guard":check(a.duel.players[1].health>0,"ordinary block survives")
 		if attempt == "normal": check(a.result_sound_played, "normal KO still announced")
 	await Teardown.release(a,a)

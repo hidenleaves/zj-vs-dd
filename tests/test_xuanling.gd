@@ -165,6 +165,7 @@ func _press(code: Key) -> void:
 func _run() -> void:
 	prefs=root.get_node("GameInput")
 	prefs.solo=false
+	prefs.selection_book={mode=3,singles=[0,1]}
 	prefs.roster=[0,1]
 	prefs.xuanling=[false,false]
 	change_scene_to_file("res://scenes/select.tscn")
@@ -172,13 +173,14 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var select_ui=current_scene
-	check(root.gui_get_focus_owner()==select_ui.portraits[0][0],"editor focus")
+	check(select_ui.team_mode and root.gui_get_focus_owner()==select_ui.draft_buttons[0][0],"relay editor focuses first empty slot")
 	var viewport := Rect2(0,0,640,360)
 	for control in select_ui.find_children("*","Control",true,false):
 		if control.is_visible_in_tree():
 			check(viewport.encloses(control.get_global_rect()),"bounds "+String(control.name))
 	check(not select_ui.cards[0].get_global_rect().intersects(select_ui.cards[1].get_global_rect()),"cards overlap")
 	select_ui._toggle_format()
+	check(not select_ui.team_mode and root.gui_get_focus_owner()==select_ui.portraits[0][0],"single editor focuses portrait")
 	var spirit:int=select_ui.Roster.SPIRIT_SLOT
 	check(not select_ui.portraits[0][spirit].get_global_rect().intersects(select_ui.cards[0].get_global_rect()),"skin overlaps")
 	select_ui.pick(1,spirit)

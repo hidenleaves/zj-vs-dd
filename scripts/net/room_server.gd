@@ -305,7 +305,7 @@ func _c_draft(code:int,cmd:Dictionary) -> void:
 	var before:int=room.draft.state.revision
 	var accepted:bool=room.draft.accept(side,cmd)
 	if not accepted:
-		_s_room.rpc_id(id,room.snapshot())
+		_s_room.rpc_id(id,room.snapshot(side))
 		return
 	if room.draft.state.revision!=before:
 		room.loaded=[false,false]
@@ -326,7 +326,7 @@ func _c_sync(code:int,session:int,round_id:int) -> void:
 	if room.phase=="loading" and room.round_id==round_id:
 		_return_to_draft(room,"阵容或加载版本不符，已取消本次准备")
 	elif room.phase in ["waiting","room","over"]:
-		var state:Dictionary=room.snapshot()
+		var state:Dictionary=room.snapshot(room.seat_of(id))
 		state.refresh=true
 		_s_room.rpc_id(id,state)
 
@@ -341,7 +341,7 @@ func _c_loaded(code:int,round_id:int,ticket:Array) -> void:
 	var seat:int=room.seat_of(id)
 	if seat<0 or room.loaded[seat]: return
 	if not room.draft.matches(ticket) or ticket!=room.sealed.get("ticket"):
-		if ticket.size()==6 and ticket[0]==room.draft.state.session:
+		if ticket.size() in [6,11] and ticket[0]==room.draft.state.session:
 			_return_to_draft(room,"加载的阵容已过期，请重新确认")
 		return
 	room.loaded[seat]=true
@@ -436,6 +436,11 @@ func _start_round(room) -> void:
 	if not room.draft.state.can_start():
 		_return_to_draft(room,"阵容无效，请双方重新确认")
 		return
+	if room.phase=="over" and not room.draft.state.series.is_empty():
+		if room.draft.between_games(room.result):
+			_return_to_draft(room,"局间调整 · 胜方保留成员，败方可换人")
+			return
+		_broadcast(room)
 	room.sealed=room.draft.state.config()
 	room.round_id+=1
 	room.phase="loading"
@@ -465,7 +470,7 @@ func _go_round(room) -> void:
 		return
 	room.phase="play"
 	room.frame=0
-	room.countdown=Protocol.COUNT_IN
+	room.countdown=Protocol.countdown_for(room.sealed)
 	room.pending=[[],[]]
 	room.result=""
 	room.ai = null
@@ -498,7 +503,7 @@ func _try_commit(room) -> void:
 			room.countdown -= 1
 		else:
 			room.duel.advance([Protocol.unpack_input(a), Protocol.unpack_input(b)])
-			if room.duel.result != "":
+			if room.duel.settled():
 				_finish(room, String(room.duel.result), "对局结束")
 				return
 			if room.frame % 120 == 0:
@@ -529,7 +534,7 @@ func _abort(room, note: String) -> void:
 	print("ROUND_ABORT code=%s %s" % [Protocol.code_text(room.code), note])
 
 func _send_joined(id: int, res: Dictionary, nonce:int) -> void:
-	var packet:Dictionary=res.room.snapshot()
+	var packet:Dictionary=res.room.snapshot(res.seat)
 	packet.join_nonce=nonce
 	_s_joined.rpc_id(id,res.room.code,int(res.seat),packet)
 
@@ -546,11 +551,10 @@ func _can_notify(seat) -> bool:
 	return socket!=null and socket.get_ready_state()==WebSocketPeer.STATE_OPEN
 
 func _broadcast(room) -> void:
-	var state: Dictionary = room.snapshot()
 	for i in 2:
 		var p = room.seats[i]
 		if _can_notify(p):
-			_s_room.rpc_id(p.peer, state)
+			_s_room.rpc_id(p.peer, room.snapshot(i))
 
 func _other_online(room, id: int) -> int:
 	for i in 2:
@@ -633,7 +637,7 @@ func _process(_dt: float) -> void:
 			var p = room.seats[i]
 			if p != null and p.online and p.peer > 0:
 				_s_to_lobby.rpc_id(p.peer, "对手离线超时，房间继续等待新对手")
-				_s_room.rpc_id(p.peer, room.snapshot())
+				_s_room.rpc_id(p.peer, room.snapshot(i))
 		print("SEAT_EXPIRE code=%s seat=%d" % [Protocol.code_text(room.code), int(ev.seat)])
 
 func _kick(id: int) -> void:

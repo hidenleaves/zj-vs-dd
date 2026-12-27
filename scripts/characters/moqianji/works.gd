@@ -105,6 +105,15 @@ func reset(p,index:int):
 	bird.orbit_side=1-2*index
 	bird.pos=bird.orbit(p,0)
 
+
+func inherit_companion(p,index:int,previous) -> void:
+	# The bird is a recoverable weapon. Only the independently living
+	# companion persists, never the old web, pilot orders or queued damage.
+	reset(p,index)
+	max_health=previous.max_health
+	health=clampi(previous.health,0,max_health)
+	if health==0:_switch("损毁")
+
 func prepare(d,index:int):
 	if passive:return
 	if seat<0:reset(d.players[index],index)
@@ -186,7 +195,7 @@ func intercept(d):
 		q.last_hit=q.age
 		q.hits+=1
 		q.confirmed=false
-		if q.kind!=7:q.energy=mini(100,q.energy+2)
+		if q.kind!=7 and q.move!=5 and (not d.standard_rules or q.hits==1):q.energy=mini(100,q.energy+2)
 		if q.kind==4 and q.move==8:q.resolve_fan_contact()
 	health=maxi(0,health-int(s.damage))
 	stagger+=int(s.damage)
@@ -230,6 +239,7 @@ func _apply_hit(d,point:Vector2i,tag:String,power:int,hold:int,push:int,stop:int
 	var p=d.players[seat]
 	var q=d.players[1-seat]
 	var final:=move_id==5
+	if q.break_left>0:return
 	if q.health<=0 and not final:return
 	if not final and q.state in [q.State.DOWN,q.State.KO,q.State.RISE]:return
 	var silk:=tag==Spider.TAG
@@ -242,8 +252,15 @@ func _apply_hit(d,point:Vector2i,tag:String,power:int,hold:int,push:int,stop:int
 	if launched:spec.knockdown=true
 	var last:int=q.health
 	var continued:bool=q.state==q.State.STUN
-	q.receive(spec,dir,block,perfect,final)
-	if silk and q.health>0:spider.bound_until=d.tick+hold
+	var old_meter:int=q.energy
+	var old_active:int=p.energy
+	# The shared ultimate opener was counted by the normal contact resolver.
+	# Subsequent mechanism contacts draw from the same limited budget.
+	var incoming:int=d.Contacts.Meter.incoming(q,spec,false,1,d.standard_rules)
+	if final and d.standard_rules:
+		var budget:int=d.Contacts.Meter.SUPER_BUDGET-d.Contacts.Meter.profile(q).y
+		incoming=1 if p.hits<=budget and last>0 else 0
+	d.Contacts.Meter.apply(q,spec,dir,block,perfect,final,incoming)
 	if d.poses[1-seat]!=null:d.poses[1-seat].advance(q)
 	var delta:int=last-q.health
 	if final:
@@ -254,7 +271,14 @@ func _apply_hit(d,point:Vector2i,tag:String,power:int,hold:int,push:int,stop:int
 	# A web or its defensive counterpart must not pay for the next trap.
 	elif not perfect and move_id!=4:
 		p.energy=mini(100,p.energy+(2 if block else 5))
-	d.impacts.append({source=seat,spirit=false,boxer=false,shuriken=false,continued=continued,move=move_id,side=dir,pos=point,blocked=block,perfect=perfect,spec=spec,actual_damage=delta,tag=tag})
+	d.impacts.append({source=seat,spirit=false,boxer=false,shuriken=false,continued=continued,move=move_id,side=dir,pos=point,blocked=block,perfect=perfect,spec=spec,actual_damage=delta,lethal=last>0 and q.health==0,tag=tag})
+	d.impacts.back().meter_taken=q.energy-old_meter
+	d.impacts.back().meter_gain=p.energy-old_active
+	if d.standard_rules:
+		# A companion strike is independent of the pilot's basic attack.
+		var key:="moqianji/5" if final else "moqianji/web" if silk else "moqianji/counter" if move_id==4 else "moqianji/unit/"+str(move_id)
+		d.Contacts.ControlHistory.accept(q,key,p.action_serial if final else d.tick,d.impacts.back())
+	if silk and q.health>0:spider.bound_until=d.tick+q.lock if q.lock>0 else 0
 	d.freeze=maxi(d.freeze,stop)
 	if not final:
 		cues.append(["guard_light_1" if block else "boxer_heavy_2" if power>5 else "zj_light_1",-8.,1.32 if move_id==8 else .94])

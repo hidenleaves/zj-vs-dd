@@ -144,13 +144,14 @@ func key(action:String,down:bool):
 
 func duel(number:int) -> bool:
 	var arena=current_scene
+	var opening:int=arena.battle_intro.duration
 	var swap:=false
 	var previous:=-1
 	var start_time:=Time.get_ticks_msec()
-	while net.phase==net.PLAY and net.frame<2350 and Time.get_ticks_msec()-start_time<110000:
+	while net.phase==net.PLAY and net.frame<opening+2050 and Time.get_ticks_msec()-start_time<110000:
 		await physics_frame
 		if net.phase!=net.PLAY:break
-		var n:int=(net.frame+net.local_frames.size() if lead else net.sent)-net.COUNT_IN
+		var n:int=(net.frame+net.local_frames.size() if lead else net.sent)-opening
 		if n<0 or n==previous:continue
 		previous=n
 		var me=arena.players[net.seat]

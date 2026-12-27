@@ -139,7 +139,7 @@ func _exercise_cancels():
 	s.board.buttons.play.pressed.emit()
 	s.arena.set_physics_process(false)
 	var a=s.arena
-	if a.intro_active:a.battle_intro.tick(245)
+	if a.intro_active:a.battle_intro.tick(a.battle_intro.duration)
 	a._advance_match([{},{}])
 	a._input(keycode(KEY_R))
 	check(s.phase=="retry" and a.paused and s.route.retries==2,"R cannot silently reset")
@@ -184,7 +184,7 @@ func _exercise_combat():
 		bout+=1
 		var a=s.arena
 		a.set_physics_process(false)
-		if a.intro_active:a.battle_intro.tick(245)
+		if a.intro_active:a.battle_intro.tick(a.battle_intro.duration)
 		var route=s.route
 		var step:int=route.wins
 		var level:int=route.level()

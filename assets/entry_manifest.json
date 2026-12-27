@@ -1,0 +1,362 @@
+{
+  "version": 1,
+  "scope": "V2 独立试玩，角色对战登场专用，既有参考角色和项目素材权利另计。",
+  "generator": "OpenAI ImageGen, built-in. Independent transparent 4 by 4 masters.",
+  "bake": "tools/review/entry_atlas.gd",
+  "terms": "Private evaluation only. No third-party clearance or CC0 claim. No voiceovers or music in these files.",
+  "masters": {
+    "xuanling": {
+      "png_sha256": "dcaaad401bbaad38b7c0ce90eb133804dd3f96561b5cf5f181d144cabf5977de",
+      "prompt_sha256": "52f4b26136eb632cf95327d693e8f26c680de51d89d33f741b8af75ce1d76cf0",
+      "size": [
+        1402,
+        1122
+      ],
+      "reference": "assets/characters/xuanling/hd/idle.png",
+      "reference_sha256": "15d1a0263a36835eff37304b0271cf4da2e783b8fdf3786df5076275c597a85c"
+    },
+    "ashuang": {
+      "png_sha256": "3aa75eb8f07f4d4e1cb327163586a57b6889f8581304b14e32d1d56db76102dc",
+      "prompt_sha256": "55ca8348ef578e9b79bd76615c4bc7b7b9f6b8d3fa24695ac5a3dee9aafaa4bf",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, xuanling",
+      "reference_sha256": "aba80e5229384dfcb9262ecc46b5fb2292adc88d785314038a8da868d66cac49"
+    },
+    "vow": {
+      "png_sha256": "352e3be0728e6140570db98bf4c547f195d20093d70e4c9fb7dbe01dfbaa0a84",
+      "prompt_sha256": "7906e759ec853fa54251da2b6a99c0e29a64667460f893e6b2591d730797546d",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "original prompt"
+    },
+    "zj": {
+      "png_sha256": "6aecee6b6a832c550f14c0ef09df6e66dacd922e61d030ca4cd68682dcd95f3a",
+      "prompt_sha256": "ed43e852ce6526e768e8954e36ecf493153e43b45dfc5704fc79c8ac941821a2",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, zj",
+      "reference_sha256": "202937ca9f26d5fe1f3be2e31e7cad4c63ce2acc5725be5a0f28a45ffd4cd1b4"
+    },
+    "boxer": {
+      "png_sha256": "8c15d804f0d90bf24ef80116461b5d28803368170c94c8c0a2a4752e42546d9e",
+      "prompt_sha256": "c2ec492465e873e3f5c682eddfce5c8bf7b84fa464c4a1df6732fb7b66b22f83",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, boxer",
+      "reference_sha256": "fee7dd7cc9f8aeb91ccec4f87e4997ad0eb93b766d9c848b32899152784e4275"
+    },
+    "qingya": {
+      "png_sha256": "4d8e9d80399e90f09b944b9f7deaa63e2bb2d11640f95ca841eb19a60b81b7f3",
+      "prompt_sha256": "fc929ec02f16485b9980f1aca2fac5f430a86a0ad62c936c3c6ae271ff407b3f",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, qingya",
+      "reference_sha256": "523ecfcfed06f35b3fabfd5d6177130bada65fa2578e44395b8c1bae342a9199"
+    },
+    "moqianji": {
+      "png_sha256": "987b27e3370d1939c9c29e53eb3e5cf7159bfd144c852017beb6d33fb014a1a8",
+      "prompt_sha256": "304d09c8f34292729081d9e530c1f6332582c17f3c4337a5b439235d1c2dc4c2",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, moqianji",
+      "reference_sha256": "b63435ebfc141f7b92fd0ee4b6b3597e2377f336bdddbd1450ec44550ff9c2cd"
+    },
+    "shenbaiye": {
+      "png_sha256": "2e7818a5051c57eb1f0c08182bca573cb412f01b8090838266ca3c1c0758f591",
+      "prompt_sha256": "71aaefa4602618321d89554da048dae191b27c6f7a551ddd1aca88f51f6cfaa1",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, shenbaiye",
+      "reference_sha256": "75372a0a7dd907483e0a764713b7ff93b662ef0d3dc3904a9564b265014706e4"
+    },
+    "xuanyi": {
+      "png_sha256": "76c924f73fac8fdcc283dae6881a37045cfac903b75071d9625baa1e144b3f22",
+      "prompt_sha256": "94db08d3f9841061bf8abbe1c40fcbf2450c54847edd4d17248bbae0f753f883",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, xuanyi",
+      "reference_sha256": "d3a7a77288a978b8871bf31e7e69f64d90b60efe0f27afaad574b3ab1c505986"
+    },
+    "yanchi": {
+      "png_sha256": "b2e766e7c7574d92b784ffecd1458d2a068d3c1130ce36b3bc74af0c336b9ac9",
+      "prompt_sha256": "4bbc852d870734d81f5f24226b00a4989db77cf6a79496481cc6cb12dd343ef7",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, yanchi",
+      "reference_sha256": "e7285eac3344b6e5de21e5a774bc7e91e0edbe0063eeeaa8c9629dcd7269752d"
+    },
+    "yanqiu": {
+      "png_sha256": "904db01c34ca0e8e6222b4169a06824de0ae910f41b94f0095da9036597b16a0",
+      "prompt_sha256": "935dabfc9dfd2232c8fca8481375f205a475e8c820a0be5cb625d0cefda24eba",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference": "Project stage capture, yanqiu",
+      "reference_sha256": "0751d1300df8cdcc8a8f8cadc71470f77c803385b5d81f2464d90e853b36b2e9"
+    }
+  },
+  "files": [
+    {
+      "path": "assets/characters/xuanling/entry/arrival.png",
+      "bytes": 158033,
+      "sha256": "34e727f33d0fd15676cbc0e2bb2f47a4bbb15cb4c6744107994f2aa34d8c2b96",
+      "source": "xuanling",
+      "role": "玄铃·摇铃唤狐",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/xuanling/entry/ashuang.png",
+      "bytes": 28287,
+      "sha256": "3cd6a837f4dd40a24fbf709ef7dbff273ead11c67fd646b7f2b6d87f998bd6e2",
+      "source": "ashuang",
+      "role": "阿霜·跃出与蹭掌",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        256,
+        192
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/xuanling/entry/vow.png",
+      "bytes": 15299,
+      "sha256": "abc9cd97b14c7661c7aa975efb37d6aca82da8e569592398e479a88f88d88259",
+      "source": "vow",
+      "role": "玄铃·狐面灵符",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        320,
+        320
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/zj/entry/arrival.png",
+      "bytes": 164036,
+      "sha256": "4876b057f0efa925f584c96df570d36aa51244d81d63180a76becbf7906fa564",
+      "source": "zj",
+      "role": "ZJ·单膝着地后锁甲",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/boxer/entry/arrival.png",
+      "bytes": 119040,
+      "sha256": "d91c6ddfbed9c8952fbc874f68009bd386911ec1f7aef9eaee77b7db72ef3873",
+      "source": "boxer",
+      "role": "拳术师·正带抱拳",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/qingya/entry/arrival.png",
+      "bytes": 176502,
+      "sha256": "ce3398e16c3b8fa5f170bc44dc80d40ee0e7aaece1175e105e60cfc8d9d22732",
+      "source": "qingya",
+      "role": "青崖剑使·束袖剑礼",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/moqianji/entry/arrival.png",
+      "bytes": 124050,
+      "sha256": "34e322f758ceae9eb0161f8f37632358c7e14ed6e465e193e5130b52dbc7d705",
+      "source": "moqianji",
+      "role": "墨千机·机巧应召",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/arrival.png",
+      "bytes": 144139,
+      "sha256": "9099eb817cadfcd93f55ff42732f284ed8e026d3ea86445b47034ebc24b724a7",
+      "source": "shenbaiye",
+      "role": "沈白夜·旋伞接蝶",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/arrival.png",
+      "bytes": 123457,
+      "sha256": "d4094092d47a8d7ed72dcaec089991652fd21a570b69ebe82519cccc364c3f2e",
+      "source": "xuanyi",
+      "role": "玄一·回身展扇",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/yanchi/entry/arrival.png",
+      "bytes": 146240,
+      "sha256": "f9752773bf8bdb73b8aff257506b9dd2a224d29cc8943443e3445a507d022f3b",
+      "source": "yanchi",
+      "role": "燕迟·凌空接枪与两式枪花",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/yanqiu/entry/arrival.png",
+      "bytes": 191550,
+      "sha256": "5076d7f6af4cf2d58628790394c6ac96ef834ee277720975ae6970b9e663304b",
+      "source": "yanqiu",
+      "role": "砚秋·引墨放鹤",
+      "grid": [
+        4,
+        4
+      ],
+      "size": [
+        704,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "path": "assets/characters/xuanling/entry/bell.ogg",
+      "bytes": 10210,
+      "sha256": "562de32b83a1b13019f2d8454ff23adcce9283fbf7c62704b45d3e2822b969d3",
+      "source": "assets/characters/yanchi/finish/bell.wav",
+      "source_sha256": "d05f14cc241dadb60f39f8d05b5dbfe04dc5dc7829fd751145121dfd0869bcf3",
+      "role": "铜铃，原项目燕迟驿铃高通和变调裁制",
+      "channels": 1,
+      "sample_rate": 24000,
+      "samples": 24600
+    },
+    {
+      "path": "assets/audio/duel/sleeve.ogg",
+      "bytes": 7317,
+      "sha256": "34aea902ab75e2c31426a10490cfcaeca0cef920f93e9fdb2a4ed25c89378e19",
+      "source": "tools/review/entry_foley.py",
+      "source_sha256": "7589f570bcd2429600d5d5f5503384e5e5708cfdb0323f4303401dae9a538f46",
+      "role": "衣袖擦动",
+      "channels": 1,
+      "sample_rate": 44100,
+      "samples": 14994
+    },
+    {
+      "path": "assets/characters/boxer/entry/salute.ogg",
+      "bytes": 7232,
+      "sha256": "7537b95ee82aeaf310a83ba76b8b93fd7fb9a3f81a4832d4f80a527c6010121d",
+      "source": "tools/review/entry_foley.py",
+      "source_sha256": "7589f570bcd2429600d5d5f5503384e5e5708cfdb0323f4303401dae9a538f46",
+      "role": "抱拳时掌面合拢",
+      "channels": 1,
+      "sample_rate": 44100,
+      "samples": 14994
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/wings.ogg",
+      "bytes": 8035,
+      "sha256": "1bcd413ceb788774dfa940b38f63c4052a896a1b26439f739ed2d19623abbfe4",
+      "source": "tools/review/entry_foley.py",
+      "source_sha256": "7589f570bcd2429600d5d5f5503384e5e5708cfdb0323f4303401dae9a538f46",
+      "role": "落蝶振翅",
+      "channels": 1,
+      "sample_rate": 44100,
+      "samples": 19845
+    },
+    {
+      "path": "assets/characters/qingya/entry/sheath.ogg",
+      "bytes": 8809,
+      "sha256": "4274532ec7395db4fa0f184e90514fe815199ab8e9e45e05a69b8d7a491812c0",
+      "source": "tools/review/entry_foley.py",
+      "source_sha256": "7589f570bcd2429600d5d5f5503384e5e5708cfdb0323f4303401dae9a538f46",
+      "role": "剑鞘轻响",
+      "channels": 1,
+      "sample_rate": 44100,
+      "samples": 24696
+    },
+    {
+      "path": "assets/characters/zj/entry/lock.ogg",
+      "bytes": 10152,
+      "sha256": "58f3be4d89dd5add90429e8689d79d12b9f180205545bf05ae662dcec59cd58e",
+      "source": "tools/review/entry_foley.py",
+      "source_sha256": "7589f570bcd2429600d5d5f5503384e5e5708cfdb0323f4303401dae9a538f46",
+      "role": "甲片锁止",
+      "channels": 1,
+      "sample_rate": 44100,
+      "samples": 29547
+    }
+  ]
+}

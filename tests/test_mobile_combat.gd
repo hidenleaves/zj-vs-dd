@@ -5,6 +5,7 @@ extends SceneTree
 const Match = preload("res://scripts/combat/match_config.gd")
 const Roster = Match.Roster
 const Loader = preload("res://scripts/select/match_loader.gd")
+const Clock = preload("res://scripts/combat/bout_clock.gd")
 const Teardown = preload("res://tests/support/arena_teardown.gd")
 var arena
 var pad
@@ -48,6 +49,7 @@ func run() -> void:
 				check(false, "ticket")
 				continue
 			arena = load("res://scenes/arena.tscn").instantiate()
+			arena.force_intro_for_test = not practice
 			root.add_child(arena)
 			arena.set_physics_process(false)
 			await process_frame
@@ -443,10 +445,15 @@ func pause_and_resume() -> void:
 
 
 func solo() -> void:
-	for i in 360:
-		if not arena.intro_active: break
-		tick()
-	check(not arena.intro_active, "intro completed")
+	var intro=arena.battle_intro
+	var duration:int=Clock.entrance_for(3,intro.cast.bond)
+	check(arena.intro_active and intro.duration==duration, "two fighters and any bonded exchange finish before touch unlock")
+	tick(Clock.SOLO_ENTRANCE)
+	check(intro.active and not intro.armed and arena.duel.tick==0 and pad.modulate.a<.25, "touch controls stay dim for the reply")
+	tick(duration-Clock.SOLO_ENTRANCE)
+	check(not arena.intro_active and intro.armed and arena.duel.tick==0 and is_equal_approx(pad.modulate.a,1.), "touch controls restored at the barrier")
+	tick()
+	check(intro.fight_age==0 and arena.duel.tick==1, "FIGHT is the first playable touch sample")
 	var player = arena.players[0]
 	var meter: int = player.energy
 	tap("ultimate")

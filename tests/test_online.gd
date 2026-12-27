@@ -1,10 +1,15 @@
 extends SceneTree
+const SetRound=preload("res://tests/support/series_round.gd")
+const Opening=preload("res://tests/support/net_intro_probe.gd")
+const Protocol=Opening.Protocol
+const Roster=Opening.Roster
 const AdventureBackdrop=preload("res://scripts/presentation/adventure_backdrop.gd")
 const StagePlatforms=preload("res://scripts/combat/stage_platforms.gd")
 # Run twice with -- host and -- guest. Same real room and arena as interactive play.
 var net
 var host:=false
 var failed:=false
+var output:="res://artifacts"
 
 func _initialize():
 	call_deferred("run")
@@ -17,7 +22,7 @@ func check(ok:bool,msg:String):
 func shot(file:String):
 	if DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://artifacts/net-"+("host-" if host else "guest-")+file+".png")
+	root.get_texture().get_image().save_png(output.path_join("net-"+("host-" if host else "guest-")+file+".png"))
 
 func until_phase(wanted:int,timeout:int=10000)->bool:
 	var end:=Time.get_ticks_msec()+timeout
@@ -41,11 +46,14 @@ func run():
 	root.get_node("NetRoom").block_auto=true
 	var book=root.get_node("MatchLog")
 	book.recording_enabled=false
+	var args:=OS.get_cmdline_user_args()
+	var folder:=args.find("--test-output")
+	if folder>=0 and folder+1<args.size():output=args[folder+1]
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("--replays="):continue
 		var tag:=arg.trim_prefix("--replays=")
 		if tag.length()!=32 or not tag.is_valid_hex_number(false):continue
-		var temp:=ProjectSettings.globalize_path("res://artifacts/net_replay_"+tag+"/")
+		var temp:=ProjectSettings.globalize_path(output.path_join("net_replay_"+tag+"/"))
 		book.history_path=temp+"history.jsonl"
 		book.frame_directory=temp+"frames"
 		book.recording_enabled=true
@@ -69,6 +77,8 @@ func run():
 	lobby._refresh()
 	var ui=lobby.selector
 	check(ui!=null,"direct room presents shared selector")
+	check(await SetRound.open(self,net),"host set length")
+	ui.sync_room()
 	if host:
 		ui._toggle_format()
 		ui.map_button.grab_focus()
@@ -79,18 +89,23 @@ func run():
 		check(await until_map(5),"host map selection published")
 	else:
 		check(await until_map(5),"guest received host map selection")
-		check(ui.map_button.disabled,"guest sees locked map selector")
-		ui.cycle_map()
-		await create_timer(0.2).timeout
-		check(net.map_id==5,"guest cannot overwrite host map")
+		ui.sync_room()
+		check(ui.ballot_cards[0].disabled and not ui.ballot_cards[1].disabled,"guest can vote but cannot override host")
+		ui._change_stage(-1)
+	var vote_limit:=Time.get_ticks_msec()+4000
+	while (net.draft.waiting() or net.draft.state.ballots!=[5,5]) and Time.get_ticks_msec()<vote_limit:await process_frame
+	check(net.draft.state.ballots==[5,5],"both seats choose terminal")
+	ui.sync_room()
 	check(net.mode==1 and not ui.team_mode,"explicit 1v1 received")
 	var mechanic:bool="--moqianji" in OS.get_cmdline_user_args()
-	var guest_slot:=9 if mechanic else 5
-	ui.pick(net.seat,4 if host else guest_slot)
+	var bond:bool="--bond" in args
+	var host_slot:=Roster.IDS.find("qingya" if bond else "yanqiu")
+	var guest_slot:=Roster.IDS.find("moqianji" if mechanic else "xuanyi")
+	ui.pick(net.seat,host_slot if host else guest_slot)
 
 	# Wait for both complete, acknowledged teams, not a timer. A peer may
 	# still be editing after the first participant has already loaded.
-	var wanted:=[[4],[guest_slot]]
+	var wanted:=[[host_slot],[guest_slot]]
 	var end:=Time.get_ticks_msec()+8000
 	while (net.draft.waiting() or net.draft.state.pair()!=wanted or not ui._can_lock(net.seat)) and Time.get_ticks_msec()<end:
 		await process_frame
@@ -103,17 +118,21 @@ func run():
 	print("DRAFT_READY seat=",net.seat," ticket=",ui.state.config().ticket," teams=",wanted)
 	ui.fight_button.pressed.emit()
 	if not await until_phase(net.PLAY): return
-	check(net.choices==[4,guest_slot],"selection includes new character")
+	check(net.choices==[Roster.network_id(host_slot),Roster.network_id(guest_slot)],"selection includes both chosen fighters")
 	var a=current_scene
+	var probe:=Opening.new()
+	var opening:=probe.watch(self,net,a,"sword" if bond else "")
 	if mechanic:check(a.players[1].works!=null,"guest mechanisms loaded")
 	check(net.map_id==5 and root.get_node("GameInput").map_id==5,"selected map applied to both peers")
 	check(a.duel.platforms==StagePlatforms.for_map(5),"online terminal installs its deck surfaces")
 	check(a.duel.platforms.size()==3,"online terminal has two upper decks and one middle deck")
 	check(a.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"online map selects matching music")
-	check(a.intro_active and a.battle_intro.visible,"online match starts behind the inheritable intro")
-	check(a.battle_intro.frame==net.COUNT_IN-net.countdown,"online intro begins on network countdown frame")
-	var countdown_seen:Array[String]=[]
-	a.battle_intro.countdown_changed.connect(func(value:String): countdown_seen.append(value))
+	check(a.intro_active and a.battle_intro.visible and a.battle_intro.duration==opening,"online match starts behind both gestures")
+	check(a.battle_intro.frame==opening-net.countdown,"online intro begins on network countdown frame")
+	var cues: Array[int]=[]
+	a.battle_intro.unlocked.connect(func():
+		cues.append(a.duel.tick)
+		if cues.size()==1:check(net.frame==opening+1,"first playable commit follows both gestures"))
 	var map_backdrops:=0
 	for child:Node in a.get_children():
 		if child.get_script()==AdventureBackdrop:
@@ -129,18 +148,19 @@ func run():
 	var intro_sync_ok:=true
 	var unlocked_cleanly:=false
 	var playing:=0
-	while net.phase==net.PLAY and ticks<1650:
+	while net.phase==net.PLAY and ticks<opening+1500:
 		await physics_frame
 		ticks+=1
+		if not is_instance_valid(a):break
+		probe.observe(net,a)
 		if net.countdown>0:
 			saw_intro_frames=true
-			if not a.intro_active or a.battle_intro.frame!=net.COUNT_IN-net.countdown:
+			if not a.intro_active or a.battle_intro.frame!=opening-net.countdown or a.duel.tick!=0 or not cues.is_empty():
 				intro_sync_ok=false
 			continue
 		if playing==0:
-			unlocked_cleanly=not a.intro_active and not a.battle_intro.visible
+			unlocked_cleanly=not a.intro_active and not a.battle_intro.active
 		playing+=1
-		if not is_instance_valid(a): break
 		if a.cinematic.get("phase")==&"stop" and a.cinematic.total==38:
 			saw_voice_hold=true
 		if a.players[0].grounded and a.players[0].y==-68:
@@ -150,7 +170,7 @@ func run():
 		if playing==20: check(a.players[1].x<720,"guest movement reached simulation")
 		if playing==85: await shot("battle")
 		if host:
-			if playing in [28,51]: Input.action_press("p1_ranged")
+			if not bond and playing in [28,51]: Input.action_press("p1_ranged")
 			else: Input.action_release("p1_ranged")
 			if playing in [2,3]: Input.action_press("p1_jump")
 			else: Input.action_release("p1_jump")
@@ -184,11 +204,15 @@ func run():
 	Input.action_release("p1_ranged")
 	Input.action_release("p1_jump")
 	check(saw_intro_frames and intro_sync_ok,"online intro follows committed countdown on both peers")
-	check(countdown_seen==["3","2","1"],"online intro emits three, two, one once each")
+	probe.verify(self,net.VERSION)
+	check(not cues.is_empty() and cues[0]==0 and cues.count(0)==1,"FIGHT once at first playable commit")
 	check(unlocked_cleanly and not a.intro_active,"online intro unlocks before gameplay")
 	check(saw_middle_deck,"online jump lands on terminal middle deck")
-	check(saw_voice_hold,"both peers observe the ink ultimate hold")
-	check(saw_swap,"exchange reached both peers")
+	if bond:
+		check(a.players[1].health==0,"the sword bout reached a real knockout")
+	else:
+		check(saw_voice_hold,"both peers observe the ink ultimate hold")
+		check(saw_swap,"exchange reached both peers")
 	check(net.phase==net.OVER,"finish")
 	if net.phase!=net.OVER:
 		printerr(net.note)
@@ -207,11 +231,15 @@ func run():
 	if not host:
 		await create_timer(.4).timeout
 		net.rematch()
+	check(await SetRound.resume(self,net,a.duel.result),"live direct intermission")
 	if not await until_phase(net.PLAY): return
+	if SetRound.enabled():check(current_scene.duel.series[3]==1,"score reached new arena")
 	check(net.round_id==2 and current_scene.players[1].health==100,"rematch")
 	check(net.map_id==5 and current_scene.selected_bgm.resource_path.ends_with("/adventure/music/terminal.wav"),"rematch keeps selected map")
 	check(current_scene.duel.platforms==StagePlatforms.for_map(5),"rematch keeps selectable decks")
-	check(current_scene.intro_active and current_scene.battle_intro.visible,"rematch replays the synced intro")
+	var next_opening:=Protocol.countdown_for(net.sealed)
+	check(next_opening==(420 if bond and not SetRound.enabled() else 300),"rematch uses the new starting pair")
+	check(current_scene.intro_active and current_scene.battle_intro.visible and current_scene.battle_intro.duration==next_opening,"rematch replays the synced intro")
 	check(await preload("res://tests/support/drop_rematch.gd").check_drop(self,net,-68),"both seats dropped through the rematch deck")
 	await create_timer(0.25).timeout
 	if host: net.leave()

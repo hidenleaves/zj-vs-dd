@@ -209,7 +209,7 @@ func match_scene(map_id:int,train:=false):
 	await room("arena",false)
 	stage.capture.abort()
 	if stage.intro_active:
-		stage.battle_intro.tick(245)
+		stage.sync_online_intro(stage.battle_intro.duration)
 	for j in 16:stage._advance_match([{},{}])
 	await settle(3)
 

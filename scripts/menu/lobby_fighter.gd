@@ -5,7 +5,7 @@ const Weapons = preload("res://scripts/presentation/equipped_weapons.gd")
 const FOX = preload("res://assets/characters/xuanling/hd/idle.png")
 const BOXER_IDLE := [preload("res://assets/characters/boxer/hd/idle.png"),
 		preload("res://assets/characters/boxer/left/hd/idle.png")]
-const BOT = preload("res://assets/arena/robot.webp")
+const Armor = preload("res://scripts/characters/zj/armor.gd")
 const Roster = preload("res://scripts/characters/roster.gd")
 # This order is for the lobby rotation only. The lobby uses Chinese aliases.
 const ORDER := Roster.LOBBY_ORDER
@@ -46,9 +46,9 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO,0,Vector2(fighter.face,1))
 		draw_texture_rect_region(FOX,Rect2(-40,-58,80,64),Rect2(frame%4*320,frame/4*256,320,256))
 	elif motion==null:
-		var frame:=Duel.Pixels.robot_frame(fighter,tick)
+		var frame:=Armor.standby(tick)
 		draw_set_transform(Vector2.ZERO,0,Vector2(fighter.face,1))
-		draw_texture_rect_region(BOT,Rect2(-32,-61,64,64),Rect2(frame%8*64,frame/8*64,64,64),Color("7dfff8"))
+		draw_texture_rect_region(Armor.sheet(),Armor.RECT,Armor.cell(frame))
 	elif fighter.kind == 1:
 		# Use the same two idle sheets as combat without loading the whole move set.
 		var cell := (motion.texture() as AtlasTexture).region

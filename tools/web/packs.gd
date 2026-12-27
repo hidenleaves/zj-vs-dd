@@ -66,7 +66,10 @@ func open_scene(path: String) -> void:
 		# The board can be opened without mounting all six opponents' motion.
 		packs.append("battle")
 	elif path.ends_with("/tutorial.tscn"):
-		packs.append_array(["battle","fox"])
+		# The tutorial creates both fighters without opening the draft.
+		# Follow the same non-versus plan as training so the training partner
+		# keeps its own art even when it moves to a separate pack.
+		packs.append_array(match_packs(Roster.SPIRIT_SLOT, Roster.IDS.find("zj"), 0))
 	if await prepare(packs):
 		get_tree().change_scene_to_file(path)
 
@@ -88,16 +91,16 @@ func match_packs(a:int,b:int,map_id:int) -> Array:
 	return Loader.pack_ids([a,b],map_id,false)
 
 
-func warm_lineup(config:Dictionary) -> void:
+func warm_lineup(config:Dictionary,include_stage:=true) -> void:
 	if not Loader.Match.valid(config): return
-	for id in Loader.pack_ids(config.slots,config.map_id):
+	for id in Loader.pack_ids(config.slots,config.map_id,true,include_stage):
 		if not mounted.has(id) and not pending.has(id):
 			require_pack(id)
 
 
-func ready_lineup(config:Dictionary,versus:=true) -> bool:
+func ready_lineup(config:Dictionary,versus:=true,include_stage:=true) -> bool:
 	if not Loader.Match.valid(config): return false
-	return await _ready_ids(Loader.pack_ids(config.slots,config.map_id,versus))
+	return await _ready_ids(Loader.pack_ids(config.slots,config.map_id,versus,include_stage))
 
 
 func _ready_ids(ids:Array) -> bool:

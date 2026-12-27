@@ -52,7 +52,7 @@ func record_full():
 	var arena=load("res://scenes/arena.tscn").instantiate()
 	root.add_child(arena)
 	arena.set_physics_process(false)
-	if arena.intro_active:arena.battle_intro.tick(245)
+	if arena.intro_active:arena.battle_intro.tick(arena.battle_intro.duration)
 	var a=AI.new(0,5,721)
 	arena.combat_ai=AI.new(1,3,339)
 	arena.capture.combat_ai=arena.combat_ai

@@ -2,6 +2,7 @@ extends RefCounted
 
 const R = preload("res://scripts/characters/roster.gd")
 const F = preload("res://scripts/combat/fighter.gd")
+const Clock = preload("res://scripts/combat/bout_clock.gd")
 const SINGLE := 1
 const TEAM := 3
 # Persistent V3 wire format. Changing roster order must never renumber existing teams.
@@ -16,20 +17,25 @@ const NINE_BASE := 9
 const TEN := 4000
 const TEN_BASE := 10
 const END := TEN + TEN_BASE * TEN_BASE * TEN_BASE
-const READY := 66
-const LIMIT := 60 * 99
-const RECOVERY := 0.15
+const READY := Clock.SOLO_ENTRANCE
+const LIMIT := Clock.LIMIT
 
 var teams:Array
 var cursor := [0,0]
 var rows := [[],[]]
-var remaining := LIMIT
-var elapsed := 0
+var clock:Clock
+var remaining:int:
+	get:return clock.remaining
+	set(value):clock.remaining=value
+var elapsed:int:
+	get:return clock.played
 var ready := 0
 var serial := 0
 var ended := ""
 var finish_move := 0
-var timed := false
+var timed:bool:
+	get:return clock.timed
+	set(value):clock.timed=value
 var outcome := ""
 var bouts := []
 
@@ -115,7 +121,9 @@ static func codes(pair:Variant,mode:Variant) -> Array:
 		return [encode(pair[0]),encode(pair[1])]
 	return [R.network_id(pair[0][0]),R.network_id(pair[1][0])]
 
-func _init(pair:Array):
+func _init(pair:Array, match_clock:Clock=null):
+	clock = match_clock if match_clock else Clock.new()
+	if not clock.enabled:clock.start()
 	teams=pair.duplicate(true)
 	for i in 2:
 		for id in teams[i]:
@@ -130,7 +138,6 @@ func current(i:int) -> Dictionary:
 func observe(d, follow_through:=false) -> void:
 	# The remaining contacts still count toward the combo shown in the HUD.
 	# They have zero actual damage and cannot spend a tick of the round timer.
-	if not follow_through:remaining=maxi(0,remaining-1)
 	for i in 2:
 		current(i).hp=d.players[i].health
 	for e in d.impacts:
@@ -145,11 +152,24 @@ func observe(d, follow_through:=false) -> void:
 			r.best=maxi(r.best,r.chain)
 		if dealt>0 and not d.players[1-e.source].health:
 			finish_move=e.move
-	# A KO on the last playable tick wins over the clock.
-	if remaining==0 and d.pending_result=="" and d.result=="" and not d.closing_ultimate():
-		timed=true
-		var diff:int=d.players[0].health-d.players[1].health
-		d.result="DRAW" if diff==0 else "P1 WINS" if diff>0 else "P2 WINS"
+
+
+static func recovered_hp(hp:int, ceiling:int) -> int:
+	# Nearest whole HP. The only possible remainders are 0, .2, .4, .6, .8.
+	return clampi(hp + (ceiling - hp + 2) / 5, 0, ceiling)
+
+
+static func _carry(winner:F, next:F, seat:int) -> void:
+	next.max_health=winner.max_health
+	next.health=recovered_hp(winner.health,winner.max_health)
+	next.energy=winner.energy
+	next.sword_intent=winner.sword_intent
+	next.intent_ttl=winner.intent_ttl
+	if winner.kind==7:
+		# Preserve the original tenths, not the rounded HUD percentage.
+		F.Moves.RULES.shenbaiye.inherit_intent(next,winner.umbrella)
+	if winner.works:
+		next.works.inherit_companion(next,seat,winner.works)
 
 
 func settle(d) -> void:
@@ -186,6 +206,11 @@ func settle(d) -> void:
 	d.ultimate_event=0
 	d.filmed_event=-1
 	d.ultimate_event_player=-1
+	d.cast_age=0
+	d.finisher_lead=0
+	d.proof_tick=-1
+	d.proof_side=-1
+	d.proof_success=false
 	d.freeze=0
 	d.guard_held=[false,false]
 	d.guard_step_side=-1
@@ -193,7 +218,7 @@ func settle(d) -> void:
 	d.impacts.clear()
 	d.matrix_pre.clear()
 	serial+=1
-	ready=READY
+	ready=Clock.paired(current(0).slot,current(1).slot) if tied else READY
 	remaining=LIMIT
 	finish_move=0
 	for i in 2:
@@ -204,10 +229,9 @@ func settle(d) -> void:
 		p.right_wall=width-32
 		p.face=1-2*i
 		p.energy=0
-		# Recreate both instances, including the winner. Only HP carries over.
+		# New objects discard contact, inputs, flight, cooldowns and temporary locks.
 		if not retired[i]:
-			p.max_health=r.max_hp
-			p.health=mini(p.max_health,r.hp+roundi(p.max_health*RECOVERY))
+			_carry(d.players[i],p,i)
 		r.hp=p.health
 		r.max_hp=p.max_health
 		r.chain=0

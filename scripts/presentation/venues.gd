@@ -22,6 +22,7 @@ var last_impact:=-200
 var impulse_x:=-500
 var gust:=0.0
 var falloff:GradientTexture2D
+var edge_alpha:=1.
 
 func contrast(c:Node2D):
 	# Only dim the busy tiles and stall wall behind an actor. Do not flatten
@@ -67,6 +68,8 @@ func setup(stage:int,surfaces:Array):
 		add_child(water)
 
 func reset():
+	edge_alpha=1.
+	self_modulate=Color.WHITE
 	landings.clear()
 	frame=0
 	t=0.
@@ -75,6 +78,17 @@ func reset():
 	impulse_x=-500
 	if water:water.flow.set_shader_parameter("seconds",0.)
 	queue_redraw()
+
+# Pre-roll environment loops toward the unchanged combat clock. The movement
+# guides brighten only when the player can see the two ledges in context.
+func entrance(clock:int,remaining:int,focus:float):
+	frame=clock
+	t=frame/60.
+	edge_alpha=1.-smoothstep(2.,22.,remaining)
+	self_modulate=Color.WHITE.lerp(Color("bbbdcf"),focus)
+	if water:water.flow.set_shader_parameter("seconds",t)
+	queue_redraw()
+
 
 func step(duel,was_grounded:Array,quiet:bool):
 	if duel.tick<frame:reset()
@@ -150,10 +164,10 @@ func _sunset():
 		_box(x,y,1,1,Color("ffdb8c",.35+.28*cos(t*1.7+j)))
 
 func _market():
-	var cat_busy:=frame%447>366 or (frame-last_impact<46 and impulse_x<240)
+	var cat_busy:=posmod(frame,447)>366 or (frame-last_impact<46 and impulse_x<240)
 	var cat:Texture2D=CAT[int(cat_busy)]
 	draw_texture(cat,Vector2(87-cat.get_width(),280-cat.get_height()),Color("edbca4"))
-	var cycle:=(frame+120)%1470
+	var cycle:=posmod(frame+120,1470)
 	var x:float=125+cycle*.49
 	if x<328:
 		var step:=int(cycle/9)%4
@@ -178,7 +192,7 @@ func _moon():
 	for i in 3:
 		var x:=fposmod(100+t*29,1150.)-121-i*38.
 		if x< -40 or x>680:continue
-		var phase:=int((frame+8*i)/20)%2
+		var phase:=posmod(frame+8*i,40)/20
 		var y:=roundf(99.+i*14.+sin(t*1.2+i)*4.)
 		var w:=28 if not i else 21-i
 		var h:=roundi(CRANE[phase].get_height()*w/34.)
@@ -208,7 +222,7 @@ func _altar():
 	_leaves(Color("ffcc65"),10,23.)
 
 func _terminal():
-	var phase:=frame%1190
+	var phase:=posmod(frame,1190)
 	var u:=smoothstep(0,545,phase)
 	var v:=smoothstep(647,941,phase)
 	var x:=roundf(35+u*733+v*230)
@@ -223,7 +237,7 @@ func _terminal():
 			_box(x-4,py,9,6,Color("904469"))
 			_box(x-4,py,9,2,Color("dd6478"))
 			_box(x-1,py+2,3,2,Color("ffe093"))
-	var pulse:=(frame%1190)-625
+	var pulse:=phase-625
 	if pulse>=0 and pulse<73:
 		_glow(768,249,14,Color("8ef6ed"),sin(PI*pulse/73.))
 	for i in 16:
@@ -276,7 +290,10 @@ func _rim(s:Dictionary):
 	var lip:=roundi(height*[.04,.19,.05,.45,.06,.05][map])
 	draw_texture_rect(ledge,Rect2(x,y-lip,w,height),false)
 
-	_box(x,y,w,1,Color(c,.62))
+	if edge_alpha<=0.:return
+	c.a*=edge_alpha
+	shadow.a*=edge_alpha
+	_box(x,y,w,1,Color(c,.62*edge_alpha))
 	# Two small brackets designate the actual limits, even where the art curls up.
 	for j in 2:
 		var side:=x+(w-5)*j
@@ -285,14 +302,14 @@ func _rim(s:Dictionary):
 		_box(side+4*j,y,1,4,c)
 		_box(side+(1-j)*4,y,1,2,c)
 	if map==1:
-		for u in range(x+12,x+w-6,14):_box(u,y+1,3,1,Color("e8ab7583"))
+		for u in range(x+12,x+w-6,14):_box(u,y+1,3,1,Color("e8ab75",.514*edge_alpha))
 	elif map==5:
 		for u in range(x+14,x+w-14,29):
-			_box(u,y+2,11,1,Color("aca8df"))
-			_box(u,y+2,9,1,Color(c,.4+.35*sin(t*2.8-u*.07)))
+			_box(u,y+2,11,1,Color("aca8df",edge_alpha))
+			_box(u,y+2,9,1,Color(c,edge_alpha*(.4+.35*sin(t*2.8-u*.07))))
 	if map in [3,5]:
 		var a:=fposmod(t*.20+x*.038,1.)
-		_star(x+4+(w-8)*a,y,c,sin(PI*a)*.86)
+		_star(x+4+(w-8)*a,y,c,sin(PI*a)*.86*edge_alpha)
 
 func _landing(event:Array):
 	var u:float=(frame-event[0])/18.

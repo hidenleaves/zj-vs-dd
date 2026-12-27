@@ -50,21 +50,27 @@ def test(root):
         cleanup.callback(server.shutdown)
         browser = pw.chromium.launch(channel="msedge", headless=True, args=["--enable-unsafe-swiftshader"])
         cleanup.callback(browser.close)
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.on("console", log)
         url = f"http://127.0.0.1:{server.server_port}/"
-        for attempt, (left, right, expected) in enumerate([
-            (0, 0, {"boxer"}), (0, 0, {"boxer"}), (4, 4, {"duelists", "night", "solitude"}),
-            (2, 2, {"naruto", "ink"}), (6, 5, {"fox"}), (0, 0, {"boxer"})
-        ]):
+        # Cursor offsets exercise the shipped visual order. In normal bouts
+        # load both the chassis and the card. Training omits versus-only art.
+        scenarios = [
+            (0, 0, {"boxer", "alloy", "arc"}), (0, 0, {"boxer", "alloy", "arc"}),
+            (4, 4, {"duelists", "night", "solitude"}), (2, 2, {"naruto", "ink"}),
+            (9, 8, {"fox"}), (6, 6, {"spear", "pass", "umbrella"}),
+            (8, 0, {"workshop", "boxer"}), (0, 0, {"boxer", "alloy"}),
+        ]
+        for attempt, (left, right, expected) in enumerate(scenarios):
+            training = attempt == len(scenarios) - 1
             requests.clear()
             mounts.clear()
             with wait_for(page, "MENU_READY"):
                 page.goto(url)
             assert not mounts
             assert bool(requests) == (attempt == 0), requests
-            if attempt == 5:
+            if training:
                 page.keyboard.press('ArrowUp')
                 page.wait_for_timeout(200)
             start = len(requests)
@@ -72,7 +78,7 @@ def test(root):
                 page.keyboard.press("Enter")
             assert mounts == ["select"], mounts
             selection = len(requests) - start
-            if attempt < 5:
+            if not training:
                 page.keyboard.press("Tab")  # Exercise the single-fighter route.
             for key, times in (("d", left), ("ArrowRight", right)):
                 for _ in range(times):
@@ -86,7 +92,7 @@ def test(root):
                 page.wait_for_timeout(250)
                 assert mounts == ["select"] and len(requests) == before_preview, mounts
                 expected.add("map1")
-            with wait_for(page, "TRAINING_READY" if attempt == 5 else "WEB_ARENA_READY"):
+            with wait_for(page, "TRAINING_READY" if training else "WEB_ARENA_READY"):
                 if attempt == 4:
                     page.mouse.click(450, 653)
                 else:

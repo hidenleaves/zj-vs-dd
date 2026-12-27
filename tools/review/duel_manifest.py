@@ -44,6 +44,86 @@ def image(f, alpha):
             assert im.mode == "RGB" or (im.mode=="RGBA" and im.getchannel("A").getextrema()[0] == 255), f
         return {**entry(f), "size": list(im.size), "transparent": alpha}
 
+def verify_lab():
+    source = ROOT / "assets/v2_battle_manifest.json"
+    review = json.loads(source.read_text(encoding="utf8"))
+    assert review["scope"] and review["terms"]
+    masters, used, unique = review["masters"], set(), set()
+    for record in review["files"]:
+        f = ROOT / record["path"]
+        assert f not in unique and f.is_relative_to(ROOT / "assets") and record["role"]
+        unique.add(f)
+        assert all(record[k] == v for k, v in entry(f).items()), f
+        if f.suffix == ".ogg":
+            data = f.read_bytes()
+            start = data.index(b"\x01vorbis")
+            tail = data.rindex(b"OggS")
+            assert data[start + 11] == 2
+            assert int.from_bytes(data[start+12:start+16], "little") == record["sample_rate"] == 44100
+            assert int.from_bytes(data[tail+6:tail+14], "little") == record["samples"] == 132300
+            assert (ROOT / record["source"]).is_file()
+        else:
+            with Image.open(f) as art:
+                assert list(art.size) == record["size"] and art.mode == record["mode"]
+                if "/vfx/" in record["path"] or "bake" in record:
+                    assert art.getchannel("A").getextrema()[0] == 0
+            if "bake" in record:
+                assert (ROOT / record["bake"]).is_file()
+            assert record["source"]
+            for key in record["source"]:
+                assert key.startswith("exec-") and len(masters[key]["png_sha256"]) == 64
+                used.add(key)
+    assert used == set(masters)
+    print(f"LAB_ASSETS_OK masters={len(used)} files={len(unique)}")
+    return entry(source)
+
+
+def verify_entrances():
+    path = ROOT / "assets/entry_manifest.json"
+    index = json.loads(path.read_text(encoding="utf8"))
+    assert index["terms"] and (ROOT / index["bake"]).is_file()
+    sources, visited, cels = set(), set(), 0
+    for item in index["files"]:
+        file = ROOT / item["path"]
+        assert file not in visited and file.is_relative_to(ROOT / "assets")
+        visited.add(file)
+        assert item["role"] and all(item[k] == value for k, value in entry(file).items()), file
+        if file.suffix == ".png":
+            sources.add(item["source"])
+            master = index["masters"][item["source"]]
+            assert all(len(master[k]) == 64 for k in ("png_sha256", "prompt_sha256"))
+            assert item["grid"] == [4, 4]
+            with Image.open(file) as sheet:
+                assert sheet.mode == item["mode"] == "RGBA" and list(sheet.size) == item["size"]
+                assert sheet.width % 4 == sheet.height % 4 == 0
+                w, h = sheet.width // 4, sheet.height // 4
+                distinct = set()
+                for i in range(16):
+                    x, y = i % 4 * w, i // 4 * h
+                    cell = sheet.crop((x, y, x+w, y+h))
+                    bounds = cell.getchannel("A").getbbox()
+                    assert bounds and bounds[0] > 0 and bounds[1] > 0 and bounds[2] < w and bounds[3] < h, (file, i)
+                    distinct.add(cell.tobytes())
+                assert len(distinct) == 16, file
+                cels += len(distinct)
+        else:
+            assert file.suffix == ".ogg"
+            src = ROOT/item["source"]
+            fingerprint = hashlib.sha256(src.read_text(encoding="utf8").encode()).hexdigest() if src.suffix == ".py" else digest(src)
+            assert fingerprint == item["source_sha256"]
+            data = file.read_bytes()
+            head, tail = data.index(b"\x01vorbis"), data.rindex(b"OggS")
+            assert data[head+11] == item["channels"] in (1, 2)
+            assert int.from_bytes(data[head+12:head+16], "little") == item["sample_rate"]
+            assert int.from_bytes(data[tail+6:tail+14], "little") == item["samples"] > 0
+            if file.name == "sleeve.ogg":
+                sleeve = item
+    assert sources == set(index["masters"])
+    assert set((ROOT/"assets/characters").glob("*/entry/*.png")).issubset(visited)
+    print("ENTRANCE_ASSETS_OK masters=%d cels=%d files=%d" % (len(sources), cels, len(visited)))
+    return entry(path), sleeve
+
+
 def manifest(art=None, stored=None):
     masters, results = {}, []
     for stem, (folder, role, members) in SPECS.items():
@@ -82,12 +162,15 @@ def manifest(art=None, stored=None):
             length=int.from_bytes(content[last+6:last+14], "little")
             assert length==44100*40
         results.append({**entry(f), "role":role, "source":"tools/review/six_music.py", "samples":length,"sample_rate":44100})
+    entrances, sleeve = verify_entrances()
+    results.append(sleeve)
     files = {f.relative_to(ROOT).as_posix() for folder in ("arena/duel","ui/duel","ui/map_thumbs/duel","audio/duel")
              for f in (ROOT/"assets"/folder).iterdir() if f.suffix in (".png",".webp",".ogg",".wav")}
     assert len(results)==len(files) and {r["path"] for r in results}==files
     assert len({src["task"] for src in masters.values()})==len(SPECS)
     return {"version":1, "notes":"docs/对战素材.md", "scope":"Private project preview. Original generated art, project-derived arena captures and synthesized cues. Third-party rights unchanged.",
-            "generator":"OpenAI ImageGen", "bake":"tools/review/bake_duel.gd", "masters":masters, "files":results}
+            "generator":"OpenAI ImageGen", "bake":"tools/review/bake_duel.gd", "masters":masters, "files":results,
+            "v2_battle":verify_lab(), "entrances":entrances}
 
 def verify(art=None):
     stored = json.loads(TARGET.read_text(encoding="utf8"))

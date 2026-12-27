@@ -91,16 +91,22 @@ func run():
 
 	# Wait for both complete, acknowledged teams, not a timer. A peer may
 	# still be editing after the first participant has already loaded.
+	var shown:Array=wanted.duplicate(true)
+	shown[1-net.seat]=net.draft.roster_order(wanted[1-net.seat])
+	var replica:Array=wanted if host else shown
 	var end:=Time.get_ticks_msec()+8000
-	while (net.draft.waiting() or net.draft.state.pair()!=wanted or not ui._can_lock(net.seat)) and Time.get_ticks_msec()<end:
+	while (net.draft.waiting() or net.draft.state.pair()!=replica or not ui._can_lock(net.seat)) and Time.get_ticks_msec()<end:
 		await process_frame
 	ui.sync_room()
-	if net.draft.state.pair()!=wanted or ui.state.pair()!=wanted or ui.fight_button.disabled:
+	if net.draft.state.pair()!=replica or ui.state.pair()!=shown or ui.fight_button.disabled:
 		printerr("FAIL draft convergence ",net.draft.packet())
 		quit(1)
 		return
 	var session:int=net.draft.state.session
 	var epoch:int=net.draft.epoch
+	if not host:check(net.vote_map(2),"guest votes before disconnect")
+	while (net.draft.waiting() or net.draft.state.ballots!=[5,2]) and Time.get_ticks_msec()<end:await process_frame
+	check(net.draft.state.ballots==[5,2],"unsealed votes present before reconnect")
 	if host:
 		check(net.choose(net.choices[0],true),"first host vote")
 	else:
@@ -113,21 +119,34 @@ func run():
 	lobby._refresh()
 	ui=lobby.selector
 	check(ui!=null and net.draft.state.session==session and net.draft.epoch>epoch and net.votes==[false,false],"direct reconnect clears both locks")
-	check(net.draft.state.teams==wanted and net.map_id==5,"direct reconnect preserves full lineups")
+	check(net.draft.state.teams==replica and ui.state.pair()==shown,"direct reconnect preserves full lineups")
 	print("DIRECT_REJOIN_OK epoch=",net.draft.epoch)
+	# The other seat may already have voted in the new epoch. Our own
+	# vote must be at the default and the previous guest vote cannot survive.
+	check(net.draft.state.ballot(net.seat)==5 and net.draft.state.ballot(1)!=2,"no stale ballots")
+	ui.sync_room()
+	check(ui.ballot_cards[1-net.seat].disabled and not ui.ballot_cards[net.seat].disabled,"vote after reconnect")
+	ui._change_stage(-2 if host else -1)
+	end=Time.get_ticks_msec()+4000
+	while (net.draft.waiting() or net.draft.state.ballots!=[3,4]) and Time.get_ticks_msec()<end:await process_frame
+	check(net.draft.state.ballots==[3,4],"opposing map votes")
+	ui.sync_room()
 	await shot("room")
 	print("DRAFT_READY seat=",net.seat," ticket=",ui.state.config().ticket," teams=",wanted)
 	ui.fight_button.pressed.emit()
 	if not await until_phase(net.PLAY):return
 	var a=current_scene
-	check(a.duel.relay!=null,"team enabled")
+	check(a.battle_intro.duration==net.COUNT_IN and a.intro_active,"direct team match waits for both starters")
+	check(net.map_id in [3,4] and net.map_id==a.duel.map_id and a.match_config.map_id==net.map_id,"drawn map reaches duel")
+	print("BALLOT_RESULT seat=",net.seat," map=",net.map_id," config=",a.match_config.ticket)
+	check(net.draft.revealed and a.duel.relay!=null,"full order revealed before team fight")
 	if a.duel.relay==null:quit(1);return
 	check(a.duel.relay.teams==wanted and a.match_config.teams==wanted,"both full rows reach arena")
 	if umbrella:
 		check(a.players[1].kind==7 and a.players[1].umbrella.phase==0,"guest starts in Bailu form")
 	print("TEAMS ",a.duel.relay.teams)
 	var n:=0
-	while net.phase==net.PLAY and n<8500:
+	while net.phase==net.PLAY and n<net.COUNT_IN+8350:
 		await physics_frame
 		n+=1
 		if net.countdown>0:continue

@@ -74,7 +74,7 @@ func run():
 	var opponent=d.players[1-side]
 	for frame in 1750:
 		if a.intro_active:
-			a.battle_intro.tick()
+			a._entrance_tick(1)
 		else:
 			var user=d.players[side]
 			var inputs:=[{},{}]

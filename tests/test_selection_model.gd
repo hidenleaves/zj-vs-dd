@@ -235,9 +235,10 @@ func umbrella_sync() -> void:
 		d.players[0].select(Roster.KINDS[slot])
 	check(Protocol.digest(host)==Protocol.digest(peer),"umbrella initial parity")
 	for key in host.players[0].umbrella:
-		host.players[0].umbrella[key]+=1
+		var value:Variant=host.players[0].umbrella[key]
+		host.players[0].umbrella[key]=not value if value is bool else value+1
 		check(Protocol.digest(host)!=Protocol.digest(peer),"umbrella digest tracks "+key)
-		peer.players[0].umbrella[key]+=1
+		peer.players[0].umbrella[key]=host.players[0].umbrella[key]
 		check(Protocol.digest(host)==Protocol.digest(peer),"umbrella digest restores "+key)
 
 
@@ -247,10 +248,10 @@ func outcomes() -> void:
 	check(d.start_team([[0,4,5],[1,2,6]]) and not d.start_team([[0,4,5],[1,2,6]]),"single setup")
 	d.players[0].max_health=140
 	d.players[0].health=84
-	d.players[1].health=73
+	d.players[1].health=59
 	d.relay.remaining=1
 	d.advance([{},{}])
-	check(d.players[0].health==105 and d.players[0].max_health==140,"15 percent of real max")
+	check(d.players[0].health==95 and d.players[0].max_health==140,"20 percent of missing HP based on real max")
 	check(d.relay.current(0).kills==0 and d.relay.current(0).time_wins==1 and d.relay.outcome=="time","time win not counted as KO")
 	for i in Duel.Relay.READY:
 		d.advance([{},{}])
@@ -282,7 +283,10 @@ func outcomes() -> void:
 		d.players[1].health=0
 		d.result="DRAW"
 		d.relay.settle(d)
-		for i in Relay.READY: d.advance([{},{}])
+		# First replacements are strangers, then the swordsman faces the fan.
+		var duration:int=[300,420,0][j]
+		check(d.relay.ready==duration,"double KO restarts both seats unless the benches are empty")
+		for i in duration:d.advance([{},{}])
 	check(d.result=="DRAW" and d.relay.outcome=="double_ko" and d.relay.cursor==[3,3],"simultaneous KO")
 
 
@@ -315,6 +319,9 @@ func assets() -> void:
 	var tenth:=Match.create(3,[[9,2,8],[6,7,9]],1,13)
 	check(Match.from_ticket(tenth.ticket)==tenth,"mechanic as lead and reserve")
 	check(Loader.pack_ids(tenth.slots,1).count("workshop")==1,"shared workshop pack")
+	check(Loader.pack_ids([0,7,7,0],0)==["battle","alloy","arc","spear","pass"],"reserve and mirror cards mount once")
+	check(Loader.pack_ids([0,7,7,0],0,false)==["battle","alloy","spear"],"no duel cards in drills")
+	check(Loader.pack_ids([1,5],0)==["battle","boxer","duelists","night"],"no unrelated spear or machinery")
 	check(not loader.ready_for(tenth) and await loader.prepare(self,tenth),"new mechanical roster primed")
 	for path in Roster.resources(9):check(loader.resources.has(path),"mechanism resource "+path)
 	var same:=Match.create(3,[[1,2,3],[3,2,1]],3,1)

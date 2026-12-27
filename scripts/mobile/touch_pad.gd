@@ -198,12 +198,15 @@ func clear_input() -> void:
 	_vector = Vector2.ZERO
 	_axis = 0
 	_vertical = 0
-	_last_down = -1000
-	_last_side = 0
-	_last_horizontal = -1000
+	_reset_taps()
 	set_process(false)
 	_stick_redraw()
 	queue_redraw()
+
+func _reset_taps() -> void:
+	_last_down = -1000
+	_last_side = 0
+	_last_horizontal = -1000
 
 func _pressed(action:String) -> bool:
 	return _contacts.values().has(action)
@@ -224,7 +227,17 @@ func _process(delta:float) -> void:
 func _edge(action:String,index:int) -> void:
 	_edges[action] = index
 
-func read_intent() -> Dictionary:
+func read_intent(opening:=false) -> Dictionary:
+	if opening:
+		# A finger held across the cut counts once. An old down/up pair,
+		# double-tap gesture or buffered edge cannot leak into play.
+		_edges.clear()
+		_reset_taps()
+		var fire:=_pressed("skill") or _pressed("ultimate")
+		var brace:=_pressed("guard")
+		return {axis=_axis,jump=_vertical<0,burst=_pressed("burst"),
+			attack=_pressed("attack"),guard=brace and not fire,skill=fire,
+			ranged=_pressed("ranged"),ultimate=_pressed("ultimate") or (fire and brace),drop=false}
 	var skill := _edges.has("skill") or _edges.has("ultimate")
 	var guard := _pressed("guard") or _edges.has("guard")
 	var intent := {
@@ -378,6 +391,12 @@ func _set_vector(value:Vector2,index:int,now:int) -> void:
 
 const SkinArt = preload("res://scripts/mobile/pad_skin.gd")
 var _available := {"ranged":true,"skill":true,"ultimate":true,"attack":true,"guard":true,"burst":true}
+var _break_ready:=false
+
+func show_break(value:bool) -> void:
+	if _break_ready==value:return
+	_break_ready=value
+	queue_redraw()
 
 func set_availability(ranged:bool, skill:bool, ultimate:bool, repairing:=false) -> void:
 	if ranged==_available.ranged and skill==_available.skill and ultimate==_available.ultimate and _available.attack==(not repairing):return
@@ -422,8 +441,9 @@ func _clearance(center:Vector2,radius:float,feet:Array,height:float) -> float:
 	return roundf(alpha*20.)*.05
 
 func _draw_action(action:String) -> void:
-	SkinArt.button(_art[action],skin,action,LABELS[action],Vector2.ZERO,RADII[action],
-				_available.get(action,true),_pressed(action),float(_flash.get(action,0.))/.105,
+	var release:bool=action=="burst" and _break_ready
+	SkinArt.button(_art[action],skin,action,"爆" if release else LABELS[action],Vector2.ZERO,RADII[action],
+				release or _available.get(action,true),_pressed(action),float(_flash.get(action,0.))/.105,
 				_coverage.get(action,1.))
 
 func _draw() -> void:

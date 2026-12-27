@@ -110,7 +110,7 @@ func _initialize():
 	reset()
 	run_frames(1,SKILL)
 	run_frames(9)
-	check(b.health == 82 and a.energy == 0,"skill")
+	check(b.health == 82 and a.energy == 4,"skill costs fifty, one connected skill returns four")
 	run_frames(42)
 	run_frames(1,SKILL)
 	check(a.state == a.State.FREE,"energy limit")

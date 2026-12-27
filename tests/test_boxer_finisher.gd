@@ -45,7 +45,7 @@ func run() -> void:
 
 func play(arena, side: int, lethal: bool) -> void:
 	if arena.intro_active:
-		arena.battle_intro.tick(arena.battle_intro.TOTAL_FRAMES)
+		arena.battle_intro.tick(arena.battle_intro.duration)
 	var duel = arena.duel
 	var caster = duel.players[side]
 	var victim = duel.players[1 - side]

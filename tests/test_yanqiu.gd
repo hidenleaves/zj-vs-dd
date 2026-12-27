@@ -56,7 +56,7 @@ func run():
 		run_ticks(d,i,28)
 		check(b.health==100 and not a.ink.is_empty(),"telegraph")
 		run_ticks(d,i,1)
-		check(b.health==92 and a.energy==50,"frame 30")
+		check(b.health==92 and a.energy==56,"frame 30 pays for the ink seal once")
 		run_ticks(d,i,22)
 		var anchor = a.x
 		a.x = 364 if i==0 else 276

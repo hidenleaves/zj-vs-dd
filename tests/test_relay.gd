@@ -1,6 +1,7 @@
 extends SceneTree
 const D=preload("res://scripts/combat/duel.gd")
 const R=D.Relay
+const Clock=D.BoutClock
 var errors:=0
 var checks:=0
 func expect(ok:bool,label:String):
@@ -8,38 +9,58 @@ func expect(ok:bool,label:String):
 	if not ok:
 		printerr("FAIL ",label)
 		errors+=1
+
+func double_handoff(d:D,bout:int):
+	if bout==R.TEAM-1:
+		expect(d.result=="DRAW" and d.relay.ready==0,"terminal draw has no entrants")
+		return
+	var at:=d.tick
+	expect(d.relay.ready==Clock.ENTRANCE and d.relay.cursor==[bout+1,bout+1],"both reserve seats restart together")
+	for n in Clock.ENTRANCE:
+		d.advance([{attack=true},{skill=true}])
+		expect(d.relay.ready==Clock.ENTRANCE-1-n and d.tick==at and d.relay.remaining==Clock.LIMIT,"two gestures consume no combat ticks")
+	for p in d.players:
+		expect(p.command==0 and p.age==0,"double handoff clears early commands")
+
 func _initialize():
 	var count:=0
-	for x in 343:
-		var ids:=R.decode(1000+x)
+	var legacy:=0
+	for code in range(R.OFFSET,R.END):
+		var ids:=R.decode(code)
 		if ids.is_empty():continue
 		count+=1
-		expect(R.encode(ids)==1000+x,"wire")
+		if code<R.EXTRA:legacy+=1
+		expect(R.encode(ids)==code,"wire")
 		var d=D.new()
 		d.start_team([ids,ids])
 		for j in 3:
 			expect(d.relay.current(1).slot==ids[j],"order")
+			expect(D.Roster.slot_for(d.players[1].kind,d.players[1].spirit)==ids[j],"fighter order")
 			d.players[0].health=88
 			d.players[0].command=1
-			d.players[0].energy=81
+			if d.players[0].kind!=7:d.players[0].energy=81
+			var carry:int=d.players[0].energy
 			d.players[1].health=0
 			d.players[1].state=d.Fighter.State.DOWN
 			d.pending_result="P1 WINS"
-			for n in 3:d.advance([{},{}])
+			for n in D.KO_SLOW_STEP:d.advance([{},{}])
 			if j==2:break
-			expect(d.result=="" and d.players[0].health==100 and d.players[1].health==100,"restore")
-			expect(d.players[0].energy==0 and d.players[0].command==0 and d.wolves==[{},{}],"clear")
+			expect(d.result=="" and d.players[0].health==90 and d.players[1].health==100,"restore")
+			expect(d.players[0].energy==carry and d.players[0].command==0 and d.wolves==[{},{}],"clear")
+			expect(d.relay.ready==Clock.SOLO_ENTRANCE and R.READY==Clock.SOLO_ENTRANCE,"one reserve gets one entrance")
 			for n in R.READY:d.advance([{"attack":true},{}])
-			expect(d.players[0].command==0 and d.players[0].age==0,"ready")
+			expect(d.relay.ready==0 and d.players[0].command==0 and d.players[0].age==0,"ready")
 		expect(d.result=="P1 WINS" and d.relay.current(0).kills==3,"sweep")
-	expect(count==210,"orders")
+	var total:=D.Roster.COUNT
+	expect(legacy==210 and count==total*(total-1)*(total-2),"orders")
+	print("RELAY sweeps=",count," legacy=",legacy)
 	var pair=[[4,2,5],[5,0,1]]
 	var d=D.new()
 	d.start_team(pair)
 	for k in 3:
 		d.relay.remaining=1
 		d.advance([{},{}])
-		for n in R.READY:d.advance([{},{}])
+		double_handoff(d,k)
 	expect(d.result=="DRAW","timeout tie")
 	d=D.new()
 	d.start_team(pair)
@@ -48,7 +69,8 @@ func _initialize():
 			f.health=0
 			f.state=f.State.DOWN
 		d.pending_result="DRAW"
-		for n in R.READY+3:d.advance([{},{}])
+		for n in D.KO_SLOW_STEP:d.advance([{},{}])
+		double_handoff(d,k)
 	expect(d.result=="DRAW","double KO")
 	# Alternate winners, including a low HP survivor, and re-create a fresh match.
 	d=D.new()
@@ -67,7 +89,7 @@ func _initialize():
 		d.relay.settle(d)
 		if d.result=="":
 			var fresh=d.players[1-loser]
-			expect(fresh.health==37 and fresh.command==0 and fresh.ink.is_empty() and fresh.fan.is_empty(),"survivor")
+			expect(fresh.health==38 and fresh.command==0 and fresh.ink.is_empty() and fresh.fan.is_empty(),"survivor")
 			for n in R.READY:d.advance([{},{}])
 	expect(d.result=="P2 WINS" and d.relay.cursor==[3,2],"alternating")
 	d=D.new()

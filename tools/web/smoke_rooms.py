@@ -42,6 +42,7 @@ class Rooms:
     def open_client(self):
         c = Check(self.browser, self.url, self.screens)
         self.clients.append(c)
+        c.page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.url) else route.abort())
         c.launch(2)
         c.key("Enter")
         self.until("PEER_HELLO")
@@ -75,21 +76,26 @@ class Rooms:
             b.key("j")
             b.snap("30a_both_one", 640)
             assert "ROOM_BEGIN" not in self.events()
-            for k in ["a", "a", "a", "j", "a", "a", "a", "j"]:
-                a.key(k)
-            for k in ["d", "d", "d", "j", "d", "j"]:
-                b.key(k)
+            # Visual column order, with a distinct bench on both sides.
+            for c, indices in ((a, (3, 0)), (b, (4, 5))):
+                for col in indices:
+                    c.click(219 + col * 93, 581, delay=50)
+                    c.wait(300)
             b.wait(620)
         # Xuanling against the boxer on the corridor stage.
-        a.key("m")
-        a.wait(540)
-        a.key("m")
+        for c in (a, b):
+            for _ in range(2):
+                c.key("m", delay=50)
+                c.wait(420)
         a.snap("31_host", 900)
         b.snap("32_guest")
         if relay:
-            with a.expect("MATCH_ASSETS_READY"):
-                a.key("Enter")
-            a.snap("32a_host_vote", 640)
+            a.key("Enter")
+            a.snap("32a_host_vote", 1500)
+            # Only the visible roster may warm up before both players commit.
+            for c in (a, b):
+                assert not any(p.startswith("map") for p in c.mounted), c.mounted
+                assert not any(s.startswith("MATCH_ASSETS_READY") for s in c.saw), c.saw
             # One swap on the final lineup keeps the starter and exchanges
             # only the two reserves. A second swap would undo this edit.
             b.key("u")
@@ -105,9 +111,10 @@ class Rooms:
             self.until(r"ROOM_BEGIN code=\d+ round=1 ticket=\[\d+, \d+, 3, 2, 1126, 1096\]")
             for c in (a, b):
                 plans = [s for s in c.saw if s.startswith("MATCH_ASSETS_READY")]
-                assert plans and "slots=[2, 4, 0, 1, 6, 5]" in plans[-1], plans
+                assert len(plans) == 1 and "slots=[2, 4, 0, 1, 6, 5]" in plans[0], plans
+                assert [p for p in c.mounted if p.startswith("map")] == ["map2"], c.mounted
                 assert len(c.mounted) == len(set(c.mounted)), c.mounted
-            assert "slots=[2, 4, 0, 1, 5, 6]" in next(s for s in a.saw if s.startswith("MATCH_ASSETS_READY"))
+            assert next(s for s in a.saw if s.startswith("MATCH_ASSETS_READY")) == plans[0]
             print("WEB_BENCH_INVALIDATED", flush=True)
         a.snap("33_host_intro", 1800)
         b.snap("34_guest_intro", 120)
@@ -119,9 +126,16 @@ class Rooms:
         b.wait(980)
         b.page.keyboard.up("a")
         a.snap("35_approach")
-        for n in range(720 if relay else 228):
-            a.key("j", delay=76)
-            a.wait(95)
+        # Three bouts can run to time. Walk back into range between strings.
+        end = time.monotonic() + (277 if relay else 95)
+        n = 0
+        while time.monotonic() < end:
+            if n % 14 < 10:
+                a.key("u" if n % 24 == 6 else "j", delay=74)
+            else:
+                a.wait(85)
+            n += 1
+            a.wait(103)
             if n == 17:
                 b.snap("36_guest_action", 40)
             if n == 28:
@@ -130,7 +144,7 @@ class Rooms:
                 break
         a.page.keyboard.up("d")
         self.until("ROUND_OVER", 3)
-        a.snap("38_host_result", 1200)
+        a.snap("38_host_result", 4250)
         b.snap("39_guest_result")
         a.key("r")
         b.snap("40_invite", 660)
@@ -168,9 +182,10 @@ class Rooms:
         a, b = self.enter_draft()
         a.key("Tab")
         a.wait(820)
-        for _ in range(3):
-            a.key("m")
-            a.wait(670)
+        for c in (a, b):
+            for _ in range(3):
+                c.key("m", delay=50)
+                c.wait(420)
         with a.expect("WEB_ARENA_READY"), b.expect("WEB_ARENA_READY"):
             b.key("Enter")
             b.wait(520)
@@ -235,8 +250,8 @@ class Rooms:
         a.snap("52_landed", 850)
         a.snap("53_pursuit", 1980)
         # Both the independent server and the browser must commit through KO.
-        self.until("ROUND_OVER", 72)
-        a.snap("54_room_result", 860)
+        self.until("ROUND_OVER", 100)
+        a.snap("54_room_result", 4250)
         with a.expect("WEB_ARENA_READY"):
             a.key("r")
         self.until(r"ROUND_GO code=\d+ round=2")

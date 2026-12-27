@@ -178,6 +178,14 @@ func _warrior():
 		side=-p.face
 		if done>33:id=8
 	var at:=Vector2(0,w.y*2.)
+	if p.has_meta(&"intro_ape"):
+		# The entrance actor carries the salute in world pixels. Leave the
+		# inherited companion and its orders alone. Keep its shadow on the ledge.
+		var salute:Vector3=p.get_meta(&"intro_ape")
+		id=int(salute.x)
+		ox+=side*minf(salute.y,maxf(0.,absf(p.x-ox)-41.))
+		oy=w.y
+		at.y=-salute.z/ratio
 	var col:=Color.WHITE
 	if absi(w.x-p.x)<31 and absi(w.y-p.y)<32 and w.action not in ["追击","蓄拳"]:
 		col=Color(.8,.85,.87,.58)
@@ -306,7 +314,13 @@ func _companion(index:int):
 		_bind(bird.burst_at.x,bird.burst_face,bird.burst_at.y)
 		_shatter(bird.BURST_TICKS-bird.burst)
 	if p.health<=0 or bird.state==bird.BROKEN or (w.cast and bird.state==bird.READY):return
-	var at:Vector2i=bird.orbit(p,round_clock) if w.seat<0 else bird.pos
+	# A relay keeps the duel clock but spawns a fresh bird. Before its first
+	# simulation step, sample the inherited phase instead of orbit(p, 0).
+	var clock:=round_clock
+	if p.has_meta(&"entrance_origin"):
+		clock=int(p.get_meta(&"entrance_origin"))+bird.t
+	var fresh:bool=bird.state==bird.READY and (w.seat<0 or bird.t==0)
+	var at:Vector2i=bird.orbit(p,clock) if fresh else bird.pos
 	_bind(at.x,p.face if w.seat<0 else bird.face,at.y)
 	var age:int=bird.t
 	if bird.state==bird.DIVE:
@@ -315,13 +329,14 @@ func _companion(index:int):
 		_refit(index,age,bird.REPAIR_TICKS)
 	else:
 		# Bank into the return half of the ellipse. A running pilot carries the bird along.
-		var way:int=(1-2*index)*(1 if round_clock%144<72 else -1)
+		var way:int=(1-2*index)*(1 if clock%144<72 else -1)
+		if p.has_meta(&"intro_bird"):way=p.face
 		side=p.visual_facing if p.moving else way
-		var beat:=(round_clock if w.seat<0 else age)+index*11
+		var beat:=age+index*11
 		var i:int=FLAP[(beat/3)%FLAP.size()]
 		var depth:=smoothstep(89.,111.,float(p.y-at.y))
 		var size:=lerpf(.243,.207,depth)
-		var pitch:=.075*sin(beat*TAU/24.)-.19*cos(round_clock*TAU/144.)*way*(1-2*index)
+		var pitch:=.075*sin(beat*TAU/24.)-.19*cos(clock*TAU/144.)*way*(1-2*index)
 		_plumage(i,size,pitch,Color.WHITE.lerp(Color(.85,.93,1.),depth))
 		_pilot_light(Vector2(58.*size,0).rotated(pitch),15.,.49+.17*sin(beat*.12))
 
