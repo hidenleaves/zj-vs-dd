@@ -11,6 +11,8 @@ const GOLD=preload("res://assets/vfx/painted/victory.webp")
 const MARGIN=preload("res://assets/vfx/painted/closing_ink.png")
 const NAME=preload("res://assets/vfx/painted/banners.png")
 const TITLE=preload("res://assets/vfx/painted/titles.png")
+const Speech=preload("res://scripts/presentation/intro_speech.gd")
+const VOICE_CUE:=49 # The nameplate starts at 35, the phrase itself at 47.
 # Gesture: ready, extension, hold, settle. Playback samples real pose IDs;
 # the referee never receives a command from the presentation actor.
 const GREETS={
@@ -18,10 +20,11 @@ const GREETS={
 	"xuanyi":[3,38,17,21],"qingya":[1,49,24,21],"yanchi":[3,36,24,19],
 	"shenbaiye":[2,42,24,24],"moqianji":[1,45,17,26]}
 const WORDS={
-	"zj":"任务完成，请求归队。","boxer":"下回，我请你喝茶。","xuanling":"走啦，阿霜。",
-	"yanqiu":"这一笔，收得漂亮。","xuanyi":"可惜，戏短了些。",
-	"qingya":"风停了。","yanchi":"关还在。","shenbaiye":"雨要停了。",
+	"zj":"任务完成，请求归队。","boxer":"下回，我请你喝茶","xuanling":"走啦，阿霜。",
+	"yanqiu":"再接再厉。","xuanyi":"可惜了。",
+	"qingya":"风停了。","yanchi":"从我而止。","shenbaiye":"为你默哀。",
 	"moqianji":"好样的，悟巧。"}
+var speech:=Speech.new()
 var cast:=Cast.new()
 var age:=0
 var side:=-1
@@ -40,6 +43,7 @@ var start_height:=0
 var span:=0
 
 func _ready():
+	add_child(speech)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -48,8 +52,13 @@ func _ready():
 
 func reset():
 	hide()
+	speech.clear()
 	cast.actors.clear()
 	cast.motions.clear()
+	id=""
+	caption=""
+	phrase=""
+	detail=""
 	age=0
 	subject=-1
 	side=-1
@@ -98,15 +107,28 @@ func begin(a):
 	id=R.character_id(p.kind,p.spirit)
 	caption=R.CHARACTER_NAMES[id]
 	phrase=WORDS.get(id,"")
+	var take:="victory"
 	if p.kind==7:
-		var night:bool=p.umbrella.phase==2 or (p.umbrella.phase==1 and p.umbrella.shift>=16) or (p.umbrella.phase==3 and p.umbrella.shift<10)
+		const Rules = D.Fighter.Moves.RULES.shenbaiye
+		var u:Dictionary=p.umbrella
+		var night:bool=u.phase==Rules.Phase.YELAN \
+				or (u.phase==Rules.Phase.AWAKENING and u.shift>=Rules.NIGHT_CEL) \
+				or (u.phase==Rules.Phase.RETURNING and u.shift<Rules.RETURN_CEL)
 		p.umbrella.phase=2 if night else 0
 		caption+=" · 夜阑" if night else " · 白露"
-		if night:phrase="别叫醒她。"
+		if night:
+			phrase="你自找的。"
+			take="victory_night"
 	if p.works:
 		p.works.inherit_companion(p,side,live.works)
 		if live.works.bird.state!=live.works.Bird.READY:p.works.bird.state=p.works.Bird.BROKEN
-		if not p.works.health:phrase="走，咱们回去修。"
+		if not p.works.health:
+			phrase="回去修修。"
+			take="victory_broken"
+	# Bind audio and caption to the same frozen winner. A missing variant
+	# must stay silent rather than using a line for the wrong form.
+	if not phrase.is_empty():
+		speech.stream=Cast.Dialogue.recording({id=id,take=take,cue=VOICE_CUE,end=span})
 	to_zoom=1.68 if reduced else 2.32 if not p.works else 2.02
 	var aim:=182. if hero_left else 458.
 	to_at=Vector2(aim-p.x*to_zoom,262.-(280.+p.support_y)*to_zoom)
@@ -148,6 +170,8 @@ func _pose():
 func sync(a):
 	var next:int=span-a.duel.victory_left
 	if next<=age:return
+	if age<VOICE_CUE and next>=VOICE_CUE and next-VOICE_CUE<=Cast.Dialogue.MAX_LATE and speech.stream:
+		speech.play()
 	while age<next:
 		age+=1
 		if subject>=0:_pose()
@@ -159,7 +183,9 @@ func sync(a):
 		a.camera_x=a.position.x
 		a.camera_y=a.position.y
 		for bay in a.painted_bays:bay.follow_vertical(a.position.y,a.camera_zoom)
-	if age==span:hide()
+	if age==span:
+		speech.clear()
+		hide()
 	queue_redraw()
 
 

@@ -1,7 +1,11 @@
 extends AudioStreamPlayer
 ## The cast track is the warning. Keep it independent of hit and release effects.
 const Roster = preload("res://scripts/characters/roster.gd")
-const CAST := ["xuanling", "yanqiu", "zj", "naruto", "xuanyi", "qingya", "boxer", "yanchi"]
+const CAST := ["xuanling", "yanqiu", "zj", "naruto", "xuanyi", "qingya", "boxer", "yanchi", "shenbaiye"]
+const VOICES := "res://assets/audio/combat/voices/"
+const DRAW := "shenbaiye_draw"
+const RETURN := "shenbaiye_return"
+var _line_id := ""
 var clips := {}
 var effects_bus: StringName
 var gain: Tween
@@ -29,14 +33,36 @@ func prepare(players: Array) -> void:
 	for fighter in players:
 		var id := Roster.character_id(fighter.kind, fighter.spirit)
 		if id in CAST and not clips.has(id):
-			clips[id] = load("res://assets/audio/combat/voices/" + id + ".wav")
+			clips[id] = load(VOICES + id + ".wav")
+			if id == "shenbaiye":
+				for key in [DRAW, RETURN]:
+					clips[key] = load(VOICES + key + ".wav")
 
 func start_line(fighter, versus:=false) -> float:
+	if fighter == null:
+		reset()
+		return 0.0
+	return _speak(Roster.character_id(fighter.kind, fighter.spirit), versus)
+
+# A sword draw and a return to Bailu are reactive lines, never attacks.
+# Use the same channel so a mirror cannot double up and casts take priority.
+func start_shift(drawing: bool) -> float:
+	if playing or stream_paused: return 0.0
+	return _speak(DRAW if drawing else RETURN, true)
+
+func independent_tail() -> bool:
+	# The charge can miss long before the last syllable, and a shift
+	# has no attack owner at all. Neither should hold the game clock.
+	return _line_id in [DRAW, RETURN, "yanchi", "shenbaiye"]
+
+func continues_into_card(id: String) -> bool:
+	return _line_id == id and id in ["yanchi", "shenbaiye"]
+
+func _speak(id: String, versus: bool) -> float:
 	reset()
-	if fighter == null: return 0.0
-	var id := Roster.character_id(fighter.kind, fighter.spirit)
 	stream = clips.get(id)
 	if stream == null: return 0.0
+	_line_id = id
 	if id in SPOKEN_END:
 		_cut_time = minf(SPOKEN_END[id], stream.get_length()) + AudioServer.get_output_latency()
 	volume_db = -2.0
@@ -87,6 +113,7 @@ func finish_round() -> void:
 	_release()
 
 func reset() -> void:
+	_line_id = ""
 	_cut_age = 0
 	_cut_time = 0.0
 	if ending != null: ending.kill()

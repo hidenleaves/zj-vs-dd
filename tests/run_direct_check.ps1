@@ -36,7 +36,7 @@ try {
         $t=Get-Content -LiteralPath $report
         if ($Bond) {
             $gates=@($t | Where-Object {$_ -match '^BOND_GATE '})
-            if ($gates.Count -ne 1 -or $gates[0] -cne 'BOND_GATE protocol=44 bond=sword locked=420 fight=421 echo=true moved=true') {$failed=$true}
+            if ($gates.Count -ne 1 -or $gates[0] -cne 'BOND_GATE protocol=44 bond=sword locked=420 fight=421 silent_tail=true moved=true') {$failed=$true}
             $gates
         }
         $t|Where-Object {$_ -match '^(SYNC|TWO_RECORDINGS|ONLINE_OK|TEAM_DIRECT_OK|FAIL|ERROR:|SCRIPT ERROR:)'}|Select-Object -First 12

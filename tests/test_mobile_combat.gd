@@ -446,7 +446,8 @@ func pause_and_resume() -> void:
 
 func solo() -> void:
 	var intro=arena.battle_intro
-	var duration:int=Clock.entrance_for(3,intro.cast.bond)
+	var duration:int=Clock.paired(Roster.slot_for(arena.players[0].kind,arena.players[0].spirit),
+			Roster.slot_for(arena.players[1].kind,arena.players[1].spirit))
 	check(arena.intro_active and intro.duration==duration, "two fighters and any bonded exchange finish before touch unlock")
 	tick(Clock.SOLO_ENTRANCE)
 	check(intro.active and not intro.armed and arena.duel.tick==0 and pad.modulate.a<.25, "touch controls stay dim for the reply")

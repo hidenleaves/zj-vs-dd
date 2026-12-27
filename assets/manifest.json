@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "collections": {
+    "battle_voices": "assets/battle_voice_manifest.json",
     "entrances": "assets/entry_manifest.json",
     "v2_battle": "assets/v2_battle_manifest.json",
     "moqianji": "assets/characters/moqianji/manifest.json",

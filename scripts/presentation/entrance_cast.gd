@@ -35,8 +35,11 @@ func start(d,mask:int):
 	lines.clear()
 	var a=d.players[0]
 	var b=d.players[1]
-	bond=D.BoutClock.bond_for(D.Roster.character_id(a.kind,a.spirit),D.Roster.character_id(b.kind,b.spirit)) if mask==3 else ""
-	duration=D.BoutClock.entrance_for(mask,bond)
+	# The existing network clock still reserves a longer opening for one
+	# retired pairing. Keep its gate, but give both actors ordinary solos.
+	var schedule:=D.BoutClock.bond_for(D.Roster.character_id(a.kind,a.spirit),D.Roster.character_id(b.kind,b.spirit)) if mask==3 else ""
+	duration=D.BoutClock.entrance_for(mask,schedule)
+	bond=schedule if Dialogue.BONDS.has(schedule) else ""
 	elapsed=0
 	origin=d.tick
 	left=0 if d.players[0].x<=d.players[1].x else 1
@@ -91,8 +94,6 @@ func start(d,mask:int):
 		var order:=2 if mask!=3 else int(i!=left)
 		var line:=Dialogue.phrase(_ids[i],i,order,bond,_ids[left],begin,LENGTH)
 		if not line.is_empty():lines.append(line)
-	if not bond.is_empty():
-		lines.append(Dialogue.phrase(_ids[left],left,2,bond,_ids[left],D.BoutClock.ENTRANCE,Dialogue.ECHO_LENGTH))
 
 
 func line_index()->int:
@@ -105,7 +106,9 @@ func line_index()->int:
 func first_tick(i:int)->int:
 	if not (entrants & (1<<i)):return -1
 	if entrants!=3:return SOLO
-	return FIRST if i==left else REPLY
+	# Center the same drawings and sounds in each actor's allotted interval.
+	var padding:=0 if not bond.is_empty() else (duration-D.BoutClock.ENTRANCE)/4
+	return FIRST+padding if i==left else REPLY+3*padding
 
 
 func local_tick(i:int)->int:

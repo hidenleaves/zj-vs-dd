@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "source": "项目定稿对战语音录，火山方舟 Doubao Seed Audio 1.5 合成及本地剪辑。仅收录采用的主音轨。",
+  "clips": [
+    {
+      "path": "assets/characters/zj/entry/open.ogg",
+      "id": "zj",
+      "code": "01",
+      "trigger": "左侧先发",
+      "text": "实战校准，开始。",
+      "seconds": 1.4091,
+      "sha256": "98e5adb409dc0f2b2f35b7b045f9108f8f9ac91d48da64940a58692c393fe465"
+    },
+    {
+      "path": "assets/characters/zj/entry/reply.ogg",
+      "id": "zj",
+      "code": "02",
+      "trigger": "右侧回应",
+      "text": "目标已锁定。",
+      "seconds": 1.0813,
+      "sha256": "4f711f0eb5f5503b86cf96ed13e2fda7da06d78a10a779c6c96b3045f84fa74b"
+    },
+    {
+      "path": "assets/characters/zj/entry/relay.ogg",
+      "id": "zj",
+      "code": "03",
+      "trigger": "单人替补",
+      "text": "接替完成。",
+      "seconds": 1.0881,
+      "sha256": "cf29f42a9436f569d70ae146c62bd2af544f01691d9eb50db9efa21f3cd97a2b"
+    },
+    {
+      "path": "assets/characters/zj/entry/victory.ogg",
+      "id": "zj",
+      "code": "04",
+      "trigger": "胜利",
+      "text": "任务完成，请求归队。",
+      "seconds": 1.805,
+      "sha256": "68b0aa462426d4fd8a223d21ebb388d7e1c4956f8e72eda79bf04a2ae7efbbbd"
+    },
+    {
+      "path": "assets/characters/boxer/entry/open.ogg",
+      "id": "boxer",
+      "code": "06",
+      "trigger": "左侧先发",
+      "text": "来，过两招！",
+      "seconds": 1.0682,
+      "sha256": "ea316431caa8ad678c742d6407bdf32186b69ccc86c951c0566ae98a28f4f35d"
+    },
+    {
+      "path": "assets/characters/boxer/entry/reply.ogg",
+      "id": "boxer",
+      "code": "07",
+      "trigger": "右侧回应",
+      "text": "好！打个痛快！",
+      "seconds": 1.3813,
+      "sha256": "fb92cd4cd0df264ecb587bc755cbf1fd018fd7c18a5d0fdf6762dbb8d59880ab"
+    },
+    {
+      "path": "assets/characters/boxer/entry/relay.ogg",
+      "id": "boxer",
+      "code": "08",
+      "trigger": "单人替补",
+      "text": "我来试试你！",
+      "seconds": 1.1567,
+      "sha256": "293b0f737f2473d6b17e2ccd818ec140254e79d55d0b96c40682035c93f37409"
+    },
+    {
+      "path": "assets/characters/boxer/entry/victory.ogg",
+      "id": "boxer",
+      "code": "09",
+      "trigger": "胜利",
+      "text": "下回，我请你喝茶",
+      "seconds": 1.7622,
+      "sha256": "d87df147e48e034921f5300b401def7ea9a36bd5cf822225b7c98a945e5da34a"
+    },
+    {
+      "path": "assets/characters/xuanling/entry/reply.ogg",
+      "id": "xuanling",
+      "code": "11",
+      "trigger": "右侧回应",
+      "text": "管好你自己吧！",
+      "seconds": 1.43,
+      "sha256": "eae9cf8a0558b721842a1cfcd80e0e13ebd35beae38bcdea5f9506890bebaec9"
+    },
+    {
+      "path": "assets/characters/xuanling/entry/relay.ogg",
+      "id": "xuanling",
+      "code": "12",
+      "trigger": "单人替补",
+      "text": "继续！",
+      "seconds": 0.55,
+      "sha256": "55cf0ab4f6065e8e709f53e021cb5bdd8a35a4206e498bae6df5ad88da307bd2"
+    },
+    {
+      "path": "assets/characters/xuanling/entry/victory.ogg",
+      "id": "xuanling",
+      "code": "13",
+      "trigger": "胜利",
+      "text": "走啦，阿霜。",
+      "seconds": 0.9583,
+      "sha256": "55cf6b2a72cf0b684b4a5267821d088c897639d5d7b44d0301a1e6c76aa532fb"
+    },
+    {
+      "path": "assets/characters/yanqiu/entry/open.ogg",
+      "id": "yanqiu",
+      "code": "16",
+      "trigger": "左侧先发",
+      "text": "初次见面。",
+      "seconds": 0.976,
+      "sha256": "eabff0b7c9a7b54aa1cf895ba24d5561914c0118ddc9c2f8adf27fe111bd9b38"
+    },
+    {
+      "path": "assets/characters/yanqiu/entry/reply.ogg",
+      "id": "yanqiu",
+      "code": "17",
+      "trigger": "右侧回应",
+      "text": "请。",
+      "seconds": 0.5479,
+      "sha256": "17a655f140734432c15ef64c6378235ab5d42a9a7b6a6bb1f18c091b6f89ac81"
+    },
+    {
+      "path": "assets/characters/yanqiu/entry/relay.ogg",
+      "id": "yanqiu",
+      "code": "18",
+      "trigger": "单人替补",
+      "text": "接着来。",
+      "seconds": 0.6899,
+      "sha256": "05bdaa7d639d4de3bec1f14ba6b68d561b41d5c94cb912845cbe4497db953df4"
+    },
+    {
+      "path": "assets/characters/yanqiu/entry/victory.ogg",
+      "id": "yanqiu",
+      "code": "19",
+      "trigger": "胜利",
+      "text": "再接再厉。",
+      "seconds": 0.9732,
+      "sha256": "c9f87a4d95ee332602f7001234e3da8b3d5f115b4f4a1bb116269c6f4324a28e"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/open.ogg",
+      "id": "xuanyi",
+      "code": "20",
+      "trigger": "左侧先发",
+      "text": "陪我解解闷？",
+      "seconds": 1.1074,
+      "sha256": "e470d26aa93c841035759f34622c0af8d03a020033eb43863c76d6f57230e58d"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/reply.ogg",
+      "id": "xuanyi",
+      "code": "21",
+      "trigger": "右侧回应",
+      "text": "好啊，别后悔。",
+      "seconds": 1.3352,
+      "sha256": "91b5dbb97f402594bc732b61f2696a23a32ffbffae5217125c2bbadd8c45c10b"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/relay.ogg",
+      "id": "xuanyi",
+      "code": "22",
+      "trigger": "单人替补",
+      "text": "交给我吧。",
+      "seconds": 0.962,
+      "sha256": "f94f0782b3a0c509dc13ffbd5f39c5a3ce44887566a533afdc5f412335c4cf33"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/victory.ogg",
+      "id": "xuanyi",
+      "code": "23",
+      "trigger": "胜利",
+      "text": "可惜了。",
+      "seconds": 0.9766,
+      "sha256": "53b40748f0db58d518573b34c6d2be64766ca86e2b8a703b46b3f56498c883db"
+    },
+    {
+      "path": "assets/characters/qingya/entry/open.ogg",
+      "id": "qingya",
+      "code": "25",
+      "trigger": "左侧先发",
+      "text": "请赐教。",
+      "seconds": 0.8197,
+      "sha256": "7d9fb58ce97fdf2d5860733ad7e4ce1965bf27aa3cb4def1a0c6e1f55df7747d"
+    },
+    {
+      "path": "assets/characters/qingya/entry/reply.ogg",
+      "id": "qingya",
+      "code": "26",
+      "trigger": "右侧回应",
+      "text": "接剑。",
+      "seconds": 0.6101,
+      "sha256": "08963cf93027a9ef59db3bb227ed46b34d95a7b8f1c0236c457a4532f951e515"
+    },
+    {
+      "path": "assets/characters/qingya/entry/relay.ogg",
+      "id": "qingya",
+      "code": "27",
+      "trigger": "单人替补",
+      "text": "退后，交给我。",
+      "seconds": 1.221,
+      "sha256": "32e93221c2f4407a531ea4226cf2789b692e344a145a8fa9d3c1828a1be9f78e"
+    },
+    {
+      "path": "assets/characters/qingya/entry/victory.ogg",
+      "id": "qingya",
+      "code": "28",
+      "trigger": "胜利",
+      "text": "风停了。",
+      "seconds": 1.5211,
+      "sha256": "56d211d5bd33c6ce8a364d122eb8ffd64502375588b47bc04ed4d82b67ff13db"
+    },
+    {
+      "path": "assets/characters/yanchi/entry/open.ogg",
+      "id": "yanchi",
+      "code": "36",
+      "trigger": "左侧先发",
+      "text": "接稳了。",
+      "seconds": 0.973,
+      "sha256": "0af14eb46e7901a303a00d2c7e21636732c7c0d83e9d28758330d5def75b3f53"
+    },
+    {
+      "path": "assets/characters/yanchi/entry/reply.ogg",
+      "id": "yanchi",
+      "code": "37",
+      "trigger": "右侧回应",
+      "text": "先过我这关。",
+      "seconds": 1.217,
+      "sha256": "c5094f92416297641c020da7058665819e4321dd5ab52a6f24864126eab7438b"
+    },
+    {
+      "path": "assets/characters/yanchi/entry/relay.ogg",
+      "id": "yanchi",
+      "code": "38",
+      "trigger": "单人替补",
+      "text": "到此为止了。",
+      "seconds": 1.06,
+      "sha256": "2ef6409294e96e87bb9cfea9b4bfd9c1ee9bed08a9e61967bb23baf3d0f069ab"
+    },
+    {
+      "path": "assets/audio/combat/voices/yanchi.wav",
+      "id": "yanchi",
+      "code": "U8",
+      "trigger": "大招起手",
+      "text": "霜寒九天！",
+      "seconds": 1.5451,
+      "sha256": "1fd6ad15867bc6c7ce96d7605a5323112a1f350d078ab90446d414a9648e50b0"
+    },
+    {
+      "path": "assets/characters/yanchi/entry/victory.ogg",
+      "id": "yanchi",
+      "code": "39",
+      "trigger": "胜利",
+      "text": "从我而止。",
+      "seconds": 1.2989,
+      "sha256": "facd898bb596b8a89f3ebbace1327f445344f5db38b43e2e4593cfbc8a7faeee"
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/open.ogg",
+      "id": "shenbaiye",
+      "code": "41",
+      "trigger": "左侧先发 · 白露",
+      "text": "请让我过去。",
+      "seconds": 1.44,
+      "sha256": "d6606f82ee0fb83e9c4b4618ffedcd38c074e39f0494311b981162823e3abdb1"
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/reply.ogg",
+      "id": "shenbaiye",
+      "code": "42",
+      "trigger": "右侧回应 · 白露",
+      "text": "你累了。",
+      "seconds": 0.9726,
+      "sha256": "c213ed7ee83099948d7dab20ffc956a98560645cdbb75c79763681606ddac575"
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/relay.ogg",
+      "id": "shenbaiye",
+      "code": "43",
+      "trigger": "替补登场 · 白露",
+      "text": "请歇息吧。",
+      "seconds": 1.136,
+      "sha256": "715def3418f3608ebde98d496400eaea318d81644c2ba13ff1cd982950292daa"
+    },
+    {
+      "path": "assets/audio/combat/voices/shenbaiye_draw.wav",
+      "id": "shenbaiye",
+      "code": "A9",
+      "trigger": "拔剑途中 · 夜阑",
+      "text": "岂敢！",
+      "seconds": 0.7278,
+      "sha256": "e8752df27ab8433dac90064f48f1f2d635e7ffbf42d2ff246a1f02b1449660a0"
+    },
+    {
+      "path": "assets/audio/combat/voices/shenbaiye.wav",
+      "id": "shenbaiye",
+      "code": "U9",
+      "trigger": "永夜归寂 · 夜阑",
+      "text": "找死！",
+      "seconds": 0.6251,
+      "sha256": "3b1b3ca338a82e649d3c7579e07c2c28d7f83130b392a44b462b2ea617e2f17c"
+    },
+    {
+      "path": "assets/audio/combat/voices/shenbaiye_return.wav",
+      "id": "shenbaiye",
+      "code": "R9",
+      "trigger": "形态结束 · 白露",
+      "text": "没事吧？",
+      "seconds": 1.26,
+      "sha256": "942c8210044f124d94f93eeadb60933c5a2137485b7992af88f041c57a000992"
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/victory.ogg",
+      "id": "shenbaiye",
+      "code": "44",
+      "trigger": "白露获胜",
+      "text": "为你默哀。",
+      "seconds": 1.3902,
+      "sha256": "ef00243fd840ed43d335f38f860bdd4a4e17ac1832f602f106f818dfdebf5a38"
+    },
+    {
+      "path": "assets/characters/shenbaiye/entry/victory_night.ogg",
+      "id": "shenbaiye",
+      "code": "45",
+      "trigger": "夜阑获胜",
+      "text": "你自找的。",
+      "seconds": 1.1554,
+      "sha256": "4ac190a87698e2f2ee926c4472ffdcf1342003b2c987cac1a6d88a5069c885c1"
+    },
+    {
+      "path": "assets/characters/moqianji/entry/open.ogg",
+      "id": "moqianji",
+      "code": "47",
+      "trigger": "左侧先发",
+      "text": "悟巧，上！",
+      "seconds": 0.909,
+      "sha256": "7328ffdb0a514a49a1fcf1b34310f5f851e1ca21d457c4ac98313b448cc05cca"
+    },
+    {
+      "path": "assets/characters/moqianji/entry/reply.ogg",
+      "id": "moqianji",
+      "code": "48",
+      "trigger": "右侧回应",
+      "text": "听我号令！",
+      "seconds": 1.3448,
+      "sha256": "db35cd2e170597ee34ec2b6c61cb07b83c5358f0a82e90cbc8d1df66abc76cdd"
+    },
+    {
+      "path": "assets/characters/moqianji/entry/relay.ogg",
+      "id": "moqianji",
+      "code": "49",
+      "trigger": "单人替补",
+      "text": "咱们上！",
+      "seconds": 0.647,
+      "sha256": "3c3f9085dd69c56b88ec2588f561919d5e2ef4538521f5a2b9f17a0454c6d120"
+    },
+    {
+      "path": "assets/characters/moqianji/entry/victory.ogg",
+      "id": "moqianji",
+      "code": "50",
+      "trigger": "胜利 · 悟巧存活",
+      "text": "好样的，悟巧。",
+      "seconds": 1.26,
+      "sha256": "440f7f54db0182d8b1cd890a81da1d67abeafbb8a9df292e2b577caf07367950"
+    },
+    {
+      "path": "assets/characters/moqianji/entry/victory_broken.ogg",
+      "id": "moqianji",
+      "code": "51",
+      "trigger": "胜利 · 悟巧损毁",
+      "text": "回去修修。",
+      "seconds": 0.8526,
+      "sha256": "fb04a7408a33e0d9bb44cd76b90a5df6103f82d575256488d762582921e2cc96"
+    },
+    {
+      "path": "assets/characters/qingya/entry/sword_open.ogg",
+      "id": "qingya",
+      "code": "30",
+      "trigger": "青崖在左 · 先发",
+      "text": "还想逃去哪？",
+      "seconds": 1.5572,
+      "sha256": "e140d2235dc2699c938920438b52fa6e92be60a5be71a945731c08ac5eb9dc25"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/sword_reply.ogg",
+      "id": "xuanyi",
+      "code": "31",
+      "trigger": "青崖在左 · 回应",
+      "text": "无知者无畏。",
+      "seconds": 1.765,
+      "sha256": "1dee179aa63a6bb550d127aeaf036ca6ac62b33a8a49daf447b546f5b7f4a473"
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/sword_open.ogg",
+      "id": "xuanyi",
+      "code": "33",
+      "trigger": "玄一在左 · 先发",
+      "text": "到此为止吧。",
+      "seconds": 1.1686,
+      "sha256": "5fdeb9a96ce5aee8cae479cc47db9f1fd144dd79a86d49fed5f40ff7d2ae1c46"
+    },
+    {
+      "path": "assets/characters/qingya/entry/sword_reply.ogg",
+      "id": "qingya",
+      "code": "34",
+      "trigger": "玄一在左 · 回应",
+      "text": "绝无可能！",
+      "seconds": 1.0933,
+      "sha256": "c61cc488dfab0fdd0a440723724673e0b6391841d5d386ed551fc82d13278510"
+    }
+  ]
+}

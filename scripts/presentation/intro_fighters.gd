@@ -9,8 +9,6 @@ const CUTS:={
 	"zj":[0,6,12,19,25,33,41,49,57,68,75,83,92,100,111,121],
 	"moqianji":[0,6,11,18,24,31,37,42,49,57,67,75,83,91,102,119],
 }
-# A quiet nod over the bell instead of another full fox flight.
-const TEA:=[0,0, 4,1, 8,2, 13,3, 20,4, 26,3, 33,2, 38,1, 43,0, 47,15]
 const APE := [9,1, 16,0, 22,2, 29,0, 33,1, 38,9, 43,0, 46,4, 50,2,
 	53,3, 56,5, 60,11, 66,5, 69,3, 72,2, 76,0, 82,1, 88,7,
 	92,9, 98,7, 103,1, 110,0, 114,1]
@@ -27,9 +25,6 @@ static func apply(art,p,pose)->void:
 	if art.id=="shenbaiye":
 		p.x=art.home.x-4*p.face
 		art.frame=Parasol.cel(t)
-		return
-	if art.echo=="tea":
-		art.frame=_cel(TEA,t)
 		return
 	art.frame=CUTS[art.id].bsearch(t,false)-1
 	if art.id=="xuanling":
@@ -54,7 +49,7 @@ static func _arc(t:int,start:int,end:int,height:float)->float:
 	return 4.*height*phase*(1.-phase)
 
 
-# The first two fox drawings are used only after landing and on the echo.
+# The first two fox drawings are used only after landing.
 # The kit comes out of the seal on the bell strike. No shoulder fox before it.
 const RING:=53
 const EMERGE:=Vector2(3,-76)
@@ -65,10 +60,7 @@ const FOX:=[RING,2, 55,3, 57,4, 61,5,
 	104,15, 110,11, 114,10, 119,9, 122,8, 125,1, 129,0]
 
 
-static func fox_point(t:int,tea:bool)->Vector2:
-	if tea:
-		var dip:=smoothstep(2.,21.,t)-smoothstep(24.,47.,t)
-		return REST+Vector2(-3.,6.)*dip
+static func fox_point(t:int)->Vector2:
 	if t<=RING:return EMERGE
 	if t<62:
 		return EMERGE.bezier_interpolate(Vector2(9,-80),Vector2(19,-80),Vector2(27,-77),(t-RING)/float(62-RING))
@@ -85,12 +77,12 @@ static func fox_point(t:int,tea:bool)->Vector2:
 
 # A separate painted talisman opens above the brass bell. For the
 # low-effects path the physical partner still responds to the bell.
-static func _seal(c,p,art,t:int,tea:bool)->void:
+static func _seal(c,p,art,t:int)->void:
 	var axis:=Vector2(p.face,1)
 	var at:=Vector2(17,-39)
 	var size:=.39
 	var k:=3
-	if not tea and t>=39 and t<75:
+	if t>=39 and t<75:
 		var u:=smoothstep(39.,54.,t)
 		at=Vector2(13,-10).bezier_interpolate(Vector2(30,-19),Vector2(31,-63),Vector2(3,-72),u)
 		at+=Vector2(-6,1)*smoothstep(55.,75.,t)
@@ -99,8 +91,8 @@ static func _seal(c,p,art,t:int,tea:bool)->void:
 	elif t<15:
 		k=clampi(4-t/3,0,4)
 		at.y-=2.*sin(t*.19)
-	elif t>=(39 if tea else 116):
-		k=mini(4,(t-(39 if tea else 116))/3)
+	elif t>=116:
+		k=mini(4,(t-116)/3)
 		at.y-=2.*sin(t*.19)
 	else:return
 	c.draw_set_transform(Vector2(p.x,280.+p.y)+at*axis,0.,axis*size)
@@ -114,21 +106,19 @@ static func draw(c:Node2D,p,pose,art,behind:bool,quiet:bool)->void:
 		return
 	if art.id!="xuanling" or art.age<0:return
 	var t:int=art.age
-	var tea:bool=art.echo=="tea"
-	if behind and not quiet:_seal(c,p,art,t,tea)
-	if behind!=(tea or t>=120):return
-	var alpha:=fox_opacity(t,tea)
+	if behind and not quiet:_seal(c,p,art,t)
+	if behind!=(t>=120):return
+	var alpha:=fox_opacity(t)
 	if alpha<=0.:return
-	var k:=_cel(FOX,t) if not tea else (1 if t<12 or t>=32 else 0)
+	var k:=_cel(FOX,t)
 	var axis:=Vector2(p.face,1.)
-	var at:=Vector2(art.home)+Vector2(0,280)+fox_point(t,tea)*axis
+	var at:=Vector2(art.home)+Vector2(0,280)+fox_point(t)*axis
 	c.draw_set_transform(at,0.,axis)
 	c.draw_texture_rect_region(art.fox,Rect2(-16,-12,32,24),Rect2(k%4*64,k/4*48,64,48),Color(1,1,1,alpha))
 	c.draw_set_transform(Vector2.ZERO)
 
 
-static func fox_opacity(t:int,tea:bool)->float:
-	if tea:return 1.
+static func fox_opacity(t:int)->float:
 	return smoothstep(RING-1.,RING+3.,t)
 
 

@@ -67,11 +67,13 @@ func pair(first:int,second:int)->bool:
 		var actor=cast.actors[i]
 		check(actor!=live and actor.kind==live.kind and actor.spirit==live.spirit and actor.face==live.face,label+" independent on-stage identity")
 	var bonded:bool="xuanyi" in [R.IDS[first],R.IDS[second]] and ("qingya" in [R.IDS[first],R.IDS[second]] or "xuanling" in [R.IDS[first],R.IDS[second]])
+	var legacy:bool=bonded and "xuanling" in [R.IDS[first],R.IDS[second]]
 	check(cast.duration==(420 if bonded else 300),label+" variable opening")
 	for k in cast.duration:
 		cast.sync(k)
-		var local:=k%MID-Cast.FIRST
-		var side:=(left if k<MID else 1-left) if k<END and local>=0 and local<Cast.LENGTH else -1
+		var half:=210 if legacy else MID
+		var local:=k%half-Cast.FIRST-(30 if legacy else 0)
+		var side:=(left if k<half else 1-left) if k<2*half and local>=0 and local<Cast.LENGTH else -1
 		var current:=cast.active_side()==side
 		for seat in 2:
 			current=current and cast.local_tick(seat)==(local if side==seat else -1)

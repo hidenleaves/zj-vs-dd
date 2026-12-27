@@ -610,6 +610,11 @@
     "bytes": 6777,
     "sha256": "03179d939008955a4a4cbe4d1826223ec7fddf523ba9b52393d6c0680221b585"
   },
+  "battle_voices": {
+    "path": "assets/battle_voice_manifest.json",
+    "bytes": 13270,
+    "sha256": "eb1d44ad2bbb575965c55d8bf473d984c2944e20e74430646b138c35f14805b1"
+  },
   "entrances": {
     "path": "assets/entry_manifest.json",
     "bytes": 11254,

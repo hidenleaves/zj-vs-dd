@@ -15,6 +15,9 @@ const RECEIVE_GAIN := 5
 const PARRY_GAIN := 3 * POINT
 const NIGHT_TICKS := 720
 const SHIFT_TICKS := 28
+# Visual boundaries in the same cel sequence played forward or in reverse.
+const NIGHT_CEL := 16
+const RETURN_CEL := SHIFT_TICKS - NIGHT_CEL
 # Handle meets the case here. Seven slow ticks later the robe turns red.
 const DRAW_CUE := 9
 const CHAIN := [1, 2, 3, 7, 10, 11]

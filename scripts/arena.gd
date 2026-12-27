@@ -501,7 +501,9 @@ func _play_ready_film() -> void:
 	finale.modulate.a=1.
 	_overlay_ticks=finale.duration_ticks
 	# Let longer cast lines finish across the cut.
-	if finale not in [films.get("xuanyi"),films.get("boxer"),films.get("naruto"),films.get("zj")]:ultimate_voice.reset()
+	var caster_id:=Match.Roster.character_id(players[_film_side].kind,players[_film_side].spirit)
+	if finale not in [films.get("xuanyi"),films.get("boxer"),films.get("naruto"),films.get("zj")] and not ultimate_voice.continues_into_card(caster_id):
+		ultimate_voice.reset()
 	_silence_for_film()
 	finale.begin()
 
@@ -510,7 +512,7 @@ func _advance_match(inputs: Array) -> void:
 		duel.advance([{},{}])
 		if victory and victory.visible:
 			victory.sync(self)
-			if victory.age==39 and victory.subject>=0:_victory_voice(victory.subject)
+			if victory.age==39 and victory.subject>=0:_victory_accent(victory.subject)
 		hud.queue_redraw()
 		queue_redraw()
 		return
@@ -615,7 +617,7 @@ func _advance_match(inputs: Array) -> void:
 		last_ultimate_event=duel.ultimate_event
 		var source_index: int = duel.ultimate_event_player
 		var duration := 0.0
-		if chapter_lead==null or (source_index!=0 and chapter_lead.encounter!="shade"):
+		if duel.result=="" and (chapter_lead==null or (source_index!=0 and chapter_lead.encounter!="shade")):
 			duration=ultimate_voice.start_line(players[source_index] if source_index>=0 else null,venue!=null)
 		if source_index>=0 and players[source_index].kind==7:
 			_accent(ActionAudio.STEEL,.94,-9.)
@@ -629,7 +631,7 @@ func _advance_match(inputs: Array) -> void:
 				cue.pitch_scale = 1.0
 				cue.play()
 		_duck_for_ultimate(duration)
-	elif ultimate_voice.playing and ultimate_voice.ending == null:
+	elif ultimate_voice.playing and ultimate_voice.ending == null and not ultimate_voice.independent_tail():
 		var owner_index: int = duel.ultimate_event_player
 		if owner_index >= 0:
 			var owner_fighter: Duel.Fighter = players[owner_index]
@@ -641,7 +643,9 @@ func _advance_match(inputs: Array) -> void:
 		if cinematic.age==0:
 			if cinematic.phase==&"slow":
 				_accent(ActionAudio.WIND,.86,-12.)
-				_duck_for_ultimate((Duel.CINEMATIC_SLOW_FRAMES+Duel.CINEMATIC_STOP_FRAMES)/60.)
+				var draw_time:=_shift_voice(true) if before!=duel.tick else 0.0
+				if draw_time>0.0 or not ultimate_voice.playing:
+					_duck_for_ultimate(maxf(draw_time,(Duel.CINEMATIC_SLOW_FRAMES+Duel.CINEMATIC_STOP_FRAMES)/60.))
 			else:
 				_accent(ActionAudio.STEEL,.94,-9.)
 	elif not cinematic.is_empty() and cinematic.phase==&"stop":
@@ -661,6 +665,15 @@ func _advance_match(inputs: Array) -> void:
 			else:
 				ActionAudio.advance(action_voices[releasing],released,released.grounded)
 	var advanced := before != duel.tick
+	if advanced and cinematic.is_empty():
+		# Only committed fighter ticks can cross the robe change. A freeze
+		# or a network wait may render that same pose many times.
+		const Parasol = Duel.Fighter.Moves.RULES.shenbaiye
+		for p in players:
+			if p.kind==7 and p.umbrella.phase==Parasol.Phase.RETURNING and p.umbrella.shift==Parasol.RETURN_CEL:
+				var return_time:=_shift_voice(false)
+				if return_time>0.0:_duck_for_ultimate(return_time)
+				break
 	if venue:
 		impact_art.advance(self,advanced,grounded_before,previous_x,GameInput.shake)
 		if advanced and duel.guard_step_side>=0:
@@ -974,6 +987,8 @@ func _resume_bed() -> void:
 func _pause_ultimate(value: bool) -> void:
 	if battle_intro and battle_intro.active and battle_intro.speech:
 		battle_intro.speech.stream_paused=value
+	if victory and victory.visible and victory.speech.stream:
+		victory.speech.stream_paused=value
 	if finale:finale.hold(value)
 	if cinematic.has("awakening"):
 		for cue in [accent]+action_voices:
@@ -988,6 +1003,7 @@ func _pause_ultimate(value: bool) -> void:
 
 func stop_audio(keep_bed:=false) -> void:
 	if battle_intro and battle_intro.speech:battle_intro.speech.clear()
+	if victory:victory.speech.clear()
 	kill_forecast.clear()
 	_pending_film=null
 	_overlay_ticks=0
@@ -1073,6 +1089,12 @@ func _accent(stream:AudioStream,pitch:float,db:float):
 var ambience := preload("res://scripts/presentation/stage_ambience.gd").new()
 var battle_music := AudioStreamPlayer.new()
 var music_fade: Tween
+
+func _shift_voice(drawing:bool) -> float:
+	if duel.result!="" or duel.pending_result!="" or duel.closing_ultimate() or hud.finisher_pending:return 0.0
+	if chapter_lead!=null or (battle_intro and battle_intro.speech and battle_intro.speech.playing):return 0.0
+	return ultimate_voice.start_shift(drawing)
+
 
 func _finish_ultimate_audio() -> void:
 	if _pending_film:return
@@ -1382,7 +1404,7 @@ func _entrance_tick(frames:int)->void:
 			for i in 2:
 				var page=battle_intro.cast.pages[i]
 				if not page or page.echo.is_empty():continue
-				var beat:=26 if page.echo=="sword" else 15
+				var beat:=26
 				if page.age>=beat and page.age-frames<beat:_entrance_foley(i,page.id,true)
 		_update_camera()
 		queue_redraw()
@@ -1405,7 +1427,6 @@ func _entrance_foley(i:int,id:String,echo:=false)->void:
 	cue.pitch_scale=1.04 if i==battle_intro.cast.left else .96
 	cue.volume_db=-13.
 	if echo:
-		if id=="xuanyi" and battle_intro.cast.bond=="tea":cue.stream=ActionAudio.CATCH_FAN
 		cue.volume_db=-18.
 		cue.pitch_scale*=.92
 		cue.play()
@@ -1424,7 +1445,7 @@ func _entrance_foley(i:int,id:String,echo:=false)->void:
 	cue.play()
 
 
-func _victory_voice(i:int)->void:
+func _victory_accent(i:int)->void:
 	var cue:=action_voices[i]
 	var p=players[i]
 	cue.stream=ActionAudio.THUNDER if p.spirit else {
@@ -1432,7 +1453,7 @@ func _victory_voice(i:int)->void:
 		5:ActionAudio.BLADE,6:ActionAudio.STEEL,7:ActionAudio.CATCH_FAN,8:ENTRANCE
 	}.get(p.kind,ActionAudio.WIND)
 	cue.pitch_scale=1.04 if i==0 else .93
-	cue.volume_db=-11.
+	cue.volume_db=-17. if victory.speech.stream else -11.
 	cue.play()
 
 func _announce_start() -> void:

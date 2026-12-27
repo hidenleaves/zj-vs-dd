@@ -91,7 +91,7 @@ func advance(p)->void:
 	transition=-1
 	if u.phase==Rules.Phase.AWAKENING:transition=u.shift
 	elif u.phase==Rules.Phase.RETURNING:transition=Rules.SHIFT_TICKS-1-u.shift
-	night=u.phase==Rules.Phase.YELAN or transition>=16
+	night=u.phase==Rules.Phase.YELAN or transition>=Rules.NIGHT_CEL
 	var base:=48 if night else 0
 	orbit=false
 	angle=(1.98 if night else -0.42)+0.035*sin(time*0.10)

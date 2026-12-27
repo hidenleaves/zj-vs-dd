@@ -1,29 +1,23 @@
 extends RefCounted
-## A fighter has one opening, one answer and one relay line. Only the two
-## relationships in BoutClock have their own words or a shared final shot.
+## Only the sword pair has special dialogue. The final two-shot is silent.
 ## Lines are bound to stage order, not P1/P2, locale, mixer time or RNG.
 const Clock=preload("res://scripts/combat/bout_clock.gd")
 const ORDINARY:={
 	"zj":["实战校准，开始。","目标已锁定。","接替完成。"],
-	"boxer":["来，过两招！","好！打个痛快！","你歇着，我顶上！"],
-	"xuanling":["阿霜，跟紧我。","阿霜，咱俩上！","换我和阿霜来！"],
-	"yanqiu":["站好，给你画一张。","容我蘸一笔。","这笔，我来续。"],
-	"xuanyi":["陪我解解闷？","好啊，别后悔。","辛苦了。交给我吧。"],
+	"boxer":["来，过两招！","好！打个痛快！","我来试试你！"],
+	"xuanling":["","管好你自己吧！","继续！"],
+	"yanqiu":["初次见面。","请。","接着来。"],
+	"xuanyi":["陪我解解闷？","好啊，别后悔。","交给我吧。"],
 	"qingya":["请赐教。","接剑。","退后，交给我。"],
-	"yanchi":["这一枪，接稳了。","先过我这关。","这次，换我守关。"],
-	"shenbaiye":["小心，别惊了它。","这回，换你先请。","歇会儿吧。我来。"],
-	"moqianji":["悟巧，亮个相！","青鸢，听我号令！","悟巧，咱们补上！"],
+	"yanchi":["接稳了。","先过我这关。","到此为止了。"],
+	"shenbaiye":["请让我过去。","你累了。","请歇息吧。"],
+	"moqianji":["悟巧，上！","听我号令！","咱们上！"],
 }
-# Keys inside a bond are the *opening* speaker. The last phrase is theirs
-# again, under a two-shot. The other fighter answers that line with a gesture.
+# Each pair is keyed by the opening speaker.
 const BONDS:={
-	"tea":{
-		"xuanling":["哥，茶还给你留着。","嗯，陪你喝完再走。","说好了啊。"],
-		"xuanyi":["茶又凉了？","哥，你还知道回来。","这回，我来烧水。"],
-	},
 	"sword":{
-		"qingya":["扇骨上的剑痕，还在？","只差半寸。","这回，够了。"],
-		"xuanyi":["你的剑路，我都记得。","雪地里那一剑呢？","……这一剑，新鲜。"],
+		"qingya":["还想逃去哪？","无知者无畏。"],
+		"xuanyi":["到此为止吧。","绝无可能！"],
 	},
 }
 const ONSET:={"zj":15,"boxer":10,"xuanling":13,"yanqiu":14,"xuanyi":14,
@@ -32,7 +26,6 @@ const ROOT:="res://assets/characters/%s/entry/"
 const MAX_LATE:=4
 const LEAD:=5
 const TAIL:=7
-const ECHO_LENGTH:=Clock.BOND_TICKS-18
 
 
 static func phrase(id:String,seat:int,order:int,bond:String,opener:String,start:int,length:int)->Dictionary:
@@ -43,9 +36,11 @@ static func phrase(id:String,seat:int,order:int,bond:String,opener:String,start:
 		words=ORDINARY[id][order]
 		key=["open","reply","relay"][order]
 	else:
+		if not BONDS.has(bond) or not BONDS[bond].has(opener) or order>=2:return {}
 		words=BONDS[bond][opener][order]
-		key=bond+"_"+["open","reply","echo"][order]
-	var cue:int=12 if order==2 and not bond.is_empty() else ONSET[id]
+		key=bond+"_"+["open","reply"][order]
+	if words.is_empty():return {}
+	var cue:int=ONSET[id]
 	return {"id":id,"seat":seat,"words":words,"take":key,
 			"start":start,"cue":start+cue,"end":start+length}
 

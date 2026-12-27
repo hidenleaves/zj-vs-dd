@@ -5,6 +5,10 @@ const L=preload("res://scripts/select/match_loader.gd")
 const Protocol=preload("res://scripts/net/protocol.gd")
 const R=D.Roster
 const V=D.BoutClock.VICTORY
+const WINNERS:={
+	"zj":"任务完成，请求归队。","boxer":"下回，我请你喝茶","xuanling":"走啦，阿霜。",
+	"yanqiu":"再接再厉。","xuanyi":"可惜了。","qingya":"风停了。","yanchi":"从我而止。",
+	"shenbaiye":"为你默哀。","moqianji":"好样的，悟巧。"}
 var failures:=0
 var checks:=0
 
@@ -80,6 +84,16 @@ func test_clock():
 	check(left.result=="P1 WINS" and left.players[0].health==0 and left.victory_left==V and left.relay.ready==0,"bench wins double retirement")
 
 
+func check_take(v,id:String,take:String,words:String):
+	check(v.phrase==words,id+" winning caption")
+	if words.is_empty():
+		check(v.speech.stream==null and not v.speech.playing,"no borrowed recording for a silent winner")
+		return
+	var expected:String=R.ENTRY_ROOT%id+take+".ogg"
+	check(v.speech.stream!=null and v.speech.stream.resource_path==expected,id+" winning take "+take)
+	check(not v.speech.playing and v.speech.bus==&"CastVoice",id+" prepared on the speech lane")
+
+
 func run():
 	root.get_node("MatchLog").recording_enabled=false
 	root.get_node("NetRoom").block_auto=true
@@ -112,6 +126,16 @@ func run():
 		a._advance_match([{},{}])
 		var v=a.victory
 		check(v.visible and v.subject==side and v.cast.actors[side]!=actor,"detached stand-in")
+		var id:String=R.IDS[slot]
+		var take:="victory"
+		var words:String=WINNERS.get(id,"")
+		if actor.kind==7:
+			take="victory_night"
+			words="你自找的。"
+		if actor.works:
+			take="victory_broken"
+			words="回去修修。"
+		check_take(v,id,take,words)
 		if actor.kind==7:check(v.cast.actors[side].umbrella.phase==2,"night preserved")
 		if actor.works:check(v.cast.actors[side].works.health==0 and v.cast.actors[side].works.bird.state==actor.works.Bird.BROKEN,"damaged companions")
 		var start:=d.tick
@@ -123,9 +147,47 @@ func run():
 			if k in [2,58,159,209]:a._input(key)
 			a._advance_match([{attack=true},{guard=true}])
 			check(v.age==k+1 and d.tick==start and v.visible==(k<V-1),"shot on commit")
+			if k+1==v.VOICE_CUE-1:check(not v.speech.playing,"no speech before the caption")
+			if k+1==v.VOICE_CUE:
+				check(v.speech.playing==(not words.is_empty()),"winner speaks exactly on the cue")
+				if not words.is_empty():
+					a._pause_ultimate(true)
+					check(v.speech.stream_paused,"paused winner")
+					a._pause_ultimate(false)
+					v.speech.stop()
+					v.sync(a)
+					check(not v.speech.playing,"same committed tick cannot repeat a line")
+		check(v.speech.stream==null and not v.speech.playing,"speech cleared at the curtain")
 		check(handle==a.duel.get_instance_id() and d.settled(),"rematch remained locked")
+		if actor.kind==7 or actor.works:
+			# The alternate path shares the winner's body, not their previous line.
+			if actor.kind==7:
+				for edge in [[1,15,false],[1,16,true],[3,10,true],[3,11,true],[3,12,false]]:
+					actor.umbrella.phase=edge[0]
+					actor.umbrella.shift=edge[1]
+					v.begin(a)
+					check_take(v,id,"victory_night" if edge[2] else "victory","你自找的。" if edge[2] else WINNERS[id])
+					check(v.cast.actors[side].umbrella.phase==(2 if edge[2] else 0),"winner follows visible robe %s"%[edge])
+				actor.umbrella.phase=0
+				actor.umbrella.shift=0
+			if actor.works:
+				actor.works.health=1
+				actor.works.bird.state=actor.works.Bird.BROKEN
+			v.begin(a)
+			check_take(v,id,"victory",WINNERS[id])
+			v.sync(a)
+			check(not v.speech.playing and v.speech.stream==null,"skipped curtain cannot speak late")
+			v.begin(a)
+			v.speech.play()
+			a.stop_audio()
+			check(v.speech.stream==null and not v.speech.playing,"aborting a match releases the winner")
+		# A drawn replay must clear the last winner's caption and clip.
+		var tie:=ready([[slot],[slot]])
+		finish(tie,-1)
+		v.begin({duel=tie,scale=a.scale,position=a.position,hud=a.hud})
+		check(v.subject==-1 and v.phrase.is_empty() and v.speech.stream==null,"draw cannot inherit the winning line")
 		a._restart()
-		check(not v.visible and v.cast.actors.is_empty() and a.duel.victory_left==0 and a.duel.result=="","round reset")
+		check(not v.visible and v.cast.actors.is_empty() and v.speech.stream==null and a.duel.victory_left==0 and a.duel.result=="","round reset")
 		await preload("res://tests/support/arena_teardown.gd").release(a,a)
 	print("VICTORY checks=",checks," failures=",failures)
 	quit(int(failures>0))

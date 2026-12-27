@@ -10,7 +10,6 @@ const FAN:=[0,7,14,21,27,33,42,49,57,68,76,84,93,103,113,123]
 const SALUTE:=[0,8,16,24,31,36,43,51,58,68,74,85,94,105,114,124]
 # Fans turn edge-on during the bow. For the sword oath, expose the
 # marked ribs and let the swordsman answer with the two-finger seal.
-const TEA:=[0,0, 6,1, 10,2, 16,12, 25,13, 32,14, 39,15]
 const SCAR:=[0,15, 5,14, 10,9, 16,8, 21,9, 26,10, 33,11, 39,10, 43,14, 47,15]
 const OATH:=[0,0, 5,1, 11,2, 15,6, 20,7, 26,8, 30,9, 34,10, 40,13, 45,14, 48,15]
 const HAND:=[
@@ -53,8 +52,7 @@ static func apply(art,p,pose)->void:
 			p.grounded=delta.y==0.
 			art.frame=Ink.cel(t)
 		"xuanyi":
-			if art.echo=="tea":art.frame=_key(TEA,t)
-			elif art.echo=="sword":art.frame=_key(SCAR,t)
+			if art.echo=="sword":art.frame=_key(SCAR,t)
 			else:art.frame=FAN.bsearch(t,false)-1
 		"qingya":
 			art.frame=_key(OATH,t) if art.echo=="sword" else SALUTE.bsearch(t,false)-1
@@ -65,10 +63,7 @@ static func _fan(c,p,art,quiet:bool)->void:
 	var t:int=art.age
 	var width:float
 	var turn:float
-	if art.echo=="tea":
-		width=1.-.91*(smoothstep(2.,14.,t)-smoothstep(26.,40.,t))
-		turn=-51.+96.*(smoothstep(3.,17.,t)-smoothstep(23.,40.,t))
-	elif art.echo=="sword":
+	if art.echo=="sword":
 		width=1.-.64*(smoothstep(1.,13.,t)-smoothstep(19.,29.,t))
 		turn=-51.-22.*smoothstep(0.,14.,t)+73.*smoothstep(16.,34.,t)-51.*smoothstep(34.,49.,t)
 	else:
@@ -86,7 +81,7 @@ static func _fan(c,p,art,quiet:bool)->void:
 	var depth:=clampf(width*1.63,.51,.98) if state=="half" else maxf(.42,width) if state=="open" else 1.
 	c.draw_set_transform(at,deg_to_rad(turn)*p.face,Vector2(.46*p.face,.46*depth))
 	c.draw_texture(Gear._cell("xuanyi",state),-Gear._pivot("xuanyi",state))
-	if not quiet and state=="open" and art.echo!="tea":
+	if not quiet and state=="open":
 		var u:=float(t-(23 if art.echo=="sword" else 57))/16.
 		if u>=0. and u<1.:
 			var size:=Vector2(31.+24.*u,48.+28.*u)

@@ -19,6 +19,52 @@ func stream_name(player: AudioStreamPlayer) -> String:
 func _initialize() -> void:
 	call_deferred("run")
 
+func check_form_lines(arena, prefs) -> void:
+	const Rules = preload("res://scripts/characters/shenbaiye/rules.gd")
+	var lane = arena.ultimate_voice
+	prefs.roster = [7,7]
+	prefs.xuanling = [false,false]
+	arena._restart()
+	check(lane.clips.size()==3, "mirror shares Yelan, draw and return clips")
+	for p in arena.players:
+		Rules.gain(p,Rules.CAP)
+	for i in Rules.DRAW_CUE:
+		arena._advance_match([{},{}])
+	check(not lane.playing, "no voice during initial canopy close")
+	arena._advance_match([{},{}])
+	check(arena.duel.awakening_mask()==3 and stream_name(lane)=="shenbaiye_draw.wav", "one mirror draw")
+	check(lane.playing and lane.bus==&"CastVoice" and arena.duel.ultimate_event==0, "draw leaves attack clock alone")
+	arena._pause_ultimate(true)
+	check(lane.stream_paused,"draw pauses")
+	arena._pause_ultimate(false)
+	lane.reset() # Removing the take exposes any retrigger at the stop or release edge.
+	for frame in 70:
+		if arena.players[0].umbrella.phase==Rules.Phase.YELAN:break
+		arena._advance_match([{},{}])
+	check(lane.stream==null and arena.players[0].umbrella.ticks==720, "no duplicate on hold, full playable night")
+	arena._advance_match([{}, {ultimate=true,skill=true}])
+	check(stream_name(lane)=="shenbaiye.wav" and arena.duel.ultimate_event_player==1,"right Yelan attack")
+	check(lane.start_shift(false)==0.0 and stream_name(lane)=="shenbaiye.wav", "return never takes the cast channel")
+	# Finish the sound synchronously in this test. Leave the last caster ID set
+	# so the following spoken return also checks the stale attack-end path.
+	lane.reset()
+	for frame in 140:arena._advance_match([{},{}])
+	arena.players[0].umbrella.ticks=1
+	for frame in 13:arena._advance_match([{},{}])
+	check(stream_name(lane)=="shenbaiye_return.wav" and lane.playing, "Bailu speaks at white robe")
+	arena.duel.freeze=3
+	arena._advance_match([{},{}])
+	check(lane.ending==null,"prior caster cannot cancel return")
+	lane.reset()
+	for frame in 21:arena._advance_match([{},{}])
+	check(lane.stream==null,"frozen return pose and return end do not repeat voice")
+	arena._restart()
+	arena.players[0].umbrella.phase=Rules.Phase.RETURNING
+	arena.players[0].umbrella.shift=11
+	arena.players[1].health=0
+	arena._advance_match([{},{}])
+	check(lane.stream==null,"no return cue after KO")
+
 func run() -> void:
 	var prefs := root.get_node("GameInput")
 	prefs.roster = [2,1]
@@ -178,7 +224,8 @@ func run() -> void:
 	check(stream_name(arena.action_voices[0])=="fan.wav" and stream_name(arena.action_voices[1])=="blade.wav","simultaneous cast uses both character accents")
 
 	check(not arena.ultimate_voice.playing,"simultaneous cast has no overlapping lines")
-	for item in [[0,true,"xuanling"],[0,false,"zj"],[3,false,"yanqiu"],[2,false,"naruto"],[4,false,"xuanyi"],[5,false,"qingya"],[1,false,"boxer"]]:
+	check_form_lines(arena,prefs)
+	for item in [[0,true,"xuanling"],[0,false,"zj"],[3,false,"yanqiu"],[2,false,"naruto"],[4,false,"xuanyi"],[5,false,"qingya"],[1,false,"boxer"],[6,false,"yanchi"]]:
 		prefs.roster = [1,item[0]]
 		prefs.xuanling = [false,item[1]]
 		arena._restart()

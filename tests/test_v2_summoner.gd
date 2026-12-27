@@ -1,7 +1,7 @@
 extends SceneTree
 ## The summoned fox must appear once, after the bell, even without flourishes.
 ## The waiting actor may never borrow gameplay idle (it already includes the fox).
-## Exercise both sides, lone entry, catch-up and the optional sibling tag.
+## Exercise both sides, lone entry, catch-up and the retired sibling tag.
 const Cast=preload("res://scripts/presentation/entrance_cast.gd")
 const Match=preload("res://scripts/combat/match_config.gd")
 const Wire=preload("res://scripts/net/protocol.gd")
@@ -41,7 +41,6 @@ func verify(side:int,mask:int,rival:String):
 	var signs:={}
 	var poses:={}
 	var arrived:=false
-	var echoed:=false
 	var last:=Vector2.ZERO
 	var visible_frames:=0
 	var bloom:=0.
@@ -64,9 +63,7 @@ func verify(side:int,mask:int,rival:String):
 			check(p.has_meta(&"intro_art") and waiting.age==-1 and waiting.frame in [0,1] and waiting.echo.is_empty(),"waiting on the bell without a fox")
 			continue
 		if not featured:
-			if p.has_meta(&"intro_art"):
-				echoed=true
-				check(rival=="xuanyi" and mask==3 and k>=Cast.D.BoutClock.ENTRANCE and p.get_meta(&"intro_art").echo=="tea","unrelated encore")
+			check(not p.has_meta(&"intro_art"),"unexpected encore after the summoning")
 			continue
 		check(p.has_meta(&"intro_art"),"missing entrance layer")
 		var page=p.get_meta(&"intro_art")
@@ -74,9 +71,9 @@ func verify(side:int,mask:int,rival:String):
 		check(page.fox!=page.sheet and page.vow!=page.sheet and page.fox!=page.vow,"independent fox and seal")
 		check(page.transform(p).x.x==p.face,"facing")
 		poses[page.frame]=true
-		var pos:=F.fox_point(t,false)
+		var pos:=F.fox_point(t)
 		var cell:=F._cel(F.FOX,t)
-		var alpha:=F.fox_opacity(t,false)
+		var alpha:=F.fox_opacity(t)
 		check((alpha>0.)==(t>=Cast.ACCENT-Audio.LEAD["xuanling"]),"summon synchronized to sound")
 		check(alpha>=bloom,"unmotivated disappearance")
 		bloom=alpha
@@ -100,7 +97,6 @@ func verify(side:int,mask:int,rival:String):
 	check(visible_frames==(Cast.LENGTH-F.RING if has_entry else 0),"one continuous partner arc")
 	check(arrived==has_entry,"substitute resurrected the survivor")
 	if has_entry:check(signs.size()==16 and poses.size()==16,"missing summoner or fox drawings")
-	check(echoed==(rival=="xuanyi" and mask==3),"sibling cue")
 	check(not p.has_meta(&"intro_art") and stamp==Wire.digest(d),"battle affected")
 
 

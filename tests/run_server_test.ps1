@@ -169,7 +169,7 @@ try {
         $problems.Add("client results differ:`n  A: $aResult`n  B: $bResult")
     }
     if ($Bond) {
-        $expectedGate = 'BOND_GATE protocol=42 bond=tea locked=420 fight=421 echo=true moved=true'
+        $expectedGate = 'BOND_GATE protocol=42 bond=tea locked=420 fight=421 silent_tail=true moved=true'
         $aGates = @($aText -split "\r?\n" | Where-Object { $_ -match '^BOND_GATE ' })
         $bGates = @($bText -split "\r?\n" | Where-Object { $_ -match '^BOND_GATE ' })
         if ($aGates.Count -ne 1 -or $bGates.Count -ne 1 -or $aGates[0] -cne $expectedGate -or $bGates[0] -cne $expectedGate) {

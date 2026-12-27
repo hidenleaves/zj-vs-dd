@@ -34,7 +34,7 @@ func advance(cast,previous:int)->void:
 		stream=null
 		speaker=-1
 		_take=-1
-	if index<0 or index>=clips.size() or clips[index]==null:return
+	if index<0 or index==_take or index>=clips.size() or clips[index]==null:return
 	var cue:int=cast.lines[index].cue
 	# A duplicate commit, skipped shot or stale packet cannot replay a line.
 	if previous>=cue or cast.elapsed<cue or cast.elapsed-previous>Dialogue.MAX_LATE:return

@@ -189,13 +189,34 @@ static func card_resources(id:String) -> Array:
 	if id=="naruto":paths.append("res://assets/audio/combat/wind.wav")
 	return paths
 
+# MatchLoader retains these streams for every reserve. Intro and victory
+# takes share the same per-fighter Web pack, including alternate results.
+static func dialogue_resources(id:String) -> Array:
+	if id not in ENTRY:
+		return []
+	var takes:=["reply", "relay", "victory"]
+	if id!="xuanling":
+		takes.append("open")
+	match id:
+		"qingya","xuanyi": takes.append_array(["sword_open","sword_reply"])
+		"shenbaiye": takes.append("victory_night")
+		"moqianji": takes.append("victory_broken")
+	var paths:=[]
+	for take in takes:
+		paths.append(ENTRY_ROOT%id+take+".ogg")
+	return paths
+
+
 static func resources(slot:int,versus:=true) -> Array:
 	if not valid_slot(slot):
 		return []
 	var id:String=IDS[slot]
 	var out:=[headshot(slot)]
-	if id not in ["shenbaiye","moqianji"]:
+	if id!="moqianji":
 		out.append("res://assets/audio/combat/voices/"+id+".wav")
+	if id=="shenbaiye":
+		out.append("res://assets/audio/combat/voices/shenbaiye_draw.wav")
+		out.append("res://assets/audio/combat/voices/shenbaiye_return.wav")
 	for asset in BATTLE_ASSETS[id]:
 		out.append("res://assets/"+asset)
 	if id in ["xuanyi","qingya"]:
@@ -203,6 +224,7 @@ static func resources(slot:int,versus:=true) -> Array:
 			out.append("res://assets/"+asset)
 	if versus:
 		out.append_array(card_resources(id))
+		out.append_array(dialogue_resources(id))
 		if id in ENTRY:out.append(ENTRY_ROOT%id+"arrival.png")
 		if id=="xuanling":
 			out.append(ENTRY_ROOT%id+"ashuang.png")

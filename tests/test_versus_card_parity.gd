@@ -203,6 +203,9 @@ func bout(arena, server, label: String, side: int, id: String, scenario: String)
 		if card.is_visible_in_tree():
 			if image < 0:
 				image = frame
+				if id in ["yanchi","shenbaiye"]:
+					var cast:AudioStream=arena.ultimate_voice.stream
+					check(cast!=null and cast.resource_path.get_file()==id+".wav",label+" card must not reset cast dialogue")
 			var state := [duel.tick, duel.ko_slow_clock, victim.state, victim.age, victim.x, victim.y]
 			if duel.relay:
 				state.append_array([duel.relay.elapsed, duel.relay.remaining, duel.relay.serial, duel.relay.ready])
