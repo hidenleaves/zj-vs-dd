@@ -17,7 +17,7 @@ func watch(suite,net,arena,expected:String)->int:
 	bond=expected
 	suite.check(Protocol.VERSION==42 and Protocol.DIRECT_VERSION==44,"bond protocol versions")
 	suite.check(opening==(300 if bond.is_empty() else 420),"opening length for the selected pair")
-	suite.check(intro.cast.bond==("sword" if bond=="sword" else "") and intro.duration==opening,"both tickets and cast agree")
+	suite.check(intro.cast.bond==bond and intro.duration==opening,"both tickets and cast agree")
 	if bond.is_empty():return opening
 	for i in 2:
 		var p=arena.players[i]

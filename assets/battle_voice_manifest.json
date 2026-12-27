@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "source": "项目定稿对战语音录，火山方舟 Doubao Seed Audio 1.5 合成及本地剪辑。仅收录采用的主音轨。",
+  "version": 2,
+  "source": "项目定稿对战语音录，火山方舟 Doubao Seed Audio 1.5 合成及本地剪辑。包含 45 条定稿及 3 条接力短剪，青崖「绝无可能！」沿用原回应。",
   "clips": [
     {
       "path": "assets/characters/zj/entry/open.ogg",
@@ -406,6 +406,51 @@
       "text": "绝无可能！",
       "seconds": 1.0933,
       "sha256": "c61cc488dfab0fdd0a440723724673e0b6391841d5d386ed551fc82d13278510"
+    },
+    {
+      "path": "assets/characters/qingya/entry/meet_open.ogg",
+      "id": "qingya",
+      "code": "46",
+      "trigger": "剑痕单人接力 · 先发",
+      "text": "逃去哪？",
+      "seconds": 0.7863,
+      "sha256": "cb47b84d07d465dccb44aacb06e262a4ba6161e62fb61547a43df519d2794679",
+      "source": "assets/characters/qingya/entry/sword_open.ogg",
+      "source_trim_seconds": [
+        0.7,
+        1.54
+      ],
+      "tempo": 1.04
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/meet_open.ogg",
+      "id": "xuanyi",
+      "code": "47",
+      "trigger": "剑痕单人接力 · 先发",
+      "text": "到此为止。",
+      "seconds": 0.785,
+      "sha256": "4d9910e4301dfa2e7ee51ab29a4b99ba55dfb6efecf2042eee65a8921100a616",
+      "source": "assets/characters/xuanyi/entry/sword_open.ogg",
+      "source_trim_seconds": [
+        0,
+        0.785
+      ],
+      "tempo": 1.0
+    },
+    {
+      "path": "assets/characters/xuanyi/entry/meet_reply.ogg",
+      "id": "xuanyi",
+      "code": "48",
+      "trigger": "剑痕单人接力 · 回应",
+      "text": "无知者无畏。",
+      "seconds": 1.2198,
+      "sha256": "90df3ec9a8cea2cbe8e7f327b24329153af392ae5831dbc2da021678f9d69766",
+      "source": "assets/characters/xuanyi/entry/sword_reply.ogg",
+      "source_trim_seconds": [
+        0.318,
+        1.718
+      ],
+      "tempo": 1.155
     }
   ]
 }

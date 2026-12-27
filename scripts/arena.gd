@@ -1395,16 +1395,23 @@ func _entrance_tick(frames:int)->void:
 			var t:int=battle_intro.cast.local_tick(side)
 			var id:=Duel.Roster.character_id(players[side].kind,players[side].spirit)
 			# Catch-up drops missed foley. Never pile up both performers' sounds.
-			var cue:int=battle_intro.cast.ACCENT-ActionAudio.LEAD.get(id,0)
-			if t-frames<cue and t>=cue:_entrance_foley(side,id)
-			ActionAudio.gesture_detail(step_voices[side],id,t-frames,t)
-		elif frames<=4 and not battle_intro.cast.bond.is_empty():
-			# One quiet object reply per close-up. Use the same foley, never
-			# an ultimate, a human voice or a second simultaneous line.
+			if battle_intro.cast.bond!="sword":
+				var cue:int=battle_intro.cast.ACCENT-ActionAudio.LEAD.get(id,0)
+				if t-frames<cue and t>=cue:_entrance_foley(side,id)
+				ActionAudio.gesture_detail(step_voices[side],id,t-frames,t)
+		if frames<=4 and battle_intro.cast.bond=="sword":
+			# The sword clears the throat or the fan snaps shut exactly once.
 			for i in 2:
 				var page=battle_intro.cast.pages[i]
-				if not page or page.echo.is_empty():continue
-				var beat:=26
+				if not page or page.age<0:continue
+				var beat:int
+				if page.relay_pair:
+					beat=(97 if page.id=="qingya" else 96) if page.answer else (47 if page.id=="qingya" else 13)
+				elif page.echo=="sword":
+					if not page.answer or page.id!="qingya":continue
+					beat=77
+				else:
+					beat=(55 if page.answer else 83) if page.id=="qingya" else (90 if page.answer else 23)
 				if page.age>=beat and page.age-frames<beat:_entrance_foley(i,page.id,true)
 		_update_camera()
 		queue_redraw()
@@ -1427,8 +1434,9 @@ func _entrance_foley(i:int,id:String,echo:=false)->void:
 	cue.pitch_scale=1.04 if i==battle_intro.cast.left else .96
 	cue.volume_db=-13.
 	if echo:
-		cue.volume_db=-18.
-		cue.pitch_scale*=.92
+		cue.stream=ActionAudio.BLADE if id=="qingya" else ActionAudio.CATCH_FAN
+		cue.volume_db=-16.
+		cue.pitch_scale*=1.14
 		cue.play()
 		return
 	match id:

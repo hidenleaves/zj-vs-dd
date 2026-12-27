@@ -153,6 +153,16 @@ static func frame(a,shake:Vector2,accent:=0.):
 
 # A shared wide shot between gestures avoids racing across an empty stage.
 # Absolute committed time makes a caught-up client land on the exact same shot.
+# end of push, start of return, magnification, gesture beat (local tick).
+const DEFAULT_LENS:=Vector4(38.,101.,2.46,60.)
+const ENTRY_LENS:={
+	0:Vector4(51.,111.,2.29,77.), 1:Vector4(35.,110.,2.51,56.),
+	3:Vector4(47.,98.,2.28,53.), 4:Vector4(58.,106.,2.55,84.),
+	5:Vector4(41.,103.,2.5,65.), 6:Vector4(38.,112.,2.2,44.),
+	7:Vector4(52.,105.,2.35,80.), 8:Vector4(32.,112.,2.08,49.),
+	9:Vector4(39.,104.,2.44,86.),
+}
+
 static func _entrance(a,intro,left:float,right:float,high:float,low:float,top:float,wide:float):
 	var shot=intro.cast
 	var at:=float(intro.frame)
@@ -164,32 +174,50 @@ static func _entrance(a,intro,left:float,right:float,high:float,low:float,top:fl
 	if intro.active and not a.hud.reduced:
 		# The final, shared reply stays on both faces. On wide venues never
 		# trade the outside fighter's silhouette for a stronger push.
-		var shared:=at-Clock.ENTRANCE
+		# A lone replacement speaks with the fighter still on stage.
+		# Hold the two-shot so the opening speaker is never offscreen.
+		var paired:bool=shot.sword_relay()
+		var shared:=at if paired else at-Clock.ENTRANCE
 		if not shot.bond.is_empty() and shared>=0.:
 			var span:=maxf(1.,right-left)
 			var room:=minf(510./span,(FLOOR-top)/maxf(1.,low-high))
-			var u:=smoothstep(0.,32.,shared)*(1.-smoothstep(Clock.BOND_TICKS-41.,Clock.BOND_TICKS-7.,shared))
+			var length:float=intro.duration if paired else Clock.BOND_TICKS
+			var u:=smoothstep(0.,32.,shared)*(1.-smoothstep(length-41.,length-7.,shared))
 			z=lerpf(wide,maxf(wide,minf(1.39,room)),u)
 			bounds=_horizontal(a,left,right,z)
 			x=clampf(320.-mid*z,bounds.x,bounds.y)
 			y=clampf(_baseline(a,z)-13.*u,top-high*z,FLOOR-low*z)
 		for side in 2:
+			if paired:break
 			var begin:int=shot.first_tick(side)
 			if begin<0:continue
 			var t:=at-begin
-			var push:=smoothstep(-6.,38.,t)
-			var release:=smoothstep(101.,float(shot.LENGTH+5),t)
+			var actor=a.players[side]
+			# Key the push to the signature gesture, keeping both feet visible
+			# during the long weapon pass and the mechanical partner's step.
+			var lens:Vector4=ENTRY_LENS.get(9 if actor.spirit else actor.kind,DEFAULT_LENS)
+			var push:=smoothstep(-6.,lens.x,t)
+			var release:=smoothstep(lens.y,float(shot.LENGTH+5),t)
 			var weight:=push*(1.-release)
 			if weight<=0.:continue
 			# Aim at the stage mark, not at an off-screen entrance actor.
-			var actor=a.players[side]
 			# Leave room in front of the eyes for the sword, fan and brush.
 			# The automaton's bird needs extra space above the pilot.
 			var drift:=smoothstep(24.,105.,t)
-			var close:float=2.08 if actor.works else 2.32 if actor.kind in [6,7] else 2.46
-			# A measured track into the accent. Widen for the return swing.
-			close+=.09*smoothstep(37.,60.,t)-.15*smoothstep(63.,95.,t)
-			var focus:float=320.-actor.face*(53.-drift*7.)
+			var close:=lens.z
+			var crest:=lens.w
+			var peak:=smoothstep(crest-23.,crest,t)*(1.-smoothstep(crest+4.,crest+29.,t))
+			close+=peak*(.16 if actor.kind in [4,5] else .09)
+			if actor.kind==6:
+				close-=.25*(smoothstep(42.,67.,t)-smoothstep(86.,109.,t))
+			elif actor.kind==1:
+				close-=.16*smoothstep(71.,104.,t)
+			elif actor.works:
+				close-=.16*smoothstep(68.,96.,t)
+			var lead:=53.-drift*7.
+			if actor.works:lead+=19.*smoothstep(74.,101.,t)
+			if actor.kind==4:lead-=11.*peak
+			var focus:float=320.-actor.face*lead
 			var floor_y:=294. if actor.works else 278. if actor.kind in [3,6,7] else 264.
 			if actor.spirit:
 				# The fox crest and both ears must clear the top subtitle on touch.

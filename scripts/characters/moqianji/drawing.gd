@@ -178,21 +178,24 @@ func _warrior():
 		side=-p.face
 		if done>33:id=8
 	var at:=Vector2(0,w.y*2.)
-	if p.has_meta(&"intro_ape"):
-		# The entrance actor carries the salute in world pixels. Leave the
-		# inherited companion and its orders alone. Keep its shadow on the ledge.
-		var salute:Vector3=p.get_meta(&"intro_ape")
-		id=int(salute.x)
-		ox+=side*minf(salute.y,maxf(0.,absf(p.x-ox)-41.))
+	var entry:bool=p.has_meta(&"intro_ape") and p.has_meta(&"intro_art")
+	if entry:
+		# A planted back leg and separate hands are drawn on the pilot's
+		# entry sheet. Never move the real companion to simulate the step.
+		id=int(p.get_meta(&"intro_ape"))
 		oy=w.y
-		at.y=-salute.z/ratio
+		at.y=0.
 	var col:=Color.WHITE
 	if absi(w.x-p.x)<31 and absi(w.y-p.y)<32 and w.action not in ["追击","蓄拳"]:
 		col=Color(.8,.85,.87,.58)
 	if w.sleep_ticks>0:col=Color(.46,.6,.69,.69+.15*sin(round_clock*.2))
 	if w.health==0:col=Color(.62,.54,.51,1.-smoothstep(3.,36.,w.age))
 	_shadow(0,at.y,122.)
-	_cel(APE,Rect2(id%4*362,id/4*362,362,362),Vector2(183,EARS[id]),at,.37,col)
+	if entry and id>=36:
+		var page=p.get_meta(&"intro_art")
+		_cel(page.sheet,Rect2(Vector2(id%4,id/4)*page.CELL,page.CELL),page.PIVOT,at,1.,col)
+	else:
+		_cel(APE,Rect2(id%4*362,id/4*362,362,362),Vector2(183,EARS[id]),at,.37,col)
 	if w.action=="蓄拳" and w.age<13:_pilot_light(at+Vector2(28,-61),19+w.age*2.,.86)
 	if w.health==0:_light(8,at-Vector2(0,35),Vector2.ONE*(50.+w.age*2.),.1,1.-smoothstep(1.,20.,w.age))
 	var owner:=Vector2((p.x-w.x)*2*side,p.y*2.)
@@ -320,7 +323,7 @@ func _companion(index:int):
 	if p.has_meta(&"entrance_origin"):
 		clock=int(p.get_meta(&"entrance_origin"))+bird.t
 	var fresh:bool=bird.state==bird.READY and (w.seat<0 or bird.t==0)
-	var at:Vector2i=bird.orbit(p,clock) if fresh else bird.pos
+	var at:Vector2i=bird.orbit(p,clock) if fresh and not p.has_meta(&"entrance_origin") else bird.pos
 	_bind(at.x,p.face if w.seat<0 else bird.face,at.y)
 	var age:int=bird.t
 	if bird.state==bird.DIVE:
@@ -337,6 +340,11 @@ func _companion(index:int):
 		var depth:=smoothstep(89.,111.,float(p.y-at.y))
 		var size:=lerpf(.243,.207,depth)
 		var pitch:=.075*sin(beat*TAU/24.)-.19*cos(clock*TAU/144.)*way*(1-2*index)
+		if p.has_meta(&"intro_bird"):
+			var age_on_stage:int=p.get_meta(&"intro_bird")
+			if age_on_stage>=50 and age_on_stage<66:
+				i=3
+				pitch=-.03
 		_plumage(i,size,pitch,Color.WHITE.lerp(Color(.85,.93,1.),depth))
 		_pilot_light(Vector2(58.*size,0).rotated(pitch),15.,.49+.17*sin(beat*.12))
 

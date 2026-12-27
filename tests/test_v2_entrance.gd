@@ -67,12 +67,12 @@ func pair(first:int,second:int)->bool:
 		var actor=cast.actors[i]
 		check(actor!=live and actor.kind==live.kind and actor.spirit==live.spirit and actor.face==live.face,label+" independent on-stage identity")
 	var bonded:bool="xuanyi" in [R.IDS[first],R.IDS[second]] and ("qingya" in [R.IDS[first],R.IDS[second]] or "xuanling" in [R.IDS[first],R.IDS[second]])
-	var legacy:bool=bonded and "xuanling" in [R.IDS[first],R.IDS[second]]
+	var fox_pair:bool=bonded and "xuanling" in [R.IDS[first],R.IDS[second]]
 	check(cast.duration==(420 if bonded else 300),label+" variable opening")
 	for k in cast.duration:
 		cast.sync(k)
-		var half:=210 if legacy else MID
-		var local:=k%half-Cast.FIRST-(30 if legacy else 0)
+		var half:=MID
+		var local:=k%half-Cast.FIRST
 		var side:=(left if k<half else 1-left) if k<2*half and local>=0 and local<Cast.LENGTH else -1
 		var current:=cast.active_side()==side
 		for seat in 2:
@@ -95,13 +95,20 @@ func pair(first:int,second:int)->bool:
 			cells[side][key]=true
 			if key!=cell(idle,side):distinct[side][key]=true
 		check(Protocol.digest(d)==stamp,"%s changed combat at %d"%[label,k])
+	if fox_pair:check(cast.bond=="tea","fox watch has a dedicated silent shot")
 	if mirror:
 		print("ENTRANCE_CELLS ",R.IDS[first]," left=",cells[left].size()," right=",cells[1-left].size(),
 				" distinct_from_idle=",[distinct[left].size(),distinct[1-left].size()])
 		for seat in 2:
 			check(cells[seat].size()>1,label+" moving stage actor")
 			# This slot uses the existing idle animation only.
-			if R.IDS[first] in R.ENTRY:check(sheets[seat].size()==16,label+" plays all entrance drawings")
+			if R.IDS[first] in R.ENTRY:
+				var size:Vector2=cast.pages[seat].sheet.get_size()
+				check(sheets[seat].size()>=24 and sheets[seat].size()<=36,label+" 24–36 body drawings")
+				check(size.x==704 and int(size.y)%144==0,label+" atlas grid")
+				for region in sheets[seat]:
+					check(Rect2(Vector2.ZERO,size).encloses(region),label+" region within actual imported sheet")
+				print("BODY_CELS ",R.IDS[first]," ",seat," ",sheets[seat].size())
 			check(not cast.actors[seat].has_meta(&"intro_art") and cast.actors[seat].state==Duel.Fighter.State.FREE,label+" returns to idle")
 	return true
 

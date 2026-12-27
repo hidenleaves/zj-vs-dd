@@ -612,12 +612,12 @@
   },
   "battle_voices": {
     "path": "assets/battle_voice_manifest.json",
-    "bytes": 13270,
-    "sha256": "eb1d44ad2bbb575965c55d8bf473d984c2944e20e74430646b138c35f14805b1"
+    "bytes": 14708,
+    "sha256": "d7779b477ca95ff6fdeb5d44a4d8cfeaec01e1725254cf3a2d53ddd183248bcd"
   },
   "entrances": {
     "path": "assets/entry_manifest.json",
-    "bytes": 11254,
-    "sha256": "43988bf91baeb81131eb650f18f5ca8238a09f4f6e9a030615e5f09581434add"
+    "bytes": 15266,
+    "sha256": "86d1bdf288b354fc52c19deb574eaac24ea897513fb037c770bc6cc12efa0a5f"
   }
 }

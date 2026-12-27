@@ -128,7 +128,9 @@ func _dialogue()->void:
 	var label:=13 if touch_play else 12
 	var w:=name_font.get_string_size(who,HORIZONTAL_ALIGNMENT_LEFT,-1,label).x
 	var total:=w+10.+line_font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-	var start:=Vector2(roundf(320.-total*.5),36. if touch_play else 330.)
+	# Keep both lines on one baseline clear of the stage badge and touch HUD.
+	var baseline:=87. if cast.sword_relay() else (36. if touch_play else 330.)
+	var start:=Vector2(roundf(320.-total*.5),baseline)
 	var tint:=Color("87f5e6") if i==cast.left else Color("ffac92")
 	var end:=start+Vector2(roundf(w+10.),0.)
 	var edge:=Color(.025,.035,.07,ink*.96)

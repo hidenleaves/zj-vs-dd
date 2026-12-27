@@ -1,17 +1,41 @@
 extends RefCounted
-## Stage blocking for the summoner, martial artist, machine and machinist.
-## The fox is part of the performance, never a combat summon or a particle.
+## Entry cels belong to the two stage doubles. Neither the companion nor the
+## live actor is displaced, even if the player enters on the other side.
 const Clock=preload("res://scripts/combat/bout_clock.gd")
 const Parasol=preload("res://scripts/presentation/intro_parasol.gd")
+const Fox=preload("res://scripts/presentation/intro_fox.gd")
+const RING=Fox.RING
+const EMERGE=Fox.EMERGE
+const REST=Fox.REST
+const PALM=Fox.PALM
+const FOX=Fox.FOX
+
+# Timing and cell number. Originals occupy 0-15, joint and support cels 16-35.
 const CUTS:={
-	"xuanling":[0,8,15,23,31,39,47,53,59,66,74,82,89,109,116,123],
-	"boxer":[0,6,13,20,28,36,43,51,56,68,80,88,95,103,112,123],
-	"zj":[0,6,12,19,25,33,41,49,57,68,75,83,92,100,111,121],
-	"moqianji":[0,6,11,18,24,31,37,42,49,57,67,75,83,91,102,119],
+	"boxer":[
+		0,0, 5,1, 10,2, 15,3, 19,4, 22,16, 25,17, 28,18, 31,19,
+		34,5, 39,6, 43,20, 46,21, 49,22, 52,23, 54,7, 59,8,
+		64,24, 67,25, 70,26, 73,27, 76,28, 79,29, 82,9, 87,10,
+		91,30, 94,31, 97,32, 100,33, 103,34, 106,11, 109,35,
+		112,12, 115,13, 119,14, 124,15],
+	"zj":[
+		0,0, 5,1, 9,2, 13,16, 16,3, 20,4, 24,17, 28,18, 32,19,
+		36,20, 39,5, 43,6, 48,21, 52,22, 55,23, 58,7, 61,24,
+		64,25, 67,26, 70,8, 76,27, 79,28, 82,9, 85,10, 89,29,
+		92,11, 95,12, 98,30, 101,31, 104,13, 109,32, 112,33,
+		115,34, 118,14, 122,35, 126,15],
+	"moqianji":[
+		0,0, 3,16, 6,1, 8,17, 11,2, 14,18, 16,3, 19,4, 22,19,
+		25,5, 28,20, 30,21, 32,6, 35,7, 37,22, 40,8, 43,23,
+		46,24, 49,9, 53,25, 56,10, 59,26, 62,11, 66,27, 69,28,
+		72,12, 76,29, 80,30, 83,13, 86,31, 90,14,
+		114,32, 117,33, 120,34, 124,35, 127,15],
 }
-const APE := [9,1, 16,0, 22,2, 29,0, 33,1, 38,9, 43,0, 46,4, 50,2,
-	53,3, 56,5, 60,11, 66,5, 69,3, 72,2, 76,0, 82,1, 88,7,
-	92,9, 98,7, 103,1, 110,0, 114,1]
+# Front knee lifts alone. Foot plants at 93, then shoulder compression,
+# gauntlet collision at 105 and recoil. The far sole stays on the ground.
+const APE:=[0,0, 81,8, 84,36, 86,37, 88,38, 91,39, 93,40, 95,41,
+	98,42, 101,43, 103,44, 105,45, 108,46, 112,45, 115,47, 119,9,
+	122,37, 125,36, 128,0]
 
 
 static func _cel(keys:Array,t:int)->int:
@@ -26,100 +50,32 @@ static func apply(art,p,pose)->void:
 		p.x=art.home.x-4*p.face
 		art.frame=Parasol.cel(t)
 		return
-	art.frame=CUTS[art.id].bsearch(t,false)-1
 	if art.id=="xuanling":
-		# The hand passes the half-crouch again on the way up, so the fox
-		# springs off the palm rather than through a straightening forearm.
-		if t>=104 and t<109:art.frame=11
-		# On the upward flick the trailing foot leaves the floor briefly.
-		var rise:=roundi(_arc(t,48,69,6.))
-		p.y=art.home.y-rise
-		p.grounded=rise==0
-	elif art.id=="moqianji" and p.works:
+		Fox.apply(art,p,pose)
+		return
+	art.frame=_cel(CUTS[art.id],t)
+	if art.id=="moqianji" and p.works:
 		p.x=art.home.x+p.face
 		_greet_bird(p,t)
-		if t>=9 and t<118 and p.works.health>0:
-			var hop:=_arc(t,52,72,1.)
-			p.set_meta(&"intro_ape",Vector3(_cel(APE,t),12.*hop,16.*hop))
+		if t<131 and p.works.health>0:
+			# The step is painted around the grounded heel in the drawing.
+			p.set_meta(&"intro_ape",_cel(APE,t))
 		elif p.has_meta(&"intro_ape"):p.remove_meta(&"intro_ape")
 
 
-static func _arc(t:int,start:int,end:int,height:float)->float:
-	var phase:=clampf(float(t-start)/(end-start),0.,1.)
-	return 4.*height*phase*(1.-phase)
-
-
-# The first two fox drawings are used only after landing.
-# The kit comes out of the seal on the bell strike. No shoulder fox before it.
-const RING:=53
-const EMERGE:=Vector2(3,-76)
-const REST:=Vector2(-23,-47)
-const PALM:=Vector2(22,-19)
-const FOX:=[RING,2, 55,3, 57,4, 61,5,
-	65,6, 69,7, 73,8, 76,9, 80,10, 84,11, 88,12, 93,13, 99,14, 103,13,
-	104,15, 110,11, 114,10, 119,9, 122,8, 125,1, 129,0]
-
-
 static func fox_point(t:int)->Vector2:
-	if t<=RING:return EMERGE
-	if t<62:
-		return EMERGE.bezier_interpolate(Vector2(9,-80),Vector2(19,-80),Vector2(27,-77),(t-RING)/float(62-RING))
-	if t<77:
-		return Vector2(27,-77).bezier_interpolate(Vector2(49,-70),Vector2(53,-46),Vector2(39,-36),(t-62)/15.)
-	if t<90:
-		return Vector2(39,-36).bezier_interpolate(Vector2(30,-29),Vector2(24,-29),PALM,(t-77)/13.)
-	if t<104:
-		return PALM+Vector2(-1.5,1.)*(smoothstep(90.,99.,t)-smoothstep(100.,104.,t))
-	if t<119:
-		return PALM.bezier_interpolate(Vector2(30,-48),Vector2(36,-74),Vector2(-1,-70),(t-104)/15.)
-	return Vector2(-1,-70).bezier_interpolate(Vector2(-27,-65),Vector2(-26,-52),REST,clampf((t-119)/10.,0.,1.))
+	return Fox.fox_point(t)
 
 
-# A separate painted talisman opens above the brass bell. For the
-# low-effects path the physical partner still responds to the bell.
-static func _seal(c,p,art,t:int)->void:
-	var axis:=Vector2(p.face,1)
-	var at:=Vector2(17,-39)
-	var size:=.39
-	var k:=3
-	if t>=39 and t<75:
-		var u:=smoothstep(39.,54.,t)
-		at=Vector2(13,-10).bezier_interpolate(Vector2(30,-19),Vector2(31,-63),Vector2(3,-72),u)
-		at+=Vector2(-6,1)*smoothstep(55.,75.,t)
-		size=lerpf(.35,1.05,u)
-		k=clampi((t-39)*16/36,0,15)
-	elif t<15:
-		k=clampi(4-t/3,0,4)
-		at.y-=2.*sin(t*.19)
-	elif t>=116:
-		k=mini(4,(t-116)/3)
-		at.y-=2.*sin(t*.19)
-	else:return
-	c.draw_set_transform(Vector2(p.x,280.+p.y)+at*axis,0.,axis*size)
-	c.draw_texture_rect_region(art.vow,Rect2(-20,-20,40,40),Rect2(k%4*80,k/4*80,80,80))
-	c.draw_set_transform(Vector2.ZERO)
+static func fox_opacity(t:int)->float:
+	return Fox.fox_opacity(t)
 
 
 static func draw(c:Node2D,p,pose,art,behind:bool,quiet:bool)->void:
 	if art.id=="shenbaiye":
 		Parasol.draw(c,p,pose,art.age,art.frame,behind,quiet)
-		return
-	if art.id!="xuanling" or art.age<0:return
-	var t:int=art.age
-	if behind and not quiet:_seal(c,p,art,t)
-	if behind!=(t>=120):return
-	var alpha:=fox_opacity(t)
-	if alpha<=0.:return
-	var k:=_cel(FOX,t)
-	var axis:=Vector2(p.face,1.)
-	var at:=Vector2(art.home)+Vector2(0,280)+fox_point(t)*axis
-	c.draw_set_transform(at,0.,axis)
-	c.draw_texture_rect_region(art.fox,Rect2(-16,-12,32,24),Rect2(k%4*64,k/4*48,64,48),Color(1,1,1,alpha))
-	c.draw_set_transform(Vector2.ZERO)
-
-
-static func fox_opacity(t:int)->float:
-	return smoothstep(RING-1.,RING+3.,t)
+	elif art.id=="xuanling":
+		Fox.draw(c,p,pose,art,behind,quiet)
 
 
 static func settle(id:String,pose,remaining:int)->void:
@@ -145,15 +101,18 @@ static func sync_bird(p,elapsed:int,origin:int,duration:=Clock.ENTRANCE)->void:
 static func _greet_bird(p,t:int)->void:
 	var bird=p.works.bird
 	if bird.state!=bird.READY:return
-	# The jade bird dips above the open gauntlet, then rejoins the same
-	# orbit it would have followed. Never start a dive or a repair.
-	var target:=Vector2(19.,-45.)
-	var start:=Vector2(-30.,-77.)
-	var arc:=start.lerp(target,smoothstep(28.,58.,t))-Vector2(0.,_arc(t,28,58,17.))
-	arc=arc.lerp(Vector2(48.,-81.),smoothstep(68.,88.,t))
-	var dip:=smoothstep(0.,28.,t)*(1.-smoothstep(84.,124.,t))
-	var point:=Vector2(p.x+p.face*arc.x,p.y+arc.y)
-	point.x=clampf(point.x,18.,p.right_wall+14.)
-	if t>=28 and t<84:p.set_meta(&"intro_bird",true)
+	# First let the pilot tighten the wrist. The kite lands above his palm,
+	# follows the elbow down and banks away before Wu Qiao advances.
+	var point:=Vector2(-26,-83)
+	if t>=24 and t<50:
+		point=point.bezier_interpolate(Vector2(-4,-93),Vector2(25,-70),Vector2(15,-43),(t-24)/26.)
+	elif t>=50 and t<65:
+		point=Vector2(15,lerpf(-43.,-34.,smoothstep(50.,64.,t)))
+	elif t>=65:
+		point=Vector2(15,-34).bezier_interpolate(Vector2(13,-49),Vector2(38,-61),Vector2(49,-90),clampf((t-65)/20.,0.,1.))
+	var dip:=smoothstep(0.,24.,t)*(1.-smoothstep(82.,131.,t))
+	var target:=Vector2(p.x+p.face*point.x,p.y+point.y)
+	target.x=clampf(target.x,18.,p.right_wall+14.)
+	if t>=24 and t<88:p.set_meta(&"intro_bird",t)
 	elif p.has_meta(&"intro_bird"):p.remove_meta(&"intro_bird")
-	bird.pos=Vector2i(Vector2(bird.pos).lerp(point,dip).round())
+	bird.pos=Vector2i(Vector2(bird.pos).lerp(target,dip).round())

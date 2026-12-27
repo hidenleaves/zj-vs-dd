@@ -35,11 +35,10 @@ func start(d,mask:int):
 	lines.clear()
 	var a=d.players[0]
 	var b=d.players[1]
-	# The existing network clock still reserves a longer opening for one
-	# retired pairing. Keep its gate, but give both actors ordinary solos.
-	var schedule:=D.BoutClock.bond_for(D.Roster.character_id(a.kind,a.spirit),D.Roster.character_id(b.kind,b.spirit)) if mask==3 else ""
+	# The fox recognizes the fan only in a full opening. No extra line.
+	var schedule:=D.BoutClock.bond_for(D.Roster.character_id(a.kind,a.spirit),D.Roster.character_id(b.kind,b.spirit)) if mask!=0 else ""
 	duration=D.BoutClock.entrance_for(mask,schedule)
-	bond=schedule if Dialogue.BONDS.has(schedule) else ""
+	bond=schedule if mask==3 or Dialogue.BONDS.has(schedule) else ""
 	elapsed=0
 	origin=d.tick
 	left=0 if d.players[0].x<=d.players[1].x else 1
@@ -67,7 +66,11 @@ func start(d,mask:int):
 			Fighters.sync_bird(p,0,origin,duration)
 		var id:=D.Roster.character_id(p.kind,p.spirit)
 		_ids.append(id)
-		pages.append(Page.new(id,p) if (mask & (1<<i)) and id in D.Roster.ENTRY else null)
+		pages.append(Page.new(id,p) if ((mask & (1<<i)) or sword_relay()) and id in D.Roster.ENTRY else null)
+		if pages[i]:
+			pages[i].duel_pair=bond=="sword"
+			pages[i].answer=i!=left
+			pages[i].relay_pair=sword_relay()
 		# The gameplay idle has a fox baked into it. The bell must ring before
 		# the first fox is visible, including when waiting for the right reply.
 		if pages[i] and id=="xuanling":pages[i].wait_for_bell(p,first_tick(i))
@@ -82,18 +85,23 @@ func start(d,mask:int):
 		if id=="yanchi" and (entrants & (1<<i)):
 			pose.set_meta(&"lance_entry",Blades.Spear.new(p))
 		motions.append(pose)
-	# Both IDs are known only after the second actor is installed. A lone
-	# replacement talks to their teammate. The survivor is never prompted.
+	# Single exchanges use short edits of the matching original voices.
+	if sword_relay():
+		lines=Dialogue.sword_relay(_ids,left)
+		return
 	if mask==3:
 		for i in 2:
 			actors[i].set_meta(&"intro_bond",bond)
-			actors[i].set_meta(&"intro_answer",i!=left)
 	for i in [left,1-left]:
 		var begin:=first_tick(i)
 		if begin<0:continue
 		var order:=2 if mask!=3 else int(i!=left)
-		var line:=Dialogue.phrase(_ids[i],i,order,bond,_ids[left],begin,LENGTH)
+		var line:=Dialogue.phrase(_ids[i],i,order,"sword" if bond=="sword" else "",_ids[left],begin,LENGTH)
 		if not line.is_empty():lines.append(line)
+
+
+func sword_relay()->bool:
+	return entrants in [1,2] and bond=="sword"
 
 
 func line_index()->int:
@@ -107,8 +115,7 @@ func first_tick(i:int)->int:
 	if not (entrants & (1<<i)):return -1
 	if entrants!=3:return SOLO
 	# Center the same drawings and sounds in each actor's allotted interval.
-	var padding:=0 if not bond.is_empty() else (duration-D.BoutClock.ENTRANCE)/4
-	return FIRST+padding if i==left else REPLY+3*padding
+	return FIRST if i==left else REPLY
 
 
 func local_tick(i:int)->int:
@@ -151,6 +158,10 @@ func sync(target:int):
 				Fighters.settle(_ids[i],pose,duration-elapsed)
 			if pose:pose.advance(p)
 			if page:
+				# Continue holding the recognition pose through the other
+				# close-up until both actors re-enter the same shot.
+				if page.relay_pair:t=elapsed
+				elif page.duel_pair and elapsed>=first_tick(i)+LENGTH:t=LENGTH-1
 				var shared:=elapsed-D.BoutClock.ENTRANCE if not bond.is_empty() else -1
 				if page.id=="xuanling" and elapsed<first_tick(i):
 					page.wait_for_bell(p,first_tick(i)-elapsed)

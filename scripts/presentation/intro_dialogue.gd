@@ -40,14 +40,29 @@ static func phrase(id:String,seat:int,order:int,bond:String,opener:String,start:
 		words=BONDS[bond][opener][order]
 		key=bond+"_"+["open","reply"][order]
 	if words.is_empty():return {}
-	var cue:int=ONSET[id]
+	# Finish the command with the raised mechanical fist. Each original
+	# recording has a different duration, from 39 to 81 ticks.
+	var cue:int=[65,39,80][order] if id=="moqianji" else ONSET[id]
 	return {"id":id,"seat":seat,"words":words,"take":key,
 			"start":start,"cue":start+cue,"end":start+length}
 
 
+# Short edits of the signed-off takes. Leave the end of the same 150
+# committed frames free for the start signal, including four catch-up ticks.
+static func sword_relay(ids:Array,left:int)->Array[Dictionary]:
+	var q:bool=ids[left]=="qingya"
+	return [
+		{"id":ids[left],"seat":left,"words":"逃去哪？" if q else "到此为止。",
+			"take":"meet_open","start":0,"cue":6,"end":61},
+		{"id":ids[1-left],"seat":1-left,"words":"无知者无畏。" if q else "绝无可能！",
+			"take":"meet_reply" if q else "sword_reply","start":62,"cue":67,"end":149 if q else 144}
+	]
+
+
 static func max_seconds(line:Dictionary)->float:
 	# Protect the final syllable and leave the foley clear at the handoff.
-	return float(line.end-line.cue-TAIL-MAX_LATE)/Clock.HZ
+	var release:=3 if String(line.take).begins_with("meet_") else TAIL
+	return float(line.end-line.cue-release-MAX_LATE)/Clock.HZ
 
 
 static func candidates(line:Dictionary)->Array:

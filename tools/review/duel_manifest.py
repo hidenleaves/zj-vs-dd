@@ -92,19 +92,25 @@ def verify_entrances():
             sources.add(item["source"])
             master = index["masters"][item["source"]]
             assert all(len(master[k]) == 64 for k in ("png_sha256", "prompt_sha256"))
-            assert item["grid"] == [4, 4]
+            cols, rows = item["grid"]
+            assert cols == 4 and 4 <= rows <= 13
+            for key in item.get("new_art", []):
+                extra = index["v3"]["additional_masters"][key]
+                assert extra["role"] and all(len(extra[k]) == 64 for k in ("png_sha256", "prompt_sha256"))
             with Image.open(file) as sheet:
                 assert sheet.mode == item["mode"] == "RGBA" and list(sheet.size) == item["size"]
-                assert sheet.width % 4 == sheet.height % 4 == 0
-                w, h = sheet.width // 4, sheet.height // 4
+                w, h = {"arrival": (176, 144), "ashuang": (64, 48), "vow": (80, 80)}[file.stem]
+                assert sheet.size == (cols*w, rows*h), file
+                if file.stem == "arrival":
+                    assert 24 <= cols*rows
                 distinct = set()
-                for i in range(16):
-                    x, y = i % 4 * w, i // 4 * h
+                for i in range(cols*rows):
+                    x, y = i % cols * w, i // cols * h
                     cell = sheet.crop((x, y, x+w, y+h))
                     bounds = cell.getchannel("A").getbbox()
                     assert bounds and bounds[0] > 0 and bounds[1] > 0 and bounds[2] < w and bounds[3] < h, (file, i)
                     distinct.add(cell.tobytes())
-                assert len(distinct) == 16, file
+                assert len(distinct) == cols*rows, file
                 cels += len(distinct)
         else:
             assert file.suffix == ".ogg"
@@ -120,6 +126,17 @@ def verify_entrances():
                 sleeve = item
     assert sources == set(index["masters"])
     assert set((ROOT/"assets/characters").glob("*/entry/*.png")).issubset(visited)
+    voices = json.loads((ROOT / "assets/battle_voice_manifest.json").read_text(encoding="utf8"))["clips"]
+    installed = set()
+    for clip in voices:
+        file = ROOT / clip["path"]
+        assert file not in installed and digest(file) == clip["sha256"], file
+        installed.add(file)
+        if "source_trim_seconds" in clip:
+            assert (ROOT / clip["source"]).is_file()
+            assert clip["seconds"] <= (48 if file.stem == "meet_open" else 75)/60
+    assert not set((ROOT/"assets/characters").glob("*/entry/meet_*.ogg")) - installed
+    print("BATTLE_VOICES_OK files=%d" % len(installed))
     print("ENTRANCE_ASSETS_OK masters=%d cels=%d files=%d" % (len(sources), cels, len(visited)))
     return entry(path), sleeve
 
@@ -170,7 +187,8 @@ def manifest(art=None, stored=None):
     assert len({src["task"] for src in masters.values()})==len(SPECS)
     return {"version":1, "notes":"docs/对战素材.md", "scope":"Private project preview. Original generated art, project-derived arena captures and synthesized cues. Third-party rights unchanged.",
             "generator":"OpenAI ImageGen", "bake":"tools/review/bake_duel.gd", "masters":masters, "files":results,
-            "v2_battle":verify_lab(), "entrances":entrances}
+            "v2_battle":verify_lab(), "entrances":entrances,
+            "battle_voices":entry(ROOT / "assets/battle_voice_manifest.json")}
 
 def verify(art=None):
     stored = json.loads(TARGET.read_text(encoding="utf8"))

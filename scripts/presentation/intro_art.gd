@@ -7,8 +7,10 @@ const Blades=preload("res://scripts/presentation/intro_blades.gd")
 const DEST:=Rect2(-44,-66,88,72)
 const CELL:=Vector2(176,144)
 const PIVOT:=Vector2(88,132)
-const ANSWER_DELAY:=54
-const ECHO_SPAN:=51
+const ECHO_SPAN:=preload("res://scripts/combat/bout_clock.gd").BOND_TICKS
+var duel_pair:=false
+var answer:=false
+var relay_pair:=false
 var id:String
 var home:Vector2i
 var grounded:bool
@@ -48,13 +50,12 @@ func wait_for_bell(p,remaining:int)->void:
 
 
 func sample(p,pose,t:int,shared:int)->void:
-	# The optional two-shot is sequenced by visual order, not by peer seat.
-	# No extra flourish on ordinary bouts or single substitutions.
+	# Both sides react in the same wide shot. A replacement is the only
+	# arrival, but the fighter on stage responds with their own hands.
 	echo=""
-	if shared>=0:
-		t=shared-(ANSWER_DELAY if p.get_meta(&"intro_answer",false) else 0)
-		if t>=0 and t<ECHO_SPAN:echo=p.get_meta(&"intro_bond","")
-		else:t=-1
+	if shared>=0 and shared<ECHO_SPAN:
+		t=shared
+		echo=p.get_meta(&"intro_bond","")
 	age=t
 	frame=-1
 	if t>=0:part.apply(self,p,pose)

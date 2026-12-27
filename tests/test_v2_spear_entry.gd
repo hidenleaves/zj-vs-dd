@@ -12,6 +12,9 @@ var wrist_error:=0.
 var stride:=0.
 var tilt:=[90.,0.]
 var turns:=0.
+var active_cels:={}
+var support_cels:={}
+var peak:=0.
 
 
 func expect(good:bool,msg:String):
@@ -83,6 +86,14 @@ func verify(mask:int,reverse:bool):
 				expect(p.y<=a.home.y,"athlete below floor at %d"%t)
 			if t>=S.CHASE:
 				var here:Vector2=Vector2(p.x,p.y)+a.page.offset*Vector2(p.face,1)
+				active_cels[a.form]=true
+				if t>=S.PULL and t<S.LAND:
+					expect(not p.grounded and here.y<a.home.y,"airborne arc t=%d"%t)
+					if t==(S.PULL+S.LAND)/2:peak=a.home.y-here.y
+					if t>=S.LAND-6:expect(here.y>feet[i].y+1.4,"descent lacks acceleration")
+				if t>=S.LAND:
+					expect(p.grounded and here.y==a.home.y,"kneeling contact slipped t=%d"%t)
+					if t in range(S.LAND+1,S.LAND+7):expect(a.form==29,"knee failed to cushion")
 				if t>=S.PULL:
 					stride=maxf(stride,here.distance_to(feet[i]))
 					expect(here.distance_to(feet[i])<6.,"jump in mass at %d"%t)
@@ -101,7 +112,8 @@ func verify(mask:int,reverse:bool):
 				wrist_error=maxf(err,wrist_error)
 				expect(a.carried and grip.distance_to(a.hand)<.0001 and err<.002 and (a.tip-grip).dot(dir)>0 and a.tip.distance_to(grip)<a.span,"pole left the painted single hand at t=%d form=%d grip=%s hand=%s span=%.2f reach=%.2f err=%.4f"%[t,a.form,grip,a.hand,a.span,a.tip.distance_to(grip),err])
 				if t>=S.READY:
-					var other:Vector2=grip+(S.SUPPORT[a.form-12]-S.PALM[a.form])*.5
+					support_cels[a.form]=true
+					var other:Vector2=grip+(S.SUPPORT[a.form]-S.PALM[a.form])*.5
 					expect(absf((a.tip-other).cross(dir))<.002,"support hand missed shaft")
 				if t>=S.PULL:
 					expect(a.tip.y<0 and (a.tip-dir*a.span).y<0,"tip or tail clips ground after pull")
@@ -132,5 +144,6 @@ func run():
 	root.get_node("NetRoom").block_auto=true
 	for mask in [3,1,2,0]:
 		for reverse in [false,true]:verify(mask,reverse)
-	print("SPEAR_ENTRY tilt=",tilt," max grip error=",wrist_error," max body step=",stride," peak tip travel=",tip_step," peak heel travel=",butt_step," sweep degrees=",turns," checks=",checks," failures=",failures)
+	expect(active_cels.size()==32 and support_cels.size()==9 and peak>30,"missing authored poses")
+	print("SPEAR_ENTRY cels=",active_cels.size()," support=",support_cels.size()," height=",peak," tilt=",tilt," max grip error=",wrist_error," max body step=",stride," peak tip travel=",tip_step," peak heel travel=",butt_step," sweep degrees=",turns," checks=",checks," failures=",failures)
 	quit(int(failures>0))

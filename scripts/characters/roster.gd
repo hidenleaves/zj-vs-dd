@@ -198,7 +198,9 @@ static func dialogue_resources(id:String) -> Array:
 	if id!="xuanling":
 		takes.append("open")
 	match id:
-		"qingya","xuanyi": takes.append_array(["sword_open","sword_reply"])
+		"qingya","xuanyi":
+			takes.append_array(["sword_open","sword_reply","meet_open"])
+			if id=="xuanyi":takes.append("meet_reply")
 		"shenbaiye": takes.append("victory_night")
 		"moqianji": takes.append("victory_broken")
 	var paths:=[]

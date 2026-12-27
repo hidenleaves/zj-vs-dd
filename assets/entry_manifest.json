@@ -1,7 +1,7 @@
 {
-  "version": 1,
-  "scope": "V2 独立试玩，角色对战登场专用，既有参考角色和项目素材权利另计。",
-  "generator": "OpenAI ImageGen, built-in. Independent transparent 4 by 4 masters.",
+  "version": 2,
+  "scope": "常规对战登场。仅 60 Hz 表现层。独立母图、姿势制作脚本、录像及原始提示保存在本地验收目录，未随游戏导出。",
+  "generator": "V2 OpenAI ImageGen base sheets. V3 project-derived pixel poses, articulated in Godot, and additional OpenAI ImageGen drawings. Original stage assets remain subject to project terms.",
   "bake": "tools/review/entry_atlas.gd",
   "terms": "Private evaluation only. No third-party clearance or CC0 claim. No voiceovers or music in these files.",
   "masters": {
@@ -118,35 +118,42 @@
   "files": [
     {
       "path": "assets/characters/xuanling/entry/arrival.png",
-      "bytes": 158033,
-      "sha256": "34e727f33d0fd15676cbc0e2bb2f47a4bbb15cb4c6744107994f2aa34d8c2b96",
+      "bytes": 471042,
+      "sha256": "127c0a89147b729abd5c067ac4ac44f3fc1638dc41be20ec9f3e877ddd6405cf",
       "source": "xuanling",
       "role": "玄铃·摇铃唤狐",
       "grid": [
         4,
-        4
+        12
       ],
       "size": [
         704,
-        576
+        1728
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "new_art": [
+        "ring",
+        "fox"
+      ]
     },
     {
       "path": "assets/characters/xuanling/entry/ashuang.png",
-      "bytes": 28287,
-      "sha256": "3cd6a837f4dd40a24fbf709ef7dbff273ead11c67fd646b7f2b6d87f998bd6e2",
+      "bytes": 58626,
+      "sha256": "b5ece5fd9ce846361ce2885ebb73f04d2aebb3d7c8d0869b5e676323917efd39",
       "source": "ashuang",
       "role": "阿霜·跃出与蹭掌",
       "grid": [
         4,
-        4
+        8
       ],
       "size": [
         256,
-        192
+        384
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "new_art": [
+        "kit"
+      ]
     },
     {
       "path": "assets/characters/xuanling/entry/vow.png",
@@ -166,131 +173,147 @@
     },
     {
       "path": "assets/characters/zj/entry/arrival.png",
-      "bytes": 164036,
-      "sha256": "4876b057f0efa925f584c96df570d36aa51244d81d63180a76becbf7906fa564",
+      "bytes": 306915,
+      "sha256": "3cff60352bff5a2025dc58d509b3da612e1c3348066f9eb8859ec0bf3bd11975",
       "source": "zj",
       "role": "ZJ·单膝着地后锁甲",
       "grid": [
         4,
-        4
+        9
       ],
       "size": [
         704,
-        576
+        1296
       ],
       "mode": "RGBA"
     },
     {
       "path": "assets/characters/boxer/entry/arrival.png",
-      "bytes": 119040,
-      "sha256": "d91c6ddfbed9c8952fbc874f68009bd386911ec1f7aef9eaee77b7db72ef3873",
+      "bytes": 200787,
+      "sha256": "0c1e9d2b91cd9b5bbae327457d220926660f955fa2b8103c4a2468ba7918c4c6",
       "source": "boxer",
       "role": "拳术师·正带抱拳",
       "grid": [
         4,
-        4
+        9
       ],
       "size": [
         704,
-        576
+        1296
       ],
       "mode": "RGBA"
     },
     {
       "path": "assets/characters/qingya/entry/arrival.png",
-      "bytes": 176502,
-      "sha256": "ce3398e16c3b8fa5f170bc44dc80d40ee0e7aaece1175e105e60cfc8d9d22732",
+      "bytes": 285130,
+      "sha256": "9d9d8e6816ea344099b9677ee98c5fe8c4708a91403fa0d40fa75735f7b0b86c",
       "source": "qingya",
-      "role": "青崖剑使·束袖剑礼",
+      "role": "青崖剑使·扶鞘起诀和拔剑追截",
       "grid": [
         4,
-        4
+        13
       ],
       "size": [
         704,
-        576
+        1872
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "body_frames": 32,
+      "encounter_frames": 20
     },
     {
       "path": "assets/characters/moqianji/entry/arrival.png",
-      "bytes": 124050,
-      "sha256": "34e322f758ceae9eb0161f8f37632358c7e14ed6e465e193e5130b52dbc7d705",
+      "bytes": 476391,
+      "sha256": "bd32b0310c8b7c87d6ba9c3adb062f0eeb132192641c6a17ba677f1d857507b8",
       "source": "moqianji",
-      "role": "墨千机·机巧应召",
+      "role": "墨千机·调臂、引鸟、送飞、号令。36–47 格由悟巧踏地碰拳独用。",
       "grid": [
         4,
-        4
+        12
       ],
       "size": [
         704,
-        576
+        1728
       ],
       "mode": "RGBA"
     },
     {
       "path": "assets/characters/shenbaiye/entry/arrival.png",
-      "bytes": 144139,
-      "sha256": "9099eb817cadfcd93f55ff42732f284ed8e026d3ea86445b47034ebc24b724a7",
+      "bytes": 426836,
+      "sha256": "92445b5f0840346cb2ab5458b87ca1cd92ac9415f99458c428c044fffc6183cf",
       "source": "shenbaiye",
       "role": "沈白夜·旋伞接蝶",
       "grid": [
         4,
-        4
+        12
       ],
       "size": [
         704,
-        576
+        1728
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "new_art": [
+        "rain",
+        "turn"
+      ]
     },
     {
       "path": "assets/characters/xuanyi/entry/arrival.png",
-      "bytes": 123457,
-      "sha256": "d4094092d47a8d7ed72dcaec089991652fd21a570b69ebe82519cccc364c3f2e",
+      "bytes": 214319,
+      "sha256": "733856f2de0bc622c450e0d109dcac7c5b52fe5aa0f11c4bc3c4214e9c6cd972",
       "source": "xuanyi",
       "role": "玄一·回身展扇",
       "grid": [
         4,
-        4
+        13
       ],
       "size": [
         704,
-        576
+        1872
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "body_frames": 32,
+      "encounter_frames": 20
     },
     {
       "path": "assets/characters/yanchi/entry/arrival.png",
-      "bytes": 146240,
-      "sha256": "f9752773bf8bdb73b8aff257506b9dd2a224d29cc8943443e3445a507d022f3b",
+      "bytes": 296791,
+      "sha256": "b2bf1e6e7b7ce4cc6546f8692354ce33a88cecf7cf546b35921d3753052b6f01",
       "source": "yanchi",
       "role": "燕迟·凌空接枪与两式枪花",
       "grid": [
         4,
-        4
+        8
       ],
       "size": [
         704,
-        576
+        1152
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "new_art": [
+        "yanchi",
+        "scarf"
+      ]
     },
     {
       "path": "assets/characters/yanqiu/entry/arrival.png",
-      "bytes": 191550,
-      "sha256": "5076d7f6af4cf2d58628790394c6ac96ef834ee277720975ae6970b9e663304b",
+      "bytes": 431845,
+      "sha256": "925a339cabc4189d014270141d8fe35f0eb9589106e46bcda8073345e6393020",
       "source": "yanqiu",
       "role": "砚秋·引墨放鹤",
       "grid": [
         4,
-        4
+        9
       ],
       "size": [
         704,
-        576
+        1296
       ],
-      "mode": "RGBA"
+      "mode": "RGBA",
+      "new_art": [
+        "yanqiu",
+        "lift"
+      ]
     },
     {
       "path": "assets/characters/xuanling/entry/bell.ogg",
@@ -358,5 +381,65 @@
       "sample_rate": 44100,
       "samples": 29547
     }
-  ]
+  ],
+  "v3": {
+    "base": "363d9aecd44a67d17466b29ffd3126d1ac7badcb",
+    "additional_masters": {
+      "ring": {
+        "role": "玄铃接掌、俯首与目送",
+        "png_sha256": "e01c6a7831a6e7f7029b9034b1feb7d1dae0eefcf2e101a7047ca9a946e4dc3b",
+        "prompt_sha256": "7352af75f93de5bfbf3df70cd02dc4fc841809582fae4f937ccede55f69b8805"
+      },
+      "kit": {
+        "role": "阿霜抬头、蓄势、伏身与炸尾",
+        "png_sha256": "6c9ec27353b194917f195c398edac371f9f9e700fb9e2f217637ca8bb3400e2b",
+        "prompt_sha256": "7224a6d07f9241cafc884a389a1d6d94af8b467b4465dd997b4019587d03c8be"
+      },
+      "fox": {
+        "role": "玄铃护狐",
+        "png_sha256": "dedf3548964b172e11f2cc56fbd4990d2a074fbdc27e6e38e0f58a74d8fa8bff",
+        "prompt_sha256": "441f0172f276161dc2612146c5f17ffaa453e18286b900137427a2452239da49"
+      },
+      "rain": {
+        "role": "白露抬臂、承蝶与注视",
+        "png_sha256": "a14d0a682053e829deaf3fbfe44ebb8c6359642ee153022bdb7da06bd653ead3",
+        "prompt_sha256": "2f901cf2d3e57469be60bc52e54f277aa085ca4dc4b439a53d81d4c6cbc6a82e"
+      },
+      "turn": {
+        "role": "白露回肩转伞、背面及回正",
+        "png_sha256": "3b1286478d00c5774250a21acf2ee31378b6b6255f9f36f83fbb51fc28bade4c",
+        "prompt_sha256": "1d712400a8f642a6a8d3a8a2e61f53fecbb211ac57b242ce9eb71548d5153d0d"
+      },
+      "yanchi": {
+        "role": "燕迟借力、腰花、落地",
+        "png_sha256": "0ad449b16d37dc159bb79397ac9cb979bda33778704234273105d6b315d9e859",
+        "prompt_sha256": "1fc19397b51dabb8835d23ff46e6d1bc7b55b179c06bdbbfd2ac8928af359a15"
+      },
+      "scarf": {
+        "role": "燕迟转体时红巾短缩",
+        "png_sha256": "36181a00cf2f72748c166bab1840a0055d3fc3b712271c676921a0007a0bd1c1",
+        "prompt_sha256": "9287588a1751c572fa501ae5f6a886fb050020b6a4af89b5dad2315e8d9afccc"
+      },
+      "yanqiu": {
+        "role": "砚秋旋身引鹤",
+        "png_sha256": "9a6703cf466d8d668889ff285ba53c3dd1e91a46e70a242f2c6d5c6d579f2e05",
+        "prompt_sha256": "360747d852fff990dab67c3aa71cbc3fb921bb152f4f220843e190dc8a152e6f"
+      },
+      "lift": {
+        "role": "砚秋沉膝和提身过渡",
+        "png_sha256": "1ba71fad0bd61d06f0db04421d55f5db555f043582ad586ffb4d8fb45cf00f42",
+        "prompt_sha256": "b1d986d077b4bb5510044ba20560b220c52f3676a92536d810660fb1a794d884"
+      }
+    },
+    "build_sources": {
+      "drape.gd": "a784080a3592a05ac3e28b090d88626fec7642628a7c87461fd617f946f2ab36",
+      "keys.py": "dd3207fdc9626a33150aaef7c78a38216f603cf4df5b4e7b05dc3fd41df82afa",
+      "拳甲机/bake.gd": "2364c4f286005cdbe1d58f1e89743cbb1de6ac73bb5a2ec893d9ea7a6106f9e4",
+      "伞狐/bake.gd": "479850d7cf55084359971db7a8dd7316a958e1c4590238e4a26eba36ef3b6a77",
+      "伞狐/assemble.gd": "87f3ae7d801a83e94b5832aeb301b0758334dc4a7fa254fa17f1432cfe576a87",
+      "枪笔/atlas.gd": "130411abba58724e3224ce718b146102af14b1e18dd78317834979e3ff7affa0"
+    },
+    "legacy_bake": "tools/review/entry_atlas.gd covers only the original V2 master pages. Do not use it to regenerate the V3 grids.",
+    "production": "玄一、青崖按肩、肘、腕和持物锚点分层重绘烘焙。机甲、拳术师、墨千机及悟巧按原项目身体和零件分层绘制。伞、狐、鹤、枪等动作含新生成的参考图与手工校准。"
+  }
 }
