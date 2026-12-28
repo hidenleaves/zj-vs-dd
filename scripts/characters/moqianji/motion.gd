@@ -1,4 +1,5 @@
 extends RefCounted
+var hd_step:=preload("res://scripts/presentation/mo_step.gd").new()
 const Arm=preload("res://scripts/characters/moqianji/arm.gd")
 const Rules=preload("res://scripts/characters/moqianji/rules.gd")
 var Body:Texture2D=load("res://assets/characters/moqianji/arm.png")
@@ -47,6 +48,7 @@ func _refit(t:int):
 var landing_art:=-2
 
 func advance(p):
+	hd_step.sample(p)
 	if p.state in [p.State.STUN,p.State.KO] and p.fallen:
 		if not p.grounded:landing_art=-1
 		elif landing_art>=-1:landing_art=mini(2,landing_art+1)

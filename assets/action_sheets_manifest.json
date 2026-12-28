@@ -1,0 +1,2103 @@
+{
+  "version": 1,
+  "base": "293ff152624d9a56a3f3078e55bbfb6cedd9080d",
+  "source": "项目已有对战角色与武器设定，使用 OpenAI ImageGen 辅助绘制、手工整理及姿势校准，沿用原设计权利。仅对战模式的已接入画格。",
+  "format": "WebP",
+  "anchors": {
+    "path": "assets/hd/anchors.json",
+    "bytes": 200,
+    "sha256": "733c0a74bde1ae4cd63581cce37add86c2bc2c0207ede2985413aabd492535e8"
+  },
+  "files": [
+    {
+      "path": "assets/hd/blade.hdb",
+      "bytes": 89784,
+      "sha256": "dbfb0e15938289afc86269742965043f16468c1847b5742a3ffd747c5fc001bf",
+      "size": [
+        2172,
+        724
+      ],
+      "source_sha256": "8d3febdc61c4a3b47f8521b5ea77f9f7fd1b73fe7146ab8d4062c5cd55a1a569"
+    },
+    {
+      "path": "assets/hd/BoxerHD/changes-left.hdb",
+      "bytes": 797858,
+      "sha256": "47aadc1663915d4b89729b318bc0d14277aac5551a0b0bf502c22e18538dffb5",
+      "size": [
+        1920,
+        1536
+      ],
+      "source_sha256": "974a634e2e8ed305029ff047e4ddaeeba5c63e9cc06e8ca0d7ac5f26b3497e76"
+    },
+    {
+      "path": "assets/hd/BoxerHD/changes.hdb",
+      "bytes": 795922,
+      "sha256": "9d169b1e803af810257d88d149b4208dcdb30b74d99509d88cd64d1e01a65b3f",
+      "size": [
+        1920,
+        1536
+      ],
+      "source_sha256": "04a5d2201c8fb28456b91645b5f2adabf04a16ba7b10e38a2dce116c93c99ca9"
+    },
+    {
+      "path": "assets/hd/BoxerHD/haltstep-left.hdb",
+      "bytes": 92274,
+      "sha256": "3812948c99947d9fecb061eb757bd82a6d667fe5723ae033e4adff87c90f7a36",
+      "size": [
+        1280,
+        512
+      ],
+      "source_sha256": "527e016b65a3805d46b845f9fdc356c08987b44bbea2bf627e8c90de3b4728c9"
+    },
+    {
+      "path": "assets/hd/BoxerHD/haltstep.hdb",
+      "bytes": 88926,
+      "sha256": "492b9316b6f0cf917c6d6e02cba91b6fa917adc4be3041bdd1fe5b354ab0e9e1",
+      "size": [
+        1280,
+        512
+      ],
+      "source_sha256": "a721b61dd41d144f319e3720da882076400fada79ff120fe74b0ef0b810e7f30"
+    },
+    {
+      "path": "assets/hd/BoxerHD/idle-left.hdb",
+      "bytes": 275304,
+      "sha256": "17bd3914896ee17defc809c0c7f688a952450f8959a88ab376c880479f5f50a7",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "2b020ea91eb43d2ae655870f4bb7919994aa359b29b49cea7cc941725f39705f"
+    },
+    {
+      "path": "assets/hd/BoxerHD/idle.hdb",
+      "bytes": 274448,
+      "sha256": "f12a76be2db1c57e962855d0d99b5ef89de0c1a6028b2520d6e7c1b86039a85e",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "1122066ed99c4c3bd0f2208ce9a1e6d867636b34ed51b7faf5d4292cbf901bd6"
+    },
+    {
+      "path": "assets/hd/BoxerHD/jab-left.hdb",
+      "bytes": 195816,
+      "sha256": "92f5985265b8ea1df7230ea4b453689dcafc6f1cab10ee64ad817b17808af4b0",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "9aa2e5cb363503867a40264efe5616e4cf52e6ac8e65769aae965946879eb49c"
+    },
+    {
+      "path": "assets/hd/BoxerHD/jab.hdb",
+      "bytes": 195900,
+      "sha256": "62c0781cdda99dd42da0734ae67eb4942ee14b4acfb5847b7ba857cd57f72c4b",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "08f7f0dda8cad208206d8a176fa7694a95baa09b73bf23b5293617e03a8f5d12"
+    },
+    {
+      "path": "assets/hd/BoxerHD/protect-left.hdb",
+      "bytes": 145954,
+      "sha256": "dd425623c04231150a1542910caeaa0c360af7fd7eb2df0774d4d848b4c09302",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "94e872491ae1f9bcc3868ad5a222e449f0ed2652ffac3503971217cb5dac3507"
+    },
+    {
+      "path": "assets/hd/BoxerHD/protect.hdb",
+      "bytes": 145528,
+      "sha256": "e15337fb3e8536d7cfb9d5f5e63e1edfd21096a02f5162856a8b1714f4423817",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "7a9153209340e7c5c34e6de857d66b83a6ca856865bc8cc033fb030f3cc0d79e"
+    },
+    {
+      "path": "assets/hd/BoxerHD/reach-left.hdb",
+      "bytes": 81860,
+      "sha256": "29fc1a6980a2208c913e2784179cce06f6af6127a7bcb6f5158fd819a9cdaea7",
+      "size": [
+        1280,
+        512
+      ],
+      "source_sha256": "b2a2a698964873644966916699bb6e49ccd6b403cb90a49f8164143cdf97a6a4"
+    },
+    {
+      "path": "assets/hd/BoxerHD/reach.hdb",
+      "bytes": 82058,
+      "sha256": "99d4dbe08358f3f16fa7c1de02fe5175fdd35c24f7aca2e5f6a9f1fd4b4a5ad9",
+      "size": [
+        1280,
+        512
+      ],
+      "source_sha256": "ec0d9c343a816ddfd72e5359d0c1407153f9f0a97724c52d80bfce42e7d5c870"
+    },
+    {
+      "path": "assets/hd/BoxerHD/run-left.hdb",
+      "bytes": 357810,
+      "sha256": "5b6835fdf328fc232076e626c54dd9bc69e4de372b2f79bfdad4fd6462a5604d",
+      "size": [
+        1920,
+        1024
+      ],
+      "source_sha256": "08bf6d8081b4bc28dd150defce11b6f09460c13fc936bca9599cba5168fca78a"
+    },
+    {
+      "path": "assets/hd/BoxerHD/run.hdb",
+      "bytes": 355642,
+      "sha256": "de244df415870e4b3c94a9157214688f7ab265146388644e56a43ecee51bba15",
+      "size": [
+        1920,
+        1024
+      ],
+      "source_sha256": "b94d49b3f0bf5fb7a0d4a877bf591e4738fdcacb06055e98962b168fdf1d42be"
+    },
+    {
+      "path": "assets/hd/bridge_atlas.hdb",
+      "bytes": 309734,
+      "sha256": "d35763c0fd3655d47ad3a3280cf2087a217c30acc0d49a99928222dee0b53878",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "6bc10b7f1d5368c1a161473eae9c83d5b8fcd02be19f0590cdf734aa04fadbdf"
+    },
+    {
+      "path": "assets/hd/dash_atlas.hdb",
+      "bytes": 132254,
+      "sha256": "d966d871129c6964cf8ae0e52a67ebcf60a409584e8ba24700e9d95b1c9388d7",
+      "size": [
+        1728,
+        768
+      ],
+      "source_sha256": "dd48f6250f30bfca85775234942a2f147e26ecbc7f28f6968cc3e2468edfd477"
+    },
+    {
+      "path": "assets/hd/draw_atlas.hdb",
+      "bytes": 344432,
+      "sha256": "84921b38c3cc283503e6b669f2d7a851f5380326b1c44cdc709165ed6c1fb7c4",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "3467c63bd883c7c064e109a63755fcf6162597466b81b565b9327f4c48e07ba8"
+    },
+    {
+      "path": "assets/hd/fan.hdb",
+      "bytes": 104062,
+      "sha256": "f1b7b81db51aa34919f1c0c42b6e9af54dd86e79335ef5e7b95ef4a5e6b3330a",
+      "size": [
+        1312,
+        1199
+      ],
+      "source_sha256": "dca4afd4428f05bf14d71c42c8f2c85c76c1631521ecf3ccaea2a56d3abae0ac"
+    },
+    {
+      "path": "assets/hd/FanHD/fan_4x.hdb",
+      "bytes": 14488,
+      "sha256": "c36e25d18d9555abed7ea664929f420d505d3867b10c9e7bd9a3d0b0ef141d09",
+      "size": [
+        576,
+        168
+      ],
+      "source_sha256": "403f3a5e282fa295145da1e72671c5ac0cc66cc71ba003c7393f8e1e89e75f30"
+    },
+    {
+      "path": "assets/hd/finish_atlas.hdb",
+      "bytes": 48940,
+      "sha256": "b4a0384d37030555490364d53ba9e5976e9d62048ae47f4e32110d9bd3b5173a",
+      "size": [
+        1152,
+        384
+      ],
+      "source_sha256": "8f9f0025801c58c3759715e4dea05a5d76c558979eceabe13e0f60e1a008ed2e"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-change.hdb",
+      "bytes": 322932,
+      "sha256": "d9bc8ab0ae7e977abba375a7e3feae18b22993e543adbab3a22741260428dfeb",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "685292fbf3e38e54fe6dee8afedf62de99027e83a387172f0732b94a121d5cbd"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-left-body.hdb",
+      "bytes": 194354,
+      "sha256": "4fca107eb8b78f27a6c7be27a1266e84e405f4a336d088c1bf993b0be6edbb85",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "7372468305f9df9f2c557b857b4413d818ea625dc1759611ff09e4e4cbeeb4b3"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-left-half-body.hdb",
+      "bytes": 189994,
+      "sha256": "f5cd480874e320c8c60f1f121f7d0b5d7109431326ef9d32debf956f3b56600c",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "ab0ffa29e7ee6bee8186ea59215b32db42283858b9aad4a3bbba2f19593b7b32"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-left-half.hdb",
+      "bytes": 224514,
+      "sha256": "236f81ded71e8773091279235fbbd634a3df9e34cc1a5e7fdcdb3e63531cfee1",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "5a2376c2334a3a695ef0358fa1647b8889fde2e6779055e5cc081da27357db35"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-left.hdb",
+      "bytes": 237914,
+      "sha256": "9e9154f61db21f04de9e9f780e571f62590768e1f8a492d1340d3941499fa4b8",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "b763cdbfc6b7dfc08f821d7a80a6806c55ba60c4fe5fdb10cc5576f4ccbe7c38"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-right-body.hdb",
+      "bytes": 198038,
+      "sha256": "cfcd00b6f23f867101e0c5cf564ef6ccca5cff2654e760a039f106c219fbabfa",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "7a92fb8e38168aad69f8eb0bb52f50dd687a824286255157441bf92c4cfe63c7"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-right-half-body.hdb",
+      "bytes": 198802,
+      "sha256": "53bc6f4fdd4fb87e42aa474037c6f4d366423ae29cdf3598ffd6b2b74e59b15f",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "cdea5260e12e56d89522e5523d15d94560d1d67c38f1ef77aa4e078111cf28c6"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-right-half.hdb",
+      "bytes": 234726,
+      "sha256": "232a8936dec5436ee01509e577b2cfb4cba6d24a3cf34c38c9a6c480d1a60157",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "88a72f5c2ce6abcc1dabbb42a7804a88cca6cad602e454e6669b3fa5b5f7c6b4"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh04-right.hdb",
+      "bytes": 234062,
+      "sha256": "c94fc59be76cdc651780d29066f9c12ae648755d088a7e0d34fc5d0bba4f9dd9",
+      "size": [
+        1280,
+        768
+      ],
+      "source_sha256": "58fb251ab7ffba2915e67bc987a38dbbed51a96354f946740f52b046f909863a"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh05-reverse.hdb",
+      "bytes": 458154,
+      "sha256": "420b4cb33ae96ac65356071c5c0ef89470a53a210e322198d87ac6817baaeb03",
+      "size": [
+        1280,
+        1920
+      ],
+      "source_sha256": "e2f1caa907fec825f4df3fc9928d7ed83d4eca86b820edc229d1705af9330711"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh05-turn.hdb",
+      "bytes": 422728,
+      "sha256": "83645a562cc5fec7501b4b637148168003df5a6e2c004d45257b9e515742a56b",
+      "size": [
+        1280,
+        1920
+      ],
+      "source_sha256": "d77d7e6d2dbe78c961218680ca38eabbd5a3fe03e4b66e3f633850808d014ed1"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh06-air.hdb",
+      "bytes": 63036,
+      "sha256": "f25037a24094435828eca19e1f07b6177848d7d3bbb6dc998846eb42264d5871",
+      "size": [
+        1280,
+        1920
+      ],
+      "source_sha256": "4b208264de5e60b0dbea831fd60626a1fec8bb5680ca614f9dc37e5dea39f9d1"
+    },
+    {
+      "path": "assets/hd/FoxHD/fh06-brake.hdb",
+      "bytes": 164264,
+      "sha256": "a764aa7852ab45bda8e5c2113144d22ccf9ec713882065e60b6cf2e1b92e6679",
+      "size": [
+        1280,
+        512
+      ],
+      "source_sha256": "9c38d4081122f7632ca8c9ded573d3e9d24c9c3f16a6ebaddefa49f781ff6993"
+    },
+    {
+      "path": "assets/hd/FoxHD/idle-left.hdb",
+      "bytes": 347260,
+      "sha256": "0bdf689f34f1082bb9172e1220154e128442e305e4d61caa2bb84aebf61c7f68",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "02116b5c467dc64ae06c785d0a29da804c02114d2b8f09f328932fa5fe84905f"
+    },
+    {
+      "path": "assets/hd/FoxHD/idle.hdb",
+      "bytes": 377384,
+      "sha256": "fde39948bd70a04e3578669cabea84867f5bc140048be37d85b6d3270586baa0",
+      "size": [
+        1280,
+        1024
+      ],
+      "source_sha256": "8c3a081f1b7b8498f1665423c2a8843f85fedc7c0130752b0cd7fdac5c6467ac"
+    },
+    {
+      "path": "assets/hd/guard9_atlas.hdb",
+      "bytes": 191880,
+      "sha256": "ace5969fb924617e9ac3074649a93244c2aa1d6d78dcbfb08f892d67cb52a610",
+      "size": [
+        2304,
+        768
+      ],
+      "source_sha256": "f7610dbefb359a06a24fb41aa4096b11615d1138c94eab7d7f033a6d9536c930"
+    },
+    {
+      "path": "assets/hd/guard_atlas.hdb",
+      "bytes": 329070,
+      "sha256": "0fc248e348d394d030802f4833698532383456bce8e203aceeb73ef3302fa8f1",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "70880b5051a3542c601655b8d4215c59844ad6d15c88fddaa2db29915b0f5035"
+    },
+    {
+      "path": "assets/hd/hd_atlas.hdb",
+      "bytes": 630340,
+      "sha256": "f1ec3ace800c3857993ebb44cc1ab2b900c26aa0bc68f82a2d59429f527cef15",
+      "size": [
+        3072,
+        2048
+      ],
+      "source_sha256": "2d0cdfd586ee200c854b1ec04b412f2a709c187a7b6dc8922dc864b5279d9348"
+    },
+    {
+      "path": "assets/hd/idle_atlas.hdb",
+      "bytes": 315744,
+      "sha256": "5cfaf45e8c30ad01cd0e5d7112267664c4ddc6008587600678bffabbf1289e9c",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "957ac09a3ffde926d2622e77007f31e5cb3bcc1719300882b3e6a0511ee8d25b"
+    },
+    {
+      "path": "assets/hd/InkHD/brush.hdb",
+      "bytes": 7316,
+      "sha256": "67ac4007e682399de03bc564a06fdccb6da3f9761ddea1e1410ecec8510ae717",
+      "size": [
+        128,
+        352
+      ],
+      "source_sha256": "2676630e2832883106972bf0e427841900c9127ea98690348ba0b4cd3515229c"
+    },
+    {
+      "path": "assets/hd/InkHD/idle-left.hdb",
+      "bytes": 371530,
+      "sha256": "143dd58606181222565161ea520ce241387b9f98ce5ddfb83f32d663f6bbc0ce",
+      "size": [
+        2304,
+        1248
+      ],
+      "source_sha256": "5b7a0da1b3cd3b07eff5141f7577b604f32b00fa89dd2c80896f4bcc3cb1f652"
+    },
+    {
+      "path": "assets/hd/InkHD/idle.hdb",
+      "bytes": 375148,
+      "sha256": "6c84ceccee744ace2a48a6f7b375595ec94e30cfa5126b2d119039163dbf3b64",
+      "size": [
+        2304,
+        1248
+      ],
+      "source_sha256": "f48a5f0bfea244fffbd92b5b089899efd804b7e45250c70736bab603b459bf1e"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-change-art-left.hdb",
+      "bytes": 470428,
+      "sha256": "4e344c9143206f62f702532e3c384dd6ecf3ee3c443d7efe65f8affb82cde60c",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "21bf7c2db2636710f2157ad1d7d458ea74949d1a1c41ac2371066a8fa70265d6"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-change-art.hdb",
+      "bytes": 471524,
+      "sha256": "6de4b90d8bd5243e51f59744a91d4729012ce3efdbb2fdf491c075dd7c2fdebd",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "9dadd6af48ed411deb10525aaeb916fc5eefca80b2fafb8e5e49e49d5dc1139e"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-chase-art-left.hdb",
+      "bytes": 363506,
+      "sha256": "04d0819c80668a820f983adcb879b6fae690455efb1620cbbaf21a80d8090bad",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "ee22ea790dce5aca9bc695aaeaff03c156a03da212d410d0bd683f223ce19105"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-chase-art.hdb",
+      "bytes": 365368,
+      "sha256": "6cb7792d6180c557b0c856aad4548153c240ca316dc0c4fcb9c99ba47ff0de5f",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "765173400842ea593092922274c77f6797c3994d8f05caefb4c74414c5fc4b82"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-descent-art-left.hdb",
+      "bytes": 379472,
+      "sha256": "810b987c3e512756b040aac9e74f0abce4a0b95c2b2fb93563c1123e129ef81f",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "28aa811c0cd49d5b4fe2179e14e3e9dc23a9b9afc9fb715db6108878408c9cce"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-descent-art.hdb",
+      "bytes": 380092,
+      "sha256": "e90c37ebe9aca3275d35d6f3a8985fc74d3c8dfc31242c979a1b890263e6f72f",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "bd9b5e2032b0cb683a17e493a548d2fedade7f45449b1462f8e3f6321261eda4"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-rise-art-left.hdb",
+      "bytes": 362168,
+      "sha256": "a8e56fdf662aac7d055f2ce90d214ca61c81c6f3542e9a6830b74e5455cfba84",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "285eb14df1a7921d0641c0fdf40edce4776f2c4073316ef2b189e8e8615d98b9"
+    },
+    {
+      "path": "assets/hd/InkHD/ih06-rise-art.hdb",
+      "bytes": 363590,
+      "sha256": "4557d05ec2a42bd4327e47f8511d0f00ce94db75db2c4e03ffdb5d55661214f9",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "5dd30099996eb5ed5cae797f94b49923b0c57354de8916fa64033526dca1b991"
+    },
+    {
+      "path": "assets/hd/InkHD/ih07-chain-ih08r3-left.hdb",
+      "bytes": 379354,
+      "sha256": "a6191b615a49183ed9f7c5a65bcc2faf134af63182f31c5d9dbde4413dc63346",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "10b3e179d71aeec680a889690f8b8f405c17ce1dfd11a8352230a1288c0fc6b9"
+    },
+    {
+      "path": "assets/hd/InkHD/ih07-chain-ih08r3.hdb",
+      "bytes": 373778,
+      "sha256": "7eee035f095a3ccf174e4134466a1585148344cb7c560d8fd946cb301796b8a9",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "417604736366db68888db562fe8d8d45dcf9ccc485e82c5169c3940022c53a3b"
+    },
+    {
+      "path": "assets/hd/InkHD/ih07-pivot-art-left.hdb",
+      "bytes": 208206,
+      "sha256": "00d7d149eccbf9ce2f089cb1e11b98ff5c9632c8936777a2a5a22a3d23a3bbb7",
+      "size": [
+        2304,
+        832
+      ],
+      "source_sha256": "739382ff09ccaf0e25cbe4fdabef90a84a5ff2cc1125c98d332b8da91c02093e"
+    },
+    {
+      "path": "assets/hd/InkHD/ih07-pivot-art.hdb",
+      "bytes": 212942,
+      "sha256": "baa58fa0e6021211f95a3e20391c2efd720b77fa08a0584e60121ad91e685fc5",
+      "size": [
+        2304,
+        832
+      ],
+      "source_sha256": "fa4006c001cd89795a0638231951748b359abba31e8cd1d50a1d51ca4aceed7b"
+    },
+    {
+      "path": "assets/hd/InkHD/ih07-settle-art-ih08r3-left.hdb",
+      "bytes": 378718,
+      "sha256": "44846782c4857aa5254897a5b4a7296b47646aa36ecdb9ff26e84d66e77204eb",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "5d736f20921fa18d1266caa24143a1521270e9059e00d9ce2df2706190535641"
+    },
+    {
+      "path": "assets/hd/InkHD/ih07-settle-art-ih08r3.hdb",
+      "bytes": 380630,
+      "sha256": "2d753c5f82381c2ba908ff8a425fcaab1ee34dddd741e3965303fcc8096fbc4e",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "099906abf4680635ccd365fbe8d00747feb93c7e6006143e9695daa19dcf4695"
+    },
+    {
+      "path": "assets/hd/InkHD/ih08-defend-r3-left.hdb",
+      "bytes": 398282,
+      "sha256": "8800f8c53150ea9a1693f9f578ccdd9f100004a41206e8f97f825be2abd6ed5e",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "77d9fafa7028b5c220aafbd843b0cbaa3b3da9b08b1855d73d6075dd3a6d168c"
+    },
+    {
+      "path": "assets/hd/InkHD/ih08-defend-r3.hdb",
+      "bytes": 403284,
+      "sha256": "ad95a7abbc99d601e8de628a9ab16dbcfc2302d635e8f1204f843b12dbbd4aa4",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "68259be253ef3d58f56e8d2130cfcf0595b8281448b333ae02c6af066be7a0cc"
+    },
+    {
+      "path": "assets/hd/InkHD/ih10-step-left.hdb",
+      "bytes": 418824,
+      "sha256": "5db09747d5c0216cee1a2c84eb0bab773dcabdf3e432a4bd107a32b1a24c3533",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "80dd19511b9e2f8d7463a4ad35cc4cf4f84afdf307569e4b72971dc4b037ef8a"
+    },
+    {
+      "path": "assets/hd/InkHD/ih10-step.hdb",
+      "bytes": 420480,
+      "sha256": "fbebf59f336fbd81b44c797c33296986a2a72ad34d4bc953590481ab807da068",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "4b57898d3d2fee233d87d3948321844a461ad71e848e15abd07db726e1f84d71"
+    },
+    {
+      "path": "assets/hd/InkHD/ih10-up-left.hdb",
+      "bytes": 412224,
+      "sha256": "4aa3168bcb310db3e0f8c34195f7dcac76d1d8ec3c2ad6fd952f716d419c2a61",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "ac76933b19d610bc9265d82b57c155fe1e84512771abe18f15d07ffb440fc14f"
+    },
+    {
+      "path": "assets/hd/InkHD/ih10-up.hdb",
+      "bytes": 397544,
+      "sha256": "8f5a825d1a9756972377dfec355bd2bca3c78e90a732e68731445c8f3315dc36",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "43aca5753910ad805e20e7577a35f81db56c2d9ad7f4c1b5849e92cb56968954"
+    },
+    {
+      "path": "assets/hd/InkHD/ih11-air-left.hdb",
+      "bytes": 422318,
+      "sha256": "0b6370993a0a197592c8b15e5b43c6daa72c047be60a638f65d5c006cbbd39c3",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "a57f8541082ed16b458e01a761b9ea75e3601796efc4b929e40f49547a76a1f2"
+    },
+    {
+      "path": "assets/hd/InkHD/ih11-air.hdb",
+      "bytes": 406878,
+      "sha256": "ecb41c4fdf2e289fc74e3f839ab640d929a7b0da0411fcac8c19d2a1a3db0f0d",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "8eadd6471ac59185dbedf30963af5355eb4e3c50b2700cc73bb159308f113915"
+    },
+    {
+      "path": "assets/hd/InkHD/ih11-ground-left.hdb",
+      "bytes": 217340,
+      "sha256": "5378d6d808231ead790a6c7b2f1b81036d2a6aea53d0aafa3ecab9dcedec5ade",
+      "size": [
+        2304,
+        832
+      ],
+      "source_sha256": "6dd82cb71e65b8ddae40be455f160f1bc8f59f47affbfb765773088849e6141d"
+    },
+    {
+      "path": "assets/hd/InkHD/ih11-ground.hdb",
+      "bytes": 210078,
+      "sha256": "82b17f588aca3730436b30e1e1dd317ecbdb26052b3351746184b490277a57d6",
+      "size": [
+        2304,
+        832
+      ],
+      "source_sha256": "a8b64972a5336cbcf0b52d9c6d4ff7478b51929905abed85149019a0914e5fed"
+    },
+    {
+      "path": "assets/hd/InkHD/ih12-chain0-left.hdb",
+      "bytes": 452084,
+      "sha256": "afee2dcf746d653b8c09da2a99981fc8fc09e9b3f83b35c4a4c81c8c1bf2f03f",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "230f3357f468192f04ddc4e3a1becec843df19f01da64bf9c079e3b35cf52f50"
+    },
+    {
+      "path": "assets/hd/InkHD/ih12-chain0.hdb",
+      "bytes": 455740,
+      "sha256": "dbcc24ff4ff94dda5e72d67c0313f9f194846f4f7e7e5586cb1afc21c1941eba",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "516ec3db13a0f8e973a919517410ce9d635d371b3ef2457e8426a2f7a6f58120"
+    },
+    {
+      "path": "assets/hd/InkHD/ih12-stamp-source.hdb",
+      "bytes": 295016,
+      "sha256": "f3e51bfec5e4dd86fbc360451e3869240239475992169e22c23c7f36823c7b37",
+      "size": [
+        1536,
+        1024
+      ],
+      "source_sha256": "198681dcfd087f9a424572868c8d46bcc066d410b24db0df31519735550cc8c3"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-contact-left.hdb",
+      "bytes": 335020,
+      "sha256": "b15fd1d7367d94e1506b6fddb5db335dea6a69bb1706efcb1c4bb0505421da2b",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "d1390ac76dc06be3723b0882058e5ca5018049a15c287144ad8742861d80bd66"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-contact.hdb",
+      "bytes": 336168,
+      "sha256": "df61c6e81d6c2bd6ef05798d6e646c9c091a4a1ec60335606d6ef4e7a403066d",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "7354da51ff3d1c0526a699bfa57f856b745cc2554f730d389d23802d1c0eb091"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-lift-left.hdb",
+      "bytes": 175992,
+      "sha256": "bb49b3780efbc63a4d42176219d595af31df29e50dccc1d3baeea8e6ae95eb3a",
+      "size": [
+        2304,
+        832
+      ],
+      "source_sha256": "a59f0cc5353d2f7951564ba12b584e344feec3d5ec35b737a88a640df888f052"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-lift.hdb",
+      "bytes": 169386,
+      "sha256": "10c7cee1bb84adf5cf2762014b102f84fe9c7b8c89744eee259005b191a8fb80",
+      "size": [
+        2304,
+        832
+      ],
+      "source_sha256": "d95cdb7518f9d6812451fc932ccd7d18199d6c98d18d5822c4df6cbda0f47cfd"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-loss-left.hdb",
+      "bytes": 264724,
+      "sha256": "001bf24a7ee8c3a141358f6b24552b127fde399d4f852fc992ca90c36955e51d",
+      "size": [
+        2304,
+        1248
+      ],
+      "source_sha256": "17ab89f4d66cd081eab80283f2a21cd09d9865c753ef159647c09307c99700d2"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-loss.hdb",
+      "bytes": 259858,
+      "sha256": "d2b5afc64d6c6233ef3f35349803f300531f8b04966c82bf68c5972a3cc103a6",
+      "size": [
+        2304,
+        1248
+      ],
+      "source_sha256": "3381dbbd09c3090de150c59a94e2f1eb5f3b1b7cb2566c6cc50027d6c77109a8"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-respond-left.hdb",
+      "bytes": 403920,
+      "sha256": "f71c2abbedd754fb4f841549768d0ca84649c4c5dd3dc13d366796476d19bdb9",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "88e9fa86773ec713aee4cb0b7d6338eecb5a47ecb63d812ee28e41b13efcee59"
+    },
+    {
+      "path": "assets/hd/InkHD/ih13-respond.hdb",
+      "bytes": 406256,
+      "sha256": "e33883162987e2704b8ee770fd456a4c784c758e39d1ab2816f61fde2431f2dc",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "b0f415b922ef27f59a88e33aaa9291518072458179ab7426465e66af2caeea93"
+    },
+    {
+      "path": "assets/hd/InkHD/ih15-ink1-left.hdb",
+      "bytes": 426214,
+      "sha256": "1b8b91ad2e7be05420926ed24abda10ee231a4b1381813b02711ad06e41f100c",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "65868674ca163dd0acf76b5c1cfb45c981449f17557a84bcb06ed4f53eb9d405"
+    },
+    {
+      "path": "assets/hd/InkHD/ih15-ink1.hdb",
+      "bytes": 414576,
+      "sha256": "ec9152e8d20910d29d7d53df12d329bfb6489609a22cbf06096432d202563fa4",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "d4c62272c2269d5dc1c980d1ea85772aa6e4515ffdab9e781c231883e0ee72c1"
+    },
+    {
+      "path": "assets/hd/InkHD/ih15-ink2-left.hdb",
+      "bytes": 422508,
+      "sha256": "476eef6397d5f70867488f4a0f55643f9e3386cdd3b451eae20919a17ee7adae",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "41aaf5f9bfb7b565f22cd776d2ecfbe6ff20b5d88aa0d9f685df2d2eb78a9722"
+    },
+    {
+      "path": "assets/hd/InkHD/ih15-ink2.hdb",
+      "bytes": 405562,
+      "sha256": "3e4f9c203d2b097e5c944b5636a3e295383a878f13a2f8560738a88ffb33cedc",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "4269526f3aaa36da1f6bdc2695d99ddeb7a4cbc3d65b1e753fcbeee75dc25172"
+    },
+    {
+      "path": "assets/hd/InkHD/ih15-ink3-left.hdb",
+      "bytes": 392278,
+      "sha256": "b1bd943c0b61254550126886ccf81ee69ea6d3a0884e41be5e08e9f77c9482ec",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "6570fcd80ab7485c7d6ca3cedb79dc7a0717137734df3f7dd9ae1685001ab48b"
+    },
+    {
+      "path": "assets/hd/InkHD/ih15-ink3.hdb",
+      "bytes": 385098,
+      "sha256": "9e653425675927e1d38e68f3471e5e48dd794231dc2911bf00af6c1426e63462",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "79693e33fdc1b3f89bcddc4461d7f771994f46078217b828d993452780fd97a6"
+    },
+    {
+      "path": "assets/hd/InkHD/ih16-brake-left.hdb",
+      "bytes": 100656,
+      "sha256": "0798f1e2b89bee5da702372f8f70422c671533ce5ceaea29d801f2861b76364c",
+      "size": [
+        2304,
+        416
+      ],
+      "source_sha256": "b0285938f3ea188d72f0aba5fe3ab6195f418c038c503c52da94af08183bcc47"
+    },
+    {
+      "path": "assets/hd/InkHD/ih16-brake.hdb",
+      "bytes": 96730,
+      "sha256": "c9bedba9151d6ebdcedd1178ca92073e3e0c67a2a3122fb41ab81c1bb76a8817",
+      "size": [
+        2304,
+        416
+      ],
+      "source_sha256": "3e50a9a4675f7573fc2bc19bb572bd6849c2ff8be20f2384bf2d3b42ee5bfd38"
+    },
+    {
+      "path": "assets/hd/InkHD/play-v5-left.hdb",
+      "bytes": 427632,
+      "sha256": "5a9b92c9b261eb537faeb9b4c415ce795b033bdd5e4254b8a8659052a2490532",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "7bfa44ed8f2e01fd346d47f2acd80e257680b27edd06e919b78fe3b2e7e09c18"
+    },
+    {
+      "path": "assets/hd/InkHD/play-v5.hdb",
+      "bytes": 411272,
+      "sha256": "46740e4de5b6effd6ea1e594f7cd62056c016be861bc88db81d2d0b7125e00e5",
+      "size": [
+        2304,
+        1664
+      ],
+      "source_sha256": "b1594d3ddde95032c921aa94283bc1b620d38724f6f8f5569d5bdeb2f89258ef"
+    },
+    {
+      "path": "assets/hd/MoHD/air/boots_atlas.hdb",
+      "bytes": 289868,
+      "sha256": "6d6f397825a002e395d6a09e9222baad0686c371e07c147a3c4322d803708d55",
+      "size": [
+        1600,
+        1152
+      ],
+      "source_sha256": "dfb7b7ad05b4c53617e01bc6822595477e579fe107337789c73ea28ce6af4aef"
+    },
+    {
+      "path": "assets/hd/MoHD/air/bridge_atlas.hdb",
+      "bytes": 325498,
+      "sha256": "0b30d2c79f6505169d6e471fb6c3d9a411b47bcb7e3f13dc053edea82ea85cbc",
+      "size": [
+        1536,
+        1104
+      ],
+      "source_sha256": "2289fc0c4f8dc3e7a935e1078e03961903a0d67e452967253f89d25f12f5d100"
+    },
+    {
+      "path": "assets/hd/MoHD/air/burst_atlas.hdb",
+      "bytes": 116762,
+      "sha256": "aae782efcefa52d856c281544e3d7b43e2b3b603556472b201267c39feb81542",
+      "size": [
+        1856,
+        432
+      ],
+      "source_sha256": "9fc5e0a9c0f73938f5d120c62709c689c6e6a58dd341aaa337f4243865f24d40"
+    },
+    {
+      "path": "assets/hd/MoHD/air/catch_atlas.hdb",
+      "bytes": 331792,
+      "sha256": "1a714f5c61932527f4cf47912e5eecc8a032a144cf8a413f55ccaaf58bebae5d",
+      "size": [
+        1856,
+        896
+      ],
+      "source_sha256": "d85336ba7f9589b046fde166430a2c57e174b53215268a2de87b9af17de76073"
+    },
+    {
+      "path": "assets/hd/MoHD/air/ground_atlas.hdb",
+      "bytes": 249124,
+      "sha256": "e3e5e9494b9f916aa0a8bfcf772bfdd8828c579384b02f1a5d6acd9637712fbe",
+      "size": [
+        1792,
+        896
+      ],
+      "source_sha256": "efea7c95760ff07a5bc97cb394106e2b023dd1d5212232f71b5c0b71383f77cd"
+    },
+    {
+      "path": "assets/hd/MoHD/air/jump_atlas.hdb",
+      "bytes": 267368,
+      "sha256": "dff30e1ed9f0f08327499977a360bb88fc90e3bd8a43628fa110566701631a42",
+      "size": [
+        1472,
+        1152
+      ],
+      "source_sha256": "1dcd1d97f6a099ae534c2d624469ec520ed100ca8f7378076ab91013a8041afe"
+    },
+    {
+      "path": "assets/hd/MoHD/air/touch_atlas.hdb",
+      "bytes": 282786,
+      "sha256": "506a47ff85427805790246ce109b228522928608fe34f44259695471d0dd4b8e",
+      "size": [
+        1536,
+        1152
+      ],
+      "source_sha256": "30742959375b529f81045712f92b88d12d8dcff0135231f76601a584e79e43fc"
+    },
+    {
+      "path": "assets/hd/MoHD/ape_atlas.hdb",
+      "bytes": 282034,
+      "sha256": "0ecb381a403b62a1c0b0c43b0fa8e65942f9bf4cbdcc9c58f8ce34219443d3c4",
+      "size": [
+        1408,
+        960
+      ],
+      "source_sha256": "c1dd9ea41d1dc000378efe49f2463ee8fd44e9c9183b6666ac10e9333ba27b89"
+    },
+    {
+      "path": "assets/hd/MoHD/bird_atlas.hdb",
+      "bytes": 303732,
+      "sha256": "da2ab6a6da681eafad6935885678cb08f2ede85f5b9e97f06037d49ed7d19e31",
+      "size": [
+        1536,
+        1200
+      ],
+      "source_sha256": "cc5741360ada42832a1dee651f7ea2da976c1d0fcf54fd510f88b4249c69f927"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/assist_atlas.hdb",
+      "bytes": 246368,
+      "sha256": "735050d46ddfd679a4f6e7e1c0a22217d63f021a467103713a1a9f8b67cab9d3",
+      "size": [
+        1664,
+        1008
+      ],
+      "source_sha256": "d76e95033b3f44d20b8b6f778c89f90f368f2ed7b5052b4718c1c3fb7cec6f0c"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/deploy_atlas.hdb",
+      "bytes": 238704,
+      "sha256": "dc169d90483c934c1e9d87d591704aac57e9436d67f8f2acb3efd4c4c39cc93d",
+      "size": [
+        2368,
+        768
+      ],
+      "source_sha256": "018f2a5af0a06ad7143be7a5a2ac1b70525a45f7199ac448499af6d216550342"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/elbow_atlas.hdb",
+      "bytes": 244490,
+      "sha256": "ed135912535dd21f692fb9a2e8752c2e7703f4c9e6e3287c12ae9827312933f9",
+      "size": [
+        1792,
+        1152
+      ],
+      "source_sha256": "30821df457a78f2e5659785bab7d33b2852c2879230ba5846421eb84253de20d"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/jab_atlas.hdb",
+      "bytes": 299096,
+      "sha256": "29ddc4130e83d321151daa4a26c047c4d56c31d044d76e9998f152cbabf4f4f2",
+      "size": [
+        1792,
+        1152
+      ],
+      "source_sha256": "fbdeb1b2ba7f2e59e053834cfd2c46ff4a628fec3672f3ab9a0649590df6c29f"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/kick_atlas.hdb",
+      "bytes": 321298,
+      "sha256": "1919e7bb43071d03a760d0b28995e3ff374f5565256ac0066a5c1c4346179d11",
+      "size": [
+        1856,
+        1104
+      ],
+      "source_sha256": "a9b1b4a1dcf69d9c277ce9fefb347b4bdcb4e919d99c927273e3d0f55476efb1"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/land_atlas.hdb",
+      "bytes": 276022,
+      "sha256": "9e70c4a727d618e5b15d6fcffcca68b176be94deabe8676e52152069b0b411ee",
+      "size": [
+        1792,
+        1152
+      ],
+      "source_sha256": "4b6287574e9240e5c08c3c3ab8743f0f8b89bc7827d07dd5ec95317e5e26bc0a"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/rail_atlas.hdb",
+      "bytes": 279548,
+      "sha256": "6644ae0678cc8d68f01257af02b1a3ed0c731daf29a5e52c3bc7884b85765af1",
+      "size": [
+        1792,
+        1152
+      ],
+      "source_sha256": "bd0fa304d406737937ad76395d2f12ab772a2b6da7edb97e5cd2cd2b84ee0814"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/upper_atlas.hdb",
+      "bytes": 293402,
+      "sha256": "dcbcc97ce787ae62bc9ee8bebcfcdb683f51134fa15d61a16e4b994da5e56d6e",
+      "size": [
+        1792,
+        1152
+      ],
+      "source_sha256": "bae6f4a88b40ece7b2835195de8668ccff9d27ec538ac9c7891fd0ecb7dc120f"
+    },
+    {
+      "path": "assets/hd/MoHD/chain/wheel_atlas.hdb",
+      "bytes": 215752,
+      "sha256": "abedf84a279b4b2f26d49e0f24b7d6f990ce2e09e5a38357b95a961666312975",
+      "size": [
+        1920,
+        768
+      ],
+      "source_sha256": "e0bb314cacb244efb83b3f3567c6a4c3158388df6be2aa17cbf2bbdf4a99afc6"
+    },
+    {
+      "path": "assets/hd/MoHD/chain_r2/bent_atlas.hdb",
+      "bytes": 239722,
+      "sha256": "80d7df66d2e63cd5c46e3532d46f991e235ba8ae39b0bb4f6be24defd85cc0a3",
+      "size": [
+        1728,
+        896
+      ],
+      "source_sha256": "357e51f98154b9fc9a1ad2cd9656184a6e624aecf05feaba9be1a9a3587d775e"
+    },
+    {
+      "path": "assets/hd/MoHD/chain_r2/cover_atlas.hdb",
+      "bytes": 193828,
+      "sha256": "4daf1166332b044e938cbed71702848983393c4f4345dac4ae76fbb2956b2c1f",
+      "size": [
+        2304,
+        768
+      ],
+      "source_sha256": "ca644fdd6cf43168dd523820ca1cd976ad28ab1d16a2572142ee1a2600355763"
+    },
+    {
+      "path": "assets/hd/MoHD/defense/brace_atlas.hdb",
+      "bytes": 283242,
+      "sha256": "cfa4c5fce492d0387ce2e59daad9fa451a651ccc939e1c2d562ad7d89de623e1",
+      "size": [
+        1536,
+        1104
+      ],
+      "source_sha256": "24b583212bcc6d9b350afb18c8319a6163f68c7096e07a04132cd2fc228842fd"
+    },
+    {
+      "path": "assets/hd/MoHD/defense/fall_atlas.hdb",
+      "bytes": 261198,
+      "sha256": "f313463e43e702c41a8f2b2fc90c1a7438d4efaa25ec6e6c93263bb52fba6941",
+      "size": [
+        1984,
+        1152
+      ],
+      "source_sha256": "01b005aecba82ceab5f53209c15b6b19a13a5f3532ad5fb946d0cc217d27d50b"
+    },
+    {
+      "path": "assets/hd/MoHD/defense/fly_atlas.hdb",
+      "bytes": 270268,
+      "sha256": "2c09f84558c66736da1f098782c66df058a1dc8a2f535fcfdc76ef3f8b35b197",
+      "size": [
+        1984,
+        1200
+      ],
+      "source_sha256": "381ae8201bbf5ac322580b9d3c4a10af50835892170b8da1b0a636633309e5fd"
+    },
+    {
+      "path": "assets/hd/MoHD/defense/recover_atlas.hdb",
+      "bytes": 236828,
+      "sha256": "53e6738a170aac4d173253c8cf405f8268c2faaa1e4247f63cb6d250352853eb",
+      "size": [
+        1856,
+        1152
+      ],
+      "source_sha256": "2d62f88dd56c9cbca265ba603ad6fb17e81e4e48fa1d98e9eb227e672e2931af"
+    },
+    {
+      "path": "assets/hd/MoHD/defense/sentinel_atlas.hdb",
+      "bytes": 300902,
+      "sha256": "aabd4660b8c7b57df73fa30fa08f95c4488df94e65142676dc31508679937b85",
+      "size": [
+        1984,
+        896
+      ],
+      "source_sha256": "cdd83d730d35ac759525ef552ead05d6f12b17b774eff75832c3df1624de3169"
+    },
+    {
+      "path": "assets/hd/MoHD/defense/stagger_atlas.hdb",
+      "bytes": 261054,
+      "sha256": "42a7f08e05dcf1f188bb2d2f4190ff6b63b95bf78e89e422d6e924e9e2bd6b00",
+      "size": [
+        1792,
+        896
+      ],
+      "source_sha256": "8a99eda0d78ba35d4d76e201cf0ce81735d7f39ce302730fbd16e28042bab095"
+    },
+    {
+      "path": "assets/hd/MoHD/hero_atlas.hdb",
+      "bytes": 320730,
+      "sha256": "b1e70e9a280e754359dc495150b48c6210f4da25ae09eb2b844c8fe9e3a85011",
+      "size": [
+        1280,
+        1056
+      ],
+      "source_sha256": "ff7b1535d836ed388f4050abf21e0dc1858ae72cd30d000bd3bb22726da5cced"
+    },
+    {
+      "path": "assets/hd/MoHD/pivot/about_atlas.hdb",
+      "bytes": 547906,
+      "sha256": "aa4b2dc5e397058681253ba2f9e6dc4a7c6d3c316d9b58de2d4e5a5c82a38dce",
+      "size": [
+        1856,
+        2240
+      ],
+      "source_sha256": "10269f3b14a8ec77de9dd2532612ef6e3edd85c4eeda768dcb22537ef0630faf"
+    },
+    {
+      "path": "assets/hd/MoHD/pivot/center_atlas.hdb",
+      "bytes": 156578,
+      "sha256": "743b26c5afc80990d94fb62ebb5a7e5f4ddeee2bd7e2d17f64b0edba07f79e0b",
+      "size": [
+        1984,
+        608
+      ],
+      "source_sha256": "ef40e37650664b838715d92b42d515c5f6316fec70b25900d1c920bb653baaa6"
+    },
+    {
+      "path": "assets/hd/MoHD/pivot/seat_atlas.hdb",
+      "bytes": 246510,
+      "sha256": "5b6029c6943fe5f9e2675d9e66e6c27b9c27b60bc74a936f9e8ce9a30b65a2be",
+      "size": [
+        1856,
+        896
+      ],
+      "source_sha256": "139a7e90a58ee28b05d3a04b75cf0bae70c8fb662c0f8ddc10b09098e9c0e825"
+    },
+    {
+      "path": "assets/hd/MoHD/plant/support_atlas.hdb",
+      "bytes": 244764,
+      "sha256": "e388d97c34f1b91fc9fd17eefc27dcc6fae14499681eee6cf5a1a7b033748fcd",
+      "size": [
+        1920,
+        768
+      ],
+      "source_sha256": "34aae21788d1ef057fb4e3af989c4c3e224dd22010bfdfe31c59558f16d11eb4"
+    },
+    {
+      "path": "assets/hd/MoHD/plant/toe_atlas.hdb",
+      "bytes": 95782,
+      "sha256": "2380af4be9af08edad7d8ba684c8f0af6fe8a1caadbad674a27b88de3f0a32cb",
+      "size": [
+        1920,
+        464
+      ],
+      "source_sha256": "22ed98879333a242f5b853898a4119f5cfcc2ef613e4188ff8728722f6c2c90f"
+    },
+    {
+      "path": "assets/hd/MoHD/reverse3/drive_atlas.hdb",
+      "bytes": 113524,
+      "sha256": "c1fa6de9d6d7fac3a088764e25d3f21c8074d26ada4979c18ae79a7da6e18691",
+      "size": [
+        1792,
+        448
+      ],
+      "source_sha256": "b8ae1bdd7343f89fe901795569ae2e68083e63cebf0a6343918f7715cc831979"
+    },
+    {
+      "path": "assets/hd/MoHD/service/offline_atlas.hdb",
+      "bytes": 242874,
+      "sha256": "f9adec4c4c973ec6d8798287289fcd329becf5357426657e870c73143f7ec0e2",
+      "size": [
+        1472,
+        960
+      ],
+      "source_sha256": "478a5cc72328199e2955b3c28676cef0fa06cef801270af3d8db8b02309540f6"
+    },
+    {
+      "path": "assets/hd/MoHD/service/recall_atlas.hdb",
+      "bytes": 281218,
+      "sha256": "c481059525e2a66e7b4bd274187e2cd981a3380422d19e15492510b04f70aaaf",
+      "size": [
+        1472,
+        1056
+      ],
+      "source_sha256": "9af57ba911b603fcdf7a5fefa20a88a996b68625d9c960b905c54b069148ea7e"
+    },
+    {
+      "path": "assets/hd/MoHD/service/strain_atlas.hdb",
+      "bytes": 312272,
+      "sha256": "426977cb18c1510e2c78e311aaac7486a3625f74bdee38bcb4b16ad605e945e2",
+      "size": [
+        1472,
+        960
+      ],
+      "source_sha256": "42f9d0214bcf232fb347583a99d2dda661aaf071e03ce6d8f9be3fcd2efddc87"
+    },
+    {
+      "path": "assets/hd/MoHD/stride/exchange_atlas.hdb",
+      "bytes": 266704,
+      "sha256": "b8233056a104ed826556a079cfb1fd0af75218867dc5c986c4e2a1a732cdbf6c",
+      "size": [
+        1792,
+        832
+      ],
+      "source_sha256": "05f50546ec10d1084723cb2833ec5c81a4a1007771efc7fc616f21ae6b1cf9e3"
+    },
+    {
+      "path": "assets/hd/MoHD/stride/lunge_atlas.hdb",
+      "bytes": 300398,
+      "sha256": "2a57b3b95a0103f3dcc97a23ce1262b149cbc792ef57807564f200014f23851e",
+      "size": [
+        1664,
+        1056
+      ],
+      "source_sha256": "3d20ad2324c4e06dae4418741bef0c8740e364666cece3aaa1de67873c477103"
+    },
+    {
+      "path": "assets/hd/MoHD/stride/march_atlas.hdb",
+      "bytes": 290998,
+      "sha256": "8e30b00780040b2b93b92d1169aff435af17cd05d42dc3b87275efcd0a17c59a",
+      "size": [
+        1664,
+        1056
+      ],
+      "source_sha256": "04b8ea78a4b66d5544edbb7d6c6ec438b7db072697fc35696ffb32f9b8fd60b3"
+    },
+    {
+      "path": "assets/hd/MoHD/stride/push_atlas.hdb",
+      "bytes": 279418,
+      "sha256": "b89344ac0596d491b3647f7cc67fd1f7d6c4b042e988b3c668cb0160e6058794",
+      "size": [
+        1600,
+        1152
+      ],
+      "source_sha256": "9a772628b9fc08569256542fe113bef89ac06da5be1346bcf5b280af0259bad8"
+    },
+    {
+      "path": "assets/hd/MoHD/stride/stride_atlas.hdb",
+      "bytes": 618522,
+      "sha256": "60d15bff99ce579e46d855261b9e91279de6de879c979f5bd412df73617443a7",
+      "size": [
+        1792,
+        2784
+      ],
+      "source_sha256": "fb60bafbff07ee0bb2f9be904182b8a26c57578b915e379626846008727f56cd"
+    },
+    {
+      "path": "assets/hd/MoHD/ward/shield_atlas.hdb",
+      "bytes": 236550,
+      "sha256": "10fc9a984e570ae0f3e591492f7b8fac7374b466dd113390af2e13f1803ae9e5",
+      "size": [
+        1536,
+        768
+      ],
+      "source_sha256": "077b645b189b3f1e27b3e44665dfa662ebaa320aa1932c3a0b34c6b39e041534"
+    },
+    {
+      "path": "assets/hd/MoHD/ward/unseal_atlas.hdb",
+      "bytes": 251648,
+      "sha256": "a26a6a17446d0432656bf633705b2d47bd6c647d35144fa4460d6f2a524ac55e",
+      "size": [
+        1536,
+        1056
+      ],
+      "source_sha256": "da3ef01e4c933fd9cf66188c4f7469f54fc8db1e4806cb97ba5861906f7b2ce9"
+    },
+    {
+      "path": "assets/hd/MoHD/ward/watch_atlas.hdb",
+      "bytes": 265774,
+      "sha256": "45ca9203de909bad7c8c74ae9597b3cdd073daa90dc0b2310d499ca70ca35efd",
+      "size": [
+        1664,
+        896
+      ],
+      "source_sha256": "06a0bf552c0f7ecd5d0d20b0aff95e90ad856228959062fdc7ad8f61229542ee"
+    },
+    {
+      "path": "assets/hd/qd26_atlas.hdb",
+      "bytes": 370832,
+      "sha256": "51243641e35a7bc414ff6da5c74d7c6318f99a973aecf61761bee1e7447658bc",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "09f89647dd0964303f8d048b81e262bd8f0d8bf1457708a3e11a73cc59ba44f5"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/attack/day_atlas.hdb",
+      "bytes": 423070,
+      "sha256": "4158ec32d4dca81f0142d5d2fc440969205b27838ca17bd078fd3480b47b793d",
+      "size": [
+        2112,
+        1536
+      ],
+      "source_sha256": "c7df62c36e3e31b7aef6d7cda6593cddafde5535de97dc909e33f0d250b7a5d2"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/attack/night_atlas.hdb",
+      "bytes": 523358,
+      "sha256": "d84256a62e9e4410624e0faad5ff6c85b8c2436c8522ec8a664a11f2161624ee",
+      "size": [
+        2112,
+        1536
+      ],
+      "source_sha256": "c90a60f350f344a06abf89e621b4e4add801f64f1884a400b599ffff019d3f26"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/bailu_atlas.hdb",
+      "bytes": 521586,
+      "sha256": "f97dc44180834e2425bc632cd744f6c4e0fc95187f678135b7cfdbc2319777c3",
+      "size": [
+        1536,
+        1920
+      ],
+      "source_sha256": "131f7914e32765fdac2cc789edd4f5f2ce420cd6f596aae6868f664775605f58"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/canopy.hdb",
+      "bytes": 75860,
+      "sha256": "c75843b8deeb8a9073e1976a12b9ba6b48410eb8b5b64fe11b183fac644582a0",
+      "size": [
+        820,
+        458
+      ],
+      "source_sha256": "03f7f49dd1cbc636d212a0ce9070544f99c320582d402b9c7589e1919b5063c5"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/case.hdb",
+      "bytes": 50762,
+      "sha256": "3bc246589e8d2769b6990b7d6bcd48381d1c92cf5ee8b5d1969d58875b7af106",
+      "size": [
+        272,
+        700
+      ],
+      "source_sha256": "c6b4cf526753f7f646f8549561ff960fd71fee007d5fa883cf330c145137a807"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/guard/r2/day_atlas.hdb",
+      "bytes": 417124,
+      "sha256": "15d56666537876d356a7fe771656173f6aa9c30b4862878e5190b713ee240e0b",
+      "size": [
+        2112,
+        1536
+      ],
+      "source_sha256": "e5d71de31b34740dc9a30dc50628e9c6cbe8e3eb9865bc70b4e7e318a2ee3db8"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/guard/r2/night_atlas.hdb",
+      "bytes": 449210,
+      "sha256": "4cdf1d53c8c94d38a0f7feb30d4476f0e11152bb5d561f8592081799bf9de067",
+      "size": [
+        2112,
+        1536
+      ],
+      "source_sha256": "06e712be19397d6ecd56ba4b32d1e150f7e514ea4eed59eb4d5f64ef48ae7fbc"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/pin.hdb",
+      "bytes": 8956,
+      "sha256": "8ec1744a9e0f2c4c4518ff9d2af3c4220c17b3b5033afe960c9dd4b0d149ae92",
+      "size": [
+        77,
+        224
+      ],
+      "source_sha256": "c11fe862b472bcc3750fdef7a6cb30a736207b25f65c35c74e6956c517c728bf"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/r2/yelan_finish.hdb",
+      "bytes": 502578,
+      "sha256": "9961f459fcca1e381ff030f54feca3ba206f4c970b4672b0c773078932a13467",
+      "size": [
+        1536,
+        1920
+      ],
+      "source_sha256": "13b00bdd6ce471ff2caba4fdacb506df130a657ca12a05823591ad6adf6c59f3"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/retreat/r2/day_atlas.hdb",
+      "bytes": 703810,
+      "sha256": "b9ed538320998be8edca103cde1c2f6a65cc4200112dfaf99815ccff71de38bb",
+      "size": [
+        2112,
+        2688
+      ],
+      "source_sha256": "dbb3e6a93e85ef4777a8d7df1101f8a5c40c7b894f3c9c7d118d2a4cf450ce7d"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/retreat/r2/night_atlas.hdb",
+      "bytes": 576592,
+      "sha256": "fbc7dabb2d026a4b5d03819a82774479d21206478d6b447ce6dc0059a83c4f64",
+      "size": [
+        2112,
+        2304
+      ],
+      "source_sha256": "51183a6727b35de086edcb696301c465c7cc8581e03dfeff10e5f3f188b5b116"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/rod.hdb",
+      "bytes": 6074,
+      "sha256": "9a975f5f972dca43a8fc53275798dc760b1df7c9a132ac70459656390a84c1f3",
+      "size": [
+        41,
+        913
+      ],
+      "source_sha256": "94403be76c5b9374360d603f6e7cd357920d5a9f11ee3122bd1ebfc81894485b"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/sword.hdb",
+      "bytes": 25940,
+      "sha256": "6571f351130164053bb307c11e4160c8d7500df5162b9dbff20fd3f4014f601c",
+      "size": [
+        185,
+        940
+      ],
+      "source_sha256": "c8450564ebceafca88baadb94aff81c8924a999a3a2d9747a66e62407cb8d20e"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/r2/day_atlas.hdb",
+      "bytes": 614140,
+      "sha256": "51bc9784dcddb9666a02ce5dfdbcdc5ba57452d066f9252a192d062e4981b0c5",
+      "size": [
+        2112,
+        2688
+      ],
+      "source_sha256": "39fe55394add3c8ffa7fec1cbc27beff4c39befd7c075e0651cf8e931e38ab86"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/r2/fold0.hdb",
+      "bytes": 49640,
+      "sha256": "b5115e01506f50f39da3ed0d55f264033e327561f07632c78cb14720c0018015",
+      "size": [
+        719,
+        332
+      ],
+      "source_sha256": "dda82be76c25e3426ee9b9aceec7215f16f42e82d9a159e416223dd2b7d95fe2"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/r2/fold1.hdb",
+      "bytes": 48850,
+      "sha256": "a27d4800d3dd409ee05bdc01c10c24636cfde29e25d68bf6a13fcc248d75228e",
+      "size": [
+        679,
+        346
+      ],
+      "source_sha256": "420f532bc2b92a784b037d34af604c4ed113911da6b4cbf709db08a5a690754c"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/r2/fold2.hdb",
+      "bytes": 50550,
+      "sha256": "4d1939948fcb07947cc33043d61ba6b9f13d46f9fb207c368f2c19a7666c4691",
+      "size": [
+        674,
+        427
+      ],
+      "source_sha256": "551b35ef9adab23f4747f17d9c7ccc5bdd579a818dcaee17817ea007e62d22d2"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/r2/fold3.hdb",
+      "bytes": 49740,
+      "sha256": "2507c177855e646768265575adfd063c311fc2f493a343c713d25c853bcb845e",
+      "size": [
+        645,
+        457
+      ],
+      "source_sha256": "9d9af38c1cf0230a36fd5f23c4a775188d24854a1b33ed15e9a812fa09a0fb7b"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/r2/night_atlas.hdb",
+      "bytes": 662604,
+      "sha256": "b4ec1b84e14e9cad2b5fc659e51743cb6ea5c9fb7025a85ef0bf84681b3d467d",
+      "size": [
+        2112,
+        2304
+      ],
+      "source_sha256": "24b772a9653126e01403a6e29922651e6cb9ad7709f61f15caefa0aa6eeaf6a9"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/shade10.hdb",
+      "bytes": 36784,
+      "sha256": "b40e08040875327c4e554f0757574611f14f746ae2de54ca0a0a96b080df887b",
+      "size": [
+        461,
+        452
+      ],
+      "source_sha256": "953b9c3ef06b818e0abf5454983d42fdc5b845c98cdf21820fd5cc4c06550a9c"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/shade12.hdb",
+      "bytes": 46388,
+      "sha256": "3bcd89eee830f32e337f00663b9933155cd506da114bccb51d1b6e49b8d46034",
+      "size": [
+        747,
+        294
+      ],
+      "source_sha256": "e7915f27be69aa07822d881590c6beb0ae00152b5127700876acedc52bcccc8f"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/shade7.hdb",
+      "bytes": 48568,
+      "sha256": "52173674a1e3303f361594ee36c002554ac5bff5890b8f6ef70c56ec75af4a0e",
+      "size": [
+        732,
+        311
+      ],
+      "source_sha256": "42f8a826089a2a41504a36aa85c0bd1aec5aac93710c357a8ba4ab137a7b1c51"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/shade8.hdb",
+      "bytes": 26778,
+      "sha256": "ddf6f9ca2f72aadfd8c1f755a9cb07d0064e25bb29cff6f26970ffde4569cef0",
+      "size": [
+        744,
+        173
+      ],
+      "source_sha256": "408614bf9ff7151c3f23c6c45ad1813eb843f3e86b685c07eff67c6eb131955a"
+    },
+    {
+      "path": "assets/hd/QDashHD/bailu/travel/shade9.hdb",
+      "bytes": 43398,
+      "sha256": "70e1af2c8590d750e9838cdde2919db435b6778771da6f26cdae95cd3ecfc059",
+      "size": [
+        633,
+        419
+      ],
+      "source_sha256": "5e15ac31db82022445993007f9845215a2dc4a9281d8ef914585ad4970970610"
+    },
+    {
+      "path": "assets/hd/QDashHD/combo/chain0_atlas.hdb",
+      "bytes": 368528,
+      "sha256": "34307e34c70af359eda1273cd06076bf27ec28c7666f5052364f2ccdb8266003",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "b867ed03e8f157ed7a3f662d36b91b549876ebd4c0ebd9d5277ffe54f34cf913"
+    },
+    {
+      "path": "assets/hd/QDashHD/combo/chain1_atlas.hdb",
+      "bytes": 356464,
+      "sha256": "64c49b90f126f0973952c2a47de0eace88b5b234d8122d79b7824cb8c98e577c",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "b2dbe3578bc09a963760ddb1cba2149b3a7677656552ec4dafb46801121b9c35"
+    },
+    {
+      "path": "assets/hd/QDashHD/combo/chain2_atlas.hdb",
+      "bytes": 22362,
+      "sha256": "e494294eb42789f9368665a27a8c3c42635191952f8bb90441546d49e0d67840",
+      "size": [
+        576,
+        384
+      ],
+      "source_sha256": "fcc57dc7b4c5af93b33b984a2d02f131171c19662369a6238040e0fdf1fbaeb7"
+    },
+    {
+      "path": "assets/hd/QDashHD/combo/r2/link0_atlas.hdb",
+      "bytes": 375672,
+      "sha256": "ba5c6c7e518e51ee2c267bee0dc1bcc9800c1a8cdba19a2fcd642bc46ce3917d",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "d155d956a817a6f407460461a6310277727a297df38ed86e4ae08bfb2a93d482"
+    },
+    {
+      "path": "assets/hd/QDashHD/heel/heel_atlas.hdb",
+      "bytes": 87196,
+      "sha256": "1c1b328230c4f5c598a410996e40ef71d392687517d0894e6beb28a66cd9adfd",
+      "size": [
+        2304,
+        384
+      ],
+      "source_sha256": "4465aa82f29ae292c6af1dde65c8972b41f9497c724e5b795789b0d1f4627d3b"
+    },
+    {
+      "path": "assets/hd/QDashHD/interrupt_atlas.hdb",
+      "bytes": 270594,
+      "sha256": "0f9f48bbd85adb78511bd921f4ffbc5aa446f383de4c55fb89beff9fcf124ad7",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "f811a18bd2100e313e002cd43e6aee2d7a17bf767b04a75c6f8b9c1a123ef7b7"
+    },
+    {
+      "path": "assets/hd/QDashHD/stride/stride_atlas.hdb",
+      "bytes": 479168,
+      "sha256": "3a41ce3a60c18d6202582afd8c3fdf18f8842321cc02bcd6743a9c8685c8b6ea",
+      "size": [
+        3456,
+        1536
+      ],
+      "source_sha256": "565d4c8d44c4bdf51157d7a8daef202f18f93b6ae16e4ad05ab51c46dc736a7a"
+    },
+    {
+      "path": "assets/hd/QDashHD/turn/cut_atlas.hdb",
+      "bytes": 140454,
+      "sha256": "0b71fe6d83320294710379a2fc3ea2848d6779081ed5e06577456db0491f44f5",
+      "size": [
+        1728,
+        768
+      ],
+      "source_sha256": "dc65f18f4bef9302e56076fea02099d49ad28cf53e67949299f01d1d4228298b"
+    },
+    {
+      "path": "assets/hd/QDashHD/turn/pivot_atlas.hdb",
+      "bytes": 463936,
+      "sha256": "13966c173ad4a5d50c8ac9a1e0b395775542c0006f17e29e9dd41e81a61d526d",
+      "size": [
+        2304,
+        1920
+      ],
+      "source_sha256": "670758fb7a48d56f3fe67959ebf08c152a64355ee0355696d87efb79a5bd5219"
+    },
+    {
+      "path": "assets/hd/qheel20_atlas.hdb",
+      "bytes": 88298,
+      "sha256": "74033f9bbbf322654184fd9b18b9e73029c8178fccdf9409b4f36f86ff36c92b",
+      "size": [
+        2304,
+        384
+      ],
+      "source_sha256": "1e565375ad9f1924960ea7811c7e7679fb5c283bfdcfe1b08f21b7dbcae58157"
+    },
+    {
+      "path": "assets/hd/qr15_atlas.hdb",
+      "bytes": 130390,
+      "sha256": "3173722826654ee32fa28d93fe41f544abf531261526f178b6ca66ebb1f8d68b",
+      "size": [
+        1728,
+        768
+      ],
+      "source_sha256": "67240d21e89af48f5f2a1a8458e00f90261dddade46f93560fc471d11dc9c701"
+    },
+    {
+      "path": "assets/hd/qw19_atlas.hdb",
+      "bytes": 71394,
+      "sha256": "60da19a319e2cb34473d52a490da2e2d76cf6ccc4f0ee60459ab616c734ca324",
+      "size": [
+        1728,
+        384
+      ],
+      "source_sha256": "e6bdec3a12f0b6f4f3c0c989c62979bb337aafe5147f6562d46399221dbd2e3b"
+    },
+    {
+      "path": "assets/hd/release_atlas.hdb",
+      "bytes": 79776,
+      "sha256": "5680fba3c69d1fc07510700fc831b6582dcb1dd6154915ec21fffe471a4cc93c",
+      "size": [
+        2304,
+        384
+      ],
+      "source_sha256": "cb63c33dde5dd74de0fca64fd218a5d42364427af63bbcf80cefa5a1e9b5b337"
+    },
+    {
+      "path": "assets/hd/run_atlas.hdb",
+      "bytes": 277562,
+      "sha256": "f05cca97f4337b988873e22997e4b0cf55c5041a4cfa1eeb2d7d1343157c6fbd",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "c34ccf5a76658d72dfd6d86f5dff1128ed216eef367d1663b904dff40c5775c3"
+    },
+    {
+      "path": "assets/hd/step_atlas.hdb",
+      "bytes": 85760,
+      "sha256": "e541bb86b36beabb44003abf7b36828f4f8dcb9d2aaf7a8bf2545c31ea3414a3",
+      "size": [
+        2304,
+        384
+      ],
+      "source_sha256": "7fc26ac38baa8b28b90cfececd5d2e007c691492c281cd869a00b5d59662d497"
+    },
+    {
+      "path": "assets/hd/turn_atlas.hdb",
+      "bytes": 366170,
+      "sha256": "24787ac794f778da34881bfc624dc498746458a51a0028ad3df49fad748af581",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "4cd75f10e0801f2e894aebddd2f4b6cbc817fc386e5df5b06fc656d3c1ace95d"
+    },
+    {
+      "path": "assets/hd/x-idle_atlas.hdb",
+      "bytes": 257380,
+      "sha256": "c98adf1a02dabb41b08abf962f24067cc15e779509e13e2ff4f0415e69abb5b1",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "c457bcab9ea3dab6387c26d4d9d19c088c0199437ba00ec9ded1eccd8fb93d02"
+    },
+    {
+      "path": "assets/hd/x-stride_atlas.hdb",
+      "bytes": 255154,
+      "sha256": "bfe9d03941453e0ada160780c7d4f2ec043b1ad24a8fd9994474561072b2946b",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "6fe8ecf1b5df9e7baa483c09f458b9605aff5f16ef3d6fe0e4ee27c5fd80e2b3"
+    },
+    {
+      "path": "assets/hd/x17_atlas.hdb",
+      "bytes": 128616,
+      "sha256": "690e6f537b695e059ca8b68bff74ac248fb3e10f756132eb86e2a5834cb1f220",
+      "size": [
+        2304,
+        768
+      ],
+      "source_sha256": "26051586230d82c51d1c8813588f80b67cb124ad3a366dbc10ad7a8ba5bdbabc"
+    },
+    {
+      "path": "assets/hd/x4_atlas.hdb",
+      "bytes": 165458,
+      "sha256": "31826b67c5e4551e829b3344faa3942660048a1c1b62474c07ecee57654253da",
+      "size": [
+        2304,
+        768
+      ],
+      "source_sha256": "d39d933d9d6e95a11f6d58d28309c9a5d5b6d200a44554b34c8311b2817360bd"
+    },
+    {
+      "path": "assets/hd/x5_atlas.hdb",
+      "bytes": 78058,
+      "sha256": "1d2b29108dac81efce0aac97628f054261510f0125248186d52275ad594442fe",
+      "size": [
+        2304,
+        384
+      ],
+      "source_sha256": "915d42d09c7edb201c7e31e71ee4d1a9a6b2d5fc726d9079494353b261f36d42"
+    },
+    {
+      "path": "assets/hd/x6_atlas.hdb",
+      "bytes": 235246,
+      "sha256": "a6fe6fa930ee02dd809a3dc42dd4cc5181a13f84d4ce84801abe3b52bb409923",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "6b6c54a23826f495ad279ca2be40944d5e937c8e4f72b2fca84fa62cdd68af50"
+    },
+    {
+      "path": "assets/hd/xb19_atlas.hdb",
+      "bytes": 105444,
+      "sha256": "ff079d710b059b1654924c9b0f552622ced14548219b4895403dff8210d1e81b",
+      "size": [
+        1728,
+        768
+      ],
+      "source_sha256": "2a097b5f501a14466de745bd938652dbe4ba798e5c763792901fb430701db159"
+    },
+    {
+      "path": "assets/hd/xb27_atlas.hdb",
+      "bytes": 264406,
+      "sha256": "752c717947f6e6069deaf422696a9f2dbb688e9ddd37cab455a753a7c6217710",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "d9e6ee4d961c4639e159e361a44977e3884133867264f1143439f0ce52d5f4e0"
+    },
+    {
+      "path": "assets/hd/xguard24_atlas.hdb",
+      "bytes": 229554,
+      "sha256": "d9fd6c6263ce097e1d56855e6b3e6ef5c7ab1f01a17431dbbf5f80a7d894b76f",
+      "size": [
+        2304,
+        1152
+      ],
+      "source_sha256": "2c22c56cc365052a1ca2a2d8b419cf516447d60e79fcc30642d24d03620cac73"
+    },
+    {
+      "path": "assets/hd/xp_atlas.hdb",
+      "bytes": 338222,
+      "sha256": "3e2c04798c74e29c66cf5bb745d7ae2fb0cfa7f407c24b037be9e41f61dd3b92",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "1982ac02d45d33db1077e9a356020f63e6cf056cb687ede93fc12cc5e4b17790"
+    },
+    {
+      "path": "assets/hd/xt_atlas.hdb",
+      "bytes": 316934,
+      "sha256": "39bb5cccd06088c9309fabcb76fe4ef331c519eeb987e1374408ec8734decb0b",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "c720b7f0d68702b34e9aedcb7136a90c30f2e3715eb3087a6f94ef5bf884c3e0"
+    },
+    {
+      "path": "assets/hd/YanchiHD/airdash/dash_atlas.hdb",
+      "bytes": 476592,
+      "sha256": "c293dfe2158109efd4f28daa1b16488676c2380fc878c01048a82cb1798d313a",
+      "size": [
+        1984,
+        1792
+      ],
+      "source_sha256": "8a032a2b13a6cc8b6d7f07b6043443bba5a445cb84f3b8dc03f4b0a486455f9d"
+    },
+    {
+      "path": "assets/hd/YanchiHD/airdash/land_atlas.hdb",
+      "bytes": 242206,
+      "sha256": "4efeb1613f050eff1843f347f218f8435d7e4cea2420173c56126e7895510432",
+      "size": [
+        1984,
+        896
+      ],
+      "source_sha256": "cedb60a32a4b877217731e179ca820d11d14e96025dddb4c7c574b94d8a5d7d8"
+    },
+    {
+      "path": "assets/hd/YanchiHD/airdash/up_atlas.hdb",
+      "bytes": 251862,
+      "sha256": "e9c1e8b4ff8184cffc24df97d5ce0b71b1c5183a3085ffa1d51afb9eff41d9a8",
+      "size": [
+        1792,
+        1056
+      ],
+      "source_sha256": "9ad9a9966985868ee460578b9b9f69c67798740304f3945b0f0557436f62ed01"
+    },
+    {
+      "path": "assets/hd/YanchiHD/airdash2/foot_atlas.hdb",
+      "bytes": 250652,
+      "sha256": "c53c32d1c86711510696c03d74378513c20672c38cc21e68fe26387ff8221b9d",
+      "size": [
+        1984,
+        896
+      ],
+      "source_sha256": "8fc55ed71c70fb70051965c2ddf44f5fdbfee916442584ce5af839b9ab701c95"
+    },
+    {
+      "path": "assets/hd/YanchiHD/chain/jab_atlas.hdb",
+      "bytes": 268308,
+      "sha256": "f2c09890ae51fc591996f6dc30d358f2cba7d24fa27577ebc8d9811cdfca7d08",
+      "size": [
+        2048,
+        1056
+      ],
+      "source_sha256": "69f35a678ba4c6d283fda166f3b1c9e2f746b7071227f4f5b84ccf2f5f4d4f94"
+    },
+    {
+      "path": "assets/hd/YanchiHD/chain/lift_atlas.hdb",
+      "bytes": 246634,
+      "sha256": "219f1ad26c10af2eb3e3b9bdbfd67fa867608f7a238e2c348525ba338ab9043c",
+      "size": [
+        2048,
+        1056
+      ],
+      "source_sha256": "3a14a7a5366a8190db72056fa1e5230adc714c570b46d2c6367bea519bd8c6bb"
+    },
+    {
+      "path": "assets/hd/YanchiHD/chain/pierce_atlas.hdb",
+      "bytes": 252134,
+      "sha256": "28277778d8536e8ef216eea46e9150dda93aa97ea08bd17d9d5d3e10d563c9d9",
+      "size": [
+        2048,
+        1056
+      ],
+      "source_sha256": "3706ffb4ae0c242bf36db01de19bfd64be9c6b6258311000b37d1197193117ba"
+    },
+    {
+      "path": "assets/hd/YanchiHD/chain/sweep_atlas.hdb",
+      "bytes": 269672,
+      "sha256": "43c046a58c1f51ccb5a1a793d391e53cadd14cf3d80aeb2e8a58c3e65f8e42f6",
+      "size": [
+        2048,
+        1056
+      ],
+      "source_sha256": "4ff8fa1c6f1a134f63b8570109bfacc3eb319acc66fa060a777ef74b646e7f64"
+    },
+    {
+      "path": "assets/hd/YanchiHD/chain2/settle_atlas.hdb",
+      "bytes": 257132,
+      "sha256": "7eab04cbcab94970f8c1084ee14d8045045f34fc1676bb95744f318ff4f64dfb",
+      "size": [
+        2048,
+        1056
+      ],
+      "source_sha256": "54d76232e4d6d59aeda792b681d4f215c0db438f284f1059a6274206c34d1a10"
+    },
+    {
+      "path": "assets/hd/YanchiHD/chain2/stridep_atlas.hdb",
+      "bytes": 181166,
+      "sha256": "b4f76e3da96fa8abb335c824b2ee358fa19bc5616e1f9a64f7144bd0a2f082cb",
+      "size": [
+        2048,
+        704
+      ],
+      "source_sha256": "38d82b3cafd0a5d3a39ba2a9f06541d61939ed55ec5c932119b82eff75153bd0"
+    },
+    {
+      "path": "assets/hd/YanchiHD/guard/raise_atlas.hdb",
+      "bytes": 283652,
+      "sha256": "c97fc968ddfe480acd87c4464a5b38c7665c46252f48eb66b57b2e367efc4726",
+      "size": [
+        1984,
+        1344
+      ],
+      "source_sha256": "45ff928c83dad87baef05b71aad136aad8598043748abda9cd1c97a8fe86e5bc"
+    },
+    {
+      "path": "assets/hd/YanchiHD/guard/recoil_atlas.hdb",
+      "bytes": 223150,
+      "sha256": "76f9220934d53762252e798270892e439af5a7b58693911119a4037e6e88bcb3",
+      "size": [
+        1984,
+        896
+      ],
+      "source_sha256": "6a833bc4ed3c127cf998a99dd41a7edb39223cdf3f1d35bdf3d05b7d1c7b80c4"
+    },
+    {
+      "path": "assets/hd/YanchiHD/idle_atlas.hdb",
+      "bytes": 287956,
+      "sha256": "7bb1216ef30f2bc37a5f89cc1b45679583bb9e71f52b07e9ed9dba8a7fa047fe",
+      "size": [
+        1792,
+        1056
+      ],
+      "source_sha256": "3c0c934154d5d7327768a8dd13994018cdd5148b313f77ca76516f297ad6f0a3"
+    },
+    {
+      "path": "assets/hd/YanchiHD/lance.hdb",
+      "bytes": 29334,
+      "sha256": "c66115fc0936cf0074133feb503fff757ca932470ee35e331715c875a203a360",
+      "size": [
+        2128,
+        352
+      ],
+      "source_sha256": "4ac778015740a7c5931341f940ac1d2666867da235d191340b7c48d7c48f06bf"
+    },
+    {
+      "path": "assets/hd/YanchiHD/r2/stride_atlas.hdb",
+      "bytes": 360364,
+      "sha256": "447d85f4bcc47615cb2e10b40f5e222a8223c68619a702b24479fef90ab61ed0",
+      "size": [
+        1792,
+        1408
+      ],
+      "source_sha256": "ce65e643d456aabf473a5edcd4e06a5ad82527f6544e2f51d7488e72f48e2e5f"
+    },
+    {
+      "path": "assets/hd/YanchiHD/r3/brake_atlas.hdb",
+      "bytes": 297138,
+      "sha256": "23dbee3687b4a452adf8a438fa696d6fadf4a3fd52639b9e11c52b64946f0517",
+      "size": [
+        1792,
+        1056
+      ],
+      "source_sha256": "50ce69abaa7e2c289fe15701aaceace163ef888a3ec9cd1772e6c31f5d676391"
+    },
+    {
+      "path": "assets/hd/YanchiHD/r4/pivot_atlas.hdb",
+      "bytes": 598524,
+      "sha256": "3220bfeddabd593d4d4e6667beac6898ec43cd9de05fd2e1afd39ba20aa73eca",
+      "size": [
+        2304,
+        2048
+      ],
+      "source_sha256": "b113a77ea9234dd2a3a4dfbe632beba70d373cbd1c29204944ced6845e8bd399"
+    },
+    {
+      "path": "assets/hd/YanchiHD/r4/transition_atlas.hdb",
+      "bytes": 341560,
+      "sha256": "87f7a1429594ef18d6545afe6d6274bd31ff89f5af5dfaacb953ed2b8215a47b",
+      "size": [
+        2304,
+        1536
+      ],
+      "source_sha256": "83c63021696420565f2b5ce120f57c0fac86fe12303b1988394345bafe50f86e"
+    },
+    {
+      "path": "assets/hd/YanchiHD/reset20.hdb",
+      "bytes": 248114,
+      "sha256": "2d78d5b1c0034f482643f7fb7367b7cc03ceed5a5de109ebf8f88311a4282094",
+      "size": [
+        1984,
+        896
+      ],
+      "source_sha256": "7f7817e4e4866caf232b1aa75befdb504a730b22b1e54f967fa52005ca631fcc"
+    },
+    {
+      "path": "assets/hd/ZJHD/airslide21.hdb",
+      "bytes": 640142,
+      "sha256": "bb1890813d4e2e126a26e20b01dbe287fb85e25368fcea6af8734d13e4fdc4d1",
+      "size": [
+        2016,
+        2304
+      ],
+      "source_sha256": "8b641d9a120a8a8f00f517a15b5e2d62b5b019d800379b08e12212598b925dd5"
+    },
+    {
+      "path": "assets/hd/ZJHD/cushion26.hdb",
+      "bytes": 105996,
+      "sha256": "21a055438f0c3845a63327aceb961e67ed83caa2f5d2073aa1d4e131f831e093",
+      "size": [
+        1344,
+        576
+      ],
+      "source_sha256": "107fb9ddfa0c7cf20f53c97cb13c150b1586be47b50d09a4058722eb99c49859"
+    },
+    {
+      "path": "assets/hd/ZJHD/idle.hdb",
+      "bytes": 312780,
+      "sha256": "701999ee3a47ffe5447c6158b83c181c67634027b9e652ad10ebcc4094250b9b",
+      "size": [
+        1440,
+        1152
+      ],
+      "source_sha256": "b41b56b79745226d3bbd5549f684ee03a250a70aa670fb261bfa2ffe1f8e5cef"
+    },
+    {
+      "path": "assets/hd/ZJHD/joint25.hdb",
+      "bytes": 98308,
+      "sha256": "49f64fc1ba4e4e73f2e01cafc1a2df687b0b2b90cd7f032231c92d8f501662f7",
+      "size": [
+        1344,
+        576
+      ],
+      "source_sha256": "211b6b987fc0e103a9963f91ed0dbc4265c74a3bc2c1f3fe88c2d69e1a8bf0f1"
+    },
+    {
+      "path": "assets/hd/ZJHD/march21.hdb",
+      "bytes": 337788,
+      "sha256": "7aa8806cf1e128c79c6a668538aa4da07cc39b53d5ad32c84bfabd13bb588cc2",
+      "size": [
+        2352,
+        1152
+      ],
+      "source_sha256": "193c5806b00d5f6977652732eedcf499d27c137e691c3e0c82f18bc2a132a6ee"
+    },
+    {
+      "path": "assets/hd/ZJHD/plant30_atlas.hdb",
+      "bytes": 102454,
+      "sha256": "875400937d9e271bc886c96edece24efdc041f23dfb2515da2f3a4161f04aaf0",
+      "size": [
+        1344,
+        576
+      ],
+      "source_sha256": "a3bba3d71f776c9a2d30e61ed0b391fb8003af70a022a7b88217b43cc77a54b0"
+    }
+  ]
+}

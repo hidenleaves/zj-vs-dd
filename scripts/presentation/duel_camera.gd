@@ -5,6 +5,7 @@ const Clock=preload("res://scripts/combat/bout_clock.gd")
 const Motion=preload("res://scripts/characters/xuanling/motion.gd")
 const BoxerMotion=preload("res://scripts/characters/boxer/motion.gd")
 const Spear=preload("res://scripts/characters/yanchi/rules.gd")
+const InkHD=preload("res://scripts/presentation/ink_hd.gd")
 const TOP:=64.
 const FLOOR:=296.
 const EDGE:=32.
@@ -42,6 +43,7 @@ static func tag_lift(a,i:int)->float:
 		elif phase==3:rise+=28.*smoothstep(13.,25.,p.umbrella.shift)
 	if p.kind==3 and a.costumes[i]!=null:
 		rise+=a.costumes[i].skip_height()
+		if Engine.has_meta(&"hd_action_sheets"):rise+=InkHD.lift(a.costumes[i])
 	if p.kind==6 and p.state==p.State.ATTACK:
 		if p.move==4:
 			rise+=29.*smoothstep(6.,13.,p.age)*(1.-smoothstep(28.,38.,p.age))

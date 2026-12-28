@@ -213,6 +213,8 @@ func _ready() -> void:
 		_abort_start()
 		return
 	if not configure():return
+	if not chapter_duel and not adventure_battle and not OS.get_cmdline_user_args().has("--pixel-art"):
+		Engine.set_meta(&"hd_action_sheets",true)
 	_setup_audio()
 	for offset in [-640,0,640]:
 		if chapter_duel:break
@@ -545,6 +547,9 @@ func _advance_match(inputs: Array) -> void:
 	var previous_x := [players[0].x, players[1].x]
 	var grounded_before := [players[0].grounded, players[1].grounded]
 	duel.advance([inputs[0],players[1].practice_input(before,players[0])] if training else inputs)
+	if Engine.has_meta(&"hd_action_sheets"):
+		for observer in players:
+			preload("res://scripts/presentation/zj_hd.gd").observe(observer,duel.tick)
 	if duel.relay and relay_before!=duel.relay.serial:
 		kill_forecast.clear()
 		_film_event=-1
@@ -739,6 +744,9 @@ func _advance_match(inputs: Array) -> void:
 				if venue:
 					spark_event["versus"]=true
 					spark_event.pos=impact_art.illustration(contact,players[1-int(contact.source)])
+				if Engine.has_meta("hd_action_sheets") and source.kind==5 and contact.move in [1,3] and not contact.blocked:
+					var display=costumes[int(contact.source)].drawing_pose(source)
+					spark_event.pos=preload("res://scripts/presentation/equipped_weapons.gd").edge_flash(source,display,players[1-int(contact.source)],spark_event.pos)
 				spark_event["source_kind"] = int(source.kind)
 				if venue and source.kind==0 and not source.spirit and not contact.blocked and not contact.get("precise",false):
 					# Keep the electrical snap on the pixel that actually made contact.
@@ -769,6 +777,17 @@ func _advance_match(inputs: Array) -> void:
 					# Sparks belong on the canopy or crossed sword, never on the trailing skirt.
 					var offset:=17 if guard.umbrella.phase==2 else 29
 					spark_event.pos=Vector2i(guard.x+guard.face*offset,guard.y-37)
+				if Engine.has_meta("hd_action_sheets") and source.kind==1 and contact.move==1 and contact.blocked:
+					var defender=players[1-int(contact.source)]
+					if defender.kind==7 and absi(source.x-defender.x)<=46:
+						duel.poses[contact.source].set_meta(&"_checked_jab",true)
+						spark_event.pos=Vector2i(source.x+source.face*20,source.y-35)
+				if Engine.has_meta("hd_action_sheets") and source.kind==5 and contact.move==1 and contact.blocked:
+					var wrist_owner=players[1-int(contact.source)]
+					# On the drawing sample only. Keep the combat skeleton and guard decision unchanged.
+					duel.poses[contact.source].set_meta(&"_illustrated_guard",weakref(wrist_owner))
+					if wrist_owner.kind in [1,3]:
+						spark_event.pos=preload("res://scripts/presentation/equipped_weapons.gd").bracer(wrist_owner,0)
 				if contact.blocked and players[1 - int(contact.source)].kind in [4, 5]:
 					spark_event["weapon_guard"] = true
 				sparks.append({event=spark_event,age=0})
@@ -1047,6 +1066,8 @@ func _restart() -> void:
 	duel = Duel.new()
 	players = duel.players
 	if not configure():return
+	if not chapter_duel and not adventure_battle and not OS.get_cmdline_user_args().has("--pixel-art"):
+		Engine.set_meta(&"hd_action_sheets",true)
 	if venue:venue.reset()
 	if not chapter_duel:_setup_blood_night()
 	_update_falls()
@@ -1271,6 +1292,9 @@ func _fighter_character_id(fighter: Duel.Fighter) -> String:
 
 
 func _exit_tree() -> void:
+	if Engine.has_meta(&"hd_action_sheets"):
+		Engine.remove_meta(&"hd_action_sheets")
+		preload("res://scripts/presentation/action_sheets.gd").release()
 	if touch_pad:get_tree().quit_on_go_back=_back_default
 	capture.abort()
 	# A rejected ticket exits before the HUD and audio nodes are parented.

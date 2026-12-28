@@ -1,6 +1,7 @@
 extends RefCounted
 ## A pose sampler for the Xuanling fighter. All time comes from the duel.
 ## No input, hit tests, resource consumption, movement or signals back to gameplay.
+const FoxHD = preload("res://scripts/presentation/fox_hd.gd")
 const Fighter = preload("res://scripts/combat/fighter.gd")
 const State = Fighter.State
 const FRAMES: SpriteFrames = preload("res://assets/characters/xuanling/XuanlingNative.tres")
@@ -125,6 +126,7 @@ func advance(p: Fighter) -> void:
 		_:
 			_free(p)
 	_last_lock = p.lock
+	if p.spirit: FoxHD.track(self)
 
 func _down_sample(p:Fighter)->int:
 	var falling:=p.state in [State.KO,State.DOWN] or (p.state==State.STUN and p.fallen)

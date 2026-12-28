@@ -1,4 +1,9 @@
 extends RefCounted
+const ZJHD=preload("res://scripts/presentation/zj_hd.gd")
+const InkHD=preload("res://scripts/presentation/ink_hd.gd")
+const FoxHD=preload("res://scripts/presentation/fox_hd.gd")
+const BoxerHD=preload("res://scripts/presentation/boxer_hd.gd")
+const Trial=preload("res://scripts/presentation/qingya_hd.gd")
 ## Read-only visual pass. The source cell, feet and flip are shared by the
 ## fighter, projected shadow and dash echo. No changes to Duel's contact poses.
 const LIGHT := preload("res://scripts/presentation/fighter_light.gdshader")
@@ -34,6 +39,8 @@ static func bind(canvas:Node2D) -> ShaderMaterial:
 	return mat
 
 static func fox_cell(canvas,motion) -> Texture2D:
+	var override_cell := FoxHD.card(motion)
+	if override_cell != null:return override_cell
 	# Sheet-only attacks have custom drawings, not HD versions of the idle art.
 	var resources:Dictionary=canvas.get("match_resources") if canvas.get("match_resources") is Dictionary else {}
 	var hd:=resources.get(FOX_HD) as SpriteFrames
@@ -50,6 +57,9 @@ func prepare(mat:ShaderMaterial, tex:Texture2D, src:Rect2, dest:Rect2, transform
 	if tex is AtlasTexture:
 		sheet=tex.atlas
 		tile=tex.region
+	var use_trial=sheet==Trial.sheet or sheet==Trial.calm or sheet==Trial.runner or sheet==Trial.turning or sheet==Trial.ready or sheet in Trial.images or sheet in preload("res://scripts/presentation/action_sheets.gd").joint or sheet in BoxerHD.images or sheet in FoxHD.images or sheet in InkHD.images or sheet in ZJHD.images
+	if use_trial:mat.set_shader_parameter("trial_img" if i==0 else "trial_alt",sheet)
+	mat.set_shader_parameter("trial_a" if i==0 else "trial_b",use_trial)
 	var scale:Vector2=dest.size*transform.get_scale().abs()/tile.size
 	var cell:=Rect2(tile.position/sheet.get_size(),tile.size/sheet.get_size())
 	# Rooftop sun, portal, moon and terminal crystal sit near the centre.

@@ -1,14 +1,34 @@
 extends RefCounted
+const Sheets=preload("res://scripts/presentation/action_sheets.gd")
+const InkHD=preload("res://scripts/presentation/ink_hd.gd")
 
 const INK_FRAMES = preload("res://assets/characters/yanqiu/Yanqiu.tres")
 const INK_ART = preload("res://assets/characters/yanqiu/strokes.png")
 const Seal = preload("res://scripts/presentation/fx/yanqiu_seal.gd")
 
 
+# Trial-only HD ink plate. Other stamps retain original art.
+static var hd_ink:CanvasTexture
+const INK_CELLS={0:0,1:1,2:2,3:3,13:4,14:5}
+static func use_stamp(c:CanvasItem,id:int,size:Vector2,alpha:float)->bool:
+	if not Engine.has_meta(&"hd_action_sheets") or id not in INK_CELLS:return false
+	if hd_ink==null:
+		var img=Sheets.image(Sheets.ROOT.path_join("InkHD/ih12-stamp-source.png"))
+		if not img or img.get_size()!=Vector2i(1536,1024):return false
+		img.generate_mipmaps()
+		hd_ink=CanvasTexture.new()
+		hd_ink.diffuse_texture=ImageTexture.create_from_image(img)
+		hd_ink.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var slot:int=INK_CELLS[id]
+	var uv=Rect2(slot%3*512+3,slot/3*512+3,506,506)
+	c.draw_texture_rect_region(hd_ink,Rect2(-size/2,size),uv,Color(1,1,1,minf(1,alpha)))
+	return true
+
 static func stamp(c: CanvasItem, id: int, at: Vector2, size: Vector2, face := 1, alpha := 1.0, angle := 0.0):
 	if alpha <= 0: return
 	c.draw_set_transform(at,angle*face,Vector2(face,1))
-	c.draw_texture_rect_region(INK_ART,Rect2(-size/2,size),Rect2(id%4*192+2,id/4*192+2,188,188),Color(1,1,1,minf(1,alpha)))
+	if not use_stamp(c,id,size,alpha):
+		c.draw_texture_rect_region(INK_ART,Rect2(-size/2,size),Rect2(id%4*192+2,id/4*192+2,188,188),Color(1,1,1,minf(1,alpha)))
 	c.draw_set_transform(Vector2.ZERO)
 
 static func scenery(c: CanvasItem, p, reduced: bool):
@@ -17,6 +37,35 @@ static func scenery(c: CanvasItem, p, reduced: bool):
 	if reduced: return
 	for j in 3:
 		stamp(c,8+[0,1,2,3,2,1][(p.age/3+j)%6],Vector2(120+j*122+drift*4,120-14*j+sin(p.age*.24+j)*6),Vector2(45,34),1,phase*.85)
+
+static var pen:CanvasTexture
+static func ink_nib(c,side,feet,pt,angle,m)->bool:
+	if not Engine.has_meta(&"hd_action_sheets"):return false
+	if pen==null:
+		var img=Sheets.image(Sheets.ROOT.path_join("InkHD/brush.png"))
+		if not img:return false
+		img.generate_mipmaps()
+		pen=CanvasTexture.new()
+		pen.diffuse_texture=ImageTexture.create_from_image(img)
+		pen.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	side=InkHD.pen_facing(m)
+	if m.clip in [&"idle",&"play"] and InkHD.release_pose(m)<0 and InkHD.flight_end(m)<0 and InkHD.rise_phase(m)<0:
+		var rest_clock=float(m.rest)
+		pt=Vector2(-44.,-29.+2.*sin(rest_clock*TAU/54.))
+		angle=.29
+		if m.clip==&"play":
+			var orbit=smoothstep(0.,14.,m.time)*(1.-smoothstep(33.,52.,m.time))
+			pt.x-=orbit*7.5
+			pt.y-=orbit*2.0
+			angle-=orbit*.17
+	elif m.clip in [&"run",&"start",&"stop",&"turn",&"guard",&"block",&"jump",&"land",&"dash",&"air_kick"] or m.clip in InkHD.SWINGS or m.clip in InkHD.FORCE_CLIPS or InkHD.rise_phase(m)>=0 or InkHD.release_pose(m)>=0 or InkHD.flight_end(m)>=0:
+		var pose:=InkHD.nib(m,pt,angle)
+		pt=Vector2(pose.x,pose.y)
+		angle=pose.z
+	c.draw_set_transform(feet+Vector2(side*pt.x,pt.y),angle*side,Vector2(side,1))
+	c.draw_texture_rect(pen,Rect2(-7.55,-19.5,15.1,41.52),false)
+	c.draw_set_transform(Vector2.ZERO)
+	return true
 
 static func brush(c: CanvasItem, p, m, feet: Vector2):
 	var side: int = m.facing
@@ -84,6 +133,7 @@ static func brush(c: CanvasItem, p, m, feet: Vector2):
 			var t := u*PI + (PI if m.clip == &"ultimate_release" else 0.0)
 			pt = Vector2(-37*cos(t),-40-26*sin(t)-m.skip_height())
 			angle = -t
+	if ink_nib(c,side,feet,pt,angle,m):return
 	stamp(c,15,feet+Vector2(side*pt.x,pt.y),Vector2(64,41),side,1.0,angle)
 
 static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
@@ -98,8 +148,11 @@ static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
 			if h>0:
 				stamp(c,3,feet-Vector2(0,30+h),Vector2(85,59),f,h*.029,t*.17)
 			elif m.clip == &"dash":
+				var hd=InkHD.cell(m)
 				for i in [2,1]:
-					c.draw_texture(m.texture(),feet-m.pivot()-Vector2(14*f*i,0),Color(.25,.87,.82,.22/i))
+					var ghost=feet-Vector2(14*f*i,0)
+					if hd:c.draw_texture_rect(hd,InkHD.rect(m,ghost),false,Color(.25,.87,.82,.22/i))
+					else:c.draw_texture(m.texture(),ghost-m.pivot(),Color(.25,.87,.82,.22/i))
 				stamp(c,0,feet-Vector2(31*f,18),Vector2(92,36),f,.86)
 		&"guard",&"block":
 			stamp(c,14,feet+Vector2(18*f,-31),Vector2(33,64),f,.95 if m.clip==&"block" else .45)
@@ -115,15 +168,21 @@ static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
 		var alpha := smoothstep(1,5,age)*(1.0-smoothstep(9,15,age))
 		var gap := clampf((p.aim_x-p.x)*f,36,72)
 		var ghost := feet+Vector2(f*(gap+34+18*(1-alpha)),0)
-		var tex := INK_FRAMES.get_frame_texture(&"attack_4_left" if f>0 else &"attack_4",m.frame)
-		c.draw_texture(tex,ghost-m.pivot(),Color(.12,.92,.87,.86*alpha))
+		var echo:=InkHD.cell(m,-f)
+		if echo:
+			c.draw_texture_rect(echo,InkHD.rect(m,ghost),false,Color(.12,.92,.87,.86*alpha))
+		else:
+			var tex := INK_FRAMES.get_frame_texture(&"attack_4_left" if f>0 else &"attack_4",m.frame)
+			c.draw_texture(tex,ghost-m.pivot(),Color(.12,.92,.87,.86*alpha))
 		stamp(c,13,ghost,Vector2(49,13),-f,alpha)
 		for side in [-1,1]:
 			stamp(c,1,feet+Vector2(f*gap+side*20,-30),Vector2(54,48),-side,alpha)
 	elif p.move == 11:
 		var alpha := smoothstep(6,10,age)*(1.0-smoothstep(13,23,age))
-		stamp(c,13,feet+Vector2(f*43,-7),Vector2(96,40),f,alpha)
-		stamp(c,2,feet+Vector2(f*44,-27),Vector2(79,67),f,alpha,-1.5)
+		var shift:=0.
+		if Engine.has_meta(&"hd_action_sheets") and m.clip in InkHD.SWINGS:shift=14.*InkHD.nearness(m)
+		stamp(c,13,feet+Vector2(f*(43.-shift),-7),Vector2(96,40),f,alpha)
+		stamp(c,2,feet+Vector2(f*(44.-shift),-27),Vector2(79,67),f,alpha,-1.5)
 	elif p.move == 5:
 		var fade := 1.0-smoothstep(46,58,age)
 		stamp(c,13,feet,Vector2(60+age*3,45),f,fade)
@@ -142,7 +201,25 @@ static func flourish(c: CanvasItem,p,m,feet: Vector2,reduced := false):
 		var phase := smoothstep(spec.start-4,spec.start,age)*(1.0-smoothstep(spec.start+spec.active,spec.start+spec.active+6,age))
 		var width: int = spec.reach+(p.cast_intent if p.move==4 else 0)
 		var id: int = {1:0,2:1,3:2,4:6,6:3}.get(p.move,0)
-		stamp(c,id,feet+Vector2(f*width*.55,-30),Vector2(width*1.25,52 if id else 34),f,phase)
+		var center:=Vector2(width*.55,-30)
+		var plate:=Vector2(width*1.25,52 if id else 34)
+		if Engine.has_meta(&"hd_action_sheets") and p.move in [1,2,3] and m.clip in InkHD.SWINGS:
+			# Dry-brush trail follows the nib until contact. The final mark stays as the pen lifts.
+			var pen_pose:=InkHD.swing_nib(m)
+			var tip:=Vector2(pen_pose.x,pen_pose.y)+Vector2(0,21.5).rotated(pen_pose.z)
+			var rx:float=[.49,.48,.39][p.move-1]*width
+			var ry:float=[2.,-7.,-13.][p.move-1]
+			var press:float=clampf(float(age-spec.start)/spec.active,0.,1.)
+			var curve:=Vector2(tip.x-rx,tip.y-ry)
+			# From close range the stroke still starts just under the nib.
+			var close:=InkHD.nearness(m)
+			var short_x:float=[12.,12.,10.][p.move-1]
+			var short_y:float=[1.,-5.,-11.][p.move-1]
+			curve=curve.lerp(tip-Vector2(short_x,short_y),close)
+			center=center.lerp(Vector2(26,-29),close)
+			plate=plate.lerp(Vector2([48.,50.,51.][p.move-1],plate.y),close)
+			center=curve.lerp(center,smoothstep(.0,1.,press))
+		stamp(c,id,feet+Vector2(f*center.x,center.y),plate,f,phase)
 
 static func ink(c: CanvasItem,p,debug: bool) -> void:
 	if not debug or p.ink.is_empty():return

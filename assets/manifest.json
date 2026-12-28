@@ -9,7 +9,8 @@
     "duel": "assets/duel_manifest.json",
     "painted_fx": "assets/painted_fx_manifest.json",
     "qingya_solitude": "assets/characters/qingya/finish/manifest.json",
-    "motion": "assets/motion_manifest.json"
+    "motion": "assets/motion_manifest.json",
+    "action_sheets": "assets/action_sheets_manifest.json"
   },
   "assets": [
     {

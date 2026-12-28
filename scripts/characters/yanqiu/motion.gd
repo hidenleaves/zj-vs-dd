@@ -3,9 +3,11 @@ extends "res://scripts/characters/xuanling/motion.gd"
 const INK: SpriteFrames = preload("res://assets/characters/yanqiu/Yanqiu.tres")
 const ATTACKS = {1:"attack_1",2:"attack_2",3:"attack_3",4:"cast",6:"air_kick",8:"ranged",10:"attack_4",11:"attack_5"}
 const HEIGHTS = [0,1,3,7,10,14,18,21,24,26,27,28,28,27,26,24,21,18,14,10,7,3,1,0]
+const InkHD=preload("res://scripts/presentation/ink_hd.gd")
 var rest := 0
 
 func play_pose(key: StringName, side: int, index := -1) -> void:
+	if Engine.has_meta(&"hd_action_sheets"):InkHD.track(self,key,side)
 	time = time + 1 if key == clip and facing == side else 0
 	clip = key
 	facing = side
@@ -67,6 +69,7 @@ func advance(p: Fighter) -> void:
 			elif rest >= 216:
 				key = &"play"
 	play_pose(key,p.visual_facing,pose)
+	if Engine.has_meta(&"hd_action_sheets"):InkHD.observe(self,p)
 
 static func sample_frame(key: StringName, ticks: int) -> int:
 	var count := INK.get_frame_count(key)

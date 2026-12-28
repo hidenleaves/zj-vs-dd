@@ -19,7 +19,14 @@ var _came_from: StringName
 var _tumble := -1
 var _kick_touch := -1
 
+const BoxerHD=preload("res://scripts/presentation/boxer_hd.gd")
 func advance(p:Fighter)->void:
+	_advance_native(p)
+	if Engine.has_meta(&"hd_action_sheets") and (_move!=1 or p.age<=1) and has_meta(&"_checked_jab"):
+		remove_meta(&"_checked_jab")
+	BoxerHD.track(self)
+
+func _advance_native(p:Fighter)->void:
 	facing=p.visual_facing
 	# Visual follow-through only. Keep the native hurt animation for contact.
 	if p.state==State.STUN and p.fallen:

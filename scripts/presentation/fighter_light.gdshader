@@ -12,6 +12,11 @@ uniform vec2 floor_b;
 uniform vec4 key_light : source_color;
 uniform vec4 fill_light : source_color;
 varying vec4 crop;
+uniform sampler2D trial_img : source_color,filter_linear_mipmap,repeat_disable;
+uniform sampler2D trial_alt : source_color,filter_linear_mipmap,repeat_disable;
+uniform bool trial_a;
+uniform bool trial_b;
+varying float handink;
 varying vec4 pose;
 varying float layer;
 varying vec4 tint;
@@ -19,7 +24,7 @@ varying vec2 cell_uv;
 varying vec2 ledge;
 
 void vertex() {
-	layer = 0.;
+	handink=0.; layer = 0.;
 	tint = COLOR;
 	cell_uv = UV;
 	crop = vec4(0.);
@@ -30,6 +35,7 @@ void vertex() {
 		layer = floor(-UV.y * .125 + .5);
 		cell_uv = UV + vec2(second ? 16. : 8., layer * 8.);
 		crop = second ? cell_b : cell_a;
+		handink=(second?trial_b:trial_a)?(second?2.:1.):0.;
 		pose = second ? pose_b : pose_a;
 		vec2 bounds = second ? floor_b : floor_a;
 		ledge = vec2(VERTEX.x-bounds.x, bounds.y-VERTEX.x);
@@ -64,6 +70,7 @@ void fragment() {
 		vec2 hi = crop.xy + crop.zw - TEXTURE_PIXEL_SIZE * .5;
 		vec2 stride = TEXTURE_PIXEL_SIZE * max(vec2(1.), .8 / pose.xy);
 		if (layer < 1.5) {
+			if(handink>.5){COLOR=(handink>1.5?texture(trial_alt,UV):texture(trial_img,UV))*tint;}
 			if (pose.x > .96) {
 				vec2 part = fract(UV / TEXTURE_PIXEL_SIZE) - .5;
 				vec2 tap = mix(-TEXTURE_PIXEL_SIZE,TEXTURE_PIXEL_SIZE,step(vec2(0.),part));

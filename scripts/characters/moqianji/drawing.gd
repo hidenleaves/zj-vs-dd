@@ -1,4 +1,5 @@
 extends RefCounted
+const MoHD=preload("res://scripts/presentation/mo_hd.gd")
 ## Paint only committed combat state. No callbacks, timers or animation signals affect damage.
 const ST=preload("res://scripts/combat/fighter.gd").State
 const SPARK=preload("res://assets/vfx/painted/contact.png")
@@ -108,7 +109,7 @@ func layer(target:CanvasItem,match_state,index:int,back:bool,quiet:bool):
 			_rings()
 			_shotlight()
 	elif back:
-		_guard()
+		_guard(index)
 		_net()
 		_warrior()
 		if not w.cast:_hunter()
@@ -147,6 +148,10 @@ func _self_art(index:int):
 	var tint:=Color(1.5,1.42,1.42) if p.state==ST.STUN and duel.freeze>0 and fx else Color.WHITE
 	var root:Vector2=_map(p.x,p.y)+m.visual_offset
 	var face_dir:int=m.facing
+	var hd_slot:=MoHD.pilot_slot(p,m)
+	if hd_slot>=0:
+		MoHD.paint(canvas,0,hd_slot,root+MoHD.pilot_shift(p,m),MoHD.pilot_face(m),tint)
+		return
 	var mark:=Collapse.sample(p,m)
 	if mark>=0 and mark not in [0,20]:
 		var scale:=Vector2(face_dir,1.)*.257*STRIDE
@@ -203,7 +208,10 @@ func _warrior():
 	if w.sleep_ticks>0:col=Color(.46,.6,.69,.69+.15*sin(round_clock*.2))
 	if w.health==0:col=Color(.62,.54,.51,1. if entry else 1.-smoothstep(3.,36.,w.age))
 	_shadow(0,at.y,122.)
-	if entry and id>=36:
+	var hd_guard:=MoHD.ape_slot(p,round_clock)
+	if hd_guard>=0 and not entry:
+		MoHD.paint(canvas,1,hd_guard,_loc(at),side,col)
+	elif entry and id>=36:
 		var page=p.get_meta(&"intro_art")
 		_cel(page.sheet,Rect2(Vector2(id%4,id/4)*page.CELL,page.CELL),page.PIVOT,at,1.,col)
 	else:
@@ -306,13 +314,21 @@ func draw_silk(target:CanvasItem,victim,left:int,quiet:bool):
 			_wire(Vector2(-34,-42+i*16),Vector2(31,-42-i*16),alpha*.8,8.)
 	canvas=null
 
-func _guard():
-	if p.state not in [ST.GUARD,ST.BLOCK] and w.lightning==0:return
+func _guard(index:int):
+	var m=duel.poses[index]
+	var hd_guard:=MoHD.sentinel_slot(p,m)
+	var present:bool=p.state in [ST.GUARD,ST.BLOCK] or w.lightning!=0
+	if hd_guard<0 and not present:return
 	_bind(p.x,p.face,p.y)
-	var i:=8 if w.lightning>10 else 10 if p.state==ST.BLOCK else 4
-	var floor_level:=323 if i==4 else 376
-	_cel(PAIR,Rect2(i%4*362,305 if i==4 else 648,362,343 if i==4 else 438),Vector2(184,floor_level),Vector2(-32,0),.482,Color(1,1,1,.88))
+	if hd_guard>=0:
+		var at:Vector2=m.hd_step.ward_foot
+		MoHD.paint(canvas,0,hd_guard,_map(at.x,at.y),m.hd_step.ward_dir,Color(1,1,1,.88))
+	else:
+		var i:=8 if w.lightning>10 else 10 if p.state==ST.BLOCK else 4
+		var floor_level:=323 if i==4 else 376
+		_cel(PAIR,Rect2(i%4*362,305 if i==4 else 648,362,343 if i==4 else 438),Vector2(184,floor_level),Vector2(-32,0),.482,Color(1,1,1,.88))
 	if w.lightning>0:_light(8,Vector2(62,-62),Vector2.ONE*(129.-w.lightning*3.),0,w.lightning/18.)
+
 
 func _loc(where:Vector2)->Vector2:
 	return _origin(where.x,where.y)
@@ -357,7 +373,11 @@ func _companion(index:int):
 			if age_on_stage>=50 and age_on_stage<66:
 				i=3
 				pitch=-.03
-		_plumage(i,size,pitch,Color.WHITE.lerp(Color(.85,.93,1.),depth))
+		var hd_flight:=MoHD.kite_slot(p,beat)
+		if hd_flight>=0:
+			MoHD.paint(canvas,2,hd_flight,_loc(Vector2.ZERO),side,Color.WHITE.lerp(Color(.85,.93,1.),depth),pitch,size*ratio)
+		else:
+			_plumage(i,size,pitch,Color.WHITE.lerp(Color(.85,.93,1.),depth))
 		_pilot_light(Vector2(58.*size,0).rotated(pitch),15.,.49+.17*sin(beat*.12))
 
 func _swoop(bird,age:int):

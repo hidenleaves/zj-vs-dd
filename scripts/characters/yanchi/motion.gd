@@ -40,9 +40,11 @@ var display_cel:=-1
 const TRANSFER:=[32,32,43,43,42,42,44,44,33,33]
 const LOAD:=[0,-1,-3,-5,-7,-7,-5,-3,-1,0]
 static var reverse:Texture2D
+var hd_leg:=preload("res://scripts/presentation/yanchi_step.gd").new()
 
 func advance(p)->void:
 	time+=1
+	hd_leg.sample(p)
 	display_cel=_sample_recovery(p)
 	if p.state!=p.State.ATTACK or p.age<=1:
 		cast_x=p.x
@@ -123,6 +125,7 @@ func _sample_recovery(p)->int:
 # A short shoulder transfer at the end of the crown spin. The gameplay
 # sampler still reads texture(), including the original contact silhouette.
 func display_side(p)->int:
+	if hd_leg.cel>=0 and Engine.has_meta("hd_action_sheets") and p.state==p.State.FREE and p.grounded:return hd_leg.face
 	# Walking away changes the painted run, never the facing of the hit mask.
 	if p.state==p.State.FREE and p.grounded and p.moving:
 		return p.visual_facing

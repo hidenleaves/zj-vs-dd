@@ -106,7 +106,29 @@ def prepare_web(stage, godot):
     edit(stage / "assets/ui/main_menu_landscape.png.import", "process/size_limit=0", "process/size_limit=1280")
 
 
+HD_ROOT = "assets/hd/"
+HD_PACKS = {
+    "MoHD": "workshop", "YanchiHD": "spear", "BoxerHD": "boxer",
+    "ZJHD": "alloy", "InkHD": "ink", "FoxHD": "fox", "FanHD": "night",
+}
+
+
+def hd_group(path):
+    # Roster.PACKS loads duelists for both swordsman and fan wielder, night
+    # only for the latter. Preserve the literal export paths on Linux.
+    folder, sep, rest = path[len(HD_ROOT):].partition("/")
+    if not sep:
+        return "night" if folder == "fan.hdb" or folder.startswith("x") else "duelists"
+    if folder == "QDashHD":
+        return "umbrella" if rest.startswith("bailu/") else "duelists"
+    if folder not in HD_PACKS:
+        raise ValueError(f"Unknown HD character folder: {path}")
+    return HD_PACKS[folder]
+
+
 def group(path):
+    if path.startswith(HD_ROOT):
+        return hd_group(path)
     # Optional greetings ship with their speaker. Do not put them in the
     # boot or universal battle pack just because they are audio files.
     if path.startswith("assets/characters/") and "/entry/" in path:
@@ -231,6 +253,10 @@ def inline_art(texture, source):
 def split(raw, stage, approved_art=()):
     imported = {}
     authored = {}
+    # Raw WebP payloads and sword sockets are read via FileAccess. They have
+    # no .import indirection, so verify the actual export before replacing it.
+    unexported = {f.relative_to(stage).as_posix() for f in (stage / HD_ROOT).rglob("*")
+                  if f.is_file() and (f.suffix == ".hdb" or f.name == "anchors.json")}
     for imp in (stage / "assets").rglob("*.import"):
         source = imp.relative_to(stage).as_posix()[:-7]
         for dest in re.findall(r'"res://(\.godot/imported/[^"]+)"', imp.read_text(encoding="utf8")):
@@ -251,10 +277,15 @@ def split(raw, stage, approved_art=()):
         path = data[start+4:pos].rstrip(b"\0").decode()
         offset, length = struct.unpack_from("<QQ", data, pos)
         key = imported.get(path, "index")
-        if path.endswith(".ogv"):
+        if path.startswith(HD_ROOT):
+            key = group(path)
+            unexported.discard(path)
+        elif path.endswith(".ogv"):
             key = group(path)
         groups.setdefault(key, []).append((data[start:pos], data[pos+8:pos+36], offset, length, authored.get(path)))
         pos += 36
+    if unexported:
+        raise ValueError(f"Web export omitted {len(unexported)} HD files: {sorted(unexported)[:5]}")
     for name, entries in groups.items():
         if name == "legacy":  # hidden preview removed from the Web selector
             continue

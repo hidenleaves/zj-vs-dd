@@ -335,6 +335,9 @@ func track_actors(a):
 		if w.passive or w.health<=0 or (w.cast and w.seq.confirmed):continue
 		var at:=Vector2(w.x,280+w.y)
 		if w.seat<0:at=Vector2(clampi(actor.x-55*actor.face,23,actor.right_wall+9),280+actor.y)
+		if Engine.has_meta(&"hd_action_sheets") and w.action=="追击":
+			# Project below the lower pair of feet rather than across a face.
+			at.y=280.+maxf(w.y,actor.y)
 		var foot:Vector2=(a.position+at*a.camera_zoom).round()
 		if foot.x>=0 and foot.x<=640 and foot.y>=58 and foot.y<=348:
 			companion_feet[i]=Vector2(clampf(foot.x,30.,610.),foot.y+6.)

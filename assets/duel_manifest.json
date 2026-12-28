@@ -622,7 +622,7 @@
   },
   "motions": {
     "path": "assets/motion_manifest.json",
-    "bytes": 3433,
-    "sha256": "1525efc156821fd06df4f8151006ad58d5112325408c70282539264d45d0218c"
+    "bytes": 3607,
+    "sha256": "ac1544df4cdcc05aba2784b79b4e0484d384ecfd531f798e8391cd9ac6ccd509"
   }
 }

@@ -1,4 +1,12 @@
 extends RefCounted
+const ShenHD=preload("res://scripts/presentation/shen_hd.gd")
+const MoHD=preload("res://scripts/presentation/mo_hd.gd")
+const YanchiHD=preload("res://scripts/presentation/yanchi_hd.gd")
+const ZJHD=preload("res://scripts/presentation/zj_hd.gd")
+const InkHD=preload("res://scripts/presentation/ink_hd.gd")
+const FoxHD=preload("res://scripts/presentation/fox_hd.gd")
+const BoxerHD=preload("res://scripts/presentation/boxer_hd.gd")
+const Trial=preload("res://scripts/presentation/qingya_hd.gd")
 ## Draw synchronously on the arena canvas. Never retain a match or advance simulation.
 
 const Duel = preload("res://scripts/combat/duel.gd")
@@ -56,6 +64,13 @@ static func draw(canvas: Node2D) -> void:
 	var light:=FighterLight.bind(canvas)
 	var art:=[null,null]
 	var samples:=[poses[0],poses[1]]
+	if Engine.has_meta(&"hd_action_sheets"):
+		for i in 2:
+			var lead=actors[i]
+			var rival=actors[1-i]
+			if lead.kind==1 and lead.move==1 and lead.state==State.ATTACK and lead.age<5 and rival.kind==7:
+				poses[i].set_meta(&"_checked_jab",rival.state==State.GUARD and absi(lead.x-rival.x)<=46)
+
 	var f:=Exposure.new()
 	if playing:
 		for i in 2:
@@ -130,6 +145,10 @@ static func _rear(canvas:Node2D,f:Exposure,i:int):
 		if caster.works and samples[i]!=null:
 			samples[i].layer(canvas,f,i,true,quiet or canvas.debug_suppress_combat_fx)
 		return
+	if _shared_ink(canvas,f,i):
+		var contact_feet:=Vector2(int(Frame.pose(canvas,i)),XuanlingMotion.Y_GROUND+caster.y)
+		if not canvas.debug_suppress_combat_fx:River.flourish(canvas,caster,samples[i],contact_feet,canvas.hud.reduced)
+		if not canvas.debug_suppress_weapons:River.brush(canvas,caster,samples[i],contact_feet)
 	if not canvas.debug_suppress_combat_fx:
 		if _armored(canvas,caster) and Charge.visible(caster) and not duel.result:
 			Servo.capacitor(canvas,caster,quiet)
@@ -163,6 +182,15 @@ static func _rear(canvas:Node2D,f:Exposure,i:int):
 			samples[side].effects(canvas,fighter,origin,true,quiet)
 			if not quiet and (duel.awakening_mask() & (1 << side)):
 				samples[side].draw_awakening(canvas,origin,canvas.cinematic,true)
+
+
+# Keep the stroke and the floating brush behind both bodies on either seat.
+# The pen path itself also bends inward at close distance.
+static func _shared_ink(c,f:Exposure,i:int)->bool:
+	if f.playing or f.subject>=0 or f.actors[i].kind!=3 or not Engine.has_meta(&"hd_action_sheets"):return false
+	if c.get("chapter_lead")!=null or f.paper_ghost:return false
+	var m=f.samples[i]
+	return m!=null and m.clip in InkHD.SWINGS and InkHD.cell(m)!=null
 
 
 static func _deferred_blade(p:Duel.Fighter)->bool:
@@ -226,7 +254,11 @@ static func _body(canvas:Node2D,f:Exposure,i:int):
 		if p.kind==7 and not canvas.debug_suppress_weapons:
 			motion.draw_weapon(canvas,feet,p,true)
 		if p.kind==6:
-			if not canvas.debug_suppress_weapons:motion.draw_lance(canvas,feet,true)
+			if not canvas.debug_suppress_weapons:
+				var back_slot:=YanchiHD.slot(p,motion)
+				if back_slot>=0:
+					YanchiHD.weapon(canvas,back_slot,feet,motion.display_side(p),true)
+				else:motion.draw_lance(canvas,feet,true)
 			feet.x+=motion.rig.shift
 		var tint := Color.WHITE
 		var opponent=actors[1-i]
@@ -288,22 +320,35 @@ static func _body(canvas:Node2D,f:Exposure,i:int):
 				FX.duelist_guard(canvas, p, motion, draw_feet, canvas.hud.reduced or not GameInput.flash)
 		elif p.kind==1 and not art[i]:
 			var origin := feet - XuanlingMotion.PIVOT
-			canvas.draw_texture_rect(motion.battle_texture(),Rect2(origin,Vector2(80,64)),false,tint)
+			canvas.draw_texture_rect(BoxerHD.body(motion),Rect2(origin,Vector2(80,64)),false,tint)
 		else:
 			var pivot := Vector2(72,89) if p.kind==6 else Vector2(motion.pivot()) if p.kind in [3,7] else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
-			if p.kind == 3 and not canvas.debug_suppress_combat_fx:
+			var shared_ink:bool=p.kind==3 and _shared_ink(canvas,f,i)
+			if p.kind == 3 and not shared_ink and not canvas.debug_suppress_combat_fx:
 				if not f.playing or (not canvas.debug_suppress_weapons and MobileDisplay.options.particles):
 					River.flourish(canvas,p,motion,feet,quiet if f.playing else canvas.hud.reduced)
+			var ink_rear:bool=p.kind==3 and not canvas.debug_suppress_weapons and InkHD.back_pen(motion) and InkHD.cell(motion)!=null
+			if ink_rear and not shared_ink:River.brush(canvas,p,motion,feet)
 			if art[i]:
 				art[i].body(canvas,tint)
+			elif p.kind==6 and YanchiHD.slot(p,motion)>=0:
+				YanchiHD.body(canvas,YanchiHD.slot(p,motion),feet,motion.display_side(p),tint)
+			elif p.kind==3 and InkHD.cell(motion)!=null:
+				canvas.draw_texture_rect(InkHD.cell(motion),InkHD.rect(motion,feet),false,tint)
+			elif p.kind==7 and ShenHD.slot(p,motion)>=0:
+				ShenHD.body(canvas,motion,ShenHD.slot(p,motion),ShenHD.foot(p,motion,ShenHD.slot(p,motion),feet),tint)
 			elif p.kind==7:
 				canvas.draw_texture_rect(motion.texture(),motion.body_rect(feet),false,tint)
+			elif p.spirit and FoxHD.card(motion)!=null:
+				canvas.draw_texture_rect(FoxHD.card(motion),FoxHD.rect(feet,FoxHD.card(motion)),false,tint)
 			elif p.spirit and motion.down_visual>=0:
 				canvas.draw_texture(motion.down_texture(),feet-pivot,tint)
 			else:
 				canvas.draw_texture(motion.battle_texture(p) if p.kind in [2,6] else motion.texture(),feet-pivot,tint)
+			if p.spirit:FoxHD.draw_cub(canvas,motion,feet,tint)
 			if p.kind == 3 and not canvas.debug_suppress_weapons:
-				River.brush(canvas,p,motion,feet)
+				if not ink_rear and not shared_ink:
+					River.brush(canvas,p,motion,feet)
 	canvas.draw_set_transform(Vector2.ZERO)
 	if p.kind==7 and not canvas.debug_suppress_weapons:
 		# Keep the attacking hand's weapon above a struck fighter's
@@ -384,7 +429,12 @@ static func _gear(canvas:Node2D,f:Exposure,i:int):
 		var owner: Duel.Fighter = actors[i]
 		if owner.kind==6 and samples[i]!=null:
 			# Keep the upright blade visible regardless of player order.
-			samples[i].draw_lance(canvas,Vector2(owner.x if f.subject>=0 or f.playing else Frame.pose(canvas,i),280+owner.y),false)
+			var point:=Vector2(owner.x if f.subject>=0 or f.playing else Frame.pose(canvas,i),280+owner.y)
+			var yd:=YanchiHD.slot(owner,samples[i])
+			if yd>=0:
+				YanchiHD.weapon(canvas,yd,point,samples[i].display_side(owner))
+			else:
+				samples[i].draw_lance(canvas,point,false)
 		if f.subject>=0 or f.playing:return
 		if not owner.fan.is_empty() and poses[i]!=null:
 			var petals: bool = not canvas.debug_suppress_combat_fx and not canvas.hud.reduced
@@ -528,24 +578,35 @@ static func _prepare_body(canvas:Node2D,light:ShaderMaterial,p:Duel.Fighter,i:in
 	if motion==null:
 		if _armored(canvas,p):
 			var pose:=_armor_pose(canvas,p,tick,victory)
-			skin.prepare(light,Armor.sheet(pose),Armor.cell(pose),Armor.RECT,_armor_transform(p),p,i,canvas.duel.map_id)
+			var hd_shell=ZJHD.page(p,tick,pose)
+			skin.prepare(light,hd_shell if hd_shell else Armor.sheet(pose),ZJHD.rect(p,tick,pose) if hd_shell else Armor.cell(pose),ZJHD.dest(p,tick,pose) if hd_shell else Armor.RECT,_armor_transform(p),p,i,canvas.duel.map_id)
 			return skin
 		var frame:=Duel.Pixels.robot_frame(p,tick)
 		skin.prepare(light,BOT,Rect2(frame%8*64,frame/8*64,64,64),Rect2(-32,-61,64,64),_robot_transform(p),p,i,canvas.duel.map_id)
 		return skin
 	var feet:=Vector2(int(Frame.pose(canvas,i)) if p==canvas.players[i] else p.x,XuanlingMotion.Y_GROUND+p.y)
+	if p.kind==8 and MoHD.prepare(skin,light,p,i,canvas.duel.map_id,motion,feet,preload("res://scripts/presentation/action_sheets.gd").joint):
+		return skin
+	if p.kind==7 and ShenHD.prepare(skin,light,p,i,canvas.duel.map_id,motion,feet,preload("res://scripts/presentation/action_sheets.gd").joint):
+		return skin
+	if p.kind==6 and YanchiHD.prepare(skin,light,p,i,canvas.duel.map_id,motion,feet,preload("res://scripts/presentation/action_sheets.gd").joint,canvas.duel.platforms):
+		return skin
 	var tex:Texture2D
 	var dest:Rect2
 	var xform:=Transform2D.IDENTITY
 	if motion.get("is_atlas_motion"):
 		tex=motion.texture()
 		dest=Rect2(-motion.anchor,tex.get_size())
+		if p.kind in [4,5] and Trial.slot(motion)>=0:tex=Trial.card(Trial.slot(motion))
 		var face:=float(motion.facing_scale(int(motion.facing)))
 		var scale:float=motion.draw_scale() if p.kind==8 else motion.pose_scale
 		xform=Transform2D(0.,Vector2(face,1.)*scale,0.,feet+motion.visual_offset)
+	elif p.kind==3 and InkHD.cell(motion)!=null:
+		tex=InkHD.cell(motion)
+		dest=InkHD.rect(motion,feet)
 	elif p.spirit or p.kind==1:
-		tex=FighterLight.fox_cell(canvas,motion) if p.spirit else motion.battle_texture()
-		dest=Rect2(feet-XuanlingMotion.PIVOT,Vector2(80,64))
+		tex=FighterLight.fox_cell(canvas,motion) if p.spirit else BoxerHD.body(motion)
+		dest=FoxHD.rect(feet,tex) if p.spirit else Rect2(feet-XuanlingMotion.PIVOT,Vector2(80,64))
 	else:
 		tex=motion.battle_texture(p) if p.kind in [2,6] else motion.texture()
 		var pivot:=Vector2(72,89) if p.kind==6 else Vector2(motion.pivot()) if p.kind in [3,7] else Vector2(120,96) if p.kind==2 and motion.using_sheet else XuanlingMotion.PIVOT
@@ -568,7 +629,7 @@ static func _armored(canvas,p)->bool:
 	return p.kind==0 and not p.spirit and not canvas.get("chapter_duel") and not canvas.get("adventure_battle")
 
 static func _armor_transform(p)->Transform2D:
-	return Transform2D(0.,Vector2(p.visual_facing,1),0.,Vector2(p.x,280+p.y))
+	return Transform2D(0.,Vector2(ZJHD.facing(p),1),0.,Vector2(p.x,280+p.y))
 
 static func _armor_pose(canvas,p,tick:int,victory:bool)->int:
 	if p.has_meta(&"entry_duration") and not victory:
@@ -591,7 +652,8 @@ static func _draw_robot(canvas:Node2D,i:int,p:Duel.Fighter,tick:int,art:FighterL
 		if art:art.body(canvas,color)
 		else:
 			canvas.draw_set_transform_matrix(local)
-			canvas.draw_texture_rect_region(Armor.sheet(pose),Armor.RECT,Armor.cell(pose),color)
+			var hd_shell=ZJHD.page(p,tick,pose)
+			canvas.draw_texture_rect_region(hd_shell if hd_shell else Armor.sheet(pose),ZJHD.dest(p,tick,pose) if hd_shell else Armor.RECT,ZJHD.rect(p,tick,pose) if hd_shell else Armor.cell(pose),color)
 		if not victory and p.state==State.ATTACK and p.move in [1,2,3,4,5,6]:
 			var end:=Duel.Pixels.robot_hand(p)
 			var tilt:=Duel.Pixels.lean(p)
@@ -666,6 +728,10 @@ static func tag_positions(canvas)->Array:
 		var p=canvas.players[i]
 		var x:float=Frame.pose(canvas,i)*z+canvas.position.x
 		var y:float=(215.+p.y-Frame.tag_lift(canvas,i))*z+canvas.position.y-18.
+		if Engine.has_meta(&"hd_action_sheets") and p.kind==8 and p.works.action=="追击":
+			# Leave both heads clear while the companion comes over the shoulder.
+			var edge:float=minf(p.x,p.works.x) if p.face>0 else maxf(p.x,p.works.x)
+			x=(edge-30.*p.face)*z+canvas.position.x
 		tags.append(Vector2(clampf(x,17,623),maxf(62.,y)).round())
 	if absf(tags[0].y-tags[1].y)<21. and absf(tags[0].x-tags[1].x)<36.:
 		var left:=0 if tags[0].x<=tags[1].x else 1

@@ -110,5 +110,10 @@
       "mode": "RGBA",
       "role": "机甲落地缓冲与起身"
     }
-  ]
+  ],
+  "hd_actions": {
+    "path": "assets/action_sheets_manifest.json",
+    "bytes": 65903,
+    "sha256": "b0bd021fa66ccf513a13a0f03296ae0a63be2038a93e1510fa422f6b0fc4ebc1"
+  }
 }

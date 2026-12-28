@@ -146,7 +146,64 @@ func _reduced_frame_index(source_count: int, visible_count: int, progress: float
 	return roundi(float(slot) * float(source_count - 1) / float(shown - 1))
 
 
+var hd_actor:WeakRef
+var hd_fan_relax:=0
+var hd_fan_load:=-1
+var hd_combo_from:=0
+var hd_pivot_cut:=false
+var hd_defend_in:=-1
+var hd_cycle_bias:=0
+var hd_lead:=0
+var hd_carry:=false
+var hd_end:=-1
+var hd_guard:=0
+var hd_turn:=-1
+var hd_phase:=-1
+var hd_age:=6
 func advance(p: Fighter) -> void:
+	var previous=clip
+	if character_id in ["qingya","xuanyi"] and (hd_actor==null or hd_actor.get_ref()!=p):hd_actor=weakref(p)
+	if character_id=="xuanyi" and Engine.has_meta("hd_action_sheets"):
+		if previous==&"guard" and p.state==State.FREE:hd_fan_relax=clampi(time,0,5)
+		if p.state==State.BLOCK:hd_fan_load=mini(hd_fan_load+1,5)
+		else:hd_fan_load=-1
+	# Remember only the outgoing display pose at a real input transition.
+	if character_id=="qingya" and p.state==State.ATTACK and p.age==1:
+		hd_combo_from=0
+		if (p.move==2 and previous==&"attack_1") or (p.move==3 and previous==&"attack_2"):
+			hd_combo_from=time+1
+	var prior_step=posmod(time+hd_cycle_bias,24)
+	if character_id=="qingya":
+		if p.state==State.GUARD and previous==&"run" and hd_phase==12 and hd_age<5:
+			hd_defend_in=0
+		elif p.state==State.GUARD and hd_defend_in in [0,1,2,3,4]:
+			hd_defend_in+=1
+		else:hd_defend_in=-1
+	if character_id=="qingya":
+		if p.state in [State.GUARD,State.BLOCK]:
+			hd_guard=6
+			hd_end=-1
+			hd_carry=false
+		elif p.state==State.FREE:
+			if previous==&"dash" and hd_carry and not p.moving:hd_end=0
+			elif hd_end>=0:hd_end=hd_end+1 if hd_end<8 and not p.moving else -1
+			hd_carry=false
+			hd_guard=maxi(0,hd_guard-1)
+		else:
+			hd_end=-1
+			if p.state==State.ATTACK and p.move==1:
+				if p.age==1:hd_carry=hd_guard>0
+			elif p.state==State.DASH:
+				if previous!=&"dash":hd_carry=hd_guard>0
+			else:hd_carry=false
+			hd_guard=0
+	if character_id=="qingya":
+		if (p.state==State.ATTACK and p.age==1) or (p.state==State.DASH and previous!=&"dash"):
+			hd_pivot_cut=previous==&"run" and hd_phase==12 and hd_age<5
+		elif p.state not in [State.DASH,State.ATTACK]:
+			hd_pivot_cut=false
+	var last_side=facing
+	hd_turn=-1
 	_art.track_flight(p)
 	_art.track_art(p)
 	if character_id=="qingya":_art.track_return(p)
@@ -269,6 +326,39 @@ func advance(p: Fighter) -> void:
 				var idle_entries: Array = clips.get("idle", []) as Array
 				explicit_index = (_next_time(next_clip) / 8) % maxi(1, idle_entries.size())
 	_select_frame(next_clip, maxi(0, explicit_index))
+	if character_id=="xuanyi" and p.grounded and p.state==State.FREE and next_clip in [&"idle",&"run"]:
+		hd_age=mini(8,hd_age+1)
+		if previous!=next_clip or last_side!=facing:
+			hd_age=0
+			hd_phase=-1
+			if previous in [&"idle",&"run"]:
+				if last_side!=facing:
+					hd_phase=(4 if next_clip==&"idle" else 12 if previous==&"run" else 16)
+				else:hd_phase=8 if next_clip==&"run" else 0
+			hd_lead=prior_step
+			hd_cycle_bias=0
+			# Mirror travel in-place, continue the existing running rhythm.
+			if hd_phase==12:
+				# Match the old load-bearing boot in world space on direction reversal.
+				var enter=[1,2,10,10,18,18,19,6,6,6,2,3,13,14,10,10,22,20,16,16,17,17,16,16][prior_step]
+				hd_cycle_bias=posmod(enter-time,24)
+				hd_phase=-1
+			elif hd_phase==16:hd_phase=8
+			elif hd_phase==4:hd_phase=0
+		if hd_phase>=0 and hd_age<8:hd_turn=hd_phase
+	elif character_id=="qingya" and p.state==State.FREE and next_clip in [&"idle",&"run"]:
+		hd_age=mini(6,hd_age+1)
+		if previous!=next_clip or last_side!=facing:
+			hd_age=0
+			hd_phase=-1
+			if previous==&"dash" and next_clip==&"idle":hd_phase=20 if last_side!=facing else 24
+			elif previous in [&"idle",&"run"]:
+				if last_side!=facing:hd_phase=4 if next_clip==&"idle" else 12 if previous==&"run" else 16
+				elif next_clip==&"run":hd_phase=8
+				else:hd_phase=0
+		if hd_phase>=0 and hd_age<6:
+			hd_turn=hd_phase+[0,1,1,2,2,3][hd_age]
+	else:hd_phase=-1
 
 
 func texture() -> Texture2D:

@@ -1,4 +1,5 @@
 extends RefCounted
+const ShenHD=preload("res://scripts/presentation/shen_hd.gd")
 ## Contact pixels use the original key poses. The extra drawings are visual only.
 const ActionCels=preload("res://scripts/characters/shenbaiye/action_cels.gd")
 var actions:=ActionCels.new()
@@ -237,6 +238,7 @@ func _draw_case(c:CanvasItem,feet:Vector2)->void:
 	_stamp(c,weapons,3,_world(feet,sword.mouth),sword.sheath_angle,Vector2(16,sword.sheath_span),Vector2(.70,SwordPose.MOUTH))
 
 func draw_weapon(c:CanvasItem,feet:Vector2,p,behind:bool)->void:
+	if ShenHD.weapon(c,self,feet,p,behind):return
 	_weapon_origin=feet
 	if not night and transition<9:
 		# Shift the scaling pivot towards the released canopy. Its path around
@@ -335,6 +337,7 @@ func effects(c:CanvasItem,p,feet:Vector2,behind:bool,low:bool)->void:
 		var home:=Vector2(-30+6*cos(fly*.71),-31-11*sin(fly))
 		var palm:=Vector2(18.,-57.)
 		if night:palm=_grip()+Vector2.UP.rotated(sword.direction)*40.+Vector2(0.,-6.)
+		palm=ShenHD.butterfly(p,self,palm)
 		var at:=home.lerp(palm,approach)-Vector2(0.,sin(PI*approach)*28.)
 		if behind==(at.x<0.):
 			var w:=11.+4.*cos(fly*5.)
